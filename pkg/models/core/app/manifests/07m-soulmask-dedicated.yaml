@@ -155,7 +155,7 @@ preStopCommand: |
     i=$((i+1))
     sleep 0.5
   done
-published: true
+published: false
 storagePolicy:
   backupSubtree: WS/Saved,saves
   replaceOnRestore: true
