@@ -83,7 +83,7 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
     case "unturned-dedicated":
       return ["打开 Unturned 主界面，进入「Play」→「Connect」", `将上方地址拆分为 IP 与端口填入（或粘贴连接）`, "若有设置密码按提示输入后即可进入服务器"];
     case "ets2-dedicated":
-      return ["启动欧洲卡车模拟 2 并加载匹配版本（无冲突 Mod）", "在「车队」→「浏览车队」中搜索上方配置好的车队房间名称", "选中房间并输入密码（若有）即可加入联机车队"];
+      return ["首次开服请先确认服主已在 ets2_data/ 上传客户端导出的 server_packages.sii 与 server_packages.dat", "玩家启动欧卡 2 并加载匹配版本与模组后，在「车队」→「浏览车队」中搜索上方配置的房间名称", "选中房间并输入密码（若有）即可加入联机车队"];
     case "soulmask-dedicated":
       return ["打开灵魂面甲，进入「多人游戏」→「通过 IP 连接」", `粘贴上方地址 ${endpoint || "IP:端口"} 并选择连接`, "若有进服密码输入后等待部落世界加载完成即可加入"];
     default:

@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: simulation
 displayName: 欧洲卡车模拟 2 ETS2
 tagline: 8 人联机货运车队 · 欧洲公路长途驾驶模拟专用服
-summary: 官方原生 Linux 车队专用服，极低资源占用，支持车队名称、欢迎语、密码、碰撞规则、超速限制、车流同步及优雅停服。
+summary: 官方原生 Linux 车队专用服，极低资源占用，支持车队名称、欢迎语、密码、碰撞规则、超速限制与车流同步；首次开服需在游戏客户端控制台执行 export_server_packages 并上传 server_packages.sii 与 server_packages.dat 至 ets2_data 目录。
 category: simulation
 coverImage: /landing/games/ets2-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -186,7 +186,29 @@ preStartCommand: |
   fi
 startupCommand: |
   export LD_LIBRARY_PATH="/data/bin/linux_x64:/data/linux64:${LD_LIBRARY_PATH:-}"
-  exec /data/bin/linux_x64/eurotrucks2_server -homedir /data/ets2_data -nosingle -server /data/ets2_data/server_config.sii
+  find_pkg_sii() {
+    for p in "/data/ets2_data/server_packages.sii" "/data/ets2_data/Euro Truck Simulator 2/server_packages.sii"; do
+      if [ -f "$p" ] && [ -f "${p%.sii}.dat" ]; then
+        echo "$p"
+        return 0
+      fi
+    done
+    return 1
+  }
+  WAIT_STOP=0
+  trap 'WAIT_STOP=1' TERM INT
+  if ! find_pkg_sii >/dev/null 2>&1; then
+    echo "[ETS2] 等待上传 server_packages.sii 与 server_packages.dat："
+    echo "[ETS2] 请在游戏客户端开启控制台并进入存档后执行 export_server_packages，"
+    echo "[ETS2] 再通过面板文件管理将导出的 server_packages.sii 与 server_packages.dat 上传到 ets2_data/ 目录。"
+    while [ "$WAIT_STOP" -eq 0 ] && ! find_pkg_sii >/dev/null 2>&1; do
+      sleep 10 &
+      wait $! 2>/dev/null || true
+    done
+  fi
+  [ "$WAIT_STOP" -eq 0 ] || exit 0
+  PKG_SII="$(find_pkg_sii)"
+  exec /data/bin/linux_x64/eurotrucks2_server -homedir /data/ets2_data -nosingle -server /data/ets2_data/server_config.sii -server_packages "$PKG_SII"
 preStopCommand: |
   pkill -INT -f '[e]urotrucks2_server' 2>/dev/null || true
   i=0

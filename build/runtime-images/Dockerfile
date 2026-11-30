@@ -24,7 +24,7 @@ ENV JAVA_HOME=/opt/java/openjdk \
     HOME=/data
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libcurl3t64-gnutls xvfb libxi6 libxcursor1 libxrandr2 \
+    && apt-get install -y --no-install-recommends libcurl3t64-gnutls libatomic1 lib32z1 xvfb libxi6 libxcursor1 libxrandr2 \
     && rm -rf /var/lib/apt/lists/* \
     && chmod 0755 /home/steam \
     && mv /home/steam/steamcmd /opt/steamcmd \
