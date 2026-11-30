@@ -137,6 +137,7 @@ func TestLookupSyncDriverMatrix(t *testing.T) {
 		{name: "papermc", provider: registryv1.UpstreamProviderPaperMC, format: "jar", want: "http-release"},
 		{name: "fabricmc", provider: registryv1.UpstreamProviderFabricMC, format: registryv1.FormatServerPackage, want: "fabricmc-bundle"},
 		{name: "neoforge", provider: registryv1.UpstreamProviderNeoForge, format: registryv1.FormatServerPackage, want: "neoforge-bundle"},
+		{name: "factorio", provider: registryv1.UpstreamProviderFactorio, format: registryv1.FormatServerPackage, want: "factorio-headless"},
 		{name: "http-upstream", provider: registryv1.UpstreamProviderHTTP, format: registryv1.FormatServerPackage, want: "http-release"},
 		{name: "hosted-https-no-upstream", sourceURL: "https://example.com/mod.jar", want: "http-release"},
 		{name: "missing-source-and-upstream", wantErr: true},

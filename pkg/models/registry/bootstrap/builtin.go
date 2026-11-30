@@ -67,12 +67,17 @@ func upsertBuiltInUpstream(ctx context.Context, upDB *upstreamdb.DB, up *registr
 }
 
 func defaultBuiltInUpstreams() []*registryv1.Upstream {
+	return append(defaultBuiltInServerUpstreams(), defaultBuiltInAddonUpstreams()...)
+}
+
+func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 	return []*registryv1.Upstream{
 		{Metadata: metav1.ObjectMeta{Name: "papermc-official"}, Provider: registryv1.UpstreamProviderPaperMC, Endpoint: "https://fill.papermc.io"},
 		{Metadata: metav1.ObjectMeta{Name: "fabricmc-official"}, Provider: registryv1.UpstreamProviderFabricMC, Endpoint: "https://meta.fabricmc.net"},
 		{Metadata: metav1.ObjectMeta{Name: "neoforge-official"}, Provider: registryv1.UpstreamProviderNeoForge, Endpoint: "https://maven.neoforged.net"},
 		{Metadata: metav1.ObjectMeta{Name: "terraria-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://terraria.org"},
 		{Metadata: metav1.ObjectMeta{Name: "tmodloader-github"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://api.github.com"},
+		{Metadata: metav1.ObjectMeta{Name: "factorio-official"}, Provider: registryv1.UpstreamProviderFactorio, Endpoint: "https://factorio.com"},
 		{Metadata: metav1.ObjectMeta{Name: "steam-palworld"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2394010},
 		{Metadata: metav1.ObjectMeta{Name: "steam-pz-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 380870},
 		{Metadata: metav1.ObjectMeta{Name: "steam-dst-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 343050},
@@ -83,6 +88,16 @@ func defaultBuiltInUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-l4d2-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows,linux"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 222860},
 		{Metadata: metav1.ObjectMeta{Name: "steam-cs2-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 730},
 		{Metadata: metav1.ObjectMeta{Name: "steam-rust-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 258550},
+		{Metadata: metav1.ObjectMeta{Name: "steam-ark-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 376030},
+		{Metadata: metav1.ObjectMeta{Name: "steam-gmod-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 4020},
+		{Metadata: metav1.ObjectMeta{Name: "steam-unturned-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1110390},
+		{Metadata: metav1.ObjectMeta{Name: "steam-ets2-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1948160},
+		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3017310},
+	}
+}
+
+func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
+	return []*registryv1.Upstream{
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-paper"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderPaper, ModrinthProjectType: registryv1.ModrinthProjectPlugin},
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-fabric"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderFabric, ModrinthProjectType: registryv1.ModrinthProjectMod},
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-neoforge"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderNeoForge, ModrinthProjectType: registryv1.ModrinthProjectMod},
@@ -103,12 +118,17 @@ func defaultBuiltInUpstreams() []*registryv1.Upstream {
 }
 
 func defaultBuiltInRepositories() []*registryv1.Repository {
+	return append(defaultBuiltInServerRepos(), defaultBuiltInAddonRepos()...)
+}
+
+func defaultBuiltInServerRepos() []*registryv1.Repository {
 	return []*registryv1.Repository{
 		proxyRepo("mc-paper", "Minecraft Paper 服务端", registryv1.FormatServerPackage, "papermc-official"),
 		proxyRepo("mc-fabric", "Minecraft Fabric 服务端", registryv1.FormatServerPackage, "fabricmc-official"),
 		proxyRepo("mc-neoforge", "Minecraft NeoForge 服务端", registryv1.FormatServerPackage, "neoforge-official"),
 		proxyRepo("terraria-vanilla", "泰拉瑞亚原版服务端", registryv1.FormatServerPackage, "terraria-official"),
 		proxyRepo("terraria-tmodloader", "泰拉瑞亚 tModLoader 服务端", registryv1.FormatServerPackage, "tmodloader-github"),
+		proxyRepo("factorio-server", "异星工厂服务端", registryv1.FormatServerPackage, "factorio-official"),
 		proxyRepo("palworld-server", "幻兽帕鲁服务端", registryv1.FormatServerPackage, "steam-palworld"),
 		proxyRepo("pz-server", "僵尸毁灭工程服务端", registryv1.FormatServerPackage, "steam-pz-server"),
 		proxyRepo("dst-server", "饥荒联机版服务端", registryv1.FormatServerPackage, "steam-dst-server"),
@@ -119,6 +139,16 @@ func defaultBuiltInRepositories() []*registryv1.Repository {
 		proxyRepo("l4d2-server", "求生之路 2 服务端", registryv1.FormatServerPackage, "steam-l4d2-server"),
 		proxyRepo("cs2-server", "反恐精英 2 服务端", registryv1.FormatServerPackage, "steam-cs2-server"),
 		proxyRepo("rust-server", "腐蚀服务端", registryv1.FormatServerPackage, "steam-rust-server"),
+		proxyRepo("ark-server", "方舟：生存进化服务端", registryv1.FormatServerPackage, "steam-ark-server"),
+		proxyRepo("gmod-server", "盖瑞模组服务端", registryv1.FormatServerPackage, "steam-gmod-server"),
+		proxyRepo("unturned-server", "未转变者服务端", registryv1.FormatServerPackage, "steam-unturned-server"),
+		proxyRepo("ets2-server", "欧洲卡车模拟 2 服务端", registryv1.FormatServerPackage, "steam-ets2-server"),
+		proxyRepo("soulmask-server", "灵魂面甲服务端", registryv1.FormatServerPackage, "steam-soulmask-server"),
+	}
+}
+
+func defaultBuiltInAddonRepos() []*registryv1.Repository {
+	return []*registryv1.Repository{
 		proxyRepo("mc-paper-plugins", "Minecraft Paper 插件镜像", registryv1.FormatModrinthAddon, "modrinth-paper"),
 		proxyRepo("mc-fabric-mods", "Minecraft Fabric 模组镜像", registryv1.FormatModrinthAddon, "modrinth-fabric"),
 		proxyRepo("mc-neoforge-mods", "Minecraft NeoForge 模组镜像", registryv1.FormatModrinthAddon, "modrinth-neoforge"),
@@ -158,6 +188,7 @@ func defaultBuiltInPolicies() []*registryv1.ReplicationPolicy {
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-neoforge"}, Repository: "mc-neoforge", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"neoforge"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-vanilla"}, Repository: "terraria-vanilla", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-vanilla"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-tmodloader"}, Repository: "terraria-tmodloader", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-tmodloader"}, IntervalMinutes: 720},
+		{Metadata: metav1.ObjectMeta{Name: "sync-factorio"}, Repository: "factorio-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"factorio"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-tmodloader"}, Repository: "tmodloader-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-dst"}, Repository: "dst-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 	}

@@ -37,7 +37,7 @@ export const APP_CATEGORY_LABELS: Record<string, string> = {
   other: "其他",
 };
 
-export const APP_CATEGORY_ORDER = ["sandbox", "survival", "fps", "custom"] as const;
+export const APP_CATEGORY_ORDER = ["sandbox", "survival", "fps", "simulation", "custom"] as const;
 
 export function formatAppCategory(raw?: string | null): string {
   const key = (raw || "").trim();

@@ -66,7 +66,7 @@ func (u *Upstream) Validate() error {
 	}
 	switch u.Provider {
 	case UpstreamProviderPaperMC, UpstreamProviderPurpur, UpstreamProviderVanilla,
-		UpstreamProviderFabricMC, UpstreamProviderNeoForge, UpstreamProviderModrinth, UpstreamProviderThunderstore, UpstreamProviderUMod, UpstreamProviderFicsit, UpstreamProviderCS2Plugins, UpstreamProviderSevenDaysMods, UpstreamProviderModIO, UpstreamProviderSteam, UpstreamProviderHTTP:
+		UpstreamProviderFabricMC, UpstreamProviderNeoForge, UpstreamProviderFactorio, UpstreamProviderModrinth, UpstreamProviderThunderstore, UpstreamProviderUMod, UpstreamProviderFicsit, UpstreamProviderCS2Plugins, UpstreamProviderSevenDaysMods, UpstreamProviderModIO, UpstreamProviderSteam, UpstreamProviderHTTP:
 	default:
 		return fmt.Errorf("unsupported upstream provider %q", u.Provider)
 	}

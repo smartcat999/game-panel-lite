@@ -1,0 +1,259 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: garrys-mod
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: 盖瑞模组 Garry's Mod
+tagline: 物理沙盒与躲猫猫/TTT · Source 引擎创意工坊联机服
+summary: 支持 Sandbox/TTT/Prop Hunt/DarkRP 模式、创意工坊合集自动挂载、地图切换、RCON 远程指令及优雅存盘停服。
+category: sandbox
+coverImage: /landing/games/garrys-mod.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: standard
+resources:
+  cpu: '2'
+  memory: 4Gi
+  storage: 20Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 27015
+- name: rcon
+  protocol: TCP
+  targetPort: 27015
+serverBinding:
+  repository: gmod-server
+  package: gmod
+  targetPath: .
+env:
+  HOSTNAME: GamePanel 盖瑞模组服务器
+  SV_PASSWORD: ''
+  RCON_PASSWORD: gmodadmin123
+  GAMEMODE: sandbox
+  START_MAP: gm_flatgrass
+  MAX_PLAYERS: '16'
+  WORKSHOP_COLLECTION_ID: ''
+  SBOX_GODMODE: '0'
+  SBOX_PVP: '1'
+configSchema:
+- name: hostname
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 盖瑞模组服务器
+  envKey: HOSTNAME
+  group: 基础设置
+  help: 显示在社区服务器浏览器中的名称
+  fileTarget: garrysmod/cfg/server.cfg
+- name: svPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SV_PASSWORD
+  group: 基础设置
+  help: 留空则允许公开免密加入
+  fileTarget: garrysmod/cfg/server.cfg
+- name: rconPassword
+  label: 远程控制密码
+  type: password
+  required: true
+  default: gmodadmin123
+  envKey: RCON_PASSWORD
+  group: 基础设置
+  help: 用于控制台远程指令与管理员工具认证
+  fileTarget: garrysmod/cfg/server.cfg
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '16'
+  min: 2
+  max: 64
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线玩家上限
+  fileTarget: garrysmod/cfg/server.cfg
+- name: gamemode
+  label: 游戏玩法模式
+  type: select
+  default: sandbox
+  envKey: GAMEMODE
+  group: 玩法地图
+  help: 决定服务器启动时加载的核心游戏模式
+  fileTarget: garrysmod/cfg/server.cfg
+  options:
+  - value: sandbox
+    label: 自由物理沙盒
+  - value: terrortown
+    label: 叛徒小镇
+  - value: prop_hunt
+    label: 物品躲猫猫
+  - value: darkrp
+    label: 黑暗角色扮演
+- name: startMap
+  label: 启动默认地图
+  type: text
+  required: true
+  default: gm_flatgrass
+  envKey: START_MAP
+  group: 玩法地图
+  help: 常见官方图：gm_flatgrass（平地）、gm_construct（建造场）
+  fileTarget: garrysmod/cfg/server.cfg
+- name: workshopCollectionID
+  label: 创意工坊合集编号
+  type: text
+  default: ''
+  envKey: WORKSHOP_COLLECTION_ID
+  group: 玩法地图
+  help: 填写 Steam 创意工坊合集数字编号，启动时自动下载并通知客户端同步
+  fileTarget: garrysmod/cfg/server.cfg
+- name: sboxGodmode
+  label: 沙盒全局无敌模式
+  type: select
+  default: '0'
+  envKey: SBOX_GODMODE
+  group: 沙盒规则
+  help: 开启后所有玩家免疫坠落与物理撞击伤害
+  fileTarget: garrysmod/cfg/server.cfg
+  options:
+  - value: '0'
+    label: 关闭
+  - value: '1'
+    label: 开启
+- name: sboxPvp
+  label: 玩家间伤害开关
+  type: select
+  default: '1'
+  envKey: SBOX_PVP
+  group: 沙盒规则
+  help: 控制沙盒模式下玩家之间是否可以相互攻击
+  fileTarget: garrysmod/cfg/server.cfg
+  options:
+  - value: '1'
+    label: 允许对抗
+  - value: '0'
+    label: 禁止内斗
+configPresets:
+- id: creative-sandbox
+  name: 和平创意沙盒（自由建造·无敌禁内斗）
+  description: 加载平地或建造场地图，关闭玩家互伤并启用无敌，适合搭建机械与物理机关
+  values:
+    gamemode: sandbox
+    startMap: gm_construct
+    sboxGodmode: '1'
+    sboxPvp: '0'
+- id: ttt-party
+  name: 叛徒推理局（狼人杀模式）
+  description: 启动叛徒小镇玩法模式，适合好友语音推理与整蛊对抗
+  values:
+    gamemode: terrortown
+    startMap: gm_construct
+    sboxGodmode: '0'
+    sboxPvp: '1'
+fileTemplates:
+- path: garrysmod/cfg/server.cfg
+  content: |
+    // Managed by GamePanel Cloud (gamemode={{gamemode}} | startMap={{startMap}} | maxPlayers={{maxPlayers}} | workshop={{workshopCollectionID}})
+    hostname "{{hostname}}"
+    sv_password "{{svPassword}}"
+    rcon_password "{{rconPassword}}"
+    sbox_godmode {{sboxGodmode}}
+    sbox_playershurtplayers {{sboxPvp}}
+    sv_lan 0
+    sv_loadingurl ""
+    net_maxfilesize 64
+- path: rcon.yaml
+  content: |
+    default:
+      address: "127.0.0.1:27015"
+      password: "{{rconPassword}}"
+      type: "rcon"
+preStartCommand: |
+  chmod +x /data/srcds_run /data/srcds_linux 2>/dev/null || true
+  mkdir -p /data/garrysmod/cfg /data/garrysmod/addons /data/garrysmod/data
+  if [ -f /opt/steamcmd/linux32/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk32
+    ln -sf /opt/steamcmd/linux32/steamclient.so /data/.steam/sdk32/steamclient.so
+  fi
+startupCommand: |
+  CFG="/data/garrysmod/cfg/server.cfg"
+  cfg_val() {
+    [ -f "$CFG" ] && sed -n "s|.*$1=\([^| )]*\).*|\1|p" "$CFG" | head -n1 || true
+  }
+  GM="$(cfg_val gamemode)"; [ -n "$GM" ] || GM="${GAMEMODE:-sandbox}"
+  MAP="$(cfg_val startMap)"; [ -n "$MAP" ] || MAP="${START_MAP:-gm_flatgrass}"
+  MAXP="$(cfg_val maxPlayers)"; [ -n "$MAXP" ] || MAXP="${MAX_PLAYERS:-16}"
+  WC="$(cfg_val workshop)"; [ -n "$WC" ] || WC="${WORKSHOP_COLLECTION_ID:-}"
+  set -- /data/srcds_run -game garrysmod -console -usercon -ip 0.0.0.0 -port 27015 +gamemode "$GM" +map "$MAP" +maxplayers "$MAXP" -norestart
+  [ -n "$WC" ] && set -- "$@" +host_workshop_collection "$WC"
+  exec "$@"
+preStopCommand: |
+  rcon-cli quit >/dev/null 2>&1 || pkill -INT -f '[s]rcds_linux' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f '[s]rcds_linux' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: rcon-cli
+consoleActions:
+- id: gm-map
+  title: 切换服务器地图
+  group: 地图模式
+  command: changelevel {{map}}
+  starred: true
+  params:
+  - name: map
+    label: 地图名称
+    type: text
+    defaultValue: gm_construct
+- id: gm-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: say "{{msg}}"
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 即将切换下一张地图，请注意保存建造实体
+- id: gm-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: kick "{{player}}"
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: garrysmod/cfg,garrysmod/data,garrysmod/addons
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

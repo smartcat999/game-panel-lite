@@ -1,0 +1,183 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: soulmask-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 灵魂面甲 Soulmask
+tagline: 原始部落面具驯服 · UE5 多人开放世界生存建造专用服
+summary: 支持游戏模式选择、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/soulmask-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 12Gi
+  storage: 25Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 8777
+- name: query
+  protocol: UDP
+  targetPort: 27015
+- name: echo
+  protocol: TCP
+  targetPort: 18888
+serverBinding:
+  repository: soulmask-server
+  package: soulmask
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 灵魂面甲服
+  MAX_PLAYERS: '20'
+  GAME_MODE: pve
+  PASSWORD: ''
+  ADMIN_PASSWORD: soulmadmin123
+  AUTOSAVE_MINUTES: '5'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 灵魂面甲服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器列表中的名称
+  fileTarget: saves/soulmask-server.conf
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 2
+  max: 70
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线部落成员人数上限
+  fileTarget: saves/soulmask-server.conf
+- name: gameMode
+  label: 世界玩法模式
+  type: select
+  default: pve
+  envKey: GAME_MODE
+  group: 世界规则
+  help: 决定玩家与部落之间的对抗规则
+  fileTarget: saves/soulmask-server.conf
+  options:
+  - value: pve
+    label: 合作生存模式
+  - value: pvp
+    label: 部落对抗模式
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 基础设置
+  help: 留空则允许公开免密加入
+  fileTarget: saves/soulmask-server.conf
+- name: adminPassword
+  label: 游戏内 GM 管理员密码
+  type: password
+  required: true
+  default: soulmadmin123
+  envKey: ADMIN_PASSWORD
+  group: 基础设置
+  help: 用于在游戏内按波浪键控制台提权为管理员
+  fileTarget: saves/soulmask-server.conf
+- name: autosaveMinutes
+  label: 自动存盘间隔（分钟）
+  type: number
+  default: '5'
+  min: 1
+  max: 60
+  step: 1
+  envKey: AUTOSAVE_MINUTES
+  group: 世界规则
+  help: 服务端定期保存部落世界存档的时间间隔
+  fileTarget: saves/soulmask-server.conf
+configPresets:
+- id: tribe-coop
+  name: 部落养老合作（合作模式·二十人上限）
+  description: 禁止玩家部落间抄家破坏，适合好友组队捕捉族人并建造大型据点
+  values:
+    gameMode: pve
+    maxPlayers: '20'
+    autosaveMinutes: '5'
+- id: tribe-pvp
+  name: 部落领地争夺（对抗模式·高频存盘）
+  description: 开启部落间战斗与抄家机制并缩短自动存盘间隔
+  values:
+    gameMode: pvp
+    maxPlayers: '40'
+    autosaveMinutes: '3'
+fileTemplates:
+- path: saves/soulmask-server.conf
+  content: |
+    serverName={{serverName}}
+    maxPlayers={{maxPlayers}}
+    gameMode={{gameMode}}
+    password={{password}}
+    adminPassword={{adminPassword}}
+    autosaveMinutes={{autosaveMinutes}}
+preStartCommand: |
+  chmod +x /data/WS/Binaries/Linux/WSServer-Linux-Shipping /data/StartServer.sh 2>/dev/null || true
+  mkdir -p /data/saves /data/WS/Saved
+  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk64 /data/WS/Binaries/Linux
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/WS/Binaries/Linux/steamclient.so
+  fi
+startupCommand: |
+  get_cfg() { [ -f /data/saves/soulmask-server.conf ] && sed -n "s/^$1=//p" /data/saves/soulmask-server.conf | head -n1 || true; }
+  SM_NAME="$(get_cfg serverName)"; [ -n "$SM_NAME" ] || SM_NAME="${SERVER_NAME:-GamePanel 灵魂面甲服}"
+  SM_MAXP="$(get_cfg maxPlayers)"; [ -n "$SM_MAXP" ] || SM_MAXP="${MAX_PLAYERS:-20}"
+  SM_MODE="$(get_cfg gameMode)"; [ -n "$SM_MODE" ] || SM_MODE="${GAME_MODE:-pve}"
+  SM_PASS="$(get_cfg password)"; [ -n "$SM_PASS" ] || SM_PASS="${PASSWORD:-}"
+  SM_ADMIN="$(get_cfg adminPassword)"; [ -n "$SM_ADMIN" ] || SM_ADMIN="${ADMIN_PASSWORD:-soulmadmin123}"
+  SM_SAVE="$(get_cfg autosaveMinutes)"; [ -n "$SM_SAVE" ] || SM_SAVE="${AUTOSAVE_MINUTES:-5}"
+  SAVE_SEC=$(( SM_SAVE * 60 ))
+  export LD_LIBRARY_PATH="/data/WS/Binaries/Linux:/data/linux64:${LD_LIBRARY_PATH:-}"
+  set -- /data/WS/Binaries/Linux/WSServer-Linux-Shipping Level01_Main -server -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -MultiHome=0.0.0.0 -backupinterval="$SAVE_SEC" -adminpsw="$SM_ADMIN"
+  [ "$SM_MODE" = "pve" ] && set -- "$@" -pve || set -- "$@" -pvp
+  [ -n "$SM_PASS" ] && set -- "$@" -PSW="$SM_PASS"
+  exec "$@"
+preStopCommand: |
+  pkill -INT -f '[W]SServer-Linux-Shipping' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[W]SServer-Linux-Shipping' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+storagePolicy:
+  backupSubtree: WS/Saved,saves
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

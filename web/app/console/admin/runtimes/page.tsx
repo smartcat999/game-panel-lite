@@ -115,9 +115,9 @@ function AdminRuntimesInner() {
   }
 
   // --------------------------------------------------- App Marketplace state
-  const [appCat, setAppCat] = useState<"all" | "sandbox" | "survival" | "custom">(() => {
+  const [appCat, setAppCat] = useState<"all" | "sandbox" | "survival" | "fps" | "simulation" | "custom">(() => {
     const c = searchParams.get("category");
-    return c === "sandbox" || c === "survival" || c === "custom" ? c : "all";
+    return c === "sandbox" || c === "survival" || c === "fps" || c === "simulation" || c === "custom" ? c : "all";
   });
   const [appQuery, setAppQuery] = useState("");
   const [appModalOpen, setAppModalOpen] = useState(false);
@@ -1017,7 +1017,7 @@ function AdminRuntimesInner() {
               label="应用分类筛选"
               value={appCat}
               onChange={(v) => {
-                const next = v as "all" | "sandbox" | "survival" | "custom";
+                const next = v as "all" | "sandbox" | "survival" | "fps" | "simulation" | "custom";
                 setAppCat(next);
                 syncUrlParams({ category: next === "all" ? null : next });
               }}
@@ -1025,6 +1025,8 @@ function AdminRuntimesInner() {
                 { value: "all", label: "全部" },
                 { value: "sandbox", label: "沙盒建造" },
                 { value: "survival", label: "生存合作" },
+                { value: "fps", label: "动作射击" },
+                { value: "simulation", label: "模拟经营" },
                 { value: "custom", label: "自定义" },
               ]}
             />
@@ -1365,6 +1367,8 @@ function AdminRuntimesInner() {
                       <Select id="app-cat" value={appCategory} onChange={(e) => setAppCategory(e.target.value)}>
                         <option value="sandbox">沙盒建造</option>
                         <option value="survival">生存合作</option>
+                        <option value="fps">动作射击</option>
+                        <option value="simulation">模拟经营</option>
                         <option value="custom">自定义</option>
                       </Select>
                     </Field>

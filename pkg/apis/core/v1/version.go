@@ -22,6 +22,12 @@ const (
 	AppLeft4Dead2            = "left-4-dead-2"
 	AppCounterStrike2        = "counter-strike-2"
 	AppRustDedicated         = "rust-dedicated"
+	AppFactorioDedicated     = "factorio-dedicated"
+	AppArkSurvivalEvolved    = "ark-survival-evolved"
+	AppGarrysMod             = "garrys-mod"
+	AppUnturnedDedicated     = "unturned-dedicated"
+	AppETS2Dedicated         = "ets2-dedicated"
+	AppSoulmaskDedicated     = "soulmask-dedicated"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

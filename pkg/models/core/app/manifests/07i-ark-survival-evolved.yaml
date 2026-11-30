@@ -1,0 +1,299 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: ark-survival-evolved
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 方舟：生存进化 ARK
+tagline: 史前恐龙驯养生存 · 多人部落建设与首领挑战专用服
+summary: 支持官方孤岛/仙境/失落之岛等地图切换、采集驯服经验倍率调节、RCON 远程控制指令及安全存盘停服。
+category: survival
+coverImage: /landing/games/ark-survival-evolved.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 10Gi
+  storage: 45Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 7777
+- name: raw
+  protocol: UDP
+  targetPort: 7778
+- name: query
+  protocol: UDP
+  targetPort: 27015
+- name: rcon
+  protocol: TCP
+  targetPort: 27020
+serverBinding:
+  repository: ark-server
+  package: ark
+  targetPath: .
+env:
+  SESSION_NAME: GamePanel 方舟生存进化服
+  MAP_NAME: TheIsland
+  MAX_PLAYERS: '20'
+  SERVER_PASSWORD: ''
+  ADMIN_PASSWORD: arkadmin123
+  DIFFICULTY_OFFSET: '1.0'
+  XP_MULTIPLIER: '2.0'
+  HARVEST_MULTIPLIER: '2.0'
+  TAMING_SPEED: '3.0'
+  PVP_DISABLED: 'True'
+configSchema:
+- name: sessionName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 方舟生存进化服
+  envKey: SESSION_NAME
+  group: 基础设置
+  help: 显示在游戏服务器列表中的名称
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: mapName
+  label: 地图名称
+  type: select
+  default: TheIsland
+  envKey: MAP_NAME
+  group: 基础设置
+  help: 选择服务器启动加载的方舟世界地图
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+  options:
+  - value: TheIsland
+    label: 孤岛
+  - value: Ragnarok
+    label: 仙境
+  - value: Valguero_P
+    label: 瓦尔盖罗
+  - value: CrystalIsles
+    label: 水晶岛
+  - value: LostIsland
+    label: 失落之岛
+  - value: Fjordur
+    label: 维京湾
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 2
+  max: 100
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线生存者上限
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 基础设置
+  help: 留空则允许免密加入
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: adminPassword
+  label: 管理员及 RCON 密码
+  type: password
+  required: true
+  default: arkadmin123
+  envKey: ADMIN_PASSWORD
+  group: 基础设置
+  help: 用于游戏内管理员认证与面板 RCON 控制台鉴权
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: pvpDisabled
+  label: 关闭玩家间伤害
+  type: select
+  default: 'True'
+  envKey: PVP_DISABLED
+  group: 倍率规则
+  help: 开启后切换为纯合作 PVE 模式，禁止玩家与部落间互相破坏
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+  options:
+  - value: 'True'
+    label: 合作模式
+  - value: 'False'
+    label: 对抗模式
+- name: difficultyOffset
+  label: 恐龙难度系数
+  type: number
+  default: '1.0'
+  min: 0.2
+  max: 1.0
+  step: 0.2
+  envKey: DIFFICULTY_OFFSET
+  group: 倍率规则
+  help: 设为 1.0 时野生恐龙最高等级可达官方标准的 150 级
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: xpMultiplier
+  label: 角色经验倍率
+  type: number
+  default: '2.0'
+  min: 0.5
+  max: 20
+  step: 0.5
+  envKey: XP_MULTIPLIER
+  group: 倍率规则
+  help: 控制采集、建造与狩猎获取的经验值倍率
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: harvestMultiplier
+  label: 资源采集倍率
+  type: number
+  default: '2.0'
+  min: 0.5
+  max: 20
+  step: 0.5
+  envKey: HARVEST_MULTIPLIER
+  group: 倍率规则
+  help: 控制砍树、挖矿与采集获取的资源数量倍率
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+- name: tamingSpeed
+  label: 恐龙驯服速度倍率
+  type: number
+  default: '3.0'
+  min: 1
+  max: 50
+  step: 0.5
+  envKey: TAMING_SPEED
+  group: 倍率规则
+  help: 提高倍率可显著缩短喂食驯养大型生物所需时间
+  fileTarget: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+configPresets:
+- id: relaxed-coop
+  name: 好友轻松驯养（合作模式·双倍采集·三倍驯服）
+  description: 适合小队合作建家与繁殖驯龙，节奏适中不爆肝
+  values:
+    pvpDisabled: 'True'
+    xpMultiplier: '2.0'
+    harvestMultiplier: '2.0'
+    tamingSpeed: '3.0'
+- id: fast-rate
+  name: 高倍爽玩开荒（五倍资源·十倍驯服）
+  description: 大幅缩短发育周期，快速体验驯养南方巨兽与挑战方舟首领
+  values:
+    pvpDisabled: 'True'
+    xpMultiplier: '5.0'
+    harvestMultiplier: '5.0'
+    tamingSpeed: '10.0'
+- id: classic-pvp
+  name: 官方经典倍率（开启部落对抗）
+  description: 接近官方原版成长曲线并开启玩家与部落间自由对抗
+  values:
+    pvpDisabled: 'False'
+    xpMultiplier: '1.0'
+    harvestMultiplier: '1.0'
+    tamingSpeed: '1.0'
+fileTemplates:
+- path: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+  content: |
+    [ServerSettings]
+    ServerPassword={{serverPassword}}
+    ServerAdminPassword={{adminPassword}}
+    RCONEnabled=True
+    RCONPort=27020
+    DifficultyOffset={{difficultyOffset}}
+    XPMultiplier={{xpMultiplier}}
+    HarvestAmountMultiplier={{harvestMultiplier}}
+    TamingSpeedMultiplier={{tamingSpeed}}
+    ServerPVE={{pvpDisabled}}
+    AutoSavePeriodMinutes=15.0
+
+    [SessionSettings]
+    SessionName={{sessionName}}
+
+    [/Script/Engine.GameSession]
+    MaxPlayers={{maxPlayers}}
+
+    [GamePanel]
+    MapName={{mapName}}
+- path: rcon.yaml
+  content: |
+    default:
+      address: "127.0.0.1:27020"
+      password: "{{adminPassword}}"
+      type: "rcon"
+preStartCommand: |
+  chmod +x /data/ShooterGame/Binaries/Linux/ShooterGameServer 2>/dev/null || true
+  mkdir -p /data/ShooterGame/Saved/Config/LinuxServer /data/ShooterGame/Saved/SavedArks
+  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk64 /data/ShooterGame/Binaries/Linux
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/ShooterGame/Binaries/Linux/steamclient.so
+  fi
+startupCommand: |
+  GUS="/data/ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini"
+  MAP="$(sed -n 's/^MapName=//p' "$GUS" 2>/dev/null | head -n1 || true)"
+  [ -n "$MAP" ] || MAP="${MAP_NAME:-TheIsland}"
+  MAXP="$(sed -n 's/^MaxPlayers=//p' "$GUS" 2>/dev/null | head -n1 || true)"
+  [ -n "$MAXP" ] || MAXP="${MAX_PLAYERS:-20}"
+  export LD_LIBRARY_PATH="/data/ShooterGame/Binaries/Linux:/data/linux64:${LD_LIBRARY_PATH:-}"
+  exec /data/ShooterGame/Binaries/Linux/ShooterGameServer "${MAP}?listen?Port=7777?QueryPort=27015?MaxPlayers=${MAXP}?RCONEnabled=True?RCONPort=27020" -server -log -NoBattlEye
+preStopCommand: |
+  rcon-cli SaveWorld >/dev/null 2>&1 || true
+  sleep 2
+  rcon-cli DoExit >/dev/null 2>&1 || pkill -INT -f '[S]hooterGameServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[S]hooterGameServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: rcon-cli
+consoleActions:
+- id: ark-save
+  title: 立即保存世界存档
+  group: 世界管理
+  command: SaveWorld
+  starred: true
+- id: ark-players
+  title: 列出在线玩家
+  group: 世界管理
+  command: ListPlayers
+  starred: true
+- id: ark-broadcast
+  title: 全服弹窗公告
+  group: 玩家交互
+  command: Broadcast {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 服务器即将维护，请尽快回到安全基地
+- id: ark-destroywilddinos
+  title: 重置全图野生恐龙
+  group: 世界管理
+  command: DestroyWildDinos
+  starred: false
+storagePolicy:
+  backupSubtree: ShooterGame/Saved
+  anchorFiles:
+  - SavedArks
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

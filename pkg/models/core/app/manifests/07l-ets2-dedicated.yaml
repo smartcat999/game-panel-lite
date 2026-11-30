@@ -1,0 +1,222 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: ets2-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: simulation
+displayName: 欧洲卡车模拟 2 ETS2
+tagline: 8 人联机货运车队 · 欧洲公路长途驾驶模拟专用服
+summary: 官方原生 Linux 车队专用服，极低资源占用，支持车队名称、欢迎语、密码、碰撞规则、超速限制、车流同步及优雅停服。
+category: simulation
+coverImage: /landing/games/ets2-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '1'
+  memory: 2Gi
+  storage: 5Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 27015
+- name: query
+  protocol: UDP
+  targetPort: 27016
+serverBinding:
+  repository: ets2-server
+  package: ets2
+  targetPath: .
+env:
+  LOBBY_NAME: GamePanel 欧卡车队房间
+  DESCRIPTION: 欢迎加入好友联机货运车队，请遵守交通规则安全驾驶！
+  WELCOME_MESSAGE: 车队房间已就绪，祝旅途愉快！
+  PASSWORD: ''
+  MAX_PLAYERS: '8'
+  MAX_VEHICLES_TOTAL: '100'
+  PLAYER_COLLISIONS: 'true'
+  FORCE_SPEED_LIMITER: 'false'
+  SHOW_FRIENDS_ONLY: 'false'
+  SERVER_LOGON_TOKEN: ''
+configSchema:
+- name: lobbyName
+  label: 车队房间名称
+  type: text
+  required: true
+  default: GamePanel 欧卡车队房间
+  envKey: LOBBY_NAME
+  group: 基础设置
+  help: 显示在游戏多人联机大厅搜索结果中的房间名称
+  fileTarget: ets2_data/server_config.sii
+- name: description
+  label: 车队简介说明
+  type: text
+  default: 欢迎加入好友联机货运车队，请遵守交通规则安全驾驶！
+  envKey: DESCRIPTION
+  group: 基础设置
+  help: 房间列表详情页显示的说明文字
+  fileTarget: ets2_data/server_config.sii
+- name: welcomeMessage
+  label: 进服欢迎语
+  type: text
+  default: 车队房间已就绪，祝旅途愉快！
+  envKey: WELCOME_MESSAGE
+  group: 基础设置
+  help: 车手进入房间后聊天框收到的系统欢迎提示
+  fileTarget: ets2_data/server_config.sii
+- name: password
+  label: 房间密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 基础设置
+  help: 留空则允许所有匹配模组版本的车手加入
+  fileTarget: ets2_data/server_config.sii
+- name: maxPlayers
+  label: 最大车队人数
+  type: number
+  default: '8'
+  min: 2
+  max: 8
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 官方原生车队联机房间人数上限（最多 8 人）
+  fileTarget: ets2_data/server_config.sii
+- name: maxVehiclesTotal
+  label: 全图电脑车流上限
+  type: number
+  default: '100'
+  min: 10
+  max: 200
+  step: 10
+  envKey: MAX_VEHICLES_TOTAL
+  group: 驾驶规则
+  help: 路上同步生成的电脑车辆最大总数，适当调低可节省带宽
+  fileTarget: ets2_data/server_config.sii
+- name: playerCollisions
+  label: 开启玩家车辆碰撞
+  type: boolean
+  default: 'true'
+  envKey: PLAYER_COLLISIONS
+  group: 驾驶规则
+  help: 关闭后玩家卡车相互穿过不会发生追尾或剐蹭事故
+  fileTarget: ets2_data/server_config.sii
+- name: forceSpeedLimiter
+  label: 强制开启 90 公里限速
+  type: boolean
+  default: 'false'
+  envKey: FORCE_SPEED_LIMITER
+  group: 驾驶规则
+  help: 强制所有玩家卡车受限速器约束，适合拟真护航车队
+  fileTarget: ets2_data/server_config.sii
+- name: showFriendsOnly
+  label: 仅对 Steam 好友可见
+  type: boolean
+  default: 'false'
+  envKey: SHOW_FRIENDS_ONLY
+  group: 联机可见性
+  help: 关闭时可通过房间号或搜索房间名称直接连入
+  fileTarget: ets2_data/server_config.sii
+- name: serverLogonToken
+  label: 持久房间登录令牌
+  type: password
+  default: ''
+  envKey: SERVER_LOGON_TOKEN
+  group: 联机可见性
+  help: 可选填写官方申请的持久服务器令牌以固定房间搜索编号
+  fileTarget: ets2_data/server_config.sii
+configPresets:
+- id: relaxed-convoy
+  name: 欢乐飙车车队（解除限速·关闭碰撞）
+  description: 不限制车速且关闭玩家间物理碰撞，适合高速跑图冲业绩或自由兜风
+  values:
+    playerCollisions: 'false'
+    forceSpeedLimiter: 'false'
+- id: realistic-convoy
+  name: 拟真长途护航（真实碰撞·强制限速）
+  description: 开启车辆碰撞与统一限速器，适合编队按现实交规长途运输
+  values:
+    playerCollisions: 'true'
+    forceSpeedLimiter: 'true'
+fileTemplates:
+- path: ets2_data/server_config.sii
+  content: |
+    SiiNunit
+    {
+    server_config : _nameless.1 {
+     lobby_name: "{{lobbyName}}"
+     description: "{{description}}"
+     welcome_message: "{{welcomeMessage}}"
+     password: "{{password}}"
+     max_players: {{maxPlayers}}
+     max_vehicles_total: {{maxVehiclesTotal}}
+     max_ai_vehicles_player: 50
+     max_ai_vehicles_player_spawn: 50
+     connection_virtual_port: 100
+     query_virtual_port: 101
+     connection_dedicated_port: 27015
+     query_dedicated_port: 27016
+     server_logon_token: "{{serverLogonToken}}"
+     player_damage: true
+     traffic: true
+     hide_in_company: false
+     hide_colliding: true
+     force_speed_limiter: {{forceSpeedLimiter}}
+     mods_optioning: true
+     timezones: 0
+     service_no_collision: true
+     in_menu_ghosting: true
+     name_tags: true
+     friends_only: {{showFriendsOnly}}
+     show_server: true
+     player_collisions: {{playerCollisions}}
+    }
+    }
+preStartCommand: |
+  chmod +x /data/bin/linux_x64/eurotrucks2_server 2>/dev/null || true
+  mkdir -p /data/ets2_data
+  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk64 /data/bin/linux_x64
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/bin/linux_x64/steamclient.so
+  fi
+startupCommand: |
+  export LD_LIBRARY_PATH="/data/bin/linux_x64:/data/linux64:${LD_LIBRARY_PATH:-}"
+  exec /data/bin/linux_x64/eurotrucks2_server -homedir /data/ets2_data -nosingle -server /data/ets2_data/server_config.sii
+preStopCommand: |
+  pkill -INT -f '[e]urotrucks2_server' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f '[e]urotrucks2_server' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+storagePolicy:
+  backupSubtree: ets2_data
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27016)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27016)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

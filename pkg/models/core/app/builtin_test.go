@@ -29,6 +29,12 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"left-4-dead-2",
 		"counter-strike-2",
 		"rust-dedicated",
+		"factorio-dedicated",
+		"ark-survival-evolved",
+		"garrys-mod",
+		"unturned-dedicated",
+		"ets2-dedicated",
+		"soulmask-dedicated",
 		"custom-container",
 	}
 	if len(apps) != len(wantOrder) {
@@ -194,6 +200,44 @@ func assertExtraBuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		cfg := byPath["server/rust/cfg/server.cfg"]
 		if !strings.Contains(cfg, "server.worldsize") || !strings.Contains(cfg, "server.hostname") {
 			t.Fatalf("rust-dedicated server.cfg incomplete:\n%s", cfg)
+		}
+	default:
+		assertWave1BuiltInFilesValid(t, appName, byPath)
+	}
+}
+
+func assertWave1BuiltInFilesValid(t *testing.T, appName string, byPath map[string]string) {
+	t.Helper()
+	switch appName {
+	case "factorio-dedicated":
+		raw := byPath["server-settings.json"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"autosave_interval"`) || byPath["rcon.yaml"] == "" {
+			t.Fatalf("factorio-dedicated templates invalid:\n%s", raw)
+		}
+	case "ark-survival-evolved":
+		gus := byPath["ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini"]
+		if !strings.Contains(gus, "TamingSpeedMultiplier=") || byPath["rcon.yaml"] == "" {
+			t.Fatalf("ark-survival-evolved templates incomplete:\n%s", gus)
+		}
+	case "garrys-mod":
+		cfg := byPath["garrysmod/cfg/server.cfg"]
+		if !strings.Contains(cfg, "sbox_godmode") || byPath["rcon.yaml"] == "" {
+			t.Fatalf("garrys-mod templates incomplete:\n%s", cfg)
+		}
+	case "unturned-dedicated":
+		cmd := byPath["Servers/Default/Server/Commands.dat"]
+		if !strings.Contains(cmd, "MaxPlayers ") || !strings.Contains(cmd, "Perspective ") {
+			t.Fatalf("unturned-dedicated Commands.dat incomplete:\n%s", cmd)
+		}
+	case "ets2-dedicated":
+		sii := byPath["ets2_data/server_config.sii"]
+		if !strings.Contains(sii, "SiiNunit") || !strings.Contains(sii, "lobby_name:") {
+			t.Fatalf("ets2-dedicated server_config.sii incomplete:\n%s", sii)
+		}
+	case "soulmask-dedicated":
+		conf := byPath["saves/soulmask-server.conf"]
+		if !strings.Contains(conf, "gameMode=") || !strings.Contains(conf, "autosaveMinutes=") {
+			t.Fatalf("soulmask-dedicated saves/soulmask-server.conf incomplete:\n%s", conf)
 		}
 	}
 }

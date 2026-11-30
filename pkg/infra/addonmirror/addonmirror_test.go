@@ -344,7 +344,7 @@ func TestSteamNewsURLMapsDedicatedServerToBaseGame(t *testing.T) {
 func TestRegisteredDriversAndCapabilities(t *testing.T) {
 	registered := Drivers()
 	for _, want := range []string{
-		ProviderPaperMC, ProviderPurpur, ProviderVanilla, ProviderFabricMC, ProviderNeoForge, ProviderHTTP,
+		ProviderPaperMC, ProviderPurpur, ProviderVanilla, ProviderFabricMC, ProviderNeoForge, ProviderFactorio, ProviderHTTP,
 		ProviderModrinth, ProviderThunderstore, ProviderSteam, ProviderSteamWorkshop,
 		ProviderTerraria, ProviderTModLoader,
 	} {
@@ -1063,4 +1063,30 @@ func newMockModIOServer() *httptest.Server {
 			http.NotFound(w, r)
 		}
 	}))
+}
+
+func TestFactorioListAndResolve(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/latest-releases" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"experimental":{"headless":"2.1.26"},"stable":{"headless":"2.1.25"}}`))
+	}))
+	defer srv.Close()
+
+	svc := New(nil)
+	src := Source{Provider: ProviderFactorio, Endpoint: srv.URL, Format: FormatServerPackage}
+	vers, err := svc.ListServerVersions(context.Background(), ProviderFactorio, srv.URL, "factorio")
+	if err != nil || len(vers) != 2 || vers[0] != "2.1.26" || vers[1] != "2.1.25" {
+		t.Fatalf("unexpected factorio versions: %#v err=%v", vers, err)
+	}
+	latestRel, err := svc.ResolveRelease(context.Background(), src, ResolveReleaseRequest{Version: "latest"})
+	if err != nil || latestRel.Version != "2.1.25" || latestRel.FileName != "factorio-headless-2.1.25.tar.gz" {
+		t.Fatalf("unexpected latest factorio release: %#v err=%v", latestRel, err)
+	}
+	pinRel, err := svc.ResolveRelease(context.Background(), src, ResolveReleaseRequest{Version: "2.1.20"})
+	if err != nil || pinRel.Version != "2.1.20" || pinRel.DownloadURL != srv.URL+"/get-download/2.1.20/headless/linux64" {
+		t.Fatalf("unexpected pinned factorio release: %#v err=%v", pinRel, err)
+	}
 }

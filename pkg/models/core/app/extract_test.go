@@ -48,7 +48,8 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 			seenNames[ex.Name] = true
 		}
 		switch a.Metadata.Name {
-		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated":
+		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated",
+			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -448,6 +449,25 @@ func TestExtractNewBuiltInGamesConfigAndSecrets(t *testing.T) {
 	check("rust-dedicated", "u-rust", map[string]string{
 		"server/rust/cfg/server.cfg": "server.pve true\nserver.worldsize 2000\nrcon.password \"secret-rust\"\n",
 	}, []string{"secret-rust"}, map[string]string{"pve": "合作生存模式（关闭玩家伤害）", "worldSize": "2000"})
+	check("factorio-dedicated", "u-fac", map[string]string{
+		"server-settings.json": "{\n  \"name\": \"F1\",\n  \"allow_commands\": \"true\",\n  \"auto_pause\": false\n}\n",
+		"rcon.yaml":            "default:\n  address: \"127.0.0.1:27015\"\n  password: \"secret-fac\"\n  type: \"rcon\"\n",
+	}, []string{"secret-fac"}, map[string]string{"allowCommands": "所有玩家可用", "autoPause": "false"})
+	check("ark-survival-evolved", "u-ark", map[string]string{
+		"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini": "[ServerSettings]\nServerAdminPassword=secret-ark\nTamingSpeedMultiplier=5.0\n[GamePanel]\nMapName=Ragnarok\n",
+	}, []string{"secret-ark"}, map[string]string{"mapName": "仙境", "tamingSpeed": "5.0"})
+	check("garrys-mod", "u-gmod", map[string]string{
+		"garrysmod/cfg/server.cfg": "// Managed by GamePanel Cloud (gamemode=terrortown | startMap=gm_construct | maxPlayers=24)\nrcon_password \"secret-gm\"\n",
+	}, []string{"secret-gm"}, map[string]string{"gamemode": "叛徒小镇", "startMap": "gm_construct"})
+	check("unturned-dedicated", "u-ut", map[string]string{
+		"Servers/Default/Server/Commands.dat": "Name UT1\nPassword secret-ut\nMap Russia\nMode Hard\n",
+	}, []string{"secret-ut"}, map[string]string{"mapName": "俄罗斯", "gameMode": "困难拟真"})
+	check("ets2-dedicated", "u-ets2", map[string]string{
+		"ets2_data/server_config.sii": "SiiNunit\n{\nserver_config : _nameless.1 {\n lobby_name: \"E1\"\n password: \"secret-ets2\"\n player_collisions: false\n}\n}\n",
+	}, []string{"secret-ets2"}, map[string]string{"playerCollisions": "false"})
+	check("soulmask-dedicated", "u-sm", map[string]string{
+		"saves/soulmask-server.conf": "serverName=S1\nadminPassword=secret-sm\ngameMode=pvp\n",
+	}, []string{"secret-sm"}, map[string]string{"gameMode": "部落对抗模式"})
 
 	csItems := indexPreviewItems(BuildBackupConfigPreview(findBuiltInApp(t, "counter-strike-2"), nil,
 		ExtractArchiveConfigFields(findBuiltInApp(t, "counter-strike-2"), "u-cs2", map[string]string{

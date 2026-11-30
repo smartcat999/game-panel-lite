@@ -13,6 +13,7 @@ const (
 	ProviderVanilla       = "vanilla"
 	ProviderFabricMC      = "fabricmc"
 	ProviderNeoForge      = "neoforge"
+	ProviderFactorio      = "factorio"
 	ProviderThunderstore  = "thunderstore"
 	ProviderUMod          = "umod"
 	ProviderFicsit        = "ficsit"

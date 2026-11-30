@@ -1,0 +1,256 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: factorio-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: 异星工厂 Factorio
+tagline: 工业自动化与大型流水线 · 官方 Linux 原生专用服
+summary: 支持官方版本自动拉取与流式解压、自动暂停、服务器密码与存档频率配置、RCON 远程控制台指令及优雅存盘停服。
+category: sandbox
+coverImage: /landing/games/factorio-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- 2.1.25
+- latest
+recommendedVersion: 2.1.25
+recommendedPlan: lite
+resources:
+  cpu: '2'
+  memory: 2Gi
+  storage: 10Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 34197
+- name: rcon
+  protocol: TCP
+  targetPort: 27015
+serverBinding:
+  repository: factorio-server
+  package: factorio
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 异星工厂服
+  SERVER_DESCRIPTION: 由 GamePanel 托管的异星工厂自动化联机服务器
+  MAX_PLAYERS: '16'
+  PUBLIC_VISIBILITY: 'false'
+  GAME_PASSWORD: ''
+  RCON_PASSWORD: factorioadmin123
+  AUTOSAVE_INTERVAL: '10'
+  AUTOSAVE_SLOTS: '5'
+  AUTO_PAUSE: 'true'
+  ALLOW_COMMANDS: admins-only
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 异星工厂服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器与大厅中的名称
+  fileTarget: server-settings.json
+- name: serverDescription
+  label: 服务器简介
+  type: text
+  default: 由 GamePanel 托管的异星工厂自动化联机服务器
+  envKey: SERVER_DESCRIPTION
+  group: 基础设置
+  help: 显示在服务器详情页的简短描述信息
+  fileTarget: server-settings.json
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '16'
+  min: 1
+  max: 256
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线工程师人数上限
+  fileTarget: server-settings.json
+- name: gamePassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: GAME_PASSWORD
+  group: 基础设置
+  help: 留空则允许公开免密加入
+  fileTarget: server-settings.json
+- name: rconPassword
+  label: 远程控制密码
+  type: password
+  required: true
+  default: factorioadmin123
+  envKey: RCON_PASSWORD
+  group: 基础设置
+  help: 用于面板快捷操作与控制台 RCON 指令鉴权
+  fileTarget: server-settings.json
+- name: publicVisibility
+  label: 在官方大厅公开列表展示
+  type: boolean
+  default: 'false'
+  envKey: PUBLIC_VISIBILITY
+  group: 联机安全
+  help: 关闭时仅支持通过公网地址与端口直连加入（公开大厅需额外配置官方账号令牌）
+  fileTarget: server-settings.json
+- name: allowCommands
+  label: 控制台作弊指令权限
+  type: select
+  default: admins-only
+  envKey: ALLOW_COMMANDS
+  group: 联机安全
+  help: 控制谁可以在游戏内执行 Lua 控制台命令
+  fileTarget: server-settings.json
+  options:
+  - value: admins-only
+    label: 仅管理员可用
+  - value: 'true'
+    label: 所有玩家可用
+  - value: 'false'
+    label: 全部禁用
+- name: autoPause
+  label: 无人在线时自动暂停
+  type: boolean
+  default: 'true'
+  envKey: AUTO_PAUSE
+  group: 存档参数
+  help: 所有玩家离开服务器后自动冻结世界时间与虫群演化
+  fileTarget: server-settings.json
+- name: autosaveInterval
+  label: 自动存盘间隔（分钟）
+  type: number
+  default: '10'
+  min: 1
+  max: 120
+  step: 1
+  envKey: AUTOSAVE_INTERVAL
+  group: 存档参数
+  help: 工厂运行期间每隔多少分钟自动写入一次存档
+  fileTarget: server-settings.json
+- name: autosaveSlots
+  label: 自动存档保留份数
+  type: number
+  default: '5'
+  min: 1
+  max: 20
+  step: 1
+  envKey: AUTOSAVE_SLOTS
+  group: 存档参数
+  help: 滚动保留的最新自动存档文件数量
+  fileTarget: server-settings.json
+configPresets:
+- id: standard-coop
+  name: 好友联机标准局（无人暂停·仅管理员指令）
+  description: 适合好友一起从零手搓发火箭，无人在线自动冻结虫群时间
+  values:
+    autoPause: 'true'
+    allowCommands: admins-only
+    autosaveInterval: '10'
+- id: public-relaxed
+  name: 轻量测试沙盒（全员指令·高频存盘）
+  description: 允许所有玩家使用调试指令并提高自动存盘频率，适合蓝图设计测试
+  values:
+    autoPause: 'true'
+    allowCommands: 'true'
+    autosaveInterval: '5'
+fileTemplates:
+- path: server-settings.json
+  content: |
+    {
+      "name": "{{serverName}}",
+      "description": "{{serverDescription}}",
+      "max_players": {{maxPlayers}},
+      "visibility": {
+        "public": {{publicVisibility}},
+        "lan": true
+      },
+      "game_password": "{{gamePassword}}",
+      "require_user_verification": false,
+      "allow_commands": "{{allowCommands}}",
+      "autosave_interval": {{autosaveInterval}},
+      "autosave_slots": {{autosaveSlots}},
+      "auto_pause": {{autoPause}},
+      "ignore_player_limit_for_returning_players": false
+    }
+- path: rcon.yaml
+  content: |
+    default:
+      address: "127.0.0.1:27015"
+      password: "{{rconPassword}}"
+      type: "rcon"
+preStartCommand: |
+  if [ -d /data/factorio/bin/x64 ] && [ ! -f /data/bin/x64/factorio ]; then
+    cp -rf /data/factorio/. /data/
+  fi
+  chmod +x /data/bin/x64/factorio 2>/dev/null || true
+  mkdir -p /data/saves /data/mods /data/config
+  if [ ! -f /data/saves/main.zip ]; then
+    /data/bin/x64/factorio --create /data/saves/main.zip
+  fi
+startupCommand: |
+  RCON_PASS="${RCON_PASSWORD:-factorioadmin123}"
+  if [ -f /data/rcon.yaml ]; then
+    cfg_pw="$(sed -n 's/^[[:space:]]*password:[[:space:]]*"\(.*\)"/\1/p' /data/rcon.yaml | head -n1 || true)"
+    [ -n "$cfg_pw" ] && RCON_PASS="$cfg_pw"
+  fi
+  exec /data/bin/x64/factorio --start-server-load-latest --server-settings /data/server-settings.json --port 34197 --rcon-port 27015 --rcon-password "$RCON_PASS"
+preStopCommand: |
+  rcon-cli "/save" >/dev/null 2>&1 || true
+  rcon-cli "/quit" >/dev/null 2>&1 || pkill -INT -f '/data/bin/x64/factorio' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 20 ] && pgrep -f '/data/bin/x64/factorio' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: rcon-cli
+consoleActions:
+- id: fac-players
+  title: 查看在线玩家
+  group: 状态管理
+  command: /players online
+  starred: true
+- id: fac-save
+  title: 立即保存世界存档
+  group: 状态管理
+  command: /save
+  starred: true
+- id: fac-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: '{{msg}}'
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 请注意，服务器即将执行例行维护
+- id: fac-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: /kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: saves,mods,server-settings.json
+  anchorFiles:
+  - saves
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: >-
+    rcon-cli '/players online count' 2>/dev/null | sed -n 's/.*(\([0-9][0-9]*\)).*/GP_ONLINE=\1/p' | head -n1 || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

@@ -10,6 +10,7 @@ const (
 	ProviderVanilla       = driver.ProviderVanilla
 	ProviderFabricMC      = driver.ProviderFabricMC
 	ProviderNeoForge      = driver.ProviderNeoForge
+	ProviderFactorio      = driver.ProviderFactorio
 	ProviderThunderstore  = driver.ProviderThunderstore
 	ProviderUMod          = driver.ProviderUMod
 	ProviderFicsit        = driver.ProviderFicsit

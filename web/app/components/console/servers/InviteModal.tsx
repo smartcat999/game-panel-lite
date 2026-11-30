@@ -74,6 +74,18 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["打开反恐精英 2 主界面，按 ~ 键打开游戏控制台", `输入 connect ${endpoint || "IP:端口"}（若有密码请追加 ; password 密码）后回车`, "等待地图加载完成后即可进入对局"];
     case "rust-dedicated":
       return ["打开腐蚀主界面，按 F1 键打开游戏控制台", `输入 client.connect ${endpoint || "IP:端口"} 后按回车`, "等待地图地形与资源接收完毕即可登录海岛"];
+    case "factorio-dedicated":
+      return ["打开异星工厂，进入「多人游戏」→「连接到地址」", `粘贴服务器地址 ${endpoint || "IP:端口"} 后点击「连接」`, "若有进服密码按提示输入，等待地图同步完成即可加入"];
+    case "ark-survival-evolved":
+      return ["打开方舟或 Steam 服务器收藏夹，添加上方地址", `若使用游戏内控制台，按 Tab 键输入 open ${endpoint || "IP:端口"} 直连`, "若有进服密码请填写密码，等待世界加载完成即可进入"];
+    case "garrys-mod":
+      return ["打开 Garry's Mod 主界面，按 ~ 键打开控制台", `输入 connect ${endpoint || "IP:端口"} 后按回车直连`, "若有密码可先通过 +password 参数或弹窗输入，客户端将自动同步合集内容"];
+    case "unturned-dedicated":
+      return ["打开 Unturned 主界面，进入「Play」→「Connect」", `将上方地址拆分为 IP 与端口填入（或粘贴连接）`, "若有设置密码按提示输入后即可进入服务器"];
+    case "ets2-dedicated":
+      return ["启动欧洲卡车模拟 2 并加载匹配版本（无冲突 Mod）", "在「车队」→「浏览车队」中搜索上方配置好的车队房间名称", "选中房间并输入密码（若有）即可加入联机车队"];
+    case "soulmask-dedicated":
+      return ["打开灵魂面甲，进入「多人游戏」→「通过 IP 连接」", `粘贴上方地址 ${endpoint || "IP:端口"} 并选择连接`, "若有进服密码输入后等待部落世界加载完成即可加入"];
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

@@ -1,0 +1,220 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: unturned-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 未转变者 Unturned
+tagline: 像素风多人丧尸求生 · 极轻量基地建造专用服
+summary: 支持 PEI/华盛顿/俄罗斯等经典地图、简单/标准/困难难度、视角模式、进服欢迎语配置与控制台在线指令控制。
+category: survival
+coverImage: /landing/games/unturned-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '2'
+  memory: 2Gi
+  storage: 10Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 27015
+- name: query
+  protocol: UDP
+  targetPort: 27016
+serverBinding:
+  repository: unturned-server
+  package: unturned
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 未转变者服务器
+  SERVER_PASSWORD: ''
+  MAP_NAME: PEI
+  GAME_MODE: Normal
+  PERSPECTIVE: Both
+  MAX_PLAYERS: '24'
+  WELCOME_MSG: 欢迎来到 GamePanel 未转变者生存服务器！
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 未转变者服务器
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的房间名称
+  fileTarget: Servers/Default/Server/Commands.dat
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 基础设置
+  help: 留空则允许所有玩家自由加入
+  fileTarget: Servers/Default/Server/Commands.dat
+- name: mapName
+  label: 游戏地图
+  type: select
+  default: PEI
+  envKey: MAP_NAME
+  group: 世界模式
+  help: 选择服务器默认加载的生存地图
+  fileTarget: Servers/Default/Server/Commands.dat
+  options:
+  - value: PEI
+    label: 爱德华王子岛
+  - value: Washington
+    label: 华盛顿
+  - value: Russia
+    label: 俄罗斯
+  - value: Yukon
+    label: 育空雪地
+  - value: Germany
+    label: 德国
+- name: gameMode
+  label: 游戏难度模式
+  type: select
+  default: Normal
+  envKey: GAME_MODE
+  group: 世界模式
+  help: 控制耐久消耗、僵尸强弱与物资稀缺度
+  fileTarget: Servers/Default/Server/Commands.dat
+  options:
+  - value: Easy
+    label: 简单模式
+  - value: Normal
+    label: 标准模式
+  - value: Hard
+    label: 困难拟真
+- name: perspective
+  label: 允许视角模式
+  type: select
+  default: Both
+  envKey: PERSPECTIVE
+  group: 世界模式
+  help: 控制玩家是否可以切换第一/第三人称视角
+  fileTarget: Servers/Default/Server/Commands.dat
+  options:
+  - value: Both
+    label: 第一与第三人称均可
+  - value: First
+    label: 仅限第一人称
+  - value: Third
+    label: 仅限第三人称
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '24'
+  min: 2
+  max: 64
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线生存者上限
+  fileTarget: Servers/Default/Server/Commands.dat
+- name: welcomeMsg
+  label: 进服欢迎公告
+  type: text
+  default: 欢迎来到 GamePanel 未转变者生存服务器！
+  envKey: WELCOME_MSG
+  group: 基础设置
+  help: 玩家连入服务器时在聊天栏展示的欢迎语
+  fileTarget: Servers/Default/Server/Commands.dat
+configPresets:
+- id: pei-coop
+  name: 经典海岛标准局（爱德华王子岛·双视角）
+  description: 加载最经典的爱德华王子岛地图并开放全视角切换，适合新手与好友日常生存
+  values:
+    mapName: PEI
+    gameMode: Normal
+    perspective: Both
+- id: russia-hard
+  name: 俄罗斯高难拟真（大型地图·第一人称）
+  description: 加载超大面积俄罗斯地图并锁定第一人称硬核规则，强调战术潜行与生存
+  values:
+    mapName: Russia
+    gameMode: Hard
+    perspective: First
+fileTemplates:
+- path: Servers/Default/Server/Commands.dat
+  content: |
+    Name {{serverName}}
+    Password {{serverPassword}}
+    Map {{mapName}}
+    Mode {{gameMode}}
+    Perspective {{perspective}}
+    MaxPlayers {{maxPlayers}}
+    Welcome {{welcomeMsg}}
+    Port 27015
+    Timeout 500
+preStartCommand: |
+  chmod +x /data/Unturned_Headless.x86_64 2>/dev/null || true
+  mkdir -p /data/Servers/Default/Server /data/Servers/Default/Players
+  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk64
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
+  fi
+startupCommand: |
+  export LD_LIBRARY_PATH="/data:/data/linux64:/data/Unturned_Headless_Data/Plugins/x86_64:${LD_LIBRARY_PATH:-}"
+  exec /data/Unturned_Headless.x86_64 -batchmode -nographics +secureserver/Default
+preStopCommand: |
+  mc-send-to-console save >/dev/null 2>&1 || true
+  sleep 1
+  mc-send-to-console shutdown >/dev/null 2>&1 || pkill -INT -f '[U]nturned_Headless' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 20 ] && pgrep -f '[U]nturned_Headless' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: ut-save
+  title: 立即保存世界存档
+  group: 世界管理
+  command: save
+  starred: true
+- id: ut-players
+  title: 查看在线玩家列表
+  group: 世界管理
+  command: players
+  starred: true
+- id: ut-say
+  title: 全服广播消息
+  group: 玩家交互
+  command: say {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 广播内容
+    type: text
+    defaultValue: 注意：服务器将在 5 分钟后重启维护
+storagePolicy:
+  backupSubtree: Servers/Default
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27016)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27016)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

@@ -44,6 +44,7 @@ const (
 	UpstreamProviderVanilla       = "vanilla"
 	UpstreamProviderFabricMC      = "fabricmc"
 	UpstreamProviderNeoForge      = "neoforge"
+	UpstreamProviderFactorio      = "factorio"
 	UpstreamProviderModrinth      = "modrinth"
 	UpstreamProviderThunderstore  = "thunderstore"
 	UpstreamProviderUMod          = "umod"
