@@ -28,6 +28,8 @@ const (
 	AppUnturnedDedicated     = "unturned-dedicated"
 	AppETS2Dedicated         = "ets2-dedicated"
 	AppSoulmaskDedicated     = "soulmask-dedicated"
+	AppEnshroudedDedicated   = "enshrouded-dedicated"
+	AppVRisingDedicated      = "vrising-dedicated"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

@@ -49,7 +49,8 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 		}
 		switch a.Metadata.Name {
 		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated",
-			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated":
+			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated",
+			"enshrouded-dedicated", "vrising-dedicated":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -476,4 +477,25 @@ func TestExtractNewBuiltInGamesConfigAndSecrets(t *testing.T) {
 	if !csItems["gsltToken"].Secret || !csItems["gsltToken"].ArchiveSet || !csItems["rconPassword"].Secret || !csItems["rconPassword"].ArchiveSet {
 		t.Fatalf("expected redacted gsltToken & rconPassword in CS2 preview, got gslt=%+v rcon=%+v", csItems["gsltToken"], csItems["rconPassword"])
 	}
+}
+
+func TestExtractWave2BuiltInGamesConfigAndSecrets(t *testing.T) {
+	check := func(appName, uid string, files map[string]string, secrets []string, want map[string]string) {
+		t.Helper()
+		appObj := findBuiltInApp(t, appName)
+		ex := ExtractArchiveConfigFields(appObj, uid, files, ".")
+		assertNoPlaintextSecrets(t, ex, secrets...)
+		items := indexPreviewItems(BuildBackupConfigPreview(appObj, nil, ex, ".", "."))
+		for k, wv := range want {
+			if items[k].ArchiveValue != wv {
+				t.Fatalf("%s[%s] got %q, want %q (item=%+v)", appName, k, items[k].ArchiveValue, wv, items[k])
+			}
+		}
+	}
+	check("enshrouded-dedicated", "u-ens", map[string]string{
+		"enshrouded_server.json": "{\n  \"name\": \"E1\",\n  \"slotCount\": 8,\n  \"voiceChatMode\": \"Global\",\n  \"enableVoiceChat\": true,\n  \"gameSettingsPreset\": \"Hard\",\n  \"userGroups\": [\n    {\n      \"name\": \"Default\",\n      \"password\": \"secret-ens\"\n    }\n  ]\n}\n",
+	}, []string{"secret-ens"}, map[string]string{"maxPlayers": "8", "voiceChatMode": "全服全局语音", "enableVoiceChat": "true", "gameSettingsPreset": "硬核战斗挑战"})
+	check("vrising-dedicated", "u-vr", map[string]string{
+		"save-data/Settings/ServerHostSettings.json": "{\n  \"Name\": \"V1\",\n  \"MaxConnectedUsers\": 30,\n  \"Password\": \"secret-vr\",\n  \"ListOnSteam\": false,\n  \"GameSettingsPreset\": \"HardPvP\"\n}\n",
+	}, []string{"secret-vr"}, map[string]string{"maxPlayers": "30", "listOnSteam": "false", "gameSettingsPreset": "残酷对抗挑战"})
 }

@@ -1,0 +1,34 @@
+# GamePanel Cloud — Wine x86_64 Runtime Image (gamepanel/runtime-wine:latest)
+# Layers Wine 10 + headless Xvfb + pre-initialized 64-bit WINEPREFIX onto runtime:latest
+# for Windows-only dedicated game servers (Soulmask, Enshrouded, V Rising, etc.).
+
+FROM registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+
+USER 0:0
+
+ENV WINEARCH=win64 \
+    WINEDEBUG=-all \
+    WINEDLLOVERRIDES="mscoree,mshtml=" \
+    DISPLAY=:99
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends wine wine64 winbind cabextract dbus ca-certificates libfreetype6 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /opt/wineprefix \
+    && Xvfb :99 -screen 0 1024x768x16 -nolisten tcp >/dev/null 2>&1 & \
+    XVFB_PID=$!; \
+    sleep 1; \
+    WINEPREFIX=/opt/wineprefix WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=:99 wineboot --init; \
+    WINEPREFIX=/opt/wineprefix wineserver -w; \
+    kill "$XVFB_PID" 2>/dev/null || true; \
+    rm -f /tmp/.X99-lock; \
+    chmod -R a+rX /opt/wineprefix
+
+COPY --chmod=0755 wine-run.sh /usr/local/bin/gamepanel-wine-run
+
+WORKDIR /data
+HEALTHCHECK NONE
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/local/bin/gamepanel-entrypoint.sh"]
+CMD []

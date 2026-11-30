@@ -49,6 +49,7 @@
 | **饥荒联机版 / 盖瑞模组 (GMod)** | 2 vCPU / 4 GiB RAM / 20 GiB 磁盘 | 饥荒含双分片，GMod 加载大量工坊模型时建议预留更多磁盘 |
 | **英灵神殿 / 护核纪元** | 2 vCPU / 4 GiB RAM / 15–20 GiB 磁盘 | 2–8 人好友长期生存服推荐 |
 | **幻兽帕鲁 / 七日杀 / 僵尸毁灭工程 / 幸福工厂 / CS2** | 4 vCPU / 8 GiB RAM / 20–80 GiB 磁盘 | 地图加载或实体计算较重，建议宿主机至少 `8–16 GiB` 内存 |
+| **雾锁王国 (Enshrouded) / 夜族崛起 (V Rising)** | 4 vCPU / 8 GiB RAM / 15–20 GiB 磁盘 | 基于 `runtime-wine` 托管 Windows 专用服，需预留约 `150–300 MiB` Wine 兼容层内存开销 |
 | **方舟：生存进化 (ARK) / 灵魂面甲 (Soulmask) / 腐蚀 (Rust)** | 4 vCPU / 10–12 GiB RAM / 25–45 GiB 磁盘 | 大型开放世界加载较吃内存，建议宿主机 `16 GiB+` 内存 |
 
 ---
@@ -74,3 +75,13 @@ GP_AGENT_UPSTREAM_PROXY=http://127.0.0.1:7890
   - **Xbox / PlayStation**：支持加入公网 PC 专用服，但玩家需具备各自平台的在线联机订阅服务；Xbox 端还可能需要手动开启 Crossplay。
   - **Nintendo Switch**：无法加入私人专用服（局域网与公网均受限），仅可加入玩家主机开房的世界。
   - **中国大陆手游版**：采用独立的联机机制，与官方 PC 专用服不互通。
+
+---
+
+## 6. Windows 专用服兼容运行环境（`runtime-wine`）
+
+**灵魂面甲 (Soulmask)、雾锁王国 (Enshrouded)、夜族崛起 (V Rising)** 在 Steam 上仅分发 Windows 版服务端程序。面板会通过专属镜像 **`registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest`**（内置 Wine 10.0 + 预初始化 64 位 Wine 环境 + 无头 `Xvfb`）托管运行：
+
+- **硬件与架构**：仅支持 **x86_64 (`amd64`)** 宿主机。
+- **镜像体积与拉取**：`runtime-wine:latest` 约 `3.4 GiB`（仅当创建上述 Windows-only 游戏实例时按需拉取，不影响原有原生 Linux 游戏的轻量 `runtime:latest` 镜像）。
+- **资源预留**：Wine 兼容层会额外占用约 `150–300 MiB` 内存，不影响 8 GiB 以上规格生存服的常规运行。

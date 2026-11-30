@@ -1,0 +1,199 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: enshrouded-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 雾锁王国 Enshrouded
+tagline: 体素开放世界探索与魔幻建筑 · Wine 托管 Windows 专用服
+summary: 支持游戏难度预设、最大人数上限、进服密码与语音聊天配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/enshrouded-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 20Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 15636
+- name: query
+  protocol: UDP
+  targetPort: 15637
+serverBinding:
+  repository: enshrouded-server
+  package: enshrouded
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 雾锁王国服
+  MAX_PLAYERS: '16'
+  PASSWORD: ''
+  GAME_PRESET: Default
+  VOICE_CHAT_MODE: Proximity
+  ENABLE_VOICE_CHAT: 'false'
+  ENABLE_TEXT_CHAT: 'true'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 雾锁王国服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的名称
+  fileTarget: enshrouded_server.json
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '16'
+  min: 1
+  max: 16
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 雾锁王国单服最大支持 16 位火焰之子同时在线
+  fileTarget: enshrouded_server.json
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 基础设置
+  help: 留空则允许公开免密加入，设置后将作为默认玩家组密码生效
+  fileTarget: enshrouded_server.json
+- name: gameSettingsPreset
+  label: 世界难度预设
+  type: select
+  default: Default
+  envKey: GAME_PRESET
+  group: 世界规则
+  help: 控制敌人伤害、体力消耗与生存惩罚强度
+  fileTarget: enshrouded_server.json
+  options:
+  - value: Default
+    label: 标准冒险难度
+  - value: Relaxed
+    label: 轻松建造探索
+  - value: Hard
+    label: 硬核战斗挑战
+  - value: Survival
+    label: 严苛生存模式
+- name: voiceChatMode
+  label: 语音通话范围
+  type: select
+  default: Proximity
+  envKey: VOICE_CHAT_MODE
+  group: 联机体验
+  help: 控制开启游戏内语音时的传播模式
+  fileTarget: enshrouded_server.json
+  options:
+  - value: Proximity
+    label: 近距离范围语音
+  - value: Global
+    label: 全服全局语音
+- name: enableVoiceChat
+  label: 开启游戏内语音
+  type: boolean
+  default: 'false'
+  envKey: ENABLE_VOICE_CHAT
+  group: 联机体验
+  help: 是否启用游戏内置语音通讯功能
+  fileTarget: enshrouded_server.json
+- name: enableTextChat
+  label: 开启文本聊天频道
+  type: boolean
+  default: 'true'
+  envKey: ENABLE_TEXT_CHAT
+  group: 联机体验
+  help: 允许在线玩家使用游戏内文字聊天框交流
+  fileTarget: enshrouded_server.json
+configPresets:
+- id: relaxed-coop
+  name: 好友建造养老（轻松探索·文字聊天）
+  description: 适合好友悠闲建造大型体素城堡与探索迷雾裂谷
+  values:
+    gameSettingsPreset: Relaxed
+    maxPlayers: '16'
+    enableTextChat: 'true'
+- id: hardcore-expedition
+  name: 迷雾高难挑战（严苛生存·全服语音）
+  description: 强化敌人威胁并开启全服语音协同作战
+  values:
+    gameSettingsPreset: Survival
+    voiceChatMode: Global
+    enableVoiceChat: 'true'
+fileTemplates:
+- path: enshrouded_server.json
+  content: |
+    {
+      "name": "{{serverName}}",
+      "saveDirectory": "./savegame",
+      "logDirectory": "./logs",
+      "ip": "0.0.0.0",
+      "queryPort": 15637,
+      "slotCount": {{maxPlayers}},
+      "voiceChatMode": "{{voiceChatMode}}",
+      "enableVoiceChat": {{enableVoiceChat}},
+      "enableTextChat": {{enableTextChat}},
+      "gameSettingsPreset": "{{gameSettingsPreset}}",
+      "userGroups": [
+        {
+          "name": "Default",
+          "password": "{{password}}",
+          "canKickBan": false,
+          "canAccessInventories": true,
+          "canEditWorld": true,
+          "canEditBase": true,
+          "reservedSlots": 0
+        }
+      ]
+    }
+preStartCommand: |
+  mkdir -p /data/savegame /data/logs
+startupCommand: |
+  mkdir -p /data/savegame /data/logs
+  touch /data/logs/enshrouded_server.log
+  tail -n 0 -F /data/logs/enshrouded_server.log &
+  TAIL_PID=$!
+  trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
+  gamepanel-wine-run /data/enshrouded_server.exe
+preStopCommand: |
+  pkill -INT -f '[e]nshrouded_server.exe' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[e]nshrouded_server.exe' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: savegame,enshrouded_server.json
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,15637)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,15637)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

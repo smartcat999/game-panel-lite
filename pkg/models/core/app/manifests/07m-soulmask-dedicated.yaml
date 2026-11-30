@@ -10,7 +10,7 @@ tagline: 原始部落面具驯服 · UE5 多人开放世界生存建造专用服
 summary: 支持游戏模式选择、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
 category: survival
 coverImage: /landing/games/soulmask-dedicated.jpg
-image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
 versions:
 - latest
 recommendedVersion: latest
@@ -127,13 +127,7 @@ fileTemplates:
     adminPassword={{adminPassword}}
     autosaveMinutes={{autosaveMinutes}}
 preStartCommand: |
-  chmod +x /data/WS/Binaries/Linux/WSServer-Linux-Shipping /data/StartServer.sh 2>/dev/null || true
-  mkdir -p /data/saves /data/WS/Saved
-  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
-    mkdir -p /data/.steam/sdk64 /data/WS/Binaries/Linux
-    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
-    ln -sf /opt/steamcmd/linux64/steamclient.so /data/WS/Binaries/Linux/steamclient.so
-  fi
+  mkdir -p /data/saves /data/WS/Saved /data/WS/Saved/Logs
 startupCommand: |
   get_cfg() { [ -f /data/saves/soulmask-server.conf ] && sed -n "s/^$1=//p" /data/saves/soulmask-server.conf | head -n1 || true; }
   SM_NAME="$(get_cfg serverName)"; [ -n "$SM_NAME" ] || SM_NAME="${SERVER_NAME:-GamePanel 灵魂面甲服}"
@@ -143,19 +137,24 @@ startupCommand: |
   SM_ADMIN="$(get_cfg adminPassword)"; [ -n "$SM_ADMIN" ] || SM_ADMIN="${ADMIN_PASSWORD:-soulmadmin123}"
   SM_SAVE="$(get_cfg autosaveMinutes)"; [ -n "$SM_SAVE" ] || SM_SAVE="${AUTOSAVE_MINUTES:-5}"
   SAVE_SEC=$(( SM_SAVE * 60 ))
-  export LD_LIBRARY_PATH="/data/WS/Binaries/Linux:/data/linux64:${LD_LIBRARY_PATH:-}"
-  set -- /data/WS/Binaries/Linux/WSServer-Linux-Shipping Level01_Main -server -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -MultiHome=0.0.0.0 -backupinterval="$SAVE_SEC" -adminpsw="$SM_ADMIN"
+  BIN="/data/WS/Binaries/Win64/WSServer-Win64-Shipping.exe"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 5 -type f -name 'WSServer-Win64-Shipping.exe' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: WSServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
+  set -- "$BIN" Level01_Main -server -log -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -MultiHome=0.0.0.0 -backupinterval="$SAVE_SEC" -adminpsw="$SM_ADMIN"
   [ "$SM_MODE" = "pve" ] && set -- "$@" -pve || set -- "$@" -pvp
   [ -n "$SM_PASS" ] && set -- "$@" -PSW="$SM_PASS"
-  exec "$@"
+  exec gamepanel-wine-run "$@"
 preStopCommand: |
-  pkill -INT -f '[W]SServer-Linux-Shipping' 2>/dev/null || true
+  pkill -INT -f '[W]SServer-Win64-Shipping' 2>/dev/null || true
   i=0
-  while [ "$i" -lt 25 ] && pgrep -f '[W]SServer-Linux-Shipping' >/dev/null 2>&1; do
+  while [ "$i" -lt 25 ] && pgrep -f '[W]SServer-Win64-Shipping' >/dev/null 2>&1; do
     i=$((i+1))
     sleep 0.5
   done
-published: false
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
 storagePolicy:
   backupSubtree: WS/Saved,saves
   replaceOnRestore: true

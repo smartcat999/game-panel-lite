@@ -86,6 +86,10 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["首次开服请先确认服主已在 ets2_data/ 上传客户端导出的 server_packages.sii 与 server_packages.dat", "玩家启动欧卡 2 并加载匹配版本与模组后，在「车队」→「浏览车队」中搜索上方配置的房间名称", "选中房间并输入密码（若有）即可加入联机车队"];
     case "soulmask-dedicated":
       return ["打开灵魂面甲，进入「多人游戏」→「通过 IP 连接」", `粘贴上方地址 ${endpoint || "IP:端口"} 并选择连接`, "若有进服密码输入后等待部落世界加载完成即可加入"];
+    case "enshrouded-dedicated":
+      return ["打开雾锁王国，进入「游玩」→「加入」", `点击「通过 IP 加入 / 搜索服务器」，输入上方地址 ${endpoint || "IP:端口"}`, "若有设置玩家组密码按提示输入，等待裂谷世界同步加载完成即可加入"];
+    case "vrising-dedicated":
+      return ["打开夜族崛起，进入「游玩」→「在线游玩」→「查找服务器」", `点击底部「直接连接」，粘贴上方地址 ${endpoint || "IP:端口"}`, "若有进服密码请填写密码，等待瓦尔多兰城堡世界加载完成即可加入"];
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

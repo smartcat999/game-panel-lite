@@ -35,6 +35,8 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"unturned-dedicated",
 		"ets2-dedicated",
 		"soulmask-dedicated",
+		"enshrouded-dedicated",
+		"vrising-dedicated",
 		"custom-container",
 	}
 	if len(apps) != len(wantOrder) {
@@ -44,7 +46,7 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		if apps[i].Metadata.Name != want {
 			t.Fatalf("built-in app[%d] = %q, want %q", i, apps[i].Metadata.Name, want)
 		}
-		if !apps[i].Published && want != "soulmask-dedicated" {
+		if !apps[i].Published {
 			t.Fatalf("built-in app %s should be published by default", want)
 		}
 		if want == "counter-strike-2" && apps[i].Resources[corev1.ResourceStorage] != "80Gi" {
@@ -238,6 +240,16 @@ func assertWave1BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		conf := byPath["saves/soulmask-server.conf"]
 		if !strings.Contains(conf, "gameMode=") || !strings.Contains(conf, "autosaveMinutes=") {
 			t.Fatalf("soulmask-dedicated saves/soulmask-server.conf incomplete:\n%s", conf)
+		}
+	case "enshrouded-dedicated":
+		raw := byPath["enshrouded_server.json"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"slotCount"`) || !strings.Contains(raw, `"gameSettingsPreset"`) {
+			t.Fatalf("enshrouded-dedicated enshrouded_server.json invalid:\n%s", raw)
+		}
+	case "vrising-dedicated":
+		raw := byPath["save-data/Settings/ServerHostSettings.json"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"MaxConnectedUsers"`) || !strings.Contains(raw, `"GameSettingsPreset"`) {
+			t.Fatalf("vrising-dedicated ServerHostSettings.json invalid:\n%s", raw)
 		}
 	}
 }

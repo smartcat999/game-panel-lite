@@ -92,7 +92,9 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-gmod-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 4020},
 		{Metadata: metav1.ObjectMeta{Name: "steam-unturned-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1110390},
 		{Metadata: metav1.ObjectMeta{Name: "steam-ets2-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1948160},
-		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3017310},
+		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3017310},
+		{Metadata: metav1.ObjectMeta{Name: "steam-enshrouded-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2278520},
+		{Metadata: metav1.ObjectMeta{Name: "steam-vrising-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1829350},
 	}
 }
 
@@ -144,6 +146,8 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("unturned-server", "未转变者服务端", registryv1.FormatServerPackage, "steam-unturned-server"),
 		proxyRepo("ets2-server", "欧洲卡车模拟 2 服务端", registryv1.FormatServerPackage, "steam-ets2-server"),
 		proxyRepo("soulmask-server", "灵魂面甲服务端", registryv1.FormatServerPackage, "steam-soulmask-server"),
+		proxyRepo("enshrouded-server", "雾锁王国服务端", registryv1.FormatServerPackage, "steam-enshrouded-server"),
+		proxyRepo("vrising-server", "夜族崛起服务端", registryv1.FormatServerPackage, "steam-vrising-server"),
 	}
 }
 

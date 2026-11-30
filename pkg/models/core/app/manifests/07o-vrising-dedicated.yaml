@@ -1,0 +1,223 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: vrising-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 夜族崛起 V Rising
+tagline: 哥特血族城堡建造与首领狩猎 · Wine 托管 Windows 专用服
+summary: 支持合作/对抗难度预设、存档名称与自动存盘周期配置、进服密码与 Steam 列表展示、存档持久化、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/vrising-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 15Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 9876
+- name: query
+  protocol: UDP
+  targetPort: 9877
+serverBinding:
+  repository: vrising-server
+  package: vrising
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 夜族崛起服
+  SERVER_DESC: 由 GamePanel 托管的夜族崛起联机服务器
+  SAVE_NAME: world1
+  MAX_PLAYERS: '20'
+  PASSWORD: ''
+  GAME_PRESET: StandardPvE
+  LIST_ON_STEAM: 'true'
+  AUTOSAVE_INTERVAL: '300'
+  AUTOSAVE_COUNT: '20'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 夜族崛起服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器列表中的城堡世界名称
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: serverDescription
+  label: 服务器简介
+  type: text
+  default: 由 GamePanel 托管的夜族崛起联机服务器
+  envKey: SERVER_DESC
+  group: 基础设置
+  help: 服务器详情卡片展示的介绍文本
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: saveName
+  label: 存档世界目录名
+  type: text
+  required: true
+  default: world1
+  envKey: SAVE_NAME
+  group: 基础设置
+  help: 决定存档写入 save-data/Saves 下的子目录名称
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 1
+  max: 60
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同一时间在线血族领主数量上限
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 基础设置
+  help: 留空则允许公开免密加入
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: gameSettingsPreset
+  label: 世界规则预设
+  type: select
+  default: StandardPvE
+  envKey: GAME_PRESET
+  group: 世界规则
+  help: 控制玩家对抗规则、城堡攻城权限与首领难度
+  fileTarget: save-data/Settings/ServerHostSettings.json
+  options:
+  - value: StandardPvE
+    label: 标准合作模式
+  - value: StandardPvP
+    label: 标准对抗模式
+  - value: HardPvE
+    label: 残酷合作挑战
+  - value: HardPvP
+    label: 残酷对抗挑战
+  - value: DuoPvP
+    label: 双人小队对抗
+- name: listOnSteam
+  label: 在 Steam 服务器列表公开展示
+  type: boolean
+  default: 'true'
+  envKey: LIST_ON_STEAM
+  group: 联机安全
+  help: 开启后玩家可在游戏大厅搜索到服务器（亦可随时通过 IP 与端口直连）
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: autosaveInterval
+  label: 自动存盘间隔（秒）
+  type: number
+  default: '300'
+  min: 60
+  max: 3600
+  step: 30
+  envKey: AUTOSAVE_INTERVAL
+  group: 存档参数
+  help: 服务端定期保存瓦尔多兰世界存档的时间间隔
+  fileTarget: save-data/Settings/ServerHostSettings.json
+- name: autosaveCount
+  label: 自动存档保留份数
+  type: number
+  default: '20'
+  min: 5
+  max: 50
+  step: 1
+  envKey: AUTOSAVE_COUNT
+  group: 存档参数
+  help: 滚动保留的最新自动存档快照份数
+  fileTarget: save-data/Settings/ServerHostSettings.json
+configPresets:
+- id: castle-pve
+  name: 血族共建养老（标准合作·五分钟存盘）
+  description: 关闭玩家互相抄家破坏，适合好友合作盖城堡与讨伐首领
+  values:
+    gameSettingsPreset: StandardPvE
+    maxPlayers: '20'
+    autosaveInterval: '300'
+- id: bloodmoon-pvp
+  name: 血月攻城对抗（双人小队·高频存盘）
+  description: 启用双人小队玩家对抗并提高自动存盘频率
+  values:
+    gameSettingsPreset: DuoPvP
+    maxPlayers: '40'
+    autosaveInterval: '120'
+fileTemplates:
+- path: save-data/Settings/ServerHostSettings.json
+  content: |
+    {
+      "Name": "{{serverName}}",
+      "Description": "{{serverDescription}}",
+      "Port": 9876,
+      "QueryPort": 9877,
+      "MaxConnectedUsers": {{maxPlayers}},
+      "MaxConnectedAdmins": 4,
+      "ServerFps": 30,
+      "SaveName": "{{saveName}}",
+      "Password": "{{password}}",
+      "Secure": true,
+      "ListOnSteam": {{listOnSteam}},
+      "ListOnEOS": false,
+      "AutoSaveCount": {{autosaveCount}},
+      "AutoSaveInterval": {{autosaveInterval}},
+      "CompressSaveFiles": true,
+      "GameSettingsPreset": "{{gameSettingsPreset}}",
+      "API": {
+        "Enabled": false
+      },
+      "Rcon": {
+        "Enabled": false,
+        "Port": 25575
+      }
+    }
+preStartCommand: |
+  mkdir -p /data/save-data/Settings /data/logs
+startupCommand: |
+  mkdir -p /data/save-data/Settings /data/logs
+  touch /data/logs/VRisingServer.log
+  tail -n 0 -F /data/logs/VRisingServer.log &
+  TAIL_PID=$!
+  trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
+  gamepanel-wine-run /data/VRisingServer.exe -persistentDataPath 'Z:\data\save-data' -logFile 'Z:\data\logs\VRisingServer.log'
+preStopCommand: |
+  pkill -INT -f '[V]RisingServer.exe' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[V]RisingServer.exe' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: save-data
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,9877)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,9877)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'
