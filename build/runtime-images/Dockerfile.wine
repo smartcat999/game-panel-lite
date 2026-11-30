@@ -16,13 +16,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /opt/wineprefix \
-    && Xvfb :99 -screen 0 1024x768x16 -nolisten tcp >/dev/null 2>&1 & \
+    && Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & \
     XVFB_PID=$!; \
     sleep 1; \
     WINEPREFIX=/opt/wineprefix WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=:99 wineboot --init; \
     WINEPREFIX=/opt/wineprefix wineserver -w; \
     kill "$XVFB_PID" 2>/dev/null || true; \
-    rm -f /tmp/.X99-lock; \
+    rm -f /tmp/.X99-lock /tmp/.X11-unix/X99; \
     chmod -R a+rX /opt/wineprefix
 
 COPY --chmod=0755 wine-run.sh /usr/local/bin/gamepanel-wine-run

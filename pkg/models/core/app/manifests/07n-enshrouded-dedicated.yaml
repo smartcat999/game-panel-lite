@@ -22,9 +22,6 @@ resources:
 ports:
 - name: game
   protocol: UDP
-  targetPort: 15636
-- name: query
-  protocol: UDP
   targetPort: 15637
 serverBinding:
   repository: enshrouded-server

@@ -186,7 +186,7 @@ startupCommand: |
   tail -n 0 -F /data/logs/VRisingServer.log &
   TAIL_PID=$!
   trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
-  gamepanel-wine-run /data/VRisingServer.exe -persistentDataPath 'Z:\data\save-data' -logFile 'Z:\data\logs\VRisingServer.log'
+  gamepanel-wine-run /data/VRisingServer.exe -batchmode -nographics -persistentDataPath 'Z:\data\save-data' -logFile 'Z:\data\logs\VRisingServer.log'
 preStopCommand: |
   pkill -INT -f '[V]RisingServer.exe' 2>/dev/null || true
   i=0
