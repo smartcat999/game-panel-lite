@@ -27,6 +27,10 @@ serverBinding:
   repository: necesse-server
   package: necesse
   targetPath: .
+addonBinding:
+  repository: necesse-workshop
+  installMode: necesse_workshop
+  targetDir: mods
 env:
   WORLD_NAME: GamePanelWorld
   MAX_SLOTS: '10'
@@ -100,7 +104,7 @@ fileTemplates:
     owner={{owner}}
     pauseWhenEmpty={{pauseWhenEmpty}}
 preStartCommand: |
-  mkdir -p /data/saves
+  mkdir -p /data/saves /data/mods
 startupCommand: |
   get_cfg() { [ -f /data/saves/necesse-server.conf ] && sed -n "s/^$1=//p" /data/saves/necesse-server.conf | head -n1 || true; }
   NC_WORLD="$(get_cfg worldName)"; [ -n "$NC_WORLD" ] || NC_WORLD="${WORLD_NAME:-GamePanelWorld}"

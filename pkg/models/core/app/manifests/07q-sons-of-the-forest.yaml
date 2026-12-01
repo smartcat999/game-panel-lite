@@ -33,6 +33,10 @@ serverBinding:
   repository: sotf-server
   package: sotf
   targetPath: .
+addonBinding:
+  repository: sotf-thunderstore
+  installMode: bepinex
+  targetDir: BepInEx
 env:
   SERVER_NAME: GamePanel 森林之子服
   MAX_PLAYERS: '8'
@@ -147,7 +151,9 @@ fileTemplates:
 preStartCommand: |
   mkdir -p /data/userdata
   [ -f /data/steam_appid.txt ] || printf '1326470\n' > /data/steam_appid.txt
+  [ -f /data/userdata/ownerswhitelist.txt ] || touch /data/userdata/ownerswhitelist.txt
 startupCommand: |
+  export WINEDLLOVERRIDES="winhttp=n,b"
   exec gamepanel-wine-run /data/SonsOfTheForestDS.exe -batchmode -nographics -userdatapath 'Z:\data\userdata'
 preStopCommand: |
   pkill -INT -f '[S]onsOfTheForestDS' 2>/dev/null || true

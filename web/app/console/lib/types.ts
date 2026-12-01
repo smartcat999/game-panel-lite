@@ -167,6 +167,8 @@ export interface InstanceAddon {
     | "gmod_workshop"
     | "ark_workshop"
     | "soulmask_workshop"
+    | "conan_workshop"
+    | "necesse_workshop"
     | string;
   targetDir?: string;
   disabled?: boolean;
@@ -496,6 +498,8 @@ export interface AppAddonBinding {
     | "gmod_workshop"
     | "ark_workshop"
     | "soulmask_workshop"
+    | "conan_workshop"
+    | "necesse_workshop"
     | string;
   targetDir: string;
   label?: string;

@@ -601,6 +601,9 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"garrys-mod", "gmod-workshop", corev1.AddonInstallModeGModWorkshop, "garrysmod/addons", "104606562", ""},
 		{"ark-survival-evolved", "ark-workshop", corev1.AddonInstallModeARKWorkshop, "ShooterGame/Content/Mods", "731604991", "-automanagedmods"},
 		{"soulmask-dedicated", "soulmask-workshop", corev1.AddonInstallModeSoulmaskWorkshop, "WS/Saved/Mods", "3331511657", "-mod="},
+		{"conan-exiles", "conan-exiles-workshop", corev1.AddonInstallModeConanWorkshop, "ConanSandbox/Mods", "880454836", ""},
+		{"necesse-dedicated", "necesse-workshop", corev1.AddonInstallModeNecesseWorkshop, "mods", "2893104512", ""},
+		{"sons-of-the-forest", "sotf-thunderstore", corev1.AddonInstallModeBepInEx, "BepInEx", "BepInEx-BepInExPack_IL2CPP", "WINEDLLOVERRIDES"},
 	}
 	for _, tc := range cases {
 		appObj := byName[tc.app]

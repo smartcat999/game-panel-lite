@@ -126,6 +126,9 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-gmod-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 4000},
 		{Metadata: metav1.ObjectMeta{Name: "steam-unturned-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 304930},
 		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2646460},
+		{Metadata: metav1.ObjectMeta{Name: "thunderstore-sotf"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/sons-of-the-forest"},
+		{Metadata: metav1.ObjectMeta{Name: "steam-necesse-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1169040},
+		{Metadata: metav1.ObjectMeta{Name: "steam-conan-exiles-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 440900},
 	}
 }
 
@@ -189,6 +192,9 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("gmod-workshop", "盖瑞模组创意工坊", registryv1.FormatWorkshopMod, "steam-gmod-workshop"),
 		proxyRepo("unturned-workshop", "未转变者创意工坊", registryv1.FormatWorkshopMod, "steam-unturned-workshop"),
 		proxyRepo("soulmask-workshop", "灵魂面甲创意工坊", registryv1.FormatWorkshopMod, "steam-soulmask-workshop"),
+		proxyRepo("sotf-thunderstore", "森林之子 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-sotf"),
+		proxyRepo("necesse-workshop", "奈斯启示录创意工坊", registryv1.FormatWorkshopMod, "steam-necesse-workshop"),
+		proxyRepo("conan-exiles-workshop", "流放者柯南创意工坊", registryv1.FormatWorkshopMod, "steam-conan-exiles-workshop"),
 	}
 }
 

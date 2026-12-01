@@ -533,6 +533,26 @@ func TestExtractNewGamesBackupAddons(t *testing.T) {
 	if len(vr) != 1 || vr[0].InstallMode != corev1.AddonInstallModeBepInEx || vr[0].Package != "Bloodcraft" {
 		t.Fatalf("unexpected vrising backup addons: %+v", vr)
 	}
+	ce := ExtractArchiveAddons(findBuiltInApp(t, "conan-exiles"),
+		[]string{"ConanSandbox/Mods/1369743238/ModBeta.pak"},
+		map[string]string{"ConanSandbox/Mods/modlist.txt": "880454836/ModAlpha.pak\n1369743238/ModBeta.pak\n"})
+	if len(ce) != 2 || ce[0].InstallMode != corev1.AddonInstallModeConanWorkshop || ce[0].Package != "880454836" || ce[1].Package != "1369743238" {
+		t.Fatalf("unexpected conan-exiles backup addons: %+v", ce)
+	}
+	nc := ExtractArchiveAddons(findBuiltInApp(t, "necesse-dedicated"), []string{
+		"mods/2893104512-ExampleMod.jar",
+		"mods/2900001234-LibHelper.jar",
+	}, nil)
+	if len(nc) != 2 || nc[0].InstallMode != corev1.AddonInstallModeNecesseWorkshop || nc[0].Package != "2893104512" || nc[1].Package != "2900001234" {
+		t.Fatalf("unexpected necesse backup addons: %+v", nc)
+	}
+	sotf := ExtractArchiveAddons(findBuiltInApp(t, "sons-of-the-forest"), []string{
+		"BepInEx/core/BepInEx.Unity.IL2CPP.dll",
+		"BepInEx/plugins/CallMeSlinky-DebugConsole/DebugConsole.dll",
+	}, nil)
+	if len(sotf) != 1 || sotf[0].InstallMode != corev1.AddonInstallModeBepInEx || sotf[0].Package != "CallMeSlinky-DebugConsole" {
+		t.Fatalf("unexpected sons-of-the-forest backup addons: %+v", sotf)
+	}
 }
 
 func TestExtractWave3BuiltInGamesConfigAndSecrets(t *testing.T) {

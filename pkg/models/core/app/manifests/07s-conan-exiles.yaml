@@ -33,6 +33,10 @@ serverBinding:
   repository: conan-exiles-server
   package: conan-exiles
   targetPath: .
+addonBinding:
+  repository: conan-exiles-workshop
+  installMode: conan_workshop
+  targetDir: ConanSandbox/Mods
 env:
   SERVER_NAME: GamePanel 流放者柯南服
   SERVER_PASSWORD: ''
@@ -170,7 +174,7 @@ fileTemplates:
     [/Script/Engine.GameSession]
     MaxPlayers={{maxPlayers}}
 preStartCommand: |
-  mkdir -p /data/ConanSandbox/Saved/Config/WindowsServer /data/ConanSandbox/Saved
+  mkdir -p /data/ConanSandbox/Saved/Config/WindowsServer /data/ConanSandbox/Saved /data/ConanSandbox/Mods
 startupCommand: |
   GAME_INI="/data/ConanSandbox/Saved/Config/WindowsServer/Game.ini"
   CE_MAXP="$(sed -n 's/^MaxPlayers=//p' "$GAME_INI" 2>/dev/null | head -n1 | tr -d '\r ' || true)"

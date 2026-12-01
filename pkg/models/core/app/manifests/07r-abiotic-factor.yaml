@@ -204,6 +204,9 @@ preStartCommand: |
       cp -f "/data/$f" "/data/AbioticFactor/Binaries/Win64/$f"
     fi
   done
+  if [ -f /data/saves/SandboxSettings.ini ]; then
+    cp -f /data/saves/SandboxSettings.ini /data/AbioticFactor/Saved/SandboxSettings.ini
+  fi
 startupCommand: |
   get_cfg() { [ -f /data/saves/abiotic-server.conf ] && sed -n "s/^$1=//p" /data/saves/abiotic-server.conf | head -n1 || true; }
   AF_NAME="$(get_cfg serverName)"; [ -n "$AF_NAME" ] || AF_NAME="${SERVER_NAME:-GamePanel 非生物因素服}"
@@ -216,7 +219,7 @@ startupCommand: |
   fi
   [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: AbioticFactorServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
   export SteamAppId=427410 SteamGameId=427410
-  set -- "$BIN" -log -useperfthreads -NoAsyncLoadingThread -PORT=7777 -QueryPort=27015 -SteamServerName="$AF_NAME" -WorldSaveName="$AF_WORLD" -MaxServerPlayers="$AF_MAXP" -SandboxIniPath='Z:\data\saves\SandboxSettings.ini'
+  set -- "$BIN" -log -useperfthreads -NoAsyncLoadingThread -PORT=7777 -QueryPort=27015 -SteamServerName="$AF_NAME" -WorldSaveName="$AF_WORLD" -MaxServerPlayers="$AF_MAXP" -SandboxIniPath='SandboxSettings.ini'
   [ -n "$AF_PASS" ] && set -- "$@" -ServerPassword="$AF_PASS"
   exec gamepanel-wine-run "$@"
 preStopCommand: |

@@ -6,11 +6,13 @@ import (
 	// Self-register built-in backup archive addon extractors per corev1.AddonInstallMode.
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/arkworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/bepinex"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/conanworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/corekeeper"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/dst"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/flatdir"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/gmodworkshop"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/necesseworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/oxide"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/palworld"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/sevendays"
