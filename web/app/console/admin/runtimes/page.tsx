@@ -45,7 +45,7 @@ import {
   Badge,
   Button,
   Card,
-  CardHeader,
+  CardTabs,
   ConfirmDialog,
   Field,
   IconButton,
@@ -1166,28 +1166,21 @@ function AdminRuntimesInner() {
       ) : (
         /* Full-Page Detail Editor Mode */
         <Card className="overflow-hidden">
-          <CardHeader
-            title={
-              <Segmented
-                label="应用配置维度"
-                value={modalTab}
-                onChange={(v) => changeModalTab(v as AppModalTab)}
-                items={[
-                  ...(appSchema.length > 0
-                    ? [{ value: "config" as const, label: "参数预览" }]
-                    : []),
-                  { value: "basic" as const, label: "基础信息" },
-                  { value: "versions" as const, label: "游戏版本" },
-                  { value: "schema" as const, label: "字段定义" },
-                  { value: "commands" as const, label: "游戏指令" },
-                  { value: "metrics" as const, label: "监控指标" },
-                  {
-                    value: "presets" as const,
-                    label: "预设模板",
-                  },
-                ]}
-              />
-            }
+          <CardTabs<AppModalTab>
+            label="应用配置维度"
+            value={modalTab}
+            onChange={changeModalTab}
+            items={[
+              ...(appSchema.length > 0
+                ? [{ value: "config" as const, label: "参数预览" }]
+                : []),
+              { value: "basic" as const, label: "基础信息" },
+              { value: "versions" as const, label: "游戏版本" },
+              { value: "schema" as const, label: "字段定义" },
+              { value: "commands" as const, label: "游戏指令" },
+              { value: "metrics" as const, label: "监控指标" },
+              { value: "presets" as const, label: "预设模板" },
+            ]}
             actions={
               modalTab === "schema" ? (
                 <div className="flex items-center gap-2">

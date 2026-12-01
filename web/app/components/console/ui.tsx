@@ -11,6 +11,7 @@
 import Link from "next/link";
 import {
   ButtonHTMLAttributes,
+  Fragment,
   forwardRef,
   InputHTMLAttributes,
   ReactNode,
@@ -491,6 +492,73 @@ export function Segmented<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+export interface CardTabItem<T extends string> {
+  value: T;
+  label: ReactNode;
+  danger?: boolean;
+  separated?: boolean;
+}
+
+export function CardTabs<T extends string>({
+  value,
+  onChange,
+  items,
+  label,
+  actions,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  items: Array<CardTabItem<T>>;
+  label: string;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 border-b border-[#EEF0F7] px-4 sm:px-6",
+        className,
+      )}
+    >
+      <div
+        role="tablist"
+        aria-label={label}
+        className="-mb-px flex max-w-full items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
+      >
+        {items.map((item, idx) => {
+          const active = item.value === value;
+          const showSep = idx > 0 && (item.separated || item.danger);
+          return (
+            <Fragment key={item.value}>
+              {showSep && <span className="h-3.5 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onChange(item.value)}
+                className={cx(
+                  "shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2",
+                  item.danger
+                    ? active
+                      ? "border-[#D92D20] font-semibold text-[#B42318] focus-visible:ring-[#D92D20]/30"
+                      : "border-transparent font-medium text-[#B42318]/80 hover:text-[#B42318] focus-visible:ring-[#D92D20]/30"
+                    : active
+                      ? "border-[#2B3AE8] font-semibold text-[#14161F] focus-visible:ring-[#2B3AE8]/30"
+                      : "border-transparent font-medium text-[#5B6075] hover:text-[#14161F] focus-visible:ring-[#2B3AE8]/30",
+                )}
+              >
+                {item.label}
+              </button>
+            </Fragment>
+          );
+        })}
+      </div>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5 py-2">{actions}</div>}
     </div>
   );
 }

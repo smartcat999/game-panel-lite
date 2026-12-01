@@ -54,6 +54,7 @@ import {
   Button,
   Card,
   CardHeader,
+  CardTabs,
   ConfirmDialog,
   CopyButton,
   EmptyState,
@@ -2428,31 +2429,30 @@ export default function AdminNodesPage() {
                         }
                       />
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] bg-[#FAFBFD] px-6 py-3">
-                        <Segmented<NodeCacheSubTab>
-                          size="sm"
-                          label="预热资源视图"
-                          value={cacheSubTab}
-                          onChange={(t) => {
-                            cacheSubTabTouchedRef.current = true;
-                            setCacheSubTab(t);
-                          }}
-                          items={[
-                            { value: "jobs", label: "预热任务" },
-                            { value: "artifacts", label: "游戏与模组" },
-                            { value: "images", label: "运行环境" },
-                          ]}
-                        />
-
-                        <NodeScopePopoverButton
-                          node={selectedNode}
-                          apps={apps}
-                          registryArtifacts={registryArtifacts}
-                          artifactMap={artifactMap}
-                          variant="toolbar"
-                          onSave={handleSaveNodeScope}
-                        />
-                      </div>
+                      <CardTabs<NodeCacheSubTab>
+                        label="预热资源视图"
+                        value={cacheSubTab}
+                        onChange={(t) => {
+                          cacheSubTabTouchedRef.current = true;
+                          setCacheSubTab(t);
+                        }}
+                        items={[
+                          { value: "jobs", label: "预热任务" },
+                          { value: "artifacts", label: "游戏与模组" },
+                          { value: "images", label: "运行环境" },
+                        ]}
+                        actions={
+                          <NodeScopePopoverButton
+                            node={selectedNode}
+                            apps={apps}
+                            registryArtifacts={registryArtifacts}
+                            artifactMap={artifactMap}
+                            variant="toolbar"
+                            onSave={handleSaveNodeScope}
+                          />
+                        }
+                        className="bg-[#FAFBFD]"
+                      />
 
                       {!hasAny ? (
                         <EmptyState
