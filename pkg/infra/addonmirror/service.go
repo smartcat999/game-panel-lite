@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	maxListedServerVersions = 40
-	maxJSONGetAttempts      = 3
+	maxListedServerVersions  = 40
+	maxJSONGetAttempts       = 3
+	maxUpstreamResponseBytes = 32 << 20 // 32 MiB ceiling for large upstream JSON catalogs (e.g. Factorio mod index)
 )
 
 // Service provides stateless + Redis pull-through cached catalog browsing, resolution, and image proxying.
@@ -284,7 +285,7 @@ func (s *Service) doGetOnce(ctx context.Context, endpoint, accept string, header
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, resp.StatusCode >= 500, fmt.Errorf("upstream status %d", resp.StatusCode)
 	}
-	body, rErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, rErr := io.ReadAll(io.LimitReader(resp.Body, maxUpstreamResponseBytes))
 	if rErr != nil {
 		return nil, true, rErr
 	}

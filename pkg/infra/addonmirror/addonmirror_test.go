@@ -1093,3 +1093,22 @@ func TestFactorioListAndResolve(t *testing.T) {
 		t.Fatalf("unexpected pinned factorio release: %#v err=%v", pinRel, err)
 	}
 }
+
+func TestDoGetJSONHandlesOver8MiBPayload(t *testing.T) {
+	bigText := strings.Repeat("x", 9<<20)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":"` + bigText + `"}`))
+	}))
+	defer srv.Close()
+
+	svc := New(nil)
+	var out struct {
+		Data string `json:"data"`
+	}
+	if err := svc.DoGetJSON(context.Background(), srv.URL, &out); err != nil {
+		t.Fatalf("DoGetJSON >8MiB payload failed: %v", err)
+	}
+	if len(out.Data) != len(bigText) {
+		t.Fatalf("unexpected decoded length %d, want %d", len(out.Data), len(bigText))
+	}
+}

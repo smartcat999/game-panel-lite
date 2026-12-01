@@ -19,8 +19,9 @@ const (
 )
 
 var (
-	catalogMu    sync.RWMutex
-	catalogCache = make(map[string]cachedCatalog)
+	catalogMu      sync.RWMutex
+	catalogFetchMu sync.Mutex
+	catalogCache   = make(map[string]cachedCatalog)
 )
 
 type cachedCatalog struct {
@@ -80,11 +81,13 @@ func normalizeEndpoint(raw string) string {
 }
 
 func loadCatalogIndex(ctx context.Context, rt driver.Runtime, base string) ([]portalModEntry, error) {
-	catalogMu.RLock()
-	cached, ok := catalogCache[base]
-	catalogMu.RUnlock()
-	if ok && time.Now().Before(cached.expiresAt) {
-		return cached.entries, nil
+	if entries, ok := readCachedCatalog(base); ok {
+		return entries, nil
+	}
+	catalogFetchMu.Lock()
+	defer catalogFetchMu.Unlock()
+	if entries, ok := readCachedCatalog(base); ok {
+		return entries, nil
 	}
 	var resp portalListResponse
 	endpoint := base + "/api/mods?page_size=max&hide_deprecated=true"
@@ -95,6 +98,16 @@ func loadCatalogIndex(ctx context.Context, rt driver.Runtime, base string) ([]po
 	catalogCache[base] = cachedCatalog{expiresAt: time.Now().Add(catalogCacheTTL), entries: resp.Results}
 	catalogMu.Unlock()
 	return resp.Results, nil
+}
+
+func readCachedCatalog(base string) ([]portalModEntry, bool) {
+	catalogMu.RLock()
+	cached, ok := catalogCache[base]
+	catalogMu.RUnlock()
+	if ok && time.Now().Before(cached.expiresAt) {
+		return cached.entries, true
+	}
+	return nil, false
 }
 
 func filterCatalog(entries []portalModEntry, query, gameVersion string) []portalModEntry {
