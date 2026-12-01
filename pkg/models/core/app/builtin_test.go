@@ -42,6 +42,11 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"sons-of-the-forest",
 		"abiotic-factor",
 		"conan-exiles",
+		"vintage-story",
+		"eco-server",
+		"barotrauma",
+		"icarus-dedicated",
+		"scum-dedicated",
 		"custom-container",
 	}
 	if len(apps) != len(wantOrder) {
@@ -291,6 +296,40 @@ func assertWave3BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		game := byPath["ConanSandbox/Saved/Config/WindowsServer/Game.ini"]
 		if !strings.Contains(eng, "ServerQueryPort=27015") || !strings.Contains(srv, "PVPEnabled=") || !strings.Contains(game, "MaxPlayers=") {
 			t.Fatalf("conan-exiles INI templates incomplete")
+		}
+	default:
+		assertWave4BuiltInFilesValid(t, appName, byPath)
+	}
+}
+
+func assertWave4BuiltInFilesValid(t *testing.T, appName string, byPath map[string]string) {
+	t.Helper()
+	switch appName {
+	case "vintage-story":
+		raw := byPath["data/serverconfig.json"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"Port": 42420`) {
+			t.Fatalf("vintage-story data/serverconfig.json invalid:\n%s", raw)
+		}
+	case "eco-server":
+		raw := byPath["Configs/Network.eco"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"GameServerPort": 3000`) || !strings.Contains(raw, `"WebServerPort": 3001`) {
+			t.Fatalf("eco-server Configs/Network.eco invalid:\n%s", raw)
+		}
+	case "barotrauma":
+		raw := byPath["serversettings.xml"]
+		var doc any
+		if err := xml.Unmarshal([]byte(raw), &doc); err != nil || !strings.Contains(raw, `port="27015"`) {
+			t.Fatalf("barotrauma serversettings.xml invalid: %v\n%s", err, raw)
+		}
+	case "icarus-dedicated":
+		ini := byPath["Icarus/Saved/Config/WindowsServer/ServerSettings.ini"]
+		if !strings.Contains(ini, "[/Script/Icarus.DedicatedServerSettings]") || !strings.Contains(ini, "ShutdownIfEmptyFor=") {
+			t.Fatalf("icarus-dedicated ServerSettings.ini incomplete:\n%s", ini)
+		}
+	case "scum-dedicated":
+		ini := byPath["SCUM/Saved/Config/WindowsServer/ServerSettings.ini"]
+		if !strings.Contains(ini, "[General]") || !strings.Contains(ini, "scum.MaxPlayers=") {
+			t.Fatalf("scum-dedicated ServerSettings.ini incomplete:\n%s", ini)
 		}
 	}
 }
@@ -604,6 +643,7 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"conan-exiles", "conan-exiles-workshop", corev1.AddonInstallModeConanWorkshop, "ConanSandbox/Mods", "880454836", ""},
 		{"necesse-dedicated", "necesse-workshop", corev1.AddonInstallModeNecesseWorkshop, "mods", "2893104512", ""},
 		{"sons-of-the-forest", "sotf-thunderstore", corev1.AddonInstallModeBepInEx, "BepInEx", "BepInEx-BepInExPack_IL2CPP", "WINEDLLOVERRIDES"},
+		{"factorio-dedicated", "factorio-mods", corev1.AddonInstallModeFactorioMod, "mods", "bobinserters", ""},
 	}
 	for _, tc := range cases {
 		appObj := byName[tc.app]

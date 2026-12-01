@@ -25,9 +25,11 @@ func init() {
 		registryv1.UpstreamProviderCS2Plugins,
 		registryv1.UpstreamProviderSevenDaysMods,
 		registryv1.UpstreamProviderModIO,
+		registryv1.UpstreamProviderFactorioMods,
 		addonmirror.ProviderTerraria,
 		addonmirror.ProviderTModLoader,
 		addonmirror.ProviderBedrock,
+		addonmirror.ProviderVintageStory,
 	} {
 		driver.RegisterSyncDriver(p, "*", drv)
 	}

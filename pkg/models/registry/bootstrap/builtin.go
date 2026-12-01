@@ -100,6 +100,11 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-sotf-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2465200},
 		{Metadata: metav1.ObjectMeta{Name: "steam-abiotic-factor-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2857200},
 		{Metadata: metav1.ObjectMeta{Name: "steam-conan-exiles-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 443030},
+		{Metadata: metav1.ObjectMeta{Name: "vintagestory-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://api.vintagestory.at"},
+		{Metadata: metav1.ObjectMeta{Name: "steam-eco-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 739590},
+		{Metadata: metav1.ObjectMeta{Name: "steam-barotrauma-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1026340},
+		{Metadata: metav1.ObjectMeta{Name: "steam-icarus-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2089300},
+		{Metadata: metav1.ObjectMeta{Name: "steam-scum-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3792580},
 	}
 }
 
@@ -129,6 +134,7 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-sotf"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/sons-of-the-forest"},
 		{Metadata: metav1.ObjectMeta{Name: "steam-necesse-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1169040},
 		{Metadata: metav1.ObjectMeta{Name: "steam-conan-exiles-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 440900},
+		{Metadata: metav1.ObjectMeta{Name: "factorio-mods-portal"}, Provider: registryv1.UpstreamProviderFactorioMods, Endpoint: "https://mods.factorio.com"},
 	}
 }
 
@@ -166,6 +172,11 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("sotf-server", "森林之子服务端", registryv1.FormatServerPackage, "steam-sotf-server"),
 		proxyRepo("abiotic-factor-server", "非生物因素服务端", registryv1.FormatServerPackage, "steam-abiotic-factor-server"),
 		proxyRepo("conan-exiles-server", "流放者柯南服务端", registryv1.FormatServerPackage, "steam-conan-exiles-server"),
+		proxyRepo("vintagestory-server", "复古物语服务端", registryv1.FormatServerPackage, "vintagestory-official"),
+		proxyRepo("eco-server", "生态 Eco 服务端", registryv1.FormatServerPackage, "steam-eco-server"),
+		proxyRepo("barotrauma-server", "潜渊症服务端", registryv1.FormatServerPackage, "steam-barotrauma-server"),
+		proxyRepo("icarus-server", "翼星求生服务端", registryv1.FormatServerPackage, "steam-icarus-server"),
+		proxyRepo("scum-server", "人渣 SCUM 服务端", registryv1.FormatServerPackage, "steam-scum-server"),
 	}
 }
 
@@ -195,6 +206,7 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("sotf-thunderstore", "森林之子 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-sotf"),
 		proxyRepo("necesse-workshop", "奈斯启示录创意工坊", registryv1.FormatWorkshopMod, "steam-necesse-workshop"),
 		proxyRepo("conan-exiles-workshop", "流放者柯南创意工坊", registryv1.FormatWorkshopMod, "steam-conan-exiles-workshop"),
+		proxyRepo("factorio-mods", "异星工厂官方 Mod 门户", registryv1.FormatFactorioMod, "factorio-mods-portal"),
 	}
 }
 
@@ -220,6 +232,7 @@ func defaultBuiltInPolicies() []*registryv1.ReplicationPolicy {
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-vanilla"}, Repository: "terraria-vanilla", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-vanilla"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-tmodloader"}, Repository: "terraria-tmodloader", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-tmodloader"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-factorio"}, Repository: "factorio-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"factorio"}, IntervalMinutes: 720},
+		{Metadata: metav1.ObjectMeta{Name: "sync-vintage-story"}, Repository: "vintagestory-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"vintagestory"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-tmodloader"}, Repository: "tmodloader-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-dst"}, Repository: "dst-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 	}

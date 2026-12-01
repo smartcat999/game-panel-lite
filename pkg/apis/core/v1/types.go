@@ -531,6 +531,7 @@ const (
 	AddonInstallModeSoulmaskWorkshop = "soulmask_workshop"
 	AddonInstallModeConanWorkshop    = "conan_workshop"
 	AddonInstallModeNecesseWorkshop  = "necesse_workshop"
+	AddonInstallModeFactorioMod      = "factorio_mod"
 
 	// Instance → App identity (used by instance rendering and cache-affinity scheduling).
 	LabelInstanceApp             = "gamepanel.io/app"
@@ -777,7 +778,7 @@ func validateAddonConfig(prefix string, cfg map[string]string) error {
 
 func validAddonInstallMode(mode string) bool {
 	switch mode {
-	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod, AddonInstallModeUnturnedWorkshop, AddonInstallModeGModWorkshop, AddonInstallModeARKWorkshop, AddonInstallModeSoulmaskWorkshop, AddonInstallModeConanWorkshop, AddonInstallModeNecesseWorkshop:
+	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod, AddonInstallModeUnturnedWorkshop, AddonInstallModeGModWorkshop, AddonInstallModeARKWorkshop, AddonInstallModeSoulmaskWorkshop, AddonInstallModeConanWorkshop, AddonInstallModeNecesseWorkshop, AddonInstallModeFactorioMod:
 		return true
 	default:
 		return false

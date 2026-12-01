@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -157,36 +158,69 @@ func openDownloadResponse(ctx context.Context, rep driver.Reporter, client *http
 	}
 	var lastErr error
 	for idx, rawURL := range urls {
+		safeURL := redactDownloadURL(rawURL)
 		if rep != nil {
-			rep.Logf("HTTP GET %s", rawURL)
+			rep.Logf("HTTP GET %s", safeURL)
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 		if err != nil {
-			return nil, "", err
+			return nil, "", fmt.Errorf("download %q: invalid request", safeURL)
 		}
 		req.Header.Set("User-Agent", "GamePanel-RegistryWorker/1.0")
 		resp, err := client.Do(req)
 		if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			return resp, rawURL, nil
+			return resp, safeURL, nil
 		}
 		if err == nil {
 			_ = resp.Body.Close()
-			lastErr = fmt.Errorf("download %q returned HTTP %d", rawURL, resp.StatusCode)
+			lastErr = fmt.Errorf("download %q returned HTTP %d", safeURL, resp.StatusCode)
 			if resp.StatusCode >= 400 && resp.StatusCode < 500 && idx+1 >= len(urls) {
 				return nil, "", lastErr
 			}
 		} else {
-			lastErr = fmt.Errorf("download %q: %w", rawURL, err)
+			lastErr = sanitizeDownloadError(safeURL, rawURL, err)
 		}
 		if ctx.Err() != nil {
 			return nil, "", lastErr
 		}
 		client.CloseIdleConnections()
 		if idx+1 < len(urls) && rep != nil {
-			rep.Logf("下载源 %s 不可用 (%v)，切换备用源", rawURL, lastErr)
+			rep.Logf("下载源 %s 不可用 (%v)，切换备用源", safeURL, lastErr)
 		}
 	}
 	return nil, "", lastErr
+}
+
+func redactDownloadURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.RawQuery == "" {
+		return strings.TrimSpace(raw)
+	}
+	q := u.Query()
+	changed := false
+	for _, k := range []string{"token", "username", "api_key", "apikey", "key", "secret", "password"} {
+		for existing := range q {
+			if strings.EqualFold(existing, k) {
+				q.Set(existing, "[REDACTED]")
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return raw
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func sanitizeDownloadError(safeURL, rawURL string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if safeURL == rawURL {
+		return fmt.Errorf("download %q: %w", safeURL, err)
+	}
+	return fmt.Errorf("download %q: %s", safeURL, strings.ReplaceAll(err.Error(), rawURL, safeURL))
 }
 
 func buildDownloadedPayload(art *registryv1.Artifact, rel *addonmirror.ResolvedRelease, dstPath, fname, contentType string, size int64, shaHex string) *driver.BuiltPayload {

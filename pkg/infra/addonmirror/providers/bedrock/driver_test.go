@@ -37,6 +37,7 @@ func (stubRuntime) GetCachedJSON(context.Context, string, any) bool             
 func (stubRuntime) SetCachedJSON(context.Context, string, any)                    {}
 func (stubRuntime) SteamAPIKey() string                                           { return "" }
 func (stubRuntime) ModIOAPIKey() string                                           { return "" }
+func (stubRuntime) FactorioModsAuth() string                                      { return "" }
 func (stubRuntime) SteamEndpoint(driver.Source) string                            { return "" }
 func (stubRuntime) ModrinthEndpoint(driver.Source) string                         { return "" }
 

@@ -22,6 +22,7 @@ export function DownloadProxyModal({
   const [proxyURL, setProxyURL] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [modioApiKey, setModioApiKey] = useState("");
+  const [factorioAuth, setFactorioAuth] = useState("");
   const [autoPrewarm, setAutoPrewarm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,6 +33,7 @@ export function DownloadProxyModal({
     setLoading(true);
     setApiKey("");
     setModioApiKey("");
+    setFactorioAuth("");
     void (async () => {
       try {
         const [upRes, adminRes] = await Promise.all([
@@ -75,6 +77,7 @@ export function DownloadProxyModal({
     try {
       const trimmedKey = apiKey.trim();
       const trimmedModIO = modioApiKey.trim();
+      const trimmedFactorio = factorioAuth.trim();
       await Promise.all(
         upstreams.map(async (u) => {
           const patch: Record<string, unknown> = { proxyURL: trimmedProxy };
@@ -82,6 +85,8 @@ export function DownloadProxyModal({
             patch.apiKey = trimmedKey;
           } else if (u.provider === "modio" && trimmedModIO) {
             patch.apiKey = trimmedModIO;
+          } else if (u.provider === "factoriomods" && trimmedFactorio) {
+            patch.apiKey = trimmedFactorio;
           }
           const res = await apiFetch(
             `/apis/registry.gamepanel.io/v1/upstreams/${encodeURIComponent(u.metadata.name)}`,
@@ -175,6 +180,21 @@ export function DownloadProxyModal({
             onChange={(e) => setModioApiKey(e.target.value)}
             disabled={loading}
             placeholder="用于护核纪元等 mod.io 官方模组源，留空保持不变"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+        </Field>
+        <Field label="Factorio Mod 门户凭据（选填）" htmlFor="dl-factorio-auth">
+          <Input
+            id="dl-factorio-auth"
+            name="factorioAuth"
+            type="password"
+            value={factorioAuth}
+            onChange={(e) => setFactorioAuth(e.target.value)}
+            disabled={loading}
+            placeholder="格式：username:token，用于下载异星工厂官方 Mod，留空保持不变"
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="none"

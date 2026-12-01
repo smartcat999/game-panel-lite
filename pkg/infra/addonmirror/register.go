@@ -6,6 +6,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/cs2plugins"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/fabricmc"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/factorio"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/factoriomods"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/ficsit"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/http"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/modio"
@@ -20,4 +21,5 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/tmodloader"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/umod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/vanilla"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/vintagestory"
 )

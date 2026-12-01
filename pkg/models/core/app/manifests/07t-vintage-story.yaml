@@ -1,0 +1,211 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: vintage-story
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: 复古物语 Vintage Story
+tagline: 硬核体素锻造与时间遗迹生存 · 官方 Linux 原生专用服
+summary: 支持官方稳定版自动拉取、世界名称与欢迎语、进服密码、玩家数上限、白名单与 PvP 规则配置及优雅停服存盘。
+category: sandbox
+coverImage: /landing/games/vintage-story.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- 1.22.7
+- latest
+recommendedVersion: latest
+recommendedPlan: standard
+resources:
+  cpu: '2'
+  memory: 4Gi
+  storage: 15Gi
+ports:
+- name: game
+  protocol: TCP
+  targetPort: 42420
+- name: game-udp
+  protocol: UDP
+  targetPort: 42420
+serverBinding:
+  repository: vintagestory-server
+  package: vintagestory
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 复古物语服
+  WELCOME_MESSAGE: 欢迎来到由 GamePanel 托管的复古物语世界
+  SERVER_PASSWORD: ''
+  MAX_CLIENTS: '16'
+  ADVERTISE_SERVER: 'false'
+  VERIFY_PLAYER_AUTH: 'true'
+  ALLOW_PVP: 'true'
+  ALLOW_FIRE_SPREAD: 'true'
+  WHITELIST_MODE: '0'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 复古物语服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在服务器列表与客户端标题中的房间名称
+  fileTarget: data/serverconfig.json
+- name: welcomeMessage
+  label: 进服欢迎语
+  type: text
+  default: 欢迎来到由 GamePanel 托管的复古物语世界
+  envKey: WELCOME_MESSAGE
+  group: 基础设置
+  help: 玩家连入世界后在聊天框收到的欢迎提示
+  fileTarget: data/serverconfig.json
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: data/serverconfig.json
+- name: maxClients
+  label: 最大同时在线人数
+  type: number
+  default: '16'
+  min: 1
+  max: 100
+  step: 1
+  envKey: MAX_CLIENTS
+  group: 基础设置
+  help: 同时在线生存玩家数量上限
+  fileTarget: data/serverconfig.json
+- name: advertiseServer
+  label: 在官方大厅公开展示
+  type: boolean
+  default: 'false'
+  envKey: ADVERTISE_SERVER
+  group: 联机安全
+  help: 开启后会将服务器注册至复古物语官方公开列表
+  fileTarget: data/serverconfig.json
+- name: verifyPlayerAuth
+  label: 启用正版账号验证
+  type: boolean
+  default: 'true'
+  envKey: VERIFY_PLAYER_AUTH
+  group: 联机安全
+  help: 校验连接玩家的复古物语正版账户凭证，关闭后允许离线局域网验证
+  fileTarget: data/serverconfig.json
+- name: allowPvP
+  label: 允许玩家间伤害
+  type: boolean
+  default: 'true'
+  envKey: ALLOW_PVP
+  group: 玩法规则
+  help: 控制玩家之间是否可以相互造成武器与工具伤害
+  fileTarget: data/serverconfig.json
+- name: allowFireSpread
+  label: 允许火焰蔓延
+  type: boolean
+  default: 'true'
+  envKey: ALLOW_FIRE_SPREAD
+  group: 玩法规则
+  help: 控制篝火、冶炼炉及野火是否向周边可燃方块扩散
+  fileTarget: data/serverconfig.json
+- name: whitelistMode
+  label: 白名单访问模式
+  type: select
+  default: '0'
+  envKey: WHITELIST_MODE
+  group: 联机安全
+  help: 控制是否仅允许白名单玩家加入服务器
+  fileTarget: data/serverconfig.json
+  options:
+  - value: '0'
+    label: 按白名单开关自动判定
+  - value: '1'
+    label: 仅白名单玩家可加入
+  - value: '2'
+    label: 关闭白名单限制
+configPresets:
+- id: homestead-coop
+  name: 好友协作开荒（禁止内战·防火蔓延）
+  description: 关闭玩家伤害并禁止火焰扩散，适合好友安心建造铁匠铺与农场
+  values:
+    allowPvP: 'false'
+    allowFireSpread: 'false'
+    maxClients: '12'
+- id: wilderness-survival
+  name: 荒野硬核生存（开启对战·全真火险）
+  description: 保留完整玩家对战与火焰蔓延机制，还原原汁原味硬核挑战
+  values:
+    allowPvP: 'true'
+    allowFireSpread: 'true'
+    maxClients: '24'
+fileTemplates:
+- path: data/serverconfig.json
+  content: |
+    {
+      "ServerName": "{{serverName}}",
+      "WelcomeMessage": "{{welcomeMessage}}",
+      "Password": "{{serverPassword}}",
+      "MaxClients": {{maxClients}},
+      "Port": 42420,
+      "AdvertiseServer": {{advertiseServer}},
+      "VerifyPlayerAuth": {{verifyPlayerAuth}},
+      "AllowPvP": {{allowPvP}},
+      "AllowFireSpread": {{allowFireSpread}},
+      "WhitelistMode": {{whitelistMode}},
+      "SaveFileLocation": "/data/data/Saves/default.vcdbs"
+    }
+preStartCommand: |
+  mkdir -p /data/data/Saves /data/data/Mods /data/data/Logs
+  if [ -d /data/vintagestory ] && [ ! -f /data/VintagestoryServer.dll ]; then
+    cp -rf /data/vintagestory/. /data/
+  fi
+startupCommand: |
+  DLL="/data/VintagestoryServer.dll"
+  if [ ! -f "$DLL" ]; then
+    DLL="$(find /data -maxdepth 4 -type f -name 'VintagestoryServer.dll' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$DLL" ] && [ -f "$DLL" ] || { echo "ERROR: VintagestoryServer.dll not found under /data" >&2; exit 1; }
+  exec dotnet "$DLL" --dataPath /data/data
+preStopCommand: |
+  mc-send-to-console "/stop" >/dev/null 2>&1 || pkill -INT -f 'VintagestoryServer\.dll' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f 'VintagestoryServer\.dll' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: vs-list-clients
+  title: 查看在线玩家
+  group: 状态管理
+  command: /list clients
+  starred: true
+- id: vs-announce
+  title: 全服公告广播
+  group: 玩家交互
+  command: /announce {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 请注意，服务器即将例行存盘维护
+- id: vs-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: /kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: data
+  anchorFiles:
+  - data/serverconfig.json
+  replaceOnRestore: true
+  backupRequiresStop: true

@@ -11,7 +11,7 @@ FROM registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/palworld-server:v2.7.1
 
 USER 0:0
 
-# Copy DotNet 8 runtime
+# Copy DotNet 8 runtime and install DotNet 10 runtime side-by-side (needed by Vintage Story 1.22+)
 COPY --from=dotnet-runtime /opt/tmodloader/dotnet /opt/dotnet
 
 # Setup PATH and symlinks for java, dotnet, steamcmd, steamclient.so, and console helpers
@@ -24,8 +24,13 @@ ENV JAVA_HOME=/opt/java/openjdk \
     HOME=/data
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libcurl3t64-gnutls libatomic1 lib32z1 xvfb libxi6 libxcursor1 libxrandr2 \
+    && apt-get install -y --no-install-recommends libcurl3t64-gnutls libatomic1 lib32z1 libicu-dev xvfb libxi6 libxcursor1 libxrandr2 \
     && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
+    && chmod +x /tmp/dotnet-install.sh \
+    && /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir /opt/dotnet \
+    && rm -f /tmp/dotnet-install.sh \
+    && /opt/dotnet/dotnet --list-runtimes \
     && chmod 0755 /home/steam \
     && mv /home/steam/steamcmd /opt/steamcmd \
     && ln -s /opt/steamcmd /home/steam/steamcmd \

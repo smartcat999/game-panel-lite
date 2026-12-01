@@ -10,6 +10,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/corekeeper"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/dst"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/factoriomod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/flatdir"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/gmodworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/necesseworkshop"

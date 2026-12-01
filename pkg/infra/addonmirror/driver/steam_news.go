@@ -35,6 +35,10 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	1169370:                          SteamAppNecesse,       // Necesse Dedicated Server -> Necesse
 	2857200:                          SteamAppAbioticFactor, // Abiotic Factor Dedicated Server -> Abiotic Factor
 	443030:                           SteamAppConanExiles,   // Conan Exiles Dedicated Server -> Conan Exiles
+	739590:                           382310,                // Eco Dedicated Server -> Eco
+	1026340:                          602960,                // Barotrauma Dedicated Server -> Barotrauma
+	2089300:                          1149460,               // Icarus Dedicated Server -> Icarus
+	3792580:                          513710,                // SCUM Dedicated Server -> SCUM
 }
 
 // SteamNewsAppID maps a Steam dedicated server tool AppID to its public base game AppID.

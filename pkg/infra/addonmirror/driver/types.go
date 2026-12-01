@@ -25,6 +25,8 @@ const (
 	ProviderTerraria      = "terraria"
 	ProviderTModLoader    = "tmodloader"
 	ProviderBedrock       = "bedrock"
+	ProviderVintageStory  = "vintagestory"
+	ProviderFactorioMods  = "factoriomods"
 
 	FormatServerPackage   = "server_package"
 	FormatWorkshopMod     = "workshop_mod"
@@ -35,6 +37,7 @@ const (
 	FormatCS2Plugin       = "cs2_plugin"
 	FormatSevenDaysMod    = "sevendays_mod"
 	FormatModIOMod        = "modio_mod"
+	FormatFactorioMod     = "factorio_mod"
 	FormatGeneric         = "generic"
 
 	ArchiveFormatRaw   = "raw"
@@ -85,6 +88,7 @@ const (
 	DefaultGitHubAPIBaseURL            = "https://api.github.com"
 	DefaultGitHubAvatarBaseURL         = "https://avatars.githubusercontent.com"
 	DefaultModIOBaseURL                = "https://api.mod.io/v1"
+	DefaultFactorioModsBaseURL         = "https://mods.factorio.com"
 	DefaultFabricMetaBaseURL           = "https://meta.fabricmc.net"
 	DefaultMojangManifestURL           = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 	DefaultMojangMirrorBase            = "https://bmclapi2.bangbang93.com"
@@ -98,13 +102,14 @@ const (
 )
 
 var (
-	ErrSteamKeyMissing    = errors.New("steam web api key is not configured")
-	ErrModIOKeyMissing    = errors.New("mod.io api key is not configured")
-	ErrUnsupportedSource  = errors.New("unsupported addon mirror provider")
-	ErrInvalidRequest     = errors.New("invalid addon mirror request")
-	ErrInvalidSignature   = errors.New("invalid addon image signature")
-	ErrForbiddenImageHost = errors.New("upstream image host is not allowlisted")
-	ErrNotFound           = errors.New("addon item not found")
+	ErrSteamKeyMissing     = errors.New("steam web api key is not configured")
+	ErrModIOKeyMissing     = errors.New("mod.io api key is not configured")
+	ErrFactorioAuthMissing = errors.New("factorio mod portal credentials are not configured")
+	ErrUnsupportedSource   = errors.New("unsupported addon mirror provider")
+	ErrInvalidRequest      = errors.New("invalid addon mirror request")
+	ErrInvalidSignature    = errors.New("invalid addon image signature")
+	ErrForbiddenImageHost  = errors.New("upstream image host is not allowlisted")
+	ErrNotFound            = errors.New("addon item not found")
 )
 
 // Source describes the upstream catalog binding for a specific game template.
@@ -210,6 +215,7 @@ type Options struct {
 	ModrinthBaseURL   string
 	SteamWebAPIKey    string
 	ModIOAPIKey       string
+	FactorioModsAuth  string
 	UpstreamProxyURL  string
 	SigningSecret     string
 	ImageHostMirrors  []string

@@ -25,6 +25,7 @@ var defaultAllowedImageHostSuffixes = []string{
 	".ficsit.app",
 	".mod.io",
 	".modcdn.io",
+	".factorio.com",
 	"avatars.githubusercontent.com",
 	"raw.githubusercontent.com",
 	"media.forgecdn.net",

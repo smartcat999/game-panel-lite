@@ -1,0 +1,199 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: scum-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 人渣 SCUM
+tagline: 硬核拟真荒岛战术生存 · Wine 托管 Windows 专用服
+summary: 支持服务器名称与进服密码、欢迎公告、玩家数上限、视角与公屏聊天规则、木偶刷新数量调节及数据库优雅停服存盘。
+category: survival
+coverImage: /landing/games/scum-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 16Gi
+  storage: 30Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 7777
+- name: raw
+  protocol: UDP
+  targetPort: 7778
+- name: query
+  protocol: TCP
+  targetPort: 7779
+serverBinding:
+  repository: scum-server
+  package: scum
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 荒岛生存服
+  SERVER_DESCRIPTION: 由 GamePanel 托管的 SCUM 硬核岛屿生存专用服务器
+  SERVER_PASSWORD: ''
+  MAX_PLAYERS: '32'
+  WELCOME_MESSAGE: 欢迎来到荒岛，请合理规划代谢与补给
+  ALLOW_FIRST_PERSON: '1'
+  ALLOW_THIRD_PERSON: '1'
+  ALLOW_GLOBAL_CHAT: '1'
+  MAX_ALLOWED_PUPPETS: '64'
+  DISABLE_BATTLEYE: 'false'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 荒岛生存服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的岛屿名称
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+- name: serverDescription
+  label: 服务器简介
+  type: text
+  default: 由 GamePanel 托管的 SCUM 硬核岛屿生存专用服务器
+  envKey: SERVER_DESCRIPTION
+  group: 基础设置
+  help: 玩家选中服务器时查看的规则说明简介
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '32'
+  min: 1
+  max: 128
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在荒岛上生存的玩家上限
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+- name: welcomeMessage
+  label: 进服欢迎公告
+  type: text
+  default: 欢迎来到荒岛，请合理规划代谢与补给
+  envKey: WELCOME_MESSAGE
+  group: 基础设置
+  help: 玩家落地岛屿时在聊天栏提示的欢迎语
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+- name: allowFirstPerson
+  label: 允许第一人称视角
+  type: select
+  default: '1'
+  envKey: ALLOW_FIRST_PERSON
+  group: 玩法规则
+  help: 是否允许玩家在岛上使用第一人称视角
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: '1'
+    label: 允许
+  - value: '0'
+    label: 禁用
+- name: allowThirdPerson
+  label: 允许第三人称视角
+  type: select
+  default: '1'
+  envKey: ALLOW_THIRD_PERSON
+  group: 玩法规则
+  help: 是否允许使用第三人称视角观察周边地形与掩体
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: '1'
+    label: 允许
+  - value: '0'
+    label: 仅限第一人称
+- name: allowGlobalChat
+  label: 允许全服公屏文字聊天
+  type: select
+  default: '1'
+  envKey: ALLOW_GLOBAL_CHAT
+  group: 玩法规则
+  help: 关闭后玩家仅能在附近区域语音或局部频道交流
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: '1'
+    label: 开启全服公屏聊天
+  - value: '0'
+    label: 关闭全服公屏聊天
+- name: maxAllowedPuppets
+  label: 全岛最大木偶生成数量
+  type: number
+  default: '64'
+  min: 0
+  max: 256
+  step: 8
+  envKey: MAX_ALLOWED_PUPPETS
+  group: 玩法规则
+  help: 调高将显著提升城镇搜刮危机与服务器内存/CPU 压力
+  fileTarget: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+configPresets:
+- id: tactical-coop
+  name: 好友荒岛共建（双视角·适度僵尸群）
+  description: 允许切换第一/第三人称与全服聊天，保持 64 只木偶均衡难度
+  values:
+    allowFirstPerson: '1'
+    allowThirdPerson: '1'
+    allowGlobalChat: '1'
+    maxAllowedPuppets: '64'
+- id: hardcore-fpp
+  name: 拟真极难第一人称（锁定第一人称·百怪狂潮）
+  description: 锁定纯第一人称视角，大幅提升荒岛木偶刷新数量
+  values:
+    allowFirstPerson: '1'
+    allowThirdPerson: '0'
+    maxAllowedPuppets: '128'
+fileTemplates:
+- path: SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  content: |
+    [General]
+    scum.ServerName={{serverName}}
+    scum.ServerDescription={{serverDescription}}
+    scum.ServerPassword={{serverPassword}}
+    scum.MaxPlayers={{maxPlayers}}
+    scum.WelcomeMessage={{welcomeMessage}}
+    scum.AllowFirstPerson={{allowFirstPerson}}
+    scum.AllowThirdPerson={{allowThirdPerson}}
+    scum.AllowGlobalChat={{allowGlobalChat}}
+    scum.MaxAllowedPuppets={{maxAllowedPuppets}}
+preStartCommand: |
+  mkdir -p /data/SCUM/Saved/Config/WindowsServer /data/SCUM/Saved/SaveFiles /data/SCUM/Saved/Logs
+startupCommand: |
+  INI="/data/SCUM/Saved/Config/WindowsServer/ServerSettings.ini"
+  SCUM_MAXP="$(sed -n 's/^scum\.MaxPlayers=//p' "$INI" 2>/dev/null | head -n1 | tr -d '\r ' || true)"
+  [ -n "$SCUM_MAXP" ] || SCUM_MAXP="${MAX_PLAYERS:-32}"
+  BIN="/data/SCUM/Binaries/Win64/SCUMServer.exe"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 5 -type f -name 'SCUMServer.exe' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: SCUMServer.exe not found under /data" >&2; exit 1; }
+  set -- gamepanel-wine-run "$BIN" -log -port=7777 -MaxPlayers="$SCUM_MAXP"
+  [ "${DISABLE_BATTLEYE:-false}" = "true" ] && set -- "$@" -nobattleye
+  exec "$@"
+preStopCommand: |
+  pkill -INT -f '[S]CUMServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[S]CUMServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: SCUM/Saved
+  anchorFiles:
+  - SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  replaceOnRestore: true
+  backupRequiresStop: true

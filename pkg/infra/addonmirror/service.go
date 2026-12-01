@@ -51,6 +51,7 @@ func NewForRegistry(c cache.Interface, regCfg config.RegistryConfig, p RegistryP
 	opts := Options{
 		SteamWebAPIKey:   driver.FirstNonEmpty(p.APIKey, regCfg.SteamWebAPIKey),
 		ModIOAPIKey:      driver.FirstNonEmpty(p.APIKey, regCfg.ModIOAPIKey),
+		FactorioModsAuth: driver.FirstNonEmpty(p.APIKey, regCfg.FactorioModsAuth),
 		UpstreamProxyURL: driver.FirstNonEmpty(p.ProxyURL, regCfg.UpstreamProxyURL),
 		CacheTTL:         regCfg.CatalogCacheTTL,
 		Timeout:          regCfg.Timeout,
@@ -104,6 +105,14 @@ func (s *Service) ModIOAPIKey() string {
 		return strings.TrimSpace(s.opts.ModIOAPIKey)
 	}
 	return strings.TrimSpace(config.Get().AddonMirror.ModIOAPIKey)
+}
+
+// FactorioModsAuth returns the configured Factorio Mod Portal credentials (username:token).
+func (s *Service) FactorioModsAuth() string {
+	if strings.TrimSpace(s.opts.FactorioModsAuth) != "" {
+		return strings.TrimSpace(s.opts.FactorioModsAuth)
+	}
+	return strings.TrimSpace(config.Get().AddonMirror.FactorioModsAuth)
 }
 
 func (s *Service) signingSecret() string {

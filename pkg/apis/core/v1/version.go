@@ -35,6 +35,11 @@ const (
 	AppSonsOfTheForest       = "sons-of-the-forest"
 	AppAbioticFactor         = "abiotic-factor"
 	AppConanExiles           = "conan-exiles"
+	AppVintageStory          = "vintage-story"
+	AppEcoServer             = "eco-server"
+	AppBarotrauma            = "barotrauma"
+	AppIcarusDedicated       = "icarus-dedicated"
+	AppSCUMDedicated         = "scum-dedicated"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

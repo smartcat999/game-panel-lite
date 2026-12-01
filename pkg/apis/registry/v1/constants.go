@@ -45,6 +45,7 @@ const (
 	UpstreamProviderFabricMC      = "fabricmc"
 	UpstreamProviderNeoForge      = "neoforge"
 	UpstreamProviderFactorio      = "factorio"
+	UpstreamProviderFactorioMods  = "factoriomods"
 	UpstreamProviderModrinth      = "modrinth"
 	UpstreamProviderThunderstore  = "thunderstore"
 	UpstreamProviderUMod          = "umod"
@@ -68,6 +69,7 @@ const (
 	FormatCS2Plugin       = "cs2_plugin"
 	FormatSevenDaysMod    = "sevendays_mod"
 	FormatModIOMod        = "modio_mod"
+	FormatFactorioMod     = "factorio_mod"
 	FormatGeneric         = "generic"
 
 	ArchiveFormatRaw   = "raw"

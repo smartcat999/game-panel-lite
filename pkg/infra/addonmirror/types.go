@@ -22,6 +22,8 @@ const (
 	ProviderTerraria      = driver.ProviderTerraria
 	ProviderTModLoader    = driver.ProviderTModLoader
 	ProviderBedrock       = driver.ProviderBedrock
+	ProviderVintageStory  = driver.ProviderVintageStory
+	ProviderFactorioMods  = driver.ProviderFactorioMods
 
 	FormatServerPackage   = driver.FormatServerPackage
 	FormatWorkshopMod     = driver.FormatWorkshopMod
@@ -32,6 +34,7 @@ const (
 	FormatCS2Plugin       = driver.FormatCS2Plugin
 	FormatSevenDaysMod    = driver.FormatSevenDaysMod
 	FormatModIOMod        = driver.FormatModIOMod
+	FormatFactorioMod     = driver.FormatFactorioMod
 	FormatGeneric         = driver.FormatGeneric
 
 	ArchiveFormatRaw   = driver.ArchiveFormatRaw
@@ -89,18 +92,20 @@ const (
 	DefaultGitHubAPIBaseURL            = driver.DefaultGitHubAPIBaseURL
 	DefaultGitHubAvatarBaseURL         = driver.DefaultGitHubAvatarBaseURL
 	DefaultModIOBaseURL                = driver.DefaultModIOBaseURL
+	DefaultFactorioModsBaseURL         = driver.DefaultFactorioModsBaseURL
 	maxProxiedImageBytes               = 8 << 20 // 8 MiB
 	maxCachedThumbnailBytes            = 256 << 10
 )
 
 var (
-	ErrSteamKeyMissing    = driver.ErrSteamKeyMissing
-	ErrModIOKeyMissing    = driver.ErrModIOKeyMissing
-	ErrUnsupportedSource  = driver.ErrUnsupportedSource
-	ErrInvalidRequest     = driver.ErrInvalidRequest
-	ErrInvalidSignature   = driver.ErrInvalidSignature
-	ErrForbiddenImageHost = driver.ErrForbiddenImageHost
-	ErrNotFound           = driver.ErrNotFound
+	ErrSteamKeyMissing     = driver.ErrSteamKeyMissing
+	ErrModIOKeyMissing     = driver.ErrModIOKeyMissing
+	ErrFactorioAuthMissing = driver.ErrFactorioAuthMissing
+	ErrUnsupportedSource   = driver.ErrUnsupportedSource
+	ErrInvalidRequest      = driver.ErrInvalidRequest
+	ErrInvalidSignature    = driver.ErrInvalidSignature
+	ErrForbiddenImageHost  = driver.ErrForbiddenImageHost
+	ErrNotFound            = driver.ErrNotFound
 )
 
 type (

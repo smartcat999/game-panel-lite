@@ -37,6 +37,7 @@ type Runtime interface {
 	SetCachedJSON(ctx context.Context, key string, val any)
 	SteamAPIKey() string
 	ModIOAPIKey() string
+	FactorioModsAuth() string
 	SteamEndpoint(src Source) string
 	ModrinthEndpoint(src Source) string
 }

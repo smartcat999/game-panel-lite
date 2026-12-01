@@ -1,0 +1,211 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: icarus-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 翼星求生 Icarus
+tagline: 极端异星环境勘探基地建造 · Wine 托管 Windows 专用服
+summary: 支持勘探房间名称与密码、管理员密钥、最大人数上限、自动恢复上次任务与闲置卸载策略及 A2S 在线人数探测。
+category: survival
+coverImage: /landing/games/icarus-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 25Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 17777
+- name: query
+  protocol: UDP
+  targetPort: 27015
+serverBinding:
+  repository: icarus-server
+  package: icarus
+  targetPath: .
+env:
+  SESSION_NAME: GamePanel 翼星求生服
+  JOIN_PASSWORD: ''
+  ADMIN_PASSWORD: icarusadmin123
+  MAX_PLAYERS: '8'
+  ALLOW_NON_ADMINS_LAUNCH: 'True'
+  ALLOW_NON_ADMINS_DELETE: 'False'
+  RESUME_PROSPECT: 'True'
+  SHUTDOWN_EMPTY_FOR: '300.000000'
+configSchema:
+- name: sessionName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 翼星求生服
+  envKey: SESSION_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的勘探站名称
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+- name: joinPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: JOIN_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+- name: adminPassword
+  label: 管理员密码
+  type: password
+  required: true
+  default: icarusadmin123
+  envKey: ADMIN_PASSWORD
+  group: 联机安全
+  help: 勘探员在游戏内执行管理员命令的鉴权密码，请勿留空
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '8'
+  min: 1
+  max: 32
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线勘探员数量上限
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+- name: allowNonAdminsLaunch
+  label: 允许普通玩家发起新勘探任务
+  type: select
+  default: 'True'
+  envKey: ALLOW_NON_ADMINS_LAUNCH
+  group: 玩法规则
+  help: 开启后无需管理员在场即可在大厅选择并启动新地图任务
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: 'True'
+    label: 允许所有勘探员发起
+  - value: 'False'
+    label: 仅管理员可发起
+- name: allowNonAdminsDelete
+  label: 允许普通玩家删除勘探存档
+  type: select
+  default: 'False'
+  envKey: ALLOW_NON_ADMINS_DELETE
+  group: 联机安全
+  help: 为避免误删基地存档，强烈建议仅管理员可执行删除操作
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: 'False'
+    label: 仅管理员可删除
+  - value: 'True'
+    label: 允许所有勘探员删除
+- name: resumeProspect
+  label: 重启后自动加载上次任务
+  type: select
+  default: 'True'
+  envKey: RESUME_PROSPECT
+  group: 存档策略
+  help: 服务端启动时自动继续上次运行中的开放世界或勘探任务
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: 'True'
+    label: 自动继续上次世界
+  - value: 'False'
+    label: 停留在选择大厅
+- name: shutdownEmptyFor
+  label: 无人在线自动卸载任务耗时
+  type: select
+  default: '300.000000'
+  envKey: SHUTDOWN_EMPTY_FOR
+  group: 存档策略
+  help: 所有玩家退出多久后自动卸载当前地图世界回大厅（设 -1 保持常驻）
+  fileTarget: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: '300.000000'
+    label: 5 分钟后返回大厅并冻结世界
+  - value: '900.000000'
+    label: 15 分钟后返回大厅
+  - value: '-1.000000'
+    label: 保持世界永久在线不卸载
+configPresets:
+- id: open-world-coop
+  name: 开放世界基地长驻（自动续档·防误删）
+  description: 重启自动恢复前哨基地并限制仅管理员可删除存档，适合长期建造
+  values:
+    resumeProspect: 'True'
+    allowNonAdminsDelete: 'False'
+    shutdownEmptyFor: '300.000000'
+- id: squad-missions
+  name: 小队快速任务（全员可开图·低闲置等待）
+  description: 允许所有好友自由开启不同区域勘探任务，快速刷任务节奏
+  values:
+    allowNonAdminsLaunch: 'True'
+    allowNonAdminsDelete: 'False'
+    maxPlayers: '8'
+fileTemplates:
+- path: Icarus/Saved/Config/WindowsServer/ServerSettings.ini
+  content: |
+    [/Script/Icarus.DedicatedServerSettings]
+    SessionName={{sessionName}}
+    JoinPassword={{joinPassword}}
+    AdminPassword={{adminPassword}}
+    MaxPlayers={{maxPlayers}}
+    ShutdownIfNotJoinedFor=300.000000
+    ShutdownIfEmptyFor={{shutdownEmptyFor}}
+    AllowNonAdminsToLaunchProspects={{allowNonAdminsLaunch}}
+    AllowNonAdminsToDeleteProspects={{allowNonAdminsDelete}}
+    ResumeProspect={{resumeProspect}}
+    LoadProspect=
+    CreateProspect=
+    LastProspectName=
+preStartCommand: |
+  mkdir -p /data/Icarus/Saved/Config/WindowsServer /data/Icarus/Saved/PlayerData
+startupCommand: |
+  INI="/data/Icarus/Saved/Config/WindowsServer/ServerSettings.ini"
+  get_ini() { [ -f "$INI" ] && sed -n "s/^$1=//p" "$INI" | head -n1 | tr -d '\r' || true; }
+  IC_NAME="$(get_ini SessionName)"; [ -n "$IC_NAME" ] || IC_NAME="${SESSION_NAME:-GamePanel 翼星求生服}"
+  IC_MAXP="$(get_ini MaxPlayers)"; [ -n "$IC_MAXP" ] || IC_MAXP="${MAX_PLAYERS:-8}"
+  BIN="/data/Icarus/Binaries/Win64/IcarusServer-Win64-Shipping.exe"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 5 -type f -name 'IcarusServer-Win64-Shipping.exe' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: IcarusServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
+  exec gamepanel-wine-run "$BIN" -log -PORT=17777 -QueryPort=27015 -SteamServerName="$IC_NAME" -MaxPlayers="$IC_MAXP"
+preStopCommand: |
+  pkill -INT -f '[I]carusServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[I]carusServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: Icarus/Saved
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

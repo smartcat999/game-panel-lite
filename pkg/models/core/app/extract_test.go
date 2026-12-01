@@ -51,7 +51,8 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated",
 			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated",
 			"enshrouded-dedicated", "vrising-dedicated",
-			"minecraft-bedrock", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles":
+			"minecraft-bedrock", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles",
+			"vintage-story", "eco-server", "barotrauma", "icarus-dedicated", "scum-dedicated":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -553,6 +554,12 @@ func TestExtractNewGamesBackupAddons(t *testing.T) {
 	if len(sotf) != 1 || sotf[0].InstallMode != corev1.AddonInstallModeBepInEx || sotf[0].Package != "CallMeSlinky-DebugConsole" {
 		t.Fatalf("unexpected sons-of-the-forest backup addons: %+v", sotf)
 	}
+	fm := ExtractArchiveAddons(findBuiltInApp(t, "factorio-dedicated"),
+		[]string{"mods/bobinserters_3.0.0.zip", "mods/flib_0.15.0.zip"},
+		map[string]string{"mods/mod-list.json": `{"mods":[{"name":"base","enabled":true},{"name":"bobinserters","enabled":true}]}`})
+	if len(fm) != 2 || fm[0].InstallMode != corev1.AddonInstallModeFactorioMod || fm[0].Package != "bobinserters" || fm[1].Package != "flib" {
+		t.Fatalf("unexpected factorio-dedicated backup addons: %+v", fm)
+	}
 }
 
 func TestExtractWave3BuiltInGamesConfigAndSecrets(t *testing.T) {
@@ -586,4 +593,34 @@ func TestExtractWave3BuiltInGamesConfigAndSecrets(t *testing.T) {
 		"ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini": "[ServerSettings]\nAdminPassword=secret-adm\nPVPEnabled=True\nPlayerXPRateMultiplier=3.0\n",
 		"ConanSandbox/Saved/Config/WindowsServer/Game.ini":           "[/Script/Engine.GameSession]\nMaxPlayers=30\n",
 	}, []string{"secret-ce", "secret-adm"}, map[string]string{"pvpEnabled": "自由对抗模式（开启城邦掠夺）", "xpMultiplier": "3.0", "maxPlayers": "30"})
+}
+
+func TestExtractWave4BuiltInGamesConfigAndSecrets(t *testing.T) {
+	check := func(appName, uid string, files map[string]string, secrets []string, want map[string]string) {
+		t.Helper()
+		appObj := findBuiltInApp(t, appName)
+		ex := ExtractArchiveConfigFields(appObj, uid, files, ".")
+		assertNoPlaintextSecrets(t, ex, secrets...)
+		items := indexPreviewItems(BuildBackupConfigPreview(appObj, nil, ex, ".", "."))
+		for k, wv := range want {
+			if items[k].ArchiveValue != wv {
+				t.Fatalf("%s[%s] got %q, want %q (item=%+v)", appName, k, items[k].ArchiveValue, wv, items[k])
+			}
+		}
+	}
+	check("vintage-story", "u-vs", map[string]string{
+		"data/serverconfig.json": "{\n  \"ServerName\": \"VS1\",\n  \"Password\": \"secret-vs\",\n  \"MaxClients\": 24,\n  \"AllowPvP\": false,\n  \"WhitelistMode\": 1\n}\n",
+	}, []string{"secret-vs"}, map[string]string{"maxClients": "24", "allowPvP": "false", "whitelistMode": "仅白名单玩家可加入"})
+	check("eco-server", "u-eco", map[string]string{
+		"Configs/Network.eco": "{\n  \"PublicServer\": true,\n  \"Password\": \"secret-eco\",\n  \"Description\": \"Eco1\",\n  \"MaxConnections\": 30\n}\n",
+	}, []string{"secret-eco"}, map[string]string{"publicServer": "true", "maxConnections": "30"})
+	check("barotrauma", "u-baro", map[string]string{
+		"serversettings.xml": "<serversettings\n  name=\"Sub1\"\n  password=\"secret-baro\"\n  public=\"true\"\n  maxplayers=\"12\"\n  gamemode=\"Sandbox\"\n  playstyle=\"Casual\" />\n",
+	}, []string{"secret-baro"}, map[string]string{"publicServer": "true", "maxPlayers": "12", "gameMode": "自由沙盒探索"})
+	check("icarus-dedicated", "u-ic", map[string]string{
+		"Icarus/Saved/Config/WindowsServer/ServerSettings.ini": "[/Script/Icarus.DedicatedServerSettings]\nSessionName=Ic1\nJoinPassword=secret-ic\nAdminPassword=secret-ica\nMaxPlayers=12\nResumeProspect=False\n",
+	}, []string{"secret-ic", "secret-ica"}, map[string]string{"maxPlayers": "12", "resumeProspect": "停留在选择大厅"})
+	check("scum-dedicated", "u-scum", map[string]string{
+		"SCUM/Saved/Config/WindowsServer/ServerSettings.ini": "[General]\nscum.ServerName=Scum1\nscum.ServerPassword=secret-scum\nscum.MaxPlayers=64\nscum.AllowThirdPerson=0\n",
+	}, []string{"secret-scum"}, map[string]string{"maxPlayers": "64", "allowThirdPerson": "仅限第一人称"})
 }

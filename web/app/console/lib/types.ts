@@ -169,6 +169,7 @@ export interface InstanceAddon {
     | "soulmask_workshop"
     | "conan_workshop"
     | "necesse_workshop"
+    | "factorio_mod"
     | string;
   targetDir?: string;
   disabled?: boolean;
@@ -500,6 +501,7 @@ export interface AppAddonBinding {
     | "soulmask_workshop"
     | "conan_workshop"
     | "necesse_workshop"
+    | "factorio_mod"
     | string;
   targetDir: string;
   label?: string;
@@ -587,6 +589,7 @@ export interface RegistryUpstream {
     | "fabricmc"
     | "neoforge"
     | "factorio"
+    | "factoriomods"
     | "modrinth"
     | "thunderstore"
     | "umod"
@@ -627,6 +630,7 @@ export interface RegistryRepository {
       | "cs2_plugin"
       | "sevendays_mod"
       | "modio_mod"
+      | "factorio_mod"
       | "generic"
       | string;
     upstreamName?: string;

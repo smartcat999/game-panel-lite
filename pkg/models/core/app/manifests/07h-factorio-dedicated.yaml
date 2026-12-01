@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: sandbox
 displayName: 异星工厂 Factorio
 tagline: 工业自动化与大型流水线 · 官方 Linux 原生专用服
-summary: 支持官方版本自动拉取与流式解压、自动暂停、服务器密码与存档频率配置、RCON 远程控制台指令及优雅存盘停服。
+summary: 支持官方版本自动拉取与流式解压、官方 Mod 门户浏览与模组清单注入、自动暂停、服务器密码与存档频率配置、RCON 远程控制台指令及优雅存盘停服。
 category: sandbox
 coverImage: /landing/games/factorio-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -31,6 +31,10 @@ serverBinding:
   repository: factorio-server
   package: factorio
   targetPath: .
+addonBinding:
+  repository: factorio-mods
+  installMode: factorio_mod
+  targetDir: mods
 env:
   SERVER_NAME: GamePanel 异星工厂服
   SERVER_DESCRIPTION: 由 GamePanel 托管的异星工厂自动化联机服务器

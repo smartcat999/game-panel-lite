@@ -108,6 +108,16 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["打开非生物因素，进入「游玩」→「加入服务器」", `点击直连并输入上方地址 ${endpoint || "IP:端口"}（或在列表搜索房间名）`, "若有进服密码按提示输入后即可进入地下科研设施"];
     case "conan-exiles":
       return ["打开流放者柯南，进入「在线游玩」→「PvE / PvP」列表", `点击右下角「直接连接」，输入上方地址 ${endpoint || "IP:端口"}`, "若有进服密码请填写密码，等待流放之地世界加载完成即可加入"];
+    case "vintage-story":
+      return ["打开 Vintage Story，进入「Multiplayer」", "点击「Add New Server」，输入任意名称并在 Host 中粘贴上方地址", "保存并双击条目，如有进服密码按提示输入即可进入世界"];
+    case "eco-server":
+      return ["打开 Eco 主界面，选择「Your Worlds」→「Join Server」", `选择「Direct Connect」并输入上方地址 ${endpoint || "IP:端口"}`, "若房主设了进服密码按提示输入，等待世界加载完成即可进入"];
+    case "barotrauma":
+      return ["打开潜渊症主界面，进入「Join Server」", `点击「Direct Join」，输入上方地址 ${endpoint || "IP:端口"}`, "若有密码按提示输入，即可加入潜艇大厅等待发船"];
+    case "icarus-dedicated":
+      return ["打开翼星求生，选择「Play」→「Join」", `切换至「Dedicated」标签页，点击「Direct Connect」并输入 ${endpoint || "IP:端口"}`, "若有进服密码按提示输入，选择或创建勘探任务即可降落星球"];
+    case "scum-dedicated":
+      return ["打开 SCUM 主界面，选择「Multi Play」", `在底部 IP 输入框填入上方地址 ${endpoint || "IP:端口"} 后点击「Connect」`, "若有进服密码按提示输入，等待角色创建或同步完成后进入荒岛"];
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

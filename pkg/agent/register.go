@@ -11,6 +11,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2workshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/dst"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/factoriomod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/flatdir"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/gmodworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/necesseworkshop"
