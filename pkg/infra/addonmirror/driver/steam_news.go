@@ -29,6 +29,9 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	222860:                           550,     // Left 4 Dead 2 Dedicated Server -> Left 4 Dead 2
 	232250:                           440,     // Team Fortress 2 Dedicated Server -> Team Fortress 2
 	4020:                             4000,    // Garry's Mod Dedicated Server -> Garry's Mod
+	1110390:                          304930,  // Unturned Dedicated Server -> Unturned
+	1948160:                          227300,  // Euro Truck Simulator 2 Dedicated Server -> Euro Truck Simulator 2
+	3017310:                          2646460, // Soulmask Dedicated Server -> Soulmask
 }
 
 // SteamNewsAppID maps a Steam dedicated server tool AppID to its public base game AppID.

@@ -2,6 +2,7 @@ package factorio
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -11,6 +12,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,4 +111,19 @@ func mustOpen(t *testing.T, p string) *os.File {
 	}
 	t.Cleanup(func() { _ = f.Close() })
 	return f
+}
+
+func TestFactorioSyncRejectsTruncatedAndOversizedStreams(t *testing.T) {
+	tarXZ, err := base64.StdEncoding.DecodeString(minimalTarXZBase64)
+	if err != nil {
+		t.Fatalf("decode fixture: %v", err)
+	}
+	dst := filepath.Join(t.TempDir(), "truncated.tar.gz")
+	if _, _, err := transcodeXZStreamToGzipWithLimit(bytes.NewReader(tarXZ), dst, "https://example.invalid/f.tar.xz", nil, int64(len(tarXZ)+100), maxFactorioDecompressedBytes); err == nil || !strings.Contains(err.Error(), "truncated") {
+		t.Fatalf("expected truncated stream error, got %v", err)
+	}
+	dst2 := filepath.Join(t.TempDir(), "oversized.tar.gz")
+	if _, _, err := transcodeXZStreamToGzipWithLimit(bytes.NewReader(tarXZ), dst2, "https://example.invalid/f.tar.xz", nil, int64(len(tarXZ)), 128); err == nil || !strings.Contains(err.Error(), "exceeded") {
+		t.Fatalf("expected size limit exceeded error, got %v", err)
+	}
 }

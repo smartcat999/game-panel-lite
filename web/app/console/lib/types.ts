@@ -574,6 +574,7 @@ export interface RegistryUpstream {
     | "vanilla"
     | "fabricmc"
     | "neoforge"
+    | "factorio"
     | "modrinth"
     | "thunderstore"
     | "umod"

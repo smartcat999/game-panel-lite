@@ -18,7 +18,9 @@ import (
 const (
 	dstConsoleDelivery    = "dst-send-to-console"
 	dstSaveCommand        = "c_save()"
-	dstCavesConsolePrefix = "__GAMEPANEL_DST_CONSOLE__:caves:"
+	dstShardMaster        = "master"
+	dstShardCaves         = "caves"
+	dstCavesConsolePrefix = "__GAMEPANEL_DST_CONSOLE__:" + dstShardCaves + ":"
 	dstSaveConfirmTimeout = 30 * time.Second
 )
 
@@ -91,9 +93,9 @@ func newDSTSaveNonce() string {
 
 func dstShardLabel(shard string) string {
 	switch shard {
-	case "master":
+	case dstShardMaster:
 		return "地上"
-	case "caves":
+	case dstShardCaves:
 		return "洞穴"
 	default:
 		return shard
@@ -118,15 +120,15 @@ func dstTargetSummary(targets []dstSaveTarget) string {
 
 func resolveDSTSavePlan(ctx context.Context, drv runtime.Driver, inst *corev1.Instance, nonce string) dstSavePlan {
 	plan := dstSavePlan{
-		expected: []string{"master"},
-		targets:  []dstSaveTarget{buildDSTSaveTarget("master", nonce)},
+		expected: []string{dstShardMaster},
+		targets:  []dstSaveTarget{buildDSTSaveTarget(dstShardMaster, nonce)},
 	}
 	if !strings.EqualFold(strings.TrimSpace(inst.Spec.Env["ENABLE_CAVES"]), "false") {
-		plan.expected = append(plan.expected, "caves")
+		plan.expected = append(plan.expected, dstShardCaves)
 		if isDSTCavesShardRunning(ctx, drv, inst) {
-			plan.targets = append(plan.targets, buildDSTSaveTarget("caves", nonce))
+			plan.targets = append(plan.targets, buildDSTSaveTarget(dstShardCaves, nonce))
 		} else {
-			plan.missing = append(plan.missing, "caves")
+			plan.missing = append(plan.missing, dstShardCaves)
 		}
 	}
 	return plan
@@ -149,7 +151,7 @@ func buildDSTSaveTarget(shard, nonce string) dstSaveTarget {
 		failed, marker, failed, failed,
 	)
 	payload := lua
-	if shard == "caves" {
+	if shard == dstShardCaves {
 		payload = dstCavesConsolePrefix + base64.StdEncoding.EncodeToString([]byte(lua))
 	}
 	return dstSaveTarget{

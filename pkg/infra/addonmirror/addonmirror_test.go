@@ -321,6 +321,9 @@ func TestSteamNewsURLMapsDedicatedServerToBaseGame(t *testing.T) {
 		{SteamServerAppProjectZomboid, "https://store.steampowered.com/news/app/108600"},
 		{SteamServerAppDontStarveTogether, "https://store.steampowered.com/news/app/322330"},
 		{SteamServerAppSevenDaysToDie, "https://store.steampowered.com/news/app/251570"},
+		{1110390, "https://store.steampowered.com/news/app/304930"},
+		{1948160, "https://store.steampowered.com/news/app/227300"},
+		{3017310, "https://store.steampowered.com/news/app/2646460"},
 		{105600, "https://store.steampowered.com/news/app/105600"},
 		{0, ""},
 	}

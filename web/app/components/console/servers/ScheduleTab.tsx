@@ -373,7 +373,9 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                         : st?.lastResult === "Unknown"
                           ? "结果未知"
                           : st?.lastResult === "Warning"
-                            ? "已归档，存档未确认"
+                            ? sched.action === "backup"
+                              ? "已归档，存档未确认"
+                              : "执行有警告"
                             : st?.lastResult === "Succeeded"
                               ? "上次成功"
                               : sched.enabled

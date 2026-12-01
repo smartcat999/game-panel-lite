@@ -18,6 +18,8 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/registryworker/driver"
 )
 
+const maxFactorioDecompressedBytes int64 = 4 << 30 // 4 GiB decompression ceiling against corrupted/bomb streams
+
 func init() {
 	driver.RegisterSyncDriver(registryv1.UpstreamProviderFactorio, "*", &syncDriver{})
 }
@@ -88,15 +90,20 @@ func streamDownloadXZToTarGz(ctx context.Context, req driver.SyncRequest, dlURL,
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return 0, "", fmt.Errorf("download %q returned HTTP %d", dlURL, resp.StatusCode)
 	}
-	return transcodeXZStreamToGzip(resp.Body, dstPath, req.Reporter, resp.ContentLength)
+	return transcodeXZStreamToGzip(resp.Body, dstPath, dlURL, req.Reporter, resp.ContentLength)
 }
 
-func transcodeXZStreamToGzip(src io.Reader, dstPath string, rep driver.Reporter, contentLen int64) (int64, string, error) {
+func transcodeXZStreamToGzip(src io.Reader, dstPath, dlURL string, rep driver.Reporter, contentLen int64) (int64, string, error) {
+	return transcodeXZStreamToGzipWithLimit(src, dstPath, dlURL, rep, contentLen, maxFactorioDecompressedBytes)
+}
+
+func transcodeXZStreamToGzipWithLimit(src io.Reader, dstPath, dlURL string, rep driver.Reporter, contentLen, maxDecompressed int64) (int64, string, error) {
 	pt := io.Discard
 	if rep != nil {
 		pt = &downloadProgressWriter{rep: rep, total: contentLen, speed: &driver.ByteSpeedTracker{}}
 	}
-	xzReader, err := xz.NewReader(io.TeeReader(src, pt), 0)
+	cr := &countingReader{r: io.TeeReader(src, pt)}
+	xzReader, err := xz.NewReader(cr, 0)
 	if err != nil {
 		return 0, "", fmt.Errorf("init xz reader: %w", err)
 	}
@@ -104,13 +111,27 @@ func transcodeXZStreamToGzip(src io.Reader, dstPath string, rep driver.Reporter,
 	if err != nil {
 		return 0, "", err
 	}
-	defer func() { _ = f.Close() }()
+	closed := false
+	defer func() {
+		if !closed {
+			_ = f.Close()
+		}
+	}()
 	hasher := sha256.New()
 	cw := &countingWriter{w: io.MultiWriter(f, hasher)}
 	gzw := gzip.NewWriter(cw)
-	if _, err := io.Copy(gzw, xzReader); err != nil {
+	copied, err := io.Copy(gzw, io.LimitReader(xzReader, maxDecompressed+1))
+	if err != nil {
 		_ = gzw.Close()
-		return 0, "", fmt.Errorf("transcode factorio tar.xz: %w", err)
+		return 0, "", fmt.Errorf("transcode %q: %w", dlURL, err)
+	}
+	if copied > maxDecompressed {
+		_ = gzw.Close()
+		return 0, "", fmt.Errorf("transcode %q: decompressed size exceeded %d bytes", dlURL, maxDecompressed)
+	}
+	if contentLen > 0 && cr.n != contentLen {
+		_ = gzw.Close()
+		return 0, "", fmt.Errorf("stream %q truncated: got %d of %d bytes", dlURL, cr.n, contentLen)
 	}
 	if err := gzw.Close(); err != nil {
 		return 0, "", fmt.Errorf("finalize factorio tar.gz: %w", err)
@@ -118,7 +139,22 @@ func transcodeXZStreamToGzip(src io.Reader, dstPath string, rep driver.Reporter,
 	if err := f.Sync(); err != nil {
 		return 0, "", err
 	}
+	closed = true
+	if err := f.Close(); err != nil {
+		return 0, "", err
+	}
 	return cw.n, hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+type countingReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
 }
 
 type countingWriter struct {

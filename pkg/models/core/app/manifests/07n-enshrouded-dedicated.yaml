@@ -158,8 +158,19 @@ startupCommand: |
   touch /data/logs/enshrouded_server.log
   tail -n 0 -F /data/logs/enshrouded_server.log &
   TAIL_PID=$!
+  APP_PID=""
+  stop_all() {
+    if [ -n "$APP_PID" ]; then
+      pkill -INT -f '[e]nshrouded_server.exe' 2>/dev/null || kill -TERM "$APP_PID" 2>/dev/null || true
+      wait "$APP_PID" 2>/dev/null || true
+    fi
+    kill "$TAIL_PID" 2>/dev/null || true
+  }
+  trap 'stop_all; exit 0' TERM INT
   trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
-  gamepanel-wine-run /data/enshrouded_server.exe
+  gamepanel-wine-run /data/enshrouded_server.exe &
+  APP_PID=$!
+  wait "$APP_PID"
 preStopCommand: |
   pkill -INT -f '[e]nshrouded_server.exe' 2>/dev/null || true
   i=0

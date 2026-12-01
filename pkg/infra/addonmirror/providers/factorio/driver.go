@@ -3,16 +3,15 @@ package factorio
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/driver"
 )
 
-const (
-	defaultEndpoint        = "https://factorio.com"
-	defaultFallbackVersion = "2.1.25"
-)
+const defaultEndpoint = "https://factorio.com"
 
 func init() {
 	driver.Register(driver.ProviderFactorio, func() driver.Driver { return &factorioDriver{} })
@@ -59,21 +58,51 @@ func (d *factorioDriver) ListServerVersions(ctx context.Context, rt driver.Runti
 
 func (d *factorioDriver) ResolveRelease(ctx context.Context, rt driver.Runtime, src driver.Source, req driver.ResolveReleaseRequest) (*driver.ResolvedRelease, error) {
 	base := normalizeEndpoint(src.Endpoint)
+	pkg := driver.FirstNonEmpty(req.Package, "factorio")
 	v := strings.TrimSpace(req.Version)
-	if driver.IsLatestAlias(v) {
-		v = resolveLatestVersion(ctx, rt, base)
+	if explicitURL := strings.TrimSpace(req.SourceURL); explicitURL != "" {
+		ver := driver.FirstNonEmpty(v, "custom")
+		return &driver.ResolvedRelease{
+			Package: pkg, Version: ver, Build: explicitURL, DownloadURL: explicitURL,
+			FileName: safeDownloadFileName(explicitURL, ver), ArchiveFormat: driver.ArchiveFormatTarGz,
+			TargetPath: ".", UpstreamURL: defaultEndpoint,
+		}, nil
 	}
-	fname := fmt.Sprintf("factorio-headless-%s.tar.gz", v)
+	var err error
+	v, err = d.resolveVersion(ctx, rt, src, req, base, v)
+	if err != nil {
+		return nil, err
+	}
 	return &driver.ResolvedRelease{
-		Package:       driver.FirstNonEmpty(req.Package, "factorio"),
-		Version:       v,
-		Build:         "factorio-" + v,
-		DownloadURL:   base + "/get-download/" + v + "/headless/linux64",
-		FileName:      fname,
-		ArchiveFormat: driver.ArchiveFormatTarGz,
-		TargetPath:    ".",
-		UpstreamURL:   defaultEndpoint,
+		Package: pkg, Version: v, Build: "factorio-" + v,
+		DownloadURL:   fmt.Sprintf("%s/get-download/%s/headless/linux64", base, url.PathEscape(v)),
+		FileName:      fmt.Sprintf("factorio-headless-%s.tar.gz", filepath.Base(v)),
+		ArchiveFormat: driver.ArchiveFormatTarGz, TargetPath: ".", UpstreamURL: defaultEndpoint,
 	}, nil
+}
+
+func (d *factorioDriver) resolveVersion(ctx context.Context, rt driver.Runtime, src driver.Source, req driver.ResolveReleaseRequest, base, v string) (string, error) {
+	if v == "" || driver.IsLatestAlias(v) {
+		return resolveLatestVersion(ctx, rt, base)
+	}
+	if req.StrictVersion {
+		vers, err := d.ListServerVersions(ctx, rt, src, req.Package)
+		if err != nil {
+			return "", err
+		}
+		if !slices.Contains(vers, v) {
+			return "", fmt.Errorf("%w: factorio version %q not found", driver.ErrNotFound, v)
+		}
+	}
+	return v, nil
+}
+
+func safeDownloadFileName(rawURL, ver string) string {
+	fname := filepath.Base(strings.Split(rawURL, "?")[0])
+	if fname != "" && fname != "." && fname != "/" {
+		return fname
+	}
+	return fmt.Sprintf("factorio-headless-%s.tar.gz", filepath.Base(ver))
 }
 
 func normalizeEndpoint(endpoint string) string {
@@ -92,15 +121,16 @@ func fetchLatestReleases(ctx context.Context, rt driver.Runtime, endpoint string
 	return &resp, nil
 }
 
-func resolveLatestVersion(ctx context.Context, rt driver.Runtime, base string) string {
+func resolveLatestVersion(ctx context.Context, rt driver.Runtime, base string) (string, error) {
 	rel, err := fetchLatestReleases(ctx, rt, base)
-	if err == nil {
-		if v := strings.TrimSpace(rel.Stable.Headless); v != "" {
-			return v
-		}
-		if v := strings.TrimSpace(rel.Experimental.Headless); v != "" {
-			return v
-		}
+	if err != nil {
+		return "", err
 	}
-	return defaultFallbackVersion
+	if v := strings.TrimSpace(rel.Stable.Headless); v != "" {
+		return v, nil
+	}
+	if v := strings.TrimSpace(rel.Experimental.Headless); v != "" {
+		return v, nil
+	}
+	return "", fmt.Errorf("%w: factorio latest-releases returned empty headless version", driver.ErrNotFound)
 }
