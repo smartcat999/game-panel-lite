@@ -75,6 +75,7 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "papermc-official"}, Provider: registryv1.UpstreamProviderPaperMC, Endpoint: "https://fill.papermc.io"},
 		{Metadata: metav1.ObjectMeta{Name: "fabricmc-official"}, Provider: registryv1.UpstreamProviderFabricMC, Endpoint: "https://meta.fabricmc.net"},
 		{Metadata: metav1.ObjectMeta{Name: "neoforge-official"}, Provider: registryv1.UpstreamProviderNeoForge, Endpoint: "https://maven.neoforged.net"},
+		{Metadata: metav1.ObjectMeta{Name: "bedrock-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://net-secondary.web.minecraft-services.net"},
 		{Metadata: metav1.ObjectMeta{Name: "terraria-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://terraria.org"},
 		{Metadata: metav1.ObjectMeta{Name: "tmodloader-github"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://api.github.com"},
 		{Metadata: metav1.ObjectMeta{Name: "factorio-official"}, Provider: registryv1.UpstreamProviderFactorio, Endpoint: "https://factorio.com"},
@@ -95,6 +96,10 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3017310},
 		{Metadata: metav1.ObjectMeta{Name: "steam-enshrouded-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2278520},
 		{Metadata: metav1.ObjectMeta{Name: "steam-vrising-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1829350},
+		{Metadata: metav1.ObjectMeta{Name: "steam-necesse-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1169370},
+		{Metadata: metav1.ObjectMeta{Name: "steam-sotf-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2465200},
+		{Metadata: metav1.ObjectMeta{Name: "steam-abiotic-factor-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2857200},
+		{Metadata: metav1.ObjectMeta{Name: "steam-conan-exiles-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 443030},
 	}
 }
 
@@ -133,6 +138,7 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("mc-paper", "Minecraft Paper 服务端", registryv1.FormatServerPackage, "papermc-official"),
 		proxyRepo("mc-fabric", "Minecraft Fabric 服务端", registryv1.FormatServerPackage, "fabricmc-official"),
 		proxyRepo("mc-neoforge", "Minecraft NeoForge 服务端", registryv1.FormatServerPackage, "neoforge-official"),
+		proxyRepo("mc-bedrock", "Minecraft 基岩版服务端", registryv1.FormatServerPackage, "bedrock-official"),
 		proxyRepo("terraria-vanilla", "泰拉瑞亚原版服务端", registryv1.FormatServerPackage, "terraria-official"),
 		proxyRepo("terraria-tmodloader", "泰拉瑞亚 tModLoader 服务端", registryv1.FormatServerPackage, "tmodloader-github"),
 		proxyRepo("factorio-server", "异星工厂服务端", registryv1.FormatServerPackage, "factorio-official"),
@@ -153,6 +159,10 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("soulmask-server", "灵魂面甲服务端", registryv1.FormatServerPackage, "steam-soulmask-server"),
 		proxyRepo("enshrouded-server", "雾锁王国服务端", registryv1.FormatServerPackage, "steam-enshrouded-server"),
 		proxyRepo("vrising-server", "夜族崛起服务端", registryv1.FormatServerPackage, "steam-vrising-server"),
+		proxyRepo("necesse-server", "奈斯启示录服务端", registryv1.FormatServerPackage, "steam-necesse-server"),
+		proxyRepo("sotf-server", "森林之子服务端", registryv1.FormatServerPackage, "steam-sotf-server"),
+		proxyRepo("abiotic-factor-server", "非生物因素服务端", registryv1.FormatServerPackage, "steam-abiotic-factor-server"),
+		proxyRepo("conan-exiles-server", "流放者柯南服务端", registryv1.FormatServerPackage, "steam-conan-exiles-server"),
 	}
 }
 
@@ -200,6 +210,7 @@ func defaultBuiltInPolicies() []*registryv1.ReplicationPolicy {
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-paper"}, Repository: "mc-paper", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"paper"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-fabric"}, Repository: "mc-fabric", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"fabric"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-neoforge"}, Repository: "mc-neoforge", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"neoforge"}, IntervalMinutes: 360},
+		{Metadata: metav1.ObjectMeta{Name: "sync-mc-bedrock"}, Repository: "mc-bedrock", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"bedrock"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-vanilla"}, Repository: "terraria-vanilla", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-vanilla"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-tmodloader"}, Repository: "terraria-tmodloader", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-tmodloader"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-factorio"}, Repository: "factorio-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"factorio"}, IntervalMinutes: 720},

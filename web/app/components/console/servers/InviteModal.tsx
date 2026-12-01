@@ -39,6 +39,13 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["使用对应版本的 Minecraft Fabric 客户端并安装所需模组后，进入「多人游戏」", "点击「添加服务器」，粘贴上方地址", "选中服务器，点击「加入服务器」"];
     case "minecraft-neoforge":
       return ["使用对应版本的 Minecraft NeoForge 客户端并安装所需模组后，进入「多人游戏」", "点击「添加服务器」，粘贴上方地址", "选中服务器，点击「加入服务器」"];
+    case "minecraft-bedrock": {
+      const hp = splitHostPort(endpoint);
+      const addrStep = hp
+        ? `在服务器地址填入 ${hp.host}、端口填入 ${hp.port}（Android/iOS/Win10 基岩版通用）`
+        : "依次填入上方地址的 IP/域名与 UDP 端口，保存后加入世界";
+      return ["打开 Minecraft 基岩版（手机/平板/Win10），进入「游戏」→「服务器」", "滑到底部点击「添加服务器」", addrStep];
+    }
     case "palworld-dedicated":
       return ["打开幻兽帕鲁，选择「加入多人游戏」", "在底部输入框粘贴上方地址", "点击「连接」即可进入"];
     case "project-zomboid":
@@ -90,6 +97,17 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["打开雾锁王国，进入「游玩」→「加入」", `点击「通过 IP 加入 / 搜索服务器」，输入上方地址 ${endpoint || "IP:端口"}`, "若有设置玩家组密码按提示输入，等待裂谷世界同步加载完成即可加入"];
     case "vrising-dedicated":
       return ["打开夜族崛起，进入「游玩」→「在线游玩」→「查找服务器」", `点击底部「直接连接」，粘贴上方地址 ${endpoint || "IP:端口"}`, "若有进服密码请填写密码，等待瓦尔多兰城堡世界加载完成即可加入"];
+    case "necesse-dedicated": {
+      const hp = splitHostPort(endpoint);
+      const addrStep = hp ? `在「Direct Join」输入 IP ${hp.host} 与端口 ${hp.port}` : `输入上方地址 ${endpoint || "IP:端口"} 进行直连`;
+      return ["打开奈斯启示录，进入「多人游戏」→「加入服务器」", addrStep, "若有设置进服密码按提示输入后即可登录岛屿世界"];
+    }
+    case "sons-of-the-forest":
+      return ["打开森林之子，进入「多人游戏」→「加入游戏」", `筛选或直连服务器地址 ${endpoint || "IP:端口"}（可在大厅搜索房间名）`, "若有进服密码按提示输入，等待森林营地存档同步完成后进入"];
+    case "abiotic-factor":
+      return ["打开非生物因素，进入「游玩」→「加入服务器」", `点击直连并输入上方地址 ${endpoint || "IP:端口"}（或在列表搜索房间名）`, "若有进服密码按提示输入后即可进入地下科研设施"];
+    case "conan-exiles":
+      return ["打开流放者柯南，进入「在线游玩」→「PvE / PvP」列表", `点击右下角「直接连接」，输入上方地址 ${endpoint || "IP:端口"}`, "若有进服密码请填写密码，等待流放之地世界加载完成即可加入"];
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

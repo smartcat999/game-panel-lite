@@ -104,7 +104,7 @@ func buildFeatureTestTarGz(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
-const expectedBuiltInReplicationPolicies = 8
+const expectedBuiltInReplicationPolicies = 9
 
 func assertBuiltInReplicationPolicies(t *testing.T, ctx context.Context, policies *policydb.DB) {
 	t.Helper()

@@ -27,6 +27,7 @@ func init() {
 		registryv1.UpstreamProviderModIO,
 		addonmirror.ProviderTerraria,
 		addonmirror.ProviderTModLoader,
+		addonmirror.ProviderBedrock,
 	} {
 		driver.RegisterSyncDriver(p, "*", drv)
 	}

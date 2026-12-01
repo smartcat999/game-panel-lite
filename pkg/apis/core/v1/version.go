@@ -30,6 +30,11 @@ const (
 	AppSoulmaskDedicated     = "soulmask-dedicated"
 	AppEnshroudedDedicated   = "enshrouded-dedicated"
 	AppVRisingDedicated      = "vrising-dedicated"
+	AppMinecraftBedrock      = "minecraft-bedrock"
+	AppNecesseDedicated      = "necesse-dedicated"
+	AppSonsOfTheForest       = "sons-of-the-forest"
+	AppAbioticFactor         = "abiotic-factor"
+	AppConanExiles           = "conan-exiles"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

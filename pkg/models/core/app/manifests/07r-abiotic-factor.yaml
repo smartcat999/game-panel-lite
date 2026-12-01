@@ -1,0 +1,253 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: abiotic-factor
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 非生物因素 Abiotic Factor
+tagline: 地下秘密科研设施联机求生 · Wine 托管 Windows 专用服
+summary: 支持世界名称、在线人数上限、SandboxSettings 沙盒难度与饥饿口渴/敌人刷新倍率定制、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/abiotic-factor.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 20Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 7777
+- name: query
+  protocol: UDP
+  targetPort: 27015
+serverBinding:
+  repository: abiotic-factor-server
+  package: abiotic-factor
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 非生物因素服
+  WORLD_SAVE_NAME: Cascade
+  MAX_PLAYERS: '6'
+  PASSWORD: ''
+  ADMIN_PASSWORD: ''
+  GAME_DIFFICULTY: '1'
+  HARDCORE_MODE: 'False'
+  LOOT_RESPAWN: 'False'
+  ENEMY_SPAWN_RATE: '1.0'
+  HUNGER_RATE: '1.0'
+  THIRST_RATE: '1.0'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 非生物因素服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在社区大厅与服务器列表中的科研设施房间名称
+  fileTarget: saves/abiotic-server.conf
+- name: worldSaveName
+  label: 世界存档目录名
+  type: text
+  required: true
+  default: Cascade
+  envKey: WORLD_SAVE_NAME
+  group: 基础设置
+  help: 区分保存在 Worlds 下的不同科研基地存档目录
+  fileTarget: saves/abiotic-server.conf
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '6'
+  min: 1
+  max: 24
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 官方默认推荐 6 人合作探索科研设施
+  fileTarget: saves/abiotic-server.conf
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: saves/abiotic-server.conf
+- name: adminPassword
+  label: 管理员密码
+  type: password
+  default: ''
+  envKey: ADMIN_PASSWORD
+  group: 联机安全
+  help: 供服主记录管理的后台密钥（可配合 Admin.ini 使用）
+  fileTarget: saves/abiotic-server.conf
+- name: gameDifficulty
+  label: 整体战斗难度
+  type: select
+  default: '1'
+  envKey: GAME_DIFFICULTY
+  group: 沙盒规则
+  help: 调节敌对异常体伤害与战斗压迫感
+  fileTarget: saves/SandboxSettings.ini
+  options:
+  - value: '0'
+    label: 轻松探索
+  - value: '1'
+    label: 标准难度
+  - value: '2'
+    label: 残酷末日
+- name: hardcoreMode
+  label: 硬核一命模式
+  type: select
+  default: 'False'
+  envKey: HARDCORE_MODE
+  group: 沙盒规则
+  help: 开启后玩家阵亡惩罚极高，适合硬核老手小队
+  fileTarget: saves/SandboxSettings.ini
+  options:
+  - value: 'False'
+    label: 关闭
+  - value: 'True'
+    label: 开启
+- name: lootRespawnEnabled
+  label: 设施物资定时刷新
+  type: select
+  default: 'False'
+  envKey: LOOT_RESPAWN
+  group: 沙盒规则
+  help: 开启后办公区与实验区基础物资会定期重新生成
+  fileTarget: saves/SandboxSettings.ini
+  options:
+  - value: 'False'
+    label: 关闭（原版唯一探索）
+  - value: 'True'
+    label: 开启（定期补给刷新）
+- name: enemySpawnRate
+  label: 敌人刷新倍率
+  type: number
+  default: '1.0'
+  min: 0.2
+  max: 3.0
+  step: 0.2
+  envKey: ENEMY_SPAWN_RATE
+  group: 倍率规则
+  help: 控制实验设施内敌对实体刷新频率（默认 1.0）
+  fileTarget: saves/SandboxSettings.ini
+- name: hungerSpeedMultiplier
+  label: 饥饿消耗速率倍率
+  type: number
+  default: '1.0'
+  min: 0.2
+  max: 3.0
+  step: 0.2
+  envKey: HUNGER_RATE
+  group: 倍率规则
+  help: 调低可减少日常进食频率，更专注探索解密
+  fileTarget: saves/SandboxSettings.ini
+- name: thirstSpeedMultiplier
+  label: 口渴消耗速率倍率
+  type: number
+  default: '1.0'
+  min: 0.2
+  max: 3.0
+  step: 0.2
+  envKey: THIRST_RATE
+  group: 倍率规则
+  help: 调低可减少频繁找水喝的压力（默认 1.0）
+  fileTarget: saves/SandboxSettings.ini
+configPresets:
+- id: standard-science
+  name: 标准科研合作（六人小队·原版平衡）
+  description: 贴合官方六人联机体验，物资不自动刷新，强调探索与基地供电布局
+  values:
+    maxPlayers: '6'
+    gameDifficulty: '1'
+    lootRespawnEnabled: 'False'
+    hungerSpeedMultiplier: '1.0'
+- id: chill-lab
+  name: 养老科研建造（物资刷新·减缓饥渴）
+  description: 开启设施物资定期刷新并减半饥渴消耗，适合多人分工盖实验室据点
+  values:
+    maxPlayers: '12'
+    gameDifficulty: '0'
+    lootRespawnEnabled: 'True'
+    hungerSpeedMultiplier: '0.6'
+    thirstSpeedMultiplier: '0.6'
+fileTemplates:
+- path: saves/abiotic-server.conf
+  content: |
+    serverName={{serverName}}
+    worldSaveName={{worldSaveName}}
+    maxPlayers={{maxPlayers}}
+    password={{password}}
+    adminPassword={{adminPassword}}
+- path: saves/SandboxSettings.ini
+  content: |
+    [SandboxSettings]
+    GameDifficulty={{gameDifficulty}}
+    HardcoreMode={{hardcoreMode}}
+    LootRespawnEnabled={{lootRespawnEnabled}}
+    EnemySpawnRate={{enemySpawnRate}}
+    HungerSpeedMultiplier={{hungerSpeedMultiplier}}
+    ThirstSpeedMultiplier={{thirstSpeedMultiplier}}
+preStartCommand: |
+  mkdir -p /data/saves /data/AbioticFactor/Saved /data/AbioticFactor/Binaries/Win64
+  for f in steamclient64.dll tier0_s64.dll vstdlib_s64.dll; do
+    [ -f "/data/$f" ] && cp -f "/data/$f" "/data/AbioticFactor/Binaries/Win64/$f"
+  done
+startupCommand: |
+  get_cfg() { [ -f /data/saves/abiotic-server.conf ] && sed -n "s/^$1=//p" /data/saves/abiotic-server.conf | head -n1 || true; }
+  AF_NAME="$(get_cfg serverName)"; [ -n "$AF_NAME" ] || AF_NAME="${SERVER_NAME:-GamePanel 非生物因素服}"
+  AF_WORLD="$(get_cfg worldSaveName)"; [ -n "$AF_WORLD" ] || AF_WORLD="${WORLD_SAVE_NAME:-Cascade}"
+  AF_MAXP="$(get_cfg maxPlayers)"; [ -n "$AF_MAXP" ] || AF_MAXP="${MAX_PLAYERS:-6}"
+  AF_PASS="$(get_cfg password)"; [ -n "$AF_PASS" ] || AF_PASS="${PASSWORD:-}"
+  BIN="/data/AbioticFactor/Binaries/Win64/AbioticFactorServer-Win64-Shipping.exe"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 5 -type f -name 'AbioticFactorServer-Win64-Shipping.exe' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: AbioticFactorServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
+  export SteamAppId=427410 SteamGameId=427410
+  set -- "$BIN" -log -useperfthreads -NoAsyncLoadingThread -PORT=7777 -QueryPort=27015 -SteamServerName="$AF_NAME" -WorldSaveName="$AF_WORLD" -MaxServerPlayers="$AF_MAXP" -SandboxIniPath='Z:\data\saves\SandboxSettings.ini'
+  [ -n "$AF_PASS" ] && set -- "$@" -ServerPassword="$AF_PASS"
+  exec gamepanel-wine-run "$@"
+preStopCommand: |
+  pkill -INT -f '[A]bioticFactorServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[A]bioticFactorServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: AbioticFactor/Saved,saves
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

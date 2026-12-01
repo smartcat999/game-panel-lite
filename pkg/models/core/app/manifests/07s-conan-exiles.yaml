@@ -1,0 +1,217 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: conan-exiles
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 流放者柯南 Conan Exiles
+tagline: 蛮荒沙漠城邦建造与奴隶征服 · Wine 托管 Windows 专用服
+summary: 支持服务器名称与进服密码、管理员密钥、PvP 开关、经验与采集倍率、最大人数与内容分级配置、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/conan-exiles.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 25Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 7777
+- name: raw
+  protocol: UDP
+  targetPort: 7778
+- name: query
+  protocol: UDP
+  targetPort: 27015
+serverBinding:
+  repository: conan-exiles-server
+  package: conan-exiles
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 流放者柯南服
+  SERVER_PASSWORD: ''
+  ADMIN_PASSWORD: conanadmin123
+  MAX_PLAYERS: '20'
+  PVP_ENABLED: 'False'
+  XP_MULTIPLIER: '1.0'
+  HARVEST_MULTIPLIER: '1.0'
+  MAX_NUDITY: '1'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 流放者柯南服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在服务器列表中的流放之地房间名称
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/Engine.ini
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/Engine.ini
+- name: adminPassword
+  label: 管理员密码
+  type: password
+  required: true
+  default: conanadmin123
+  envKey: ADMIN_PASSWORD
+  group: 联机安全
+  help: 用于在游戏设置菜单提权成为管理员
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 1
+  max: 70
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线流放者上限
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/Game.ini
+- name: pvpEnabled
+  label: 玩家间对抗开关
+  type: select
+  default: 'False'
+  envKey: PVP_ENABLED
+  group: 世界规则
+  help: 控制是否允许玩家之间直接战斗与城邦攻城破坏
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: 'False'
+    label: 合作共建模式（关闭玩家伤害）
+  - value: 'True'
+    label: 自由对抗模式（开启城邦掠夺）
+- name: xpMultiplier
+  label: 经验获取倍率
+  type: number
+  default: '1.0'
+  min: 0.5
+  max: 10
+  step: 0.5
+  envKey: XP_MULTIPLIER
+  group: 倍率规则
+  help: 调整战斗、制造与探索获得的经验速率
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+- name: harvestMultiplier
+  label: 资源采集倍率
+  type: number
+  default: '1.0'
+  min: 0.5
+  max: 10
+  step: 0.5
+  envKey: HARVEST_MULTIPLIER
+  group: 倍率规则
+  help: 提升开采矿石、木材与皮革的每次收获量
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+- name: maxNudity
+  label: 角色外观呈现级别
+  type: select
+  default: '1'
+  envKey: MAX_NUDITY
+  group: 世界规则
+  help: 服务器允许的最高外观尺度上限
+  fileTarget: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+  options:
+  - value: '0'
+    label: 完全保守
+  - value: '1'
+    label: 标准等级
+  - value: '2'
+    label: 完整原版
+configPresets:
+- id: clan-pve
+  name: 部落建造养老（合作模式·双倍成长）
+  description: 关闭玩家互相袭击，提高经验与采集倍率，适合好友修建宏伟城邦
+  values:
+    pvpEnabled: 'False'
+    xpMultiplier: '2.0'
+    harvestMultiplier: '2.0'
+- id: brutal-pvp
+  name: 蛮荒争霸对抗（自由掠夺·五倍资源）
+  description: 开启氏族 PvP 攻城对抗与高倍发育节奏
+  values:
+    pvpEnabled: 'True'
+    xpMultiplier: '3.0'
+    harvestMultiplier: '5.0'
+fileTemplates:
+- path: ConanSandbox/Saved/Config/WindowsServer/Engine.ini
+  content: |
+    [URL]
+    Port=7777
+
+    [OnlineSubsystem]
+    ServerName={{serverName}}
+    ServerPassword={{serverPassword}}
+
+    [OnlineSubsystemSteam]
+    ServerQueryPort=27015
+- path: ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini
+  content: |
+    [ServerSettings]
+    AdminPassword={{adminPassword}}
+    PVPEnabled={{pvpEnabled}}
+    PlayerXPRateMultiplier={{xpMultiplier}}
+    HarvestAmountMultiplier={{harvestMultiplier}}
+    MaxNudity={{maxNudity}}
+- path: ConanSandbox/Saved/Config/WindowsServer/Game.ini
+  content: |
+    [/Script/Engine.GameSession]
+    MaxPlayers={{maxPlayers}}
+preStartCommand: |
+  mkdir -p /data/ConanSandbox/Saved/Config/WindowsServer /data/ConanSandbox/Saved
+startupCommand: |
+  GAME_INI="/data/ConanSandbox/Saved/Config/WindowsServer/Game.ini"
+  CE_MAXP="$(sed -n 's/^MaxPlayers=//p' "$GAME_INI" 2>/dev/null | head -n1 | tr -d '\r ' || true)"
+  [ -n "$CE_MAXP" ] || CE_MAXP="${MAX_PLAYERS:-20}"
+  BIN="/data/ConanSandbox/Binaries/Win64/ConanSandboxServer-Win64-Shipping.exe"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 5 -type f -name 'ConanSandboxServer-Win64-Shipping.exe' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: ConanSandboxServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
+  exec gamepanel-wine-run "$BIN" -log -MaxPlayers="$CE_MAXP" -Port=7777 -QueryPort=27015
+preStopCommand: |
+  pkill -INT -f '[C]onanSandboxServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[C]onanSandboxServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: ConanSandbox/Saved
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

@@ -349,7 +349,7 @@ func TestRegisteredDriversAndCapabilities(t *testing.T) {
 	for _, want := range []string{
 		ProviderPaperMC, ProviderPurpur, ProviderVanilla, ProviderFabricMC, ProviderNeoForge, ProviderFactorio, ProviderHTTP,
 		ProviderModrinth, ProviderThunderstore, ProviderSteam, ProviderSteamWorkshop,
-		ProviderTerraria, ProviderTModLoader,
+		ProviderTerraria, ProviderTModLoader, ProviderBedrock,
 	} {
 		if !slices.Contains(registered, want) {
 			t.Fatalf("missing registered driver %q in %v", want, registered)

@@ -1,0 +1,184 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: sons-of-the-forest
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: survival
+displayName: 森林之子 Sons of the Forest
+tagline: 荒野木屋建造与食人族岛屿求生 · Wine 托管 Windows 专用服
+summary: 支持游戏难度模式、最大人数上限、存档槽位与自动存盘周期配置、进服密码保护、A2S 在线人数探测及优雅停服存盘。
+category: survival
+coverImage: /landing/games/sons-of-the-forest.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: pro
+resources:
+  cpu: '4'
+  memory: 8Gi
+  storage: 20Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 8766
+- name: query
+  protocol: UDP
+  targetPort: 27016
+- name: blobsync
+  protocol: UDP
+  targetPort: 9700
+serverBinding:
+  repository: sotf-server
+  package: sotf
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 森林之子服
+  MAX_PLAYERS: '8'
+  PASSWORD: ''
+  GAME_MODE: Normal
+  SAVE_SLOT: '1'
+  SAVE_INTERVAL: '600'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 森林之子服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在多人游戏列表中的服务器名称
+  fileTarget: userdata/dedicatedserver.cfg
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '8'
+  min: 1
+  max: 16
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线生存玩家上限（推荐 2–8 人）
+  fileTarget: userdata/dedicatedserver.cfg
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: userdata/dedicatedserver.cfg
+- name: gameMode
+  label: 世界生存难度
+  type: select
+  default: Normal
+  envKey: GAME_MODE
+  group: 玩法规则
+  help: 决定食人族与变种怪物的攻击性、伤害与生存压力
+  fileTarget: userdata/dedicatedserver.cfg
+  options:
+  - value: Normal
+    label: 标准难度
+  - value: Hard
+    label: 困难难度
+  - value: HardSurvival
+    label: 硬核生存
+  - value: Peaceful
+    label: 和平建造（无主动袭击）
+- name: saveSlot
+  label: 存档槽位编号
+  type: number
+  default: '1'
+  min: 1
+  max: 5
+  step: 1
+  envKey: SAVE_SLOT
+  group: 存档参数
+  help: 区分同一实例下保存的不同世界存档槽位（1–5）
+  fileTarget: userdata/dedicatedserver.cfg
+- name: saveInterval
+  label: 自动存盘间隔（秒）
+  type: number
+  default: '600'
+  min: 60
+  max: 3600
+  step: 30
+  envKey: SAVE_INTERVAL
+  group: 存档参数
+  help: 服务端定期保存岛屿世界进度的时间间隔
+  fileTarget: userdata/dedicatedserver.cfg
+configPresets:
+- id: standard-coop
+  name: 好友标准荒野生存（八人联机·标准难度）
+  description: 官方默认生态与探索节奏，适合小队建造避难所与攻略洞穴
+  values:
+    gameMode: Normal
+    maxPlayers: '8'
+    saveInterval: '600'
+- id: peaceful-build
+  name: 和平木屋建造（免袭击·高频存盘）
+  description: 关闭怪物威胁与强袭，专注于森林木屋与滑索工程建造
+  values:
+    gameMode: Peaceful
+    maxPlayers: '8'
+    saveInterval: '300'
+fileTemplates:
+- path: userdata/dedicatedserver.cfg
+  content: |
+    {
+      "IpAddress": "0.0.0.0",
+      "GamePort": 8766,
+      "QueryPort": 27016,
+      "BlobSyncPort": 9700,
+      "ServerName": "{{serverName}}",
+      "MaxPlayers": {{maxPlayers}},
+      "Password": "{{password}}",
+      "LanOnly": false,
+      "SaveSlot": {{saveSlot}},
+      "SaveMode": "Continue",
+      "GameMode": "{{gameMode}}",
+      "SaveInterval": {{saveInterval}},
+      "IdleDayCycleSpeed": 0.0,
+      "IdleTargetFramerate": 5,
+      "ActiveTargetFramerate": 60,
+      "SkipNetworkAccessibilityTest": true
+    }
+preStartCommand: |
+  mkdir -p /data/userdata
+startupCommand: |
+  exec gamepanel-wine-run /data/SonsOfTheForestDS.exe -batchmode -nographics -userdatapath 'Z:\data\userdata'
+preStopCommand: |
+  pkill -INT -f '[S]onsOfTheForestDS' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[S]onsOfTheForestDS' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+  WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
+published: true
+storagePolicy:
+  backupSubtree: userdata
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27016)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27016)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

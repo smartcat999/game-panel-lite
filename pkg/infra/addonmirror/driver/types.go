@@ -24,6 +24,7 @@ const (
 	ProviderHTTP          = "http"
 	ProviderTerraria      = "terraria"
 	ProviderTModLoader    = "tmodloader"
+	ProviderBedrock       = "bedrock"
 
 	FormatServerPackage   = "server_package"
 	FormatWorkshopMod     = "workshop_mod"
@@ -66,6 +67,9 @@ const (
 	SteamAppGMod                     = 4000
 	SteamAppUnturned                 = 304930
 	SteamAppSoulmask                 = 2646460
+	SteamAppNecesse                  = 1169040
+	SteamAppAbioticFactor            = 427410
+	SteamAppConanExiles              = 440900
 	SteamServerAppPalworld           = 2394010
 	SteamServerAppProjectZomboid     = 380870
 	SteamServerAppDontStarveTogether = 343050

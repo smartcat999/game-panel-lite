@@ -21,6 +21,7 @@ const (
 	ProviderHTTP          = driver.ProviderHTTP
 	ProviderTerraria      = driver.ProviderTerraria
 	ProviderTModLoader    = driver.ProviderTModLoader
+	ProviderBedrock       = driver.ProviderBedrock
 
 	FormatServerPackage   = driver.FormatServerPackage
 	FormatWorkshopMod     = driver.FormatWorkshopMod
@@ -63,6 +64,9 @@ const (
 	SteamAppGMod                     = driver.SteamAppGMod
 	SteamAppUnturned                 = driver.SteamAppUnturned
 	SteamAppSoulmask                 = driver.SteamAppSoulmask
+	SteamAppNecesse                  = driver.SteamAppNecesse
+	SteamAppAbioticFactor            = driver.SteamAppAbioticFactor
+	SteamAppConanExiles              = driver.SteamAppConanExiles
 	SteamServerAppPalworld           = driver.SteamServerAppPalworld
 	SteamServerAppProjectZomboid     = driver.SteamServerAppProjectZomboid
 	SteamServerAppDontStarveTogether = driver.SteamServerAppDontStarveTogether

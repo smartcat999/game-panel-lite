@@ -17,6 +17,7 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"minecraft-paper",
 		"minecraft-fabric",
 		"minecraft-neoforge",
+		"minecraft-bedrock",
 		"palworld-dedicated",
 		"terraria-vanilla",
 		"terraria-tmodloader",
@@ -37,6 +38,10 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"soulmask-dedicated",
 		"enshrouded-dedicated",
 		"vrising-dedicated",
+		"necesse-dedicated",
+		"sons-of-the-forest",
+		"abiotic-factor",
+		"conan-exiles",
 		"custom-container",
 	}
 	if len(apps) != len(wantOrder) {
@@ -250,6 +255,42 @@ func assertWave1BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		raw := byPath["save-data/Settings/ServerHostSettings.json"]
 		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"MaxConnectedUsers"`) || !strings.Contains(raw, `"GameSettingsPreset"`) {
 			t.Fatalf("vrising-dedicated ServerHostSettings.json invalid:\n%s", raw)
+		}
+	default:
+		assertWave3BuiltInFilesValid(t, appName, byPath)
+	}
+}
+
+func assertWave3BuiltInFilesValid(t *testing.T, appName string, byPath map[string]string) {
+	t.Helper()
+	switch appName {
+	case "minecraft-bedrock":
+		props := byPath["server.properties"]
+		if !strings.Contains(props, "transport=raknet") || !strings.Contains(props, "server-port=19132") {
+			t.Fatalf("minecraft-bedrock server.properties invalid:\n%s", props)
+		}
+	case "necesse-dedicated":
+		conf := byPath["saves/necesse-server.conf"]
+		if !strings.Contains(conf, "worldName=") || !strings.Contains(conf, "pauseWhenEmpty=") {
+			t.Fatalf("necesse-dedicated saves/necesse-server.conf incomplete:\n%s", conf)
+		}
+	case "sons-of-the-forest":
+		raw := byPath["userdata/dedicatedserver.cfg"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"BlobSyncPort": 9700`) || !strings.Contains(raw, `"SkipNetworkAccessibilityTest": true`) {
+			t.Fatalf("sons-of-the-forest userdata/dedicatedserver.cfg invalid:\n%s", raw)
+		}
+	case "abiotic-factor":
+		conf := byPath["saves/abiotic-server.conf"]
+		ini := byPath["saves/SandboxSettings.ini"]
+		if !strings.Contains(conf, "worldSaveName=") || !strings.Contains(ini, "[SandboxSettings]") || !strings.Contains(ini, "GameDifficulty=") {
+			t.Fatalf("abiotic-factor templates incomplete:\nconf:\n%s\nini:\n%s", conf, ini)
+		}
+	case "conan-exiles":
+		eng := byPath["ConanSandbox/Saved/Config/WindowsServer/Engine.ini"]
+		srv := byPath["ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini"]
+		game := byPath["ConanSandbox/Saved/Config/WindowsServer/Game.ini"]
+		if !strings.Contains(eng, "ServerQueryPort=27015") || !strings.Contains(srv, "PVPEnabled=") || !strings.Contains(game, "MaxPlayers=") {
+			t.Fatalf("conan-exiles INI templates incomplete")
 		}
 	}
 }

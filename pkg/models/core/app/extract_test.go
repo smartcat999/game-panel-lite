@@ -50,7 +50,8 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 		switch a.Metadata.Name {
 		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated",
 			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated",
-			"enshrouded-dedicated", "vrising-dedicated":
+			"enshrouded-dedicated", "vrising-dedicated",
+			"minecraft-bedrock", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -532,4 +533,37 @@ func TestExtractNewGamesBackupAddons(t *testing.T) {
 	if len(vr) != 1 || vr[0].InstallMode != corev1.AddonInstallModeBepInEx || vr[0].Package != "Bloodcraft" {
 		t.Fatalf("unexpected vrising backup addons: %+v", vr)
 	}
+}
+
+func TestExtractWave3BuiltInGamesConfigAndSecrets(t *testing.T) {
+	check := func(appName, uid string, files map[string]string, secrets []string, want map[string]string) {
+		t.Helper()
+		appObj := findBuiltInApp(t, appName)
+		ex := ExtractArchiveConfigFields(appObj, uid, files, ".")
+		assertNoPlaintextSecrets(t, ex, secrets...)
+		items := indexPreviewItems(BuildBackupConfigPreview(appObj, nil, ex, ".", "."))
+		for k, wv := range want {
+			if items[k].ArchiveValue != wv {
+				t.Fatalf("%s[%s] got %q, want %q (item=%+v)", appName, k, items[k].ArchiveValue, wv, items[k])
+			}
+		}
+	}
+	check("minecraft-bedrock", "u-bds", map[string]string{
+		"server.properties": "server-name=BDS1\ngamemode=creative\ndifficulty=hard\nonline-mode=true\nmax-players=12\n",
+	}, nil, map[string]string{"gamemode": "创造模式", "difficulty": "困难", "onlineMode": "true", "maxPlayers": "12"})
+	check("necesse-dedicated", "u-nc", map[string]string{
+		"saves/necesse-server.conf": "worldName=Isle1\nmaxPlayers=16\npassword=secret-nc\npauseWhenEmpty=false\n",
+	}, []string{"secret-nc"}, map[string]string{"worldName": "Isle1", "maxPlayers": "16", "pauseWhenEmpty": "false"})
+	check("sons-of-the-forest", "u-sotf", map[string]string{
+		"userdata/dedicatedserver.cfg": "{\n  \"ServerName\": \"S1\",\n  \"MaxPlayers\": 6,\n  \"Password\": \"secret-sotf\",\n  \"GameMode\": \"HardSurvival\"\n}\n",
+	}, []string{"secret-sotf"}, map[string]string{"maxPlayers": "6", "gameMode": "硬核生存"})
+	check("abiotic-factor", "u-af", map[string]string{
+		"saves/abiotic-server.conf": "serverName=Lab1\nworldSaveName=Cascade2\nmaxPlayers=8\npassword=secret-af\n",
+		"saves/SandboxSettings.ini": "[SandboxSettings]\nGameDifficulty=2\nLootRespawnEnabled=True\n",
+	}, []string{"secret-af"}, map[string]string{"worldSaveName": "Cascade2", "gameDifficulty": "残酷末日", "lootRespawnEnabled": "开启（定期补给刷新）"})
+	check("conan-exiles", "u-ce", map[string]string{
+		"ConanSandbox/Saved/Config/WindowsServer/Engine.ini":         "[OnlineSubsystem]\nServerName=C1\nServerPassword=secret-ce\n",
+		"ConanSandbox/Saved/Config/WindowsServer/ServerSettings.ini": "[ServerSettings]\nAdminPassword=secret-adm\nPVPEnabled=True\nPlayerXPRateMultiplier=3.0\n",
+		"ConanSandbox/Saved/Config/WindowsServer/Game.ini":           "[/Script/Engine.GameSession]\nMaxPlayers=30\n",
+	}, []string{"secret-ce", "secret-adm"}, map[string]string{"pvpEnabled": "自由对抗模式（开启城邦掠夺）", "xpMultiplier": "3.0", "maxPlayers": "30"})
 }

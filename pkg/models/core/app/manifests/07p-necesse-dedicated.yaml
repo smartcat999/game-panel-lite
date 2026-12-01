@@ -1,0 +1,169 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: necesse-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: 奈斯启示录 Necesse
+tagline: 俯视角无限岛屿定居点建造 · 极轻量合作地牢探索服
+summary: 支持世界名称、在线人数上限、进服密码、服主管理员指定、无人自动暂停及控制台立即存盘与优雅退出。
+category: sandbox
+coverImage: /landing/games/necesse-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '2'
+  memory: 2Gi
+  storage: 10Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 14159
+serverBinding:
+  repository: necesse-server
+  package: necesse
+  targetPath: .
+env:
+  WORLD_NAME: GamePanelWorld
+  MAX_SLOTS: '10'
+  PASSWORD: ''
+  OWNER_NAME: ''
+  PAUSE_WHEN_EMPTY: 'true'
+configSchema:
+- name: worldName
+  label: 世界存档名称
+  type: text
+  required: true
+  default: GamePanelWorld
+  envKey: WORLD_NAME
+  group: 基础设置
+  help: 服务端启动时自动创建或加载的世界名称
+  fileTarget: saves/necesse-server.conf
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '10'
+  min: 1
+  max: 100
+  step: 1
+  envKey: MAX_SLOTS
+  group: 基础设置
+  help: 同时在线玩家数量上限
+  fileTarget: saves/necesse-server.conf
+- name: password
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: saves/necesse-server.conf
+- name: owner
+  label: 服主角色名
+  type: text
+  default: ''
+  envKey: OWNER_NAME
+  group: 联机安全
+  help: 填写你在游戏内的角色名称，连入后自动获得管理员最高权限
+  fileTarget: saves/necesse-server.conf
+- name: pauseWhenEmpty
+  label: 无人在线时自动暂停世界
+  type: boolean
+  default: 'true'
+  envKey: PAUSE_WHEN_EMPTY
+  group: 玩法规则
+  help: 无人在线时冻结时间流逝、怪物刷新与殖民地消耗
+  fileTarget: saves/necesse-server.conf
+configPresets:
+- id: coop-settlement
+  name: 好友殖民共建（十人上限·无人暂停）
+  description: 适合好友下班联机探索地牢与经营定居点，离线不损耗资源
+  values:
+    maxPlayers: '10'
+    pauseWhenEmpty: 'true'
+- id: community-open
+  name: 社区长期开放服（三十人上限·持续运转）
+  description: 放宽人数上限并保持殖民地工人与农场持续运转
+  values:
+    maxPlayers: '30'
+    pauseWhenEmpty: 'false'
+fileTemplates:
+- path: saves/necesse-server.conf
+  content: |
+    worldName={{worldName}}
+    maxPlayers={{maxPlayers}}
+    password={{password}}
+    owner={{owner}}
+    pauseWhenEmpty={{pauseWhenEmpty}}
+preStartCommand: |
+  mkdir -p /data/saves
+startupCommand: |
+  get_cfg() { [ -f /data/saves/necesse-server.conf ] && sed -n "s/^$1=//p" /data/saves/necesse-server.conf | head -n1 || true; }
+  NC_WORLD="$(get_cfg worldName)"; [ -n "$NC_WORLD" ] || NC_WORLD="${WORLD_NAME:-GamePanelWorld}"
+  NC_SLOTS="$(get_cfg maxPlayers)"; [ -n "$NC_SLOTS" ] || NC_SLOTS="${MAX_SLOTS:-10}"
+  NC_PASS="$(get_cfg password)"; [ -n "$NC_PASS" ] || NC_PASS="${PASSWORD:-}"
+  NC_OWNER="$(get_cfg owner)"; [ -n "$NC_OWNER" ] || NC_OWNER="${OWNER_NAME:-}"
+  NC_PAUSE="$(get_cfg pauseWhenEmpty)"; [ -n "$NC_PAUSE" ] || NC_PAUSE="${PAUSE_WHEN_EMPTY:-true}"
+  JAR="/data/Server.jar"
+  if [ ! -f "$JAR" ]; then
+    JAR="$(find /data -maxdepth 3 -type f -name 'Server.jar' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$JAR" ] && [ -f "$JAR" ] || { echo "ERROR: Server.jar not found under /data" >&2; exit 1; }
+  PAUSE_FLAG="0"
+  [ "$NC_PAUSE" = "true" ] && PAUSE_FLAG="1"
+  set -- java -Xms512M -jar "$JAR" -nogui -localdir -world "$NC_WORLD" -port 14159 -slots "$NC_SLOTS" -pausewhenempty "$PAUSE_FLAG"
+  [ -n "$NC_PASS" ] && set -- "$@" -password "$NC_PASS"
+  [ -n "$NC_OWNER" ] && set -- "$@" -owner "$NC_OWNER"
+  exec "$@"
+preStopCommand: |
+  mc-send-to-console /save >/dev/null 2>&1 || true
+  sleep 1
+  mc-send-to-console /exit >/dev/null 2>&1 || pkill -INT -f 'Server\.jar' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 20 ] && pgrep -f 'Server\.jar' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: nc-save
+  title: 立即保存世界存档
+  group: 世界管理
+  command: /save
+  starred: true
+- id: nc-players
+  title: 查看在线玩家
+  group: 世界管理
+  command: /players
+  starred: true
+- id: nc-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: /say {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 注意：服务器将在 5 分钟后重启维护
+- id: nc-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: /kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: saves
+  anchorFiles:
+  - saves
+  replaceOnRestore: true
+  backupRequiresStop: true

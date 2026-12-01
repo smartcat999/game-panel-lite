@@ -16,22 +16,25 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	SteamServerAppProjectZomboid:     SteamAppProjectZomboid,
 	SteamServerAppDontStarveTogether: SteamAppDontStarveTogether,
 	SteamServerAppSevenDaysToDie:     SteamAppSevenDaysToDie,
-	896660:                           892970,             // Valheim Dedicated Server -> Valheim
-	258550:                           252490,             // Rust Dedicated Server -> Rust
-	1690800:                          526870,             // Satisfactory Dedicated Server -> Satisfactory
-	2278520:                          1203620,            // Enshrouded Dedicated Server -> Enshrouded
-	1829350:                          1604030,            // V Rising Dedicated Server -> V Rising
-	2465200:                          1326470,            // Sons Of The Forest Dedicated Server -> Sons Of The Forest
-	1963720:                          1621690,            // Core Keeper Dedicated Server -> Core Keeper
-	376030:                           SteamAppARK,        // ARK: Survival Evolved Dedicated Server -> ARK: Survival Evolved
-	2430930:                          2399830,            // ARK: Survival Ascended Dedicated Server -> ARK: Survival Ascended
-	740:                              SteamAppCS2,        // Counter-Strike Dedicated Server -> Counter-Strike 2
-	222860:                           SteamAppLeft4Dead2, // Left 4 Dead 2 Dedicated Server -> Left 4 Dead 2
-	232250:                           440,                // Team Fortress 2 Dedicated Server -> Team Fortress 2
-	4020:                             SteamAppGMod,       // Garry's Mod Dedicated Server -> Garry's Mod
-	1110390:                          SteamAppUnturned,   // Unturned Dedicated Server -> Unturned
-	1948160:                          227300,             // Euro Truck Simulator 2 Dedicated Server -> Euro Truck Simulator 2
-	3017310:                          SteamAppSoulmask,   // Soulmask Dedicated Server -> Soulmask
+	896660:                           892970,                // Valheim Dedicated Server -> Valheim
+	258550:                           252490,                // Rust Dedicated Server -> Rust
+	1690800:                          526870,                // Satisfactory Dedicated Server -> Satisfactory
+	2278520:                          1203620,               // Enshrouded Dedicated Server -> Enshrouded
+	1829350:                          1604030,               // V Rising Dedicated Server -> V Rising
+	2465200:                          1326470,               // Sons Of The Forest Dedicated Server -> Sons Of The Forest
+	1963720:                          1621690,               // Core Keeper Dedicated Server -> Core Keeper
+	376030:                           SteamAppARK,           // ARK: Survival Evolved Dedicated Server -> ARK: Survival Evolved
+	2430930:                          2399830,               // ARK: Survival Ascended Dedicated Server -> ARK: Survival Ascended
+	740:                              SteamAppCS2,           // Counter-Strike Dedicated Server -> Counter-Strike 2
+	222860:                           SteamAppLeft4Dead2,    // Left 4 Dead 2 Dedicated Server -> Left 4 Dead 2
+	232250:                           440,                   // Team Fortress 2 Dedicated Server -> Team Fortress 2
+	4020:                             SteamAppGMod,          // Garry's Mod Dedicated Server -> Garry's Mod
+	1110390:                          SteamAppUnturned,      // Unturned Dedicated Server -> Unturned
+	1948160:                          227300,                // Euro Truck Simulator 2 Dedicated Server -> Euro Truck Simulator 2
+	3017310:                          SteamAppSoulmask,      // Soulmask Dedicated Server -> Soulmask
+	1169370:                          SteamAppNecesse,       // Necesse Dedicated Server -> Necesse
+	2857200:                          SteamAppAbioticFactor, // Abiotic Factor Dedicated Server -> Abiotic Factor
+	443030:                           SteamAppConanExiles,   // Conan Exiles Dedicated Server -> Conan Exiles
 }
 
 // SteamNewsAppID maps a Steam dedicated server tool AppID to its public base game AppID.

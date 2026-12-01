@@ -1,0 +1,284 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: minecraft-bedrock
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: Minecraft 基岩版
+tagline: 全平台互通原版生存 · 手机/平板/主机/Win10 跨端联机专用服
+summary: 支持手机、平板、主机与 Windows 10/11 基岩版跨平台联机，提供世界难度、游戏模式、作弊开关、正版/白名单验证、RakNet 在线人数探测及优雅停服存盘。
+category: sandbox
+coverImage: /landing/games/minecraft-bedrock.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: standard
+resources:
+  cpu: '2'
+  memory: 2Gi
+  storage: 10Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 19132
+serverBinding:
+  repository: mc-bedrock
+  package: bedrock
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 基岩版服务器
+  GAMEMODE: survival
+  DIFFICULTY: normal
+  ALLOW_CHEATS: 'false'
+  MAX_PLAYERS: '20'
+  ONLINE_MODE: 'false'
+  ALLOW_LIST: 'false'
+  LEVEL_NAME: Bedrock level
+  LEVEL_SEED: ''
+  VIEW_DISTANCE: '32'
+  TICK_DISTANCE: '4'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 基岩版服务器
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在好友与局域网/服务器列表中的房间标题
+  fileTarget: server.properties
+- name: gamemode
+  label: 默认游戏模式
+  type: select
+  default: survival
+  envKey: GAMEMODE
+  group: 玩法规则
+  help: 新玩家初次进入世界时的默认游戏模式
+  fileTarget: server.properties
+  options:
+  - value: survival
+    label: 生存模式
+  - value: creative
+    label: 创造模式
+  - value: adventure
+    label: 冒险模式
+- name: difficulty
+  label: 世界难度
+  type: select
+  default: normal
+  envKey: DIFFICULTY
+  group: 玩法规则
+  help: 控制敌对生物生成、伤害倍率与饥饿消耗
+  fileTarget: server.properties
+  options:
+  - value: peaceful
+    label: 和平
+  - value: easy
+    label: 简单
+  - value: normal
+    label: 普通
+  - value: hard
+    label: 困难
+- name: allowCheats
+  label: 允许作弊指令
+  type: boolean
+  default: 'false'
+  envKey: ALLOW_CHEATS
+  group: 玩法规则
+  help: 开启后玩家与管理员可执行游戏内调试和传送指令
+  fileTarget: server.properties
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 1
+  max: 100
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时连接服务器的在线玩家上限
+  fileTarget: server.properties
+- name: onlineMode
+  label: 正版 Xbox 验证
+  type: boolean
+  default: 'false'
+  envKey: ONLINE_MODE
+  group: 联机安全
+  help: 开启后要求所有玩家登录微软 Xbox 账号验证正版身份
+  fileTarget: server.properties
+- name: allowList
+  label: 启用白名单
+  type: boolean
+  default: 'false'
+  envKey: ALLOW_LIST
+  group: 联机安全
+  help: 仅允许 allowlist.json 中登记的玩家进入服务器
+  fileTarget: server.properties
+- name: levelName
+  label: 世界存档目录名
+  type: text
+  required: true
+  default: Bedrock level
+  envKey: LEVEL_NAME
+  group: 存档参数
+  help: 决定 worlds 目录下生成和加载的世界存档名称
+  fileTarget: server.properties
+- name: levelSeed
+  label: 世界地形种子
+  type: text
+  default: ''
+  envKey: LEVEL_SEED
+  group: 存档参数
+  help: 首次创建新世界时使用，留空则随机生成
+  fileTarget: server.properties
+- name: viewDistance
+  label: 最大视距区块数
+  type: number
+  default: '32'
+  min: 8
+  max: 64
+  step: 2
+  envKey: VIEW_DISTANCE
+  group: 性能参数
+  help: 允许客户端加载的最大可视区块半径（4–64）
+  fileTarget: server.properties
+- name: tickDistance
+  label: 模拟加载距离
+  type: number
+  default: '4'
+  min: 4
+  max: 12
+  step: 1
+  envKey: TICK_DISTANCE
+  group: 性能参数
+  help: 红石与实体刷怪保持激活的区块半径（4–12）
+  fileTarget: server.properties
+configPresets:
+- id: casual-survival
+  name: 好友休闲生存（标准难度·关闭正版限制）
+  description: 适合手机/PC 好友轻松建家探险，降低准入门槛
+  values:
+    gamemode: survival
+    difficulty: normal
+    allowCheats: 'false'
+    onlineMode: 'false'
+    allowList: 'false'
+- id: xbox-whitelist
+  name: 正版长期合作（微软验证·开启白名单）
+  description: 开启 Xbox 正版账号校验与白名单防护，适合公开长久存档
+  values:
+    gamemode: survival
+    difficulty: hard
+    onlineMode: 'true'
+    allowList: 'true'
+- id: creative-build
+  name: 创造建筑工坊（创造模式·允许指令）
+  description: 和平无怪并开启建筑与指令权限，适合多人协力创作
+  values:
+    gamemode: creative
+    difficulty: peaceful
+    allowCheats: 'true'
+    onlineMode: 'false'
+fileTemplates:
+- path: server.properties
+  content: |
+    server-name={{serverName}}
+    gamemode={{gamemode}}
+    force-gamemode=false
+    difficulty={{difficulty}}
+    allow-cheats={{allowCheats}}
+    max-players={{maxPlayers}}
+    online-mode={{onlineMode}}
+    allow-list={{allowList}}
+    server-port=19132
+    server-portv6=19133
+    enable-lan-visibility=true
+    transport=raknet
+    level-name={{levelName}}
+    level-seed={{levelSeed}}
+    default-player-permission-level=member
+    view-distance={{viewDistance}}
+    tick-distance={{tickDistance}}
+    player-idle-timeout=30
+    max-threads=8
+    server-authoritative-movement=server-auth
+    emit-server-telemetry=false
+preStartCommand: |
+  chmod +x /data/bedrock_server 2>/dev/null || true
+  mkdir -p /data/worlds /data/behavior_packs /data/resource_packs
+startupCommand: |
+  export LD_LIBRARY_PATH="/data:${LD_LIBRARY_PATH:-}"
+  exec /data/bedrock_server
+preStopCommand: |
+  mc-send-to-console stop >/dev/null 2>&1 || pkill -INT -f '[b]edrock_server' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 20 ] && pgrep -f '[b]edrock_server' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: bds-list
+  title: 查看在线玩家
+  group: 世界管理
+  command: list
+  starred: true
+- id: bds-save-hold
+  title: 触发存档快照准备
+  group: 世界管理
+  command: save hold
+  starred: false
+- id: bds-save-resume
+  title: 恢复存档写入
+  group: 世界管理
+  command: save resume
+  starred: false
+- id: bds-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: say {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 注意：服务器将在 5 分钟后重启维护
+- id: bds-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: worlds,server.properties,allowlist.json,permissions.json
+  anchorFiles:
+  - worlds
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket,struct,time
+    pkt=b"\x01"+struct.pack(">Q",int(time.time()*1000))+b"\x00\xff\xff\x00\xfe\xfe\xfe\xfe\xfd\xfd\xfd\xfd\x12\x34\x56\x78"+struct.pack(">Q",12345)
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(pkt,(h,19132)); d,_=s.recvfrom(2048)
+        if len(d)>=35 and d[0]==0x1c:
+          n=struct.unpack(">H",d[33:35])[0]; parts=d[35:35+n].decode("utf-8","ignore").split(";")
+          if len(parts)>4 and parts[4].isdigit(): print("GP_ONLINE="+parts[4]); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'
