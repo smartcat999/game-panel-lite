@@ -1,0 +1,69 @@
+name: Build Runtime Images
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which runtime image(s) to build
+        type: choice
+        default: both
+        options:
+          - both
+          - runtime
+          - runtime-wine
+      tag:
+        description: Image tag
+        type: string
+        default: latest
+      push:
+        description: Push built images to registry (requires ACR credentials)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  RUNTIME_REGISTRY: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite
+
+jobs:
+  build:
+    name: Build Runtime Images (${{ inputs.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
+        if: ${{ inputs.push }}
+        uses: docker/login-action@v3
+        with:
+          registry: registry.cn-hangzhou.aliyuncs.com
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build runtime image
+        if: ${{ inputs.target == 'both' || inputs.target == 'runtime' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: build/runtime-images
+          file: build/runtime-images/Dockerfile
+          push: ${{ inputs.push }}
+          load: ${{ !inputs.push }}
+          tags: ${{ env.RUNTIME_REGISTRY }}/runtime:${{ inputs.tag }}
+          cache-from: type=gha,scope=runtime
+          cache-to: type=gha,mode=max,scope=runtime
+
+      - name: Build runtime-wine image
+        if: ${{ inputs.target == 'both' || inputs.target == 'runtime-wine' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: build/runtime-images
+          file: build/runtime-images/Dockerfile.wine
+          push: ${{ inputs.push }}
+          load: ${{ !inputs.push }}
+          tags: ${{ env.RUNTIME_REGISTRY }}/runtime-wine:${{ inputs.tag }}
+          cache-from: type=gha,scope=runtime-wine
+          cache-to: type=gha,mode=max,scope=runtime-wine

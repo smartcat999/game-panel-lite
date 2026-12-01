@@ -1,4 +1,7 @@
-.PHONY: all fmt vet verify lint test build clean pre-pr install-hooks
+.PHONY: all fmt vet verify lint test build clean pre-pr install-hooks runtime-image runtime-wine-image
+
+RUNTIME_IMAGE_REGISTRY ?= registry.cn-hangzhou.aliyuncs.com/gamepanel-lite
+RUNTIME_IMAGE_TAG ?= latest
 
 all: verify test build
 
@@ -19,6 +22,12 @@ test:
 
 build:
 	@go build ./cmd/apiserver ./cmd/controller-manager ./cmd/node-agent ./cmd/registry-worker
+
+runtime-image:
+	docker build -f build/runtime-images/Dockerfile -t $(RUNTIME_IMAGE_REGISTRY)/runtime:$(RUNTIME_IMAGE_TAG) build/runtime-images
+
+runtime-wine-image:
+	docker build -f build/runtime-images/Dockerfile.wine -t $(RUNTIME_IMAGE_REGISTRY)/runtime-wine:$(RUNTIME_IMAGE_TAG) build/runtime-images
 
 clean:
 	@rm -rf bin/
