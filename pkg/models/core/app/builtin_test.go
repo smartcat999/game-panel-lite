@@ -266,7 +266,7 @@ func assertWave3BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 	switch appName {
 	case "minecraft-bedrock":
 		props := byPath["server.properties"]
-		if !strings.Contains(props, "transport=raknet") || !strings.Contains(props, "server-port=19132") {
+		if !strings.Contains(props, "transport=nethernet") || !strings.Contains(props, "server-port=19132") {
 			t.Fatalf("minecraft-bedrock server.properties invalid:\n%s", props)
 		}
 	case "necesse-dedicated":

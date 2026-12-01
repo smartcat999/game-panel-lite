@@ -146,6 +146,7 @@ fileTemplates:
     }
 preStartCommand: |
   mkdir -p /data/userdata
+  [ -f /data/steam_appid.txt ] || printf '1326470\n' > /data/steam_appid.txt
 startupCommand: |
   exec gamepanel-wine-run /data/SonsOfTheForestDS.exe -batchmode -nographics -userdatapath 'Z:\data\userdata'
 preStopCommand: |

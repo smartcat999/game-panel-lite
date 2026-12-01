@@ -200,7 +200,9 @@ fileTemplates:
 preStartCommand: |
   mkdir -p /data/saves /data/AbioticFactor/Saved /data/AbioticFactor/Binaries/Win64
   for f in steamclient64.dll tier0_s64.dll vstdlib_s64.dll; do
-    [ -f "/data/$f" ] && cp -f "/data/$f" "/data/AbioticFactor/Binaries/Win64/$f"
+    if [ -f "/data/$f" ]; then
+      cp -f "/data/$f" "/data/AbioticFactor/Binaries/Win64/$f"
+    fi
   done
 startupCommand: |
   get_cfg() { [ -f /data/saves/abiotic-server.conf ] && sed -n "s/^$1=//p" /data/saves/abiotic-server.conf | head -n1 || true; }

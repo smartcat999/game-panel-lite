@@ -195,7 +195,7 @@ fileTemplates:
     server-port=19132
     server-portv6=19133
     enable-lan-visibility=true
-    transport=raknet
+    transport=nethernet
     level-name={{levelName}}
     level-seed={{levelSeed}}
     default-player-permission-level=member
