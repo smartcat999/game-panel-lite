@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: survival
 displayName: 方舟：生存进化 ARK
 tagline: 史前恐龙驯养生存 · 多人部落建设与首领挑战专用服
-summary: 支持官方孤岛/仙境/失落之岛等地图切换、采集驯服经验倍率调节、RCON 远程控制指令及安全存盘停服。
+summary: 支持官方孤岛/仙境/失落之岛等地图切换、Steam 创意工坊模组自动挂载、采集驯服经验倍率调节、RCON 远程控制指令及安全存盘停服。
 category: survival
 coverImage: /landing/games/ark-survival-evolved.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -36,6 +36,10 @@ serverBinding:
   repository: ark-server
   package: ark
   targetPath: .
+addonBinding:
+  repository: ark-workshop
+  installMode: ark_workshop
+  targetDir: ShooterGame/Content/Mods
 env:
   SESSION_NAME: GamePanel 方舟生存进化服
   MAP_NAME: TheIsland
@@ -225,14 +229,23 @@ preStartCommand: |
     ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
     ln -sf /opt/steamcmd/linux64/steamclient.so /data/ShooterGame/Binaries/Linux/steamclient.so
   fi
+  if [ -d /opt/steamcmd ] && [ ! -x /data/Engine/Binaries/ThirdParty/SteamCMD/Linux/steamcmd.sh ]; then
+    mkdir -p /data/Engine/Binaries/ThirdParty/SteamCMD/Linux
+    cp -a /opt/steamcmd/. /data/Engine/Binaries/ThirdParty/SteamCMD/Linux/
+  fi
 startupCommand: |
   GUS="/data/ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini"
   MAP="$(sed -n 's/^MapName=//p' "$GUS" 2>/dev/null | head -n1 || true)"
   [ -n "$MAP" ] || MAP="${MAP_NAME:-TheIsland}"
   MAXP="$(sed -n 's/^MaxPlayers=//p' "$GUS" 2>/dev/null | head -n1 || true)"
   [ -n "$MAXP" ] || MAXP="${MAX_PLAYERS:-20}"
+  MODS="$(tr -d '\r\n ' </data/ShooterGame/Saved/Config/LinuxServer/gp_active_mods.txt 2>/dev/null || true)"
+  [ -n "$MODS" ] || MODS="$(sed -n 's/^ActiveMods=//p' "$GUS" 2>/dev/null | head -n1 | tr -d '\r\n ' || true)"
   export LD_LIBRARY_PATH="/data/ShooterGame/Binaries/Linux:/data/linux64:${LD_LIBRARY_PATH:-}"
-  exec /data/ShooterGame/Binaries/Linux/ShooterGameServer "${MAP}?listen?Port=7777?QueryPort=27015?MaxPlayers=${MAXP}?RCONEnabled=True?RCONPort=27020" -server -log -NoBattlEye
+  cd /data/ShooterGame/Binaries/Linux
+  set -- /data/ShooterGame/Binaries/Linux/ShooterGameServer "${MAP}?listen?Port=7777?QueryPort=27015?MaxPlayers=${MAXP}?RCONEnabled=True?RCONPort=27020" -server -log -NoBattlEye
+  [ -n "$MODS" ] && set -- "$@" -automanagedmods
+  exec "$@"
 preStopCommand: |
   rcon-cli SaveWorld >/dev/null 2>&1 || true
   sleep 2

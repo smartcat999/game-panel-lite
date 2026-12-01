@@ -23,6 +23,8 @@ func (*extractor) InferBinding(ctx *driver.ExtractContext) *corev1.AppAddonBindi
 	for _, f := range ctx.RelBinaryPaths() {
 		low := strings.ToLower(f)
 		if low == "bepinex/core/bepinex.preloader.dll" ||
+			low == "bepinex/core/bepinex.preloader.core.dll" ||
+			low == "bepinex/core/bepinex.unity.il2cpp.dll" ||
 			(strings.HasPrefix(low, "bepinex/plugins/") && strings.HasSuffix(low, ".dll")) {
 			return &corev1.AppAddonBinding{InstallMode: corev1.AddonInstallModeBepInEx, TargetDir: "BepInEx"}
 		}

@@ -4,16 +4,20 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/models/core/app/driver"
 
 	// Self-register built-in backup archive addon extractors per corev1.AddonInstallMode.
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/arkworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/bepinex"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/corekeeper"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/dst"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/flatdir"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/gmodworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/oxide"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/palworld"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/sevendays"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/sml"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/soulmaskworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/tmod"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/unturnedworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/workshoptree"
 )
 

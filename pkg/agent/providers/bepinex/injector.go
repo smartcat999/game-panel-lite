@@ -83,8 +83,13 @@ func findBepInExFrameworkRoot(srcDir string) string {
 }
 
 func hasPreloader(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, "BepInEx", "core", "BepInEx.Preloader.dll"))
-	return err == nil && info.Mode().IsRegular()
+	for _, name := range []string{"BepInEx.Preloader.dll", "BepInEx.Preloader.Core.dll", "BepInEx.Unity.IL2CPP.dll"} {
+		info, err := os.Stat(filepath.Join(dir, "BepInEx", "core", name))
+		if err == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
 }
 
 func injectFrameworkPack(ws *driver.WorkspaceContext, fwRoot, targetDir string, force bool) error {

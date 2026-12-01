@@ -513,18 +513,22 @@ const (
 	ResourceTenantQuota = "tenants/quota"
 	SubresourceState    = "state"
 
-	AddonInstallModeFlatDir       = "flat_dir"
-	AddonInstallModeTModLatest    = "tmod_latest"
-	AddonInstallModeDSTLocalMods  = "dst_local_mods"
-	AddonInstallModeWorkshopTree  = "workshop_tree"
-	AddonInstallModeBepInEx       = "bepinex"
-	AddonInstallModeOxide         = "oxide"
-	AddonInstallModeSML           = "sml"
-	AddonInstallModeCS2Plugin     = "cs2_plugin"
-	AddonInstallModeCS2Workshop   = "cs2_workshop"
-	AddonInstallModeSevenDaysMod  = "7dtd_mod"
-	AddonInstallModePalworldMod   = "palworld_mod"
-	AddonInstallModeCoreKeeperMod = "corekeeper_mod"
+	AddonInstallModeFlatDir          = "flat_dir"
+	AddonInstallModeTModLatest       = "tmod_latest"
+	AddonInstallModeDSTLocalMods     = "dst_local_mods"
+	AddonInstallModeWorkshopTree     = "workshop_tree"
+	AddonInstallModeBepInEx          = "bepinex"
+	AddonInstallModeOxide            = "oxide"
+	AddonInstallModeSML              = "sml"
+	AddonInstallModeCS2Plugin        = "cs2_plugin"
+	AddonInstallModeCS2Workshop      = "cs2_workshop"
+	AddonInstallModeSevenDaysMod     = "7dtd_mod"
+	AddonInstallModePalworldMod      = "palworld_mod"
+	AddonInstallModeCoreKeeperMod    = "corekeeper_mod"
+	AddonInstallModeUnturnedWorkshop = "unturned_workshop"
+	AddonInstallModeGModWorkshop     = "gmod_workshop"
+	AddonInstallModeARKWorkshop      = "ark_workshop"
+	AddonInstallModeSoulmaskWorkshop = "soulmask_workshop"
 
 	// Instance → App identity (used by instance rendering and cache-affinity scheduling).
 	LabelInstanceApp             = "gamepanel.io/app"
@@ -771,7 +775,7 @@ func validateAddonConfig(prefix string, cfg map[string]string) error {
 
 func validAddonInstallMode(mode string) bool {
 	switch mode {
-	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod:
+	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod, AddonInstallModeUnturnedWorkshop, AddonInstallModeGModWorkshop, AddonInstallModeARKWorkshop, AddonInstallModeSoulmaskWorkshop:
 		return true
 	default:
 		return false
@@ -1280,7 +1284,7 @@ func (b *AppServerBinding) Validate() error {
 // AppAddonBinding binds an App's mod/plugin ecosystem to a Repository in registry.gamepanel.io/v1.
 type AppAddonBinding struct {
 	Repository  string            `json:"repository"`
-	InstallMode string            `json:"installMode"` // flat_dir | tmod_latest | dst_local_mods | workshop_tree | bepinex | oxide | sml | cs2_plugin | cs2_workshop
+	InstallMode string            `json:"installMode"` // flat_dir | tmod_latest | dst_local_mods | workshop_tree | bepinex | oxide | sml | cs2_plugin | cs2_workshop | 7dtd_mod | palworld_mod | corekeeper_mod | unturned_workshop | gmod_workshop | ark_workshop | soulmask_workshop
 	TargetDir   string            `json:"targetDir"`   // e.g. "plugins", "Mods", "mods", "oxide", "FactoryGame/Mods", "game/csgo/addons", "steamapps/workshop/content/108600"
 	Label       string            `json:"label,omitempty"`
 	Additional  []AppAddonBinding `json:"additional,omitempty"`

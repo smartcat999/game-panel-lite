@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: survival
 displayName: 灵魂面甲 Soulmask
 tagline: 原始部落面具驯服 · UE5 多人开放世界生存建造专用服
-summary: 支持游戏模式选择、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
+summary: 支持游戏模式选择、Steam 创意工坊模组一键安装、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
 category: survival
 coverImage: /landing/games/soulmask-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
@@ -33,6 +33,10 @@ serverBinding:
   repository: soulmask-server
   package: soulmask
   targetPath: .
+addonBinding:
+  repository: soulmask-workshop
+  installMode: soulmask_workshop
+  targetDir: WS/Saved/Mods
 env:
   SERVER_NAME: GamePanel 灵魂面甲服
   MAX_PLAYERS: '20'
@@ -149,6 +153,8 @@ startupCommand: |
   set -- "$BIN" Level01_Main -server -log -UTF8Output -MULTIHOME=0.0.0.0 -forcepassthrough -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -backupinterval="$SAVE_SEC" -adminpsw="$SM_ADMIN"
   [ "$SM_MODE" = "pve" ] && set -- "$@" -pve || set -- "$@" -pvp
   [ -n "$SM_PASS" ] && set -- "$@" -PSW="$SM_PASS"
+  SM_MODS="$(tr -d '\r\n ' </data/saves/gp_workshop_mods.txt 2>/dev/null || true)"
+  [ -n "$SM_MODS" ] && set -- "$@" -mod="$SM_MODS"
   exec gamepanel-wine-run "$@"
 preStopCommand: |
   pkill -INT -f '[W]SServer-Win64-Shipping' 2>/dev/null || true

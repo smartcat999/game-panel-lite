@@ -41,7 +41,11 @@ export function addonBindingMeta(binding?: AppAddonBinding): AddonBindingMeta {
     mode === "tmod_latest" ||
     mode === "dst_local_mods" ||
     mode === "workshop_tree" ||
-    mode === "cs2_workshop";
+    mode === "cs2_workshop" ||
+    mode === "unturned_workshop" ||
+    mode === "gmod_workshop" ||
+    mode === "ark_workshop" ||
+    mode === "soulmask_workshop";
   const isPlugin =
     !isSteam &&
     (mode === "" || mode === "flat_dir" || mode === "oxide" || mode === "cs2_plugin") &&

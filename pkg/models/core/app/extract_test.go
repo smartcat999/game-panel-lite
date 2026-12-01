@@ -499,3 +499,37 @@ func TestExtractWave2BuiltInGamesConfigAndSecrets(t *testing.T) {
 		"save-data/Settings/ServerHostSettings.json": "{\n  \"Name\": \"V1\",\n  \"MaxConnectedUsers\": 30,\n  \"Password\": \"secret-vr\",\n  \"ListOnSteam\": false,\n  \"GameSettingsPreset\": \"HardPvP\"\n}\n",
 	}, []string{"secret-vr"}, map[string]string{"maxPlayers": "30", "listOnSteam": "false", "gameSettingsPreset": "残酷对抗挑战"})
 }
+
+func TestExtractNewGamesBackupAddons(t *testing.T) {
+	ut := ExtractArchiveAddons(findBuiltInApp(t, "unturned-dedicated"),
+		[]string{"Servers/Default/Workshop/Steam/content/304930/1753134636/Vehicles/Car.dat"},
+		map[string]string{"Servers/Default/WorkshopDownloadConfig.json": `{"File_IDs":[1753134636,2000000001]}`})
+	if len(ut) != 2 || ut[0].InstallMode != corev1.AddonInstallModeUnturnedWorkshop || ut[0].Package != "1753134636" {
+		t.Fatalf("unexpected unturned backup addons: %+v", ut)
+	}
+	gm := ExtractArchiveAddons(findBuiltInApp(t, "garrys-mod"),
+		[]string{"garrysmod/addons/gp_ws_104606562/lua/init.lua"},
+		map[string]string{"garrysmod/lua/autorun/server/gp_workshop_resources.lua": "resource.AddWorkshop(\"104606562\")\nresource.AddWorkshop(\"111412589\")\n"})
+	if len(gm) != 2 || gm[0].InstallMode != corev1.AddonInstallModeGModWorkshop || gm[0].Package != "104606562" {
+		t.Fatalf("unexpected gmod backup addons: %+v", gm)
+	}
+	ark := ExtractArchiveAddons(findBuiltInApp(t, "ark-survival-evolved"), nil, map[string]string{
+		"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini": "[ServerSettings]\nActiveMods=731604991,1609138312\n",
+	})
+	if len(ark) != 2 || ark[0].InstallMode != corev1.AddonInstallModeARKWorkshop || ark[1].Package != "1609138312" {
+		t.Fatalf("unexpected ark backup addons: %+v", ark)
+	}
+	sm := ExtractArchiveAddons(findBuiltInApp(t, "soulmask-dedicated"), nil, map[string]string{
+		"saves/gp_workshop_mods.txt": "3331511657,3325592770\n",
+	})
+	if len(sm) != 2 || sm[0].InstallMode != corev1.AddonInstallModeSoulmaskWorkshop || sm[1].Package != "3325592770" {
+		t.Fatalf("unexpected soulmask backup addons: %+v", sm)
+	}
+	vr := ExtractArchiveAddons(findBuiltInApp(t, "vrising-dedicated"), []string{
+		"BepInEx/core/BepInEx.Preloader.Core.dll",
+		"BepInEx/plugins/Bloodcraft/Bloodcraft.dll",
+	}, nil)
+	if len(vr) != 1 || vr[0].InstallMode != corev1.AddonInstallModeBepInEx || vr[0].Package != "Bloodcraft" {
+		t.Fatalf("unexpected vrising backup addons: %+v", vr)
+	}
+}

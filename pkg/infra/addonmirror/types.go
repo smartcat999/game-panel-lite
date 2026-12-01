@@ -59,6 +59,10 @@ const (
 	SteamAppTModLoader               = driver.SteamAppTModLoader
 	SteamAppLeft4Dead2               = driver.SteamAppLeft4Dead2
 	SteamAppCS2                      = driver.SteamAppCS2
+	SteamAppARK                      = driver.SteamAppARK
+	SteamAppGMod                     = driver.SteamAppGMod
+	SteamAppUnturned                 = driver.SteamAppUnturned
+	SteamAppSoulmask                 = driver.SteamAppSoulmask
 	SteamServerAppPalworld           = driver.SteamServerAppPalworld
 	SteamServerAppProjectZomboid     = driver.SteamServerAppProjectZomboid
 	SteamServerAppDontStarveTogether = driver.SteamServerAppDontStarveTogether

@@ -106,6 +106,7 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-valheim"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/valheim"},
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-palworld"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/palworld"},
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-core-keeper"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/core-keeper"},
+		{Metadata: metav1.ObjectMeta{Name: "thunderstore-vrising"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/v-rising"},
 		{Metadata: metav1.ObjectMeta{Name: "modio-core-keeper"}, Provider: registryv1.UpstreamProviderModIO, Endpoint: "https://api.mod.io/v1/games/5289"},
 		{Metadata: metav1.ObjectMeta{Name: "umod-rust"}, Provider: registryv1.UpstreamProviderUMod, Endpoint: "https://umod.org/games/rust"},
 		{Metadata: metav1.ObjectMeta{Name: "ficsit-satisfactory"}, Provider: registryv1.UpstreamProviderFicsit, Endpoint: "https://api.ficsit.app/v2/query"},
@@ -116,6 +117,10 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-dst-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 322330},
 		{Metadata: metav1.ObjectMeta{Name: "steam-l4d2-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 550},
 		{Metadata: metav1.ObjectMeta{Name: "steam-cs2-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 730},
+		{Metadata: metav1.ObjectMeta{Name: "steam-ark-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 346110},
+		{Metadata: metav1.ObjectMeta{Name: "steam-gmod-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 4000},
+		{Metadata: metav1.ObjectMeta{Name: "steam-unturned-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 304930},
+		{Metadata: metav1.ObjectMeta{Name: "steam-soulmask-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2646460},
 	}
 }
 
@@ -160,6 +165,7 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("palworld-thunderstore", "幻兽帕鲁 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-palworld"),
 		proxyRepo("core-keeper-thunderstore", "护核纪元 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-core-keeper"),
 		proxyRepo("core-keeper-modio", "护核纪元 mod.io 官方模组库", registryv1.FormatModIOMod, "modio-core-keeper"),
+		proxyRepo("vrising-thunderstore", "夜族崛起 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-vrising"),
 		proxyRepo("rust-umod", "腐蚀 Rust uMod/Oxide 插件库", registryv1.FormatUModPlugin, "umod-rust"),
 		proxyRepo("satisfactory-ficsit", "幸福工厂 ficsit.app 模组库", registryv1.FormatFicsitMod, "ficsit-satisfactory"),
 		proxyRepo("cs2-plugins", "CS2 Metamod / CounterStrikeSharp 插件库", registryv1.FormatCS2Plugin, "cs2plugins-github"),
@@ -169,6 +175,10 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("dst-workshop", "饥荒联机版创意工坊", registryv1.FormatWorkshopMod, "steam-dst-workshop"),
 		proxyRepo("l4d2-workshop", "求生之路 2 创意工坊", registryv1.FormatWorkshopMod, "steam-l4d2-workshop"),
 		proxyRepo("cs2-workshop", "反恐精英 2 创意工坊地图", registryv1.FormatWorkshopMod, "steam-cs2-workshop"),
+		proxyRepo("ark-workshop", "方舟：生存进化创意工坊", registryv1.FormatWorkshopMod, "steam-ark-workshop"),
+		proxyRepo("gmod-workshop", "盖瑞模组创意工坊", registryv1.FormatWorkshopMod, "steam-gmod-workshop"),
+		proxyRepo("unturned-workshop", "未转变者创意工坊", registryv1.FormatWorkshopMod, "steam-unturned-workshop"),
+		proxyRepo("soulmask-workshop", "灵魂面甲创意工坊", registryv1.FormatWorkshopMod, "steam-soulmask-workshop"),
 	}
 }
 

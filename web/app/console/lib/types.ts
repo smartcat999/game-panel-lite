@@ -163,6 +163,10 @@ export interface InstanceAddon {
     | "7dtd_mod"
     | "palworld_mod"
     | "corekeeper_mod"
+    | "unturned_workshop"
+    | "gmod_workshop"
+    | "ark_workshop"
+    | "soulmask_workshop"
     | string;
   targetDir?: string;
   disabled?: boolean;
@@ -488,6 +492,10 @@ export interface AppAddonBinding {
     | "7dtd_mod"
     | "palworld_mod"
     | "corekeeper_mod"
+    | "unturned_workshop"
+    | "gmod_workshop"
+    | "ark_workshop"
+    | "soulmask_workshop"
     | string;
   targetDir: string;
   label?: string;

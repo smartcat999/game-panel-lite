@@ -80,24 +80,62 @@ func TestResolveSteamPlatformsPrecedence(t *testing.T) {
 	}
 }
 
-func TestBuildCS2WorkshopManifestPayload(t *testing.T) {
-	tmp := t.TempDir()
-	art := &registryv1.Artifact{
-		Metadata: metav1.ObjectMeta{Name: "cs2-workshop.3070244462.1700"},
-		Spec:     registryv1.ArtifactSpec{Repository: "cs2-workshop", Package: "3070244462", Version: "1700"},
+func TestIsManifestOnlyWorkshopApp(t *testing.T) {
+	for _, appID := range []int{addonmirror.SteamAppCS2, addonmirror.SteamAppARK, addonmirror.SteamAppSoulmask} {
+		if !isManifestOnlyWorkshopApp(appID) {
+			t.Fatalf("expected appID %d to be manifest-only workshop app", appID)
+		}
 	}
-	item := &addonmirror.Item{ID: "3070244462", Title: "Aim Botz", UpdatedAt: "2026-11-20T00:00:00Z"}
-	rel := &addonmirror.ResolvedRelease{Build: "rev-3", UpstreamURL: "https://steamcommunity.com/sharedfiles/filedetails/?id=3070244462"}
-	got, err := buildCS2WorkshopManifestPayload(nil, art, "3070244462", item, rel, tmp)
-	if err != nil {
-		t.Fatalf("buildCS2WorkshopManifestPayload: %v", err)
+	for _, appID := range []int{addonmirror.SteamAppGMod, addonmirror.SteamAppUnturned, addonmirror.SteamAppDontStarveTogether} {
+		if isManifestOnlyWorkshopApp(appID) {
+			t.Fatalf("expected appID %d to download full workshop payload", appID)
+		}
 	}
-	if got.ArchiveFormat != registryv1.ArchiveFormatRaw || got.FileName != "workshop-3070244462.json" ||
-		!slices.Equal(got.MapFolders, []string{"3070244462"}) || got.SHA256Hex == "" || got.SizeBytes == 0 {
-		t.Fatalf("unexpected cs2 workshop payload: %+v", got)
+}
+
+func TestBuildManifestOnlyWorkshopPayload(t *testing.T) {
+	cases := []struct {
+		name     string
+		repo     string
+		pkg      string
+		appID    int
+		wantMaps []string
+		wantJSON string
+	}{
+		{
+			name: "cs2", repo: "cs2-workshop", pkg: "3070244462", appID: addonmirror.SteamAppCS2,
+			wantMaps: []string{"3070244462"}, wantJSON: `"appId":730`,
+		},
+		{
+			name: "ark", repo: "ark-workshop", pkg: "731604991", appID: addonmirror.SteamAppARK,
+			wantMaps: nil, wantJSON: `"appId":346110`,
+		},
+		{
+			name: "soulmask", repo: "soulmask-workshop", pkg: "3331511657", appID: addonmirror.SteamAppSoulmask,
+			wantMaps: nil, wantJSON: `"appId":2646460`,
+		},
 	}
-	raw, err := os.ReadFile(got.LocalPath)
-	if err != nil || !strings.Contains(string(raw), `"workshopId":"3070244462"`) || !strings.Contains(string(raw), `"appId":730`) {
-		t.Fatalf("unexpected manifest file content: err=%v raw=%q", err, string(raw))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tmp := t.TempDir()
+			art := &registryv1.Artifact{
+				Metadata: metav1.ObjectMeta{Name: tc.repo + "." + tc.pkg + ".1700"},
+				Spec:     registryv1.ArtifactSpec{Repository: tc.repo, Package: tc.pkg, Version: "1700"},
+			}
+			item := &addonmirror.Item{ID: tc.pkg, Title: "Test Mod", UpdatedAt: "2026-11-20T00:00:00Z"}
+			rel := &addonmirror.ResolvedRelease{Build: "rev-3", UpstreamURL: "https://steamcommunity.com/sharedfiles/filedetails/?id=" + tc.pkg}
+			got, err := buildManifestOnlyWorkshopPayload(nil, art, tc.appID, tc.pkg, item, rel, tmp)
+			if err != nil {
+				t.Fatalf("buildManifestOnlyWorkshopPayload: %v", err)
+			}
+			if got.ArchiveFormat != registryv1.ArchiveFormatRaw || got.FileName != "workshop-"+tc.pkg+".json" ||
+				!slices.Equal(got.MapFolders, tc.wantMaps) || got.SHA256Hex == "" || got.SizeBytes == 0 {
+				t.Fatalf("unexpected payload: %+v", got)
+			}
+			raw, err := os.ReadFile(got.LocalPath)
+			if err != nil || !strings.Contains(string(raw), `"workshopId":"`+tc.pkg+`"`) || !strings.Contains(string(raw), tc.wantJSON) {
+				t.Fatalf("unexpected manifest file content: err=%v raw=%q", err, string(raw))
+			}
+		})
 	}
 }

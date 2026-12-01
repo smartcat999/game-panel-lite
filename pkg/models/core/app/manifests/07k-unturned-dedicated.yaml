@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: survival
 displayName: 未转变者 Unturned
 tagline: 像素风多人丧尸求生 · 极轻量基地建造专用服
-summary: 支持 PEI/华盛顿/俄罗斯等经典地图、简单/标准/困难难度、视角模式、进服欢迎语配置与控制台在线指令控制。
+summary: 支持 PEI/华盛顿/俄罗斯等经典地图、Steam 创意工坊模组一键安装、简单/标准/困难难度、视角模式、进服欢迎语配置与控制台在线指令控制。
 category: survival
 coverImage: /landing/games/unturned-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -30,6 +30,10 @@ serverBinding:
   repository: unturned-server
   package: unturned
   targetPath: .
+addonBinding:
+  repository: unturned-workshop
+  installMode: unturned_workshop
+  targetDir: Servers/Default/Workshop/Steam/content/304930
 env:
   SERVER_NAME: GamePanel 未转变者服务器
   SERVER_PASSWORD: ''

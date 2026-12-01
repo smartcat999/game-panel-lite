@@ -211,11 +211,11 @@ func syncWorkshopMod(ctx context.Context, rt driver.Runtime, rep driver.Reporter
 	if cached := rt.InspectCachedWorkshopPayload(ctx, rep, art, up.SteamAppID, rel, tmpDir); cached != nil {
 		return cached, nil
 	}
-	if up.SteamAppID == addonmirror.SteamAppCS2 {
-		return buildCS2WorkshopManifestPayload(rep, art, workshopID, item, rel, tmpDir)
+	if isManifestOnlyWorkshopApp(up.SteamAppID) {
+		return buildManifestOnlyWorkshopPayload(rep, art, up.SteamAppID, workshopID, item, rel, tmpDir)
 	}
 	directURL := strings.TrimSpace(art.Spec.SourceURL)
-	if directURL == "" && item != nil {
+	if directURL == "" && item != nil && up.SteamAppID != addonmirror.SteamAppGMod {
 		directURL = item.FileURL
 	}
 	if strings.HasPrefix(directURL, "http://") || strings.HasPrefix(directURL, "https://") {
@@ -364,20 +364,47 @@ func inferSteamArchiveFormat(fileName, dlURL string) string {
 	}
 }
 
-func buildCS2WorkshopManifestPayload(
+func isManifestOnlyWorkshopApp(appID int) bool {
+	switch appID {
+	case addonmirror.SteamAppCS2, addonmirror.SteamAppARK, addonmirror.SteamAppSoulmask:
+		return true
+	default:
+		return false
+	}
+}
+
+func manifestOnlyWorkshopMeta(appID int, workshopID string, rel *addonmirror.ResolvedRelease) (string, string, []string) {
+	switch appID {
+	case addonmirror.SteamAppARK:
+		return "正在生成 ARK 创意工坊模组索引",
+			fmt.Sprintf("ARK 启动将通过 -automanagedmods 自动拉取模组 %s，生成轻量元数据索引。", workshopID),
+			rel.MapFolders
+	case addonmirror.SteamAppSoulmask:
+		return "正在生成灵魂面甲创意工坊模组索引",
+			fmt.Sprintf("灵魂面甲启动将通过 -mod=%s 自动拉取模组，生成轻量元数据索引。", workshopID),
+			rel.MapFolders
+	default:
+		return "正在生成 CS2 创意工坊地图索引",
+			fmt.Sprintf("CS2 启动将通过 +host_workshop_map %s 自动拉取地图，生成轻量元数据索引。", workshopID),
+			[]string{workshopID}
+	}
+}
+
+func buildManifestOnlyWorkshopPayload(
 	rep driver.Reporter,
 	art *registryv1.Artifact,
+	appID int,
 	workshopID string,
 	item *addonmirror.Item,
 	rel *addonmirror.ResolvedRelease,
 	tmpDir string,
 ) (*driver.BuiltPayload, error) {
+	stageMsg, logMsg, mapFolders := manifestOnlyWorkshopMeta(appID, workshopID, rel)
 	if rep != nil {
-		rep.Stage(registryv1.ArtifactStageArchiving, 75, "正在生成 CS2 创意工坊地图索引")
-		rep.Logf("CS2 启动将通过 +host_workshop_map %s 自动拉取地图，生成轻量元数据索引。", workshopID)
+		rep.Stage(registryv1.ArtifactStageArchiving, 75, stageMsg)
+		rep.LogLine(logMsg)
 	}
-	title := "workshop-" + workshopID
-	updatedAt := ""
+	title, updatedAt := "workshop-"+workshopID, ""
 	if item != nil {
 		title = driver.FirstStr(item.Title, title)
 		updatedAt = strings.TrimSpace(item.UpdatedAt)
@@ -389,7 +416,7 @@ func buildCS2WorkshopManifestPayload(
 		Version    string `json:"version"`
 		UpdatedAt  string `json:"updatedAt,omitempty"`
 	}{
-		WorkshopID: workshopID, AppID: addonmirror.SteamAppCS2, Title: title,
+		WorkshopID: workshopID, AppID: appID, Title: title,
 		Version: strings.TrimSpace(art.Spec.Version), UpdatedAt: updatedAt,
 	})
 	if err != nil {
@@ -404,7 +431,7 @@ func buildCS2WorkshopManifestPayload(
 		LocalPath: dst, FileName: filepath.Base(dst), MediaType: "application/json",
 		ArchiveFormat: registryv1.ArchiveFormatRaw, SizeBytes: int64(len(raw) + 1),
 		SHA256Hex: hex.EncodeToString(sum[:]), Build: rel.Build,
-		MapFolders:   []string{workshopID},
+		MapFolders:   mapFolders,
 		Dependencies: driver.MergeDeps(rel.Dependencies, art.Status.Dependencies),
 		PublishedAt:  rel.PublishedAt, Changelog: rel.Changelog, UpstreamURL: rel.UpstreamURL,
 	}, nil

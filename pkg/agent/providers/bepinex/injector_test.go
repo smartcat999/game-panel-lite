@@ -131,3 +131,46 @@ func TestBepInExInjectorModLayoutsAndMetadataFiltering(t *testing.T) {
 		t.Fatalf("expected per-mod tracked dirs, got %v", ws.Next.Dirs)
 	}
 }
+
+func TestBepInExInjectorIL2CPPVRisingFramework(t *testing.T) {
+	tmp := t.TempDir()
+	fwHex := "vrisingfw"
+	fwDir := filepath.Join(tmp, fwHex)
+	writeTempTreeFile(t, fwDir, ".gp-extracted-ok", "ok\n")
+	writeTempTreeFile(t, fwDir, "README.md", "# BepInExPack_V_Rising")
+	writeTempTreeFile(t, fwDir, "BepInExPack_V_Rising/BepInEx/core/BepInEx.Preloader.Core.dll", "il2cpp-core")
+	writeTempTreeFile(t, fwDir, "BepInExPack_V_Rising/BepInEx/config/BepInEx.cfg", "default-cfg")
+	writeTempTreeFile(t, fwDir, "BepInExPack_V_Rising/dotnet/System.Private.CoreLib.dll", "dotnet-corelib")
+	writeTempTreeFile(t, fwDir, "BepInExPack_V_Rising/doorstop_config.ini", "[UnityDoorstop]")
+	writeTempTreeFile(t, fwDir, "BepInExPack_V_Rising/winhttp.dll", "winhttp-proxy")
+
+	root, ws := newTestWS(t, tmp, tmp)
+	wsDir := filepath.Join(tmp, "ws")
+	writeTempTreeFile(t, wsDir, "BepInEx/config/BepInEx.cfg", "user-vrising-cfg")
+
+	inj := &Injector{}
+	err := inj.Inject(ws, corev1.InstanceAddon{
+		Repository: "vrising-thunderstore", Package: "BepInEx-BepInExPack_V_Rising", Version: "1.733.2",
+		InstallMode: corev1.AddonInstallModeBepInEx, TargetDir: "BepInEx",
+	}, &driver.CachedArtifactMeta{
+		Coordinate: "vrising-thunderstore.BepInEx-BepInExPack_V_Rising.1.733.2",
+		Digest:     "sha256:" + fwHex, HexDigest: fwHex, ArchiveFormat: registryv1.ArchiveFormatZip,
+	})
+	if err != nil {
+		t.Fatalf("Inject V Rising IL2CPP framework failed: %v", err)
+	}
+	for _, wantPath := range []string{
+		"BepInEx/core/BepInEx.Preloader.Core.dll",
+		"dotnet/System.Private.CoreLib.dll",
+		"doorstop_config.ini",
+		"winhttp.dll",
+	} {
+		if _, err := root.Lstat(filepath.FromSlash(wantPath)); err != nil {
+			t.Fatalf("expected materialized %s: %v", wantPath, err)
+		}
+	}
+	cfgBytes, err := os.ReadFile(filepath.Join(wsDir, "BepInEx/config/BepInEx.cfg"))
+	if err != nil || string(cfgBytes) != "user-vrising-cfg" {
+		t.Fatalf("expected user BepInEx.cfg preserved, got %q err=%v", string(cfgBytes), err)
+	}
+}

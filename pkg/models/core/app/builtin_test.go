@@ -399,6 +399,7 @@ func TestBuiltInMinecraftFabricBindingRender(t *testing.T) {
 	assertBuiltInRustOxideBindingRender(t, byName["rust-dedicated"])
 	assertBuiltInSatisfactoryAndCS2Bindings(t, byName["satisfactory-dedicated"], byName["counter-strike-2"])
 	assertBuiltInSevenDaysPalworldAndCoreKeeperBindings(t, byName["seven-days-to-die"], byName["palworld-dedicated"], byName["core-keeper"])
+	assertBuiltInWave1And2AddonBindings(t, byName)
 }
 
 func assertBuiltInSatisfactoryAndCS2Bindings(t *testing.T, sf, cs2 *corev1.App) {
@@ -546,5 +547,39 @@ func assertBuiltInSevenDaysPalworldAndCoreKeeperBindings(t *testing.T, s7, pw, c
 	}
 	if ckInst.Spec.Addons[0].InstallMode != corev1.AddonInstallModeCoreKeeperMod || ckInst.Spec.Addons[1].InstallMode != corev1.AddonInstallModeCoreKeeperMod {
 		t.Fatalf("unexpected normalized core-keeper addons: %+v", ckInst.Spec.Addons)
+	}
+}
+
+func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1.App) {
+	t.Helper()
+	cases := []struct {
+		app, repo, mode, target, pkg, startupWant string
+	}{
+		{"vrising-dedicated", "vrising-thunderstore", corev1.AddonInstallModeBepInEx, "BepInEx", "BepInEx-BepInExPack_V_Rising", "WINEDLLOVERRIDES"},
+		{"unturned-dedicated", "unturned-workshop", corev1.AddonInstallModeUnturnedWorkshop, "Servers/Default/Workshop/Steam/content/304930", "1753134636", ""},
+		{"garrys-mod", "gmod-workshop", corev1.AddonInstallModeGModWorkshop, "garrysmod/addons", "104606562", ""},
+		{"ark-survival-evolved", "ark-workshop", corev1.AddonInstallModeARKWorkshop, "ShooterGame/Content/Mods", "731604991", "-automanagedmods"},
+		{"soulmask-dedicated", "soulmask-workshop", corev1.AddonInstallModeSoulmaskWorkshop, "WS/Saved/Mods", "3331511657", "-mod="},
+	}
+	for _, tc := range cases {
+		appObj := byName[tc.app]
+		if appObj == nil || appObj.AddonBinding == nil || appObj.AddonBinding.Repository != tc.repo ||
+			appObj.AddonBinding.InstallMode != tc.mode || appObj.AddonBinding.TargetDir != tc.target {
+			t.Fatalf("unexpected %s AddonBinding: %+v", tc.app, appObj)
+		}
+		if tc.startupWant != "" && !strings.Contains(appObj.StartupCommand, tc.startupWant) {
+			t.Fatalf("expected %s StartupCommand to contain %q", tc.app, tc.startupWant)
+		}
+		inst := &corev1.Instance{
+			Metadata: metav1.ObjectMeta{Name: tc.app + "-addon-test", Annotations: map[string]string{AnnotationAppConfig: `{}`}},
+			Spec:     corev1.InstanceSpec{Addons: []corev1.InstanceAddon{{Package: tc.pkg, Version: "1.0.0"}}},
+		}
+		if err := RenderInstanceSpec(appObj, inst); err != nil {
+			t.Fatalf("RenderInstanceSpec(%s): %v", tc.app, err)
+		}
+		if len(inst.Spec.Addons) != 1 || inst.Spec.Addons[0].Coordinate() != tc.repo+"."+tc.pkg+".1.0.0" ||
+			inst.Spec.Addons[0].InstallMode != tc.mode || inst.Spec.Addons[0].TargetDir != tc.target {
+			t.Fatalf("unexpected %s normalized Addons: %+v", tc.app, inst.Spec.Addons)
+		}
 	}
 }

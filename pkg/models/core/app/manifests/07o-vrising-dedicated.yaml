@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: survival
 displayName: 夜族崛起 V Rising
 tagline: 哥特血族城堡建造与首领狩猎 · Wine 托管 Windows 专用服
-summary: 支持合作/对抗难度预设、存档名称与自动存盘周期配置、进服密码与 Steam 列表展示、存档持久化、A2S 在线人数探测及优雅停服存盘。
+summary: 支持合作/对抗难度预设、存档名称与自动存盘周期配置、Thunderstore/BepInEx 模组扩展、进服密码与 Steam 列表展示、存档持久化、A2S 在线人数探测及优雅停服存盘。
 category: survival
 coverImage: /landing/games/vrising-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
@@ -30,6 +30,10 @@ serverBinding:
   repository: vrising-server
   package: vrising
   targetPath: .
+addonBinding:
+  repository: vrising-thunderstore
+  installMode: bepinex
+  targetDir: BepInEx
 env:
   SERVER_NAME: GamePanel 夜族崛起服
   SERVER_DESC: 由 GamePanel 托管的夜族崛起联机服务器
@@ -195,6 +199,7 @@ startupCommand: |
   }
   trap 'stop_all; exit 0' TERM INT
   trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT
+  export WINEDLLOVERRIDES="winhttp=n,b"
   gamepanel-wine-run /data/VRisingServer.exe -batchmode -nographics -persistentDataPath 'Z:\data\save-data' -logFile 'Z:\data\logs\VRisingServer.log' &
   APP_PID=$!
   wait "$APP_PID"

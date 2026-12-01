@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: sandbox
 displayName: 盖瑞模组 Garry's Mod
 tagline: 物理沙盒与躲猫猫/TTT · Source 引擎创意工坊联机服
-summary: 支持 Sandbox/TTT/Prop Hunt/DarkRP 模式、创意工坊合集自动挂载、地图切换、RCON 远程指令及优雅存盘停服。
+summary: 支持 Sandbox/TTT/Prop Hunt/DarkRP 模式、Steam 创意工坊模组一键安装与客户端自动同步、地图切换、RCON 远程指令及优雅存盘停服。
 category: sandbox
 coverImage: /landing/games/garrys-mod.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -30,6 +30,10 @@ serverBinding:
   repository: gmod-server
   package: gmod
   targetPath: .
+addonBinding:
+  repository: gmod-workshop
+  installMode: gmod_workshop
+  targetDir: garrysmod/addons
 env:
   HOSTNAME: GamePanel 盖瑞模组服务器
   SV_PASSWORD: ''

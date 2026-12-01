@@ -62,6 +62,10 @@ const (
 	SteamAppTModLoader               = 1281930
 	SteamAppLeft4Dead2               = 550
 	SteamAppCS2                      = 730
+	SteamAppARK                      = 346110
+	SteamAppGMod                     = 4000
+	SteamAppUnturned                 = 304930
+	SteamAppSoulmask                 = 2646460
 	SteamServerAppPalworld           = 2394010
 	SteamServerAppProjectZomboid     = 380870
 	SteamServerAppDontStarveTogether = 343050
