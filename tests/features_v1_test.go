@@ -104,6 +104,21 @@ func buildFeatureTestTarGz(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
+const expectedBuiltInReplicationPolicies = 8
+
+func assertBuiltInReplicationPolicies(t *testing.T, ctx context.Context, policies *policydb.DB) {
+	t.Helper()
+	polList, err := policies.List(ctx, db.ListOptions{})
+	if err != nil || len(polList.Items) != expectedBuiltInReplicationPolicies {
+		t.Fatalf("expected %d built-in ReplicationPolicies, got %+v err=%v", expectedBuiltInReplicationPolicies, polList, err)
+	}
+	for _, pol := range polList.Items {
+		if pol.Enabled {
+			t.Fatalf("expected built-in ReplicationPolicy %s to default to Enabled=false", pol.Metadata.Name)
+		}
+	}
+}
+
 func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 	ctx := context.Background()
 	reg := testpg.NewRegistry(t)
@@ -115,15 +130,7 @@ func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 	if err := apiserver.Bootstrap(ctx, reg, "admin", "admin@example.com", "P@88w0rd"); err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
-	polList, err := policydb.NewDB(reg.Pool()).List(ctx, db.ListOptions{})
-	if err != nil || len(polList.Items) != 7 {
-		t.Fatalf("expected 7 built-in ReplicationPolicies, got %+v err=%v", polList, err)
-	}
-	for _, pol := range polList.Items {
-		if pol.Enabled {
-			t.Fatalf("expected built-in ReplicationPolicy %s to default to Enabled=false", pol.Metadata.Name)
-		}
-	}
+	assertBuiltInReplicationPolicies(t, ctx, policydb.NewDB(reg.Pool()))
 	if _, err := tenantdb.NewDB(reg.Pool()).Create(ctx, &corev1.Tenant{
 		Metadata: metav1.ObjectMeta{Name: "default"},
 		Spec: corev1.TenantSpec{
@@ -310,15 +317,7 @@ func TestSessionDeviceDeduplicationCLIFilterAndRevocation(t *testing.T) {
 	if err := apiserver.Bootstrap(ctx, reg, "admin", "admin@example.com", "P@88w0rd"); err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
-	polList, err := policydb.NewDB(reg.Pool()).List(ctx, db.ListOptions{})
-	if err != nil || len(polList.Items) != 7 {
-		t.Fatalf("expected 7 built-in ReplicationPolicies, got %+v err=%v", polList, err)
-	}
-	for _, pol := range polList.Items {
-		if pol.Enabled {
-			t.Fatalf("expected built-in ReplicationPolicy %s to default to Enabled=false", pol.Metadata.Name)
-		}
-	}
+	assertBuiltInReplicationPolicies(t, ctx, policydb.NewDB(reg.Pool()))
 	sessOp := sessionmodel.NewOperator(reg, newMemTestCache(), &config.AuthConfig{
 		JWTSecret: "test-jwt-secret",
 		TokenTTL:  time.Hour,
@@ -524,13 +523,5 @@ func TestBuiltInRegistryBootstrap(t *testing.T) {
 	if err := apiserver.Bootstrap(ctx, reg, "admin", "admin@example.com", "P@88w0rd"); err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
-	polList, err := policydb.NewDB(reg.Pool()).List(ctx, db.ListOptions{})
-	if err != nil || len(polList.Items) != 7 {
-		t.Fatalf("expected 7 built-in ReplicationPolicies, got %+v err=%v", polList, err)
-	}
-	for _, pol := range polList.Items {
-		if pol.Enabled {
-			t.Fatalf("expected built-in ReplicationPolicy %s to default to Enabled=false", pol.Metadata.Name)
-		}
-	}
+	assertBuiltInReplicationPolicies(t, ctx, policydb.NewDB(reg.Pool()))
 }
