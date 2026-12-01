@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ImagePlus, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { Badge, Button, Card, CardHeader, CopyButton, Field, IconButton, Input, Meter, Modal, Mono, Segmented, Select, buttonClass } from "../ui";
+import { Badge, Button, Card, CardHeader, CopyButton, Field, IconButton, Input, Meter, Modal, Mono, Select, buttonClass } from "../ui";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { endpointOf, formatCpu, formatGB, formatRateBytes, parseNumericQuantity, phaseOf, relativeTime, resourceOf } from "../../../console/lib/format";
 import {
@@ -614,6 +614,17 @@ export function SettingsTab({
     commandStr !== initialCmd ||
     JSON.stringify(envRows) !== JSON.stringify(initialEnv);
 
+  function handleDiscardSettings() {
+    setCpuCores(initialCpu);
+    setMemGB(initialMem);
+    setDiskGB(initialDisk);
+    setCommandStr(initialCmd);
+    setEnvRows(initialEnv.map((r) => ({ ...r })));
+    setCustomCover(initialCover);
+    setGameValues(initialGameValues);
+    setAppVersion(initialAppVersion);
+  }
+
   async function handleSaveSettings(e?: FormEvent) {
     e?.preventDefault();
     if (!dirty || isUpdating || quotaExceeded) return;
@@ -693,51 +704,79 @@ export function SettingsTab({
     );
   }
 
+  const primarySubTabs: Array<{ value: "game" | "container" | "cover"; label: string }> = [
+    ...(hasGameSchema ? [{ value: "game" as const, label: "游戏参数" }] : []),
+    { value: "container", label: "资源规格" },
+    { value: "cover", label: "服务器封面" },
+  ];
+
   return (
     <Card>
-      <div className="flex flex-col gap-3 border-b border-[#EEF0F7] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#14161F]">服务器配置</h2>
-            {!readOnly && subTab !== "danger" && (
-              <Button
-                size="sm"
-                variant="primary"
-                className="sm:hidden"
-                loading={isUpdating}
-                disabled={!dirty || isUpdating || quotaExceeded}
-                onClick={() => void handleSaveSettings()}
+      <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 border-b border-[#EEF0F7] px-4 sm:px-6">
+        <div
+          role="tablist"
+          aria-label="配置视图"
+          className="-mb-px flex max-w-full items-center gap-5 overflow-x-auto sm:gap-6"
+        >
+          {primarySubTabs.map((item) => {
+            const active = subTab === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubTab(item.value)}
+                className={`shrink-0 whitespace-nowrap border-b-2 py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B3AE8]/30 ${
+                  active
+                    ? "border-[#2B3AE8] font-semibold text-[#14161F]"
+                    : "border-transparent font-medium text-[#5B6075] hover:text-[#14161F]"
+                }`}
               >
-                保存
-              </Button>
-            )}
-          </div>
-          <div className="min-w-0 max-w-full">
-            <Segmented
-              label="配置视图"
-              value={subTab}
-              onChange={setSubTab}
-              className="w-full justify-between sm:w-auto sm:justify-start"
-              items={[
-                ...(hasGameSchema ? [{ value: "game" as const, label: "游戏参数" }] : []),
-                { value: "container" as const, label: "资源规格" },
-                { value: "cover" as const, label: "服务器封面" },
-                ...(canDelete ? [{ value: "danger" as const, label: "危险操作" }] : []),
-              ]}
-            />
-          </div>
+                {item.label}
+              </button>
+            );
+          })}
+          {canDelete && (
+            <>
+              <span className="h-3.5 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={subTab === "danger"}
+                onClick={() => setSubTab("danger")}
+                className={`shrink-0 whitespace-nowrap border-b-2 py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D92D20]/30 ${
+                  subTab === "danger"
+                    ? "border-[#D92D20] font-semibold text-[#B42318]"
+                    : "border-transparent font-medium text-[#B42318]/80 hover:text-[#B42318]"
+                }`}
+              >
+                危险操作
+              </button>
+            </>
+          )}
         </div>
-        {!readOnly && subTab !== "danger" && (
-          <Button
-            size="sm"
-            variant="primary"
-            className="hidden shrink-0 sm:inline-flex"
-            loading={isUpdating}
-            disabled={!dirty || isUpdating || quotaExceeded}
-            onClick={() => void handleSaveSettings()}
-          >
-            保存
-          </Button>
+        {!readOnly && subTab !== "danger" && (dirty || isUpdating) && (
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 py-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isUpdating}
+              onClick={handleDiscardSettings}
+            >
+              放弃
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={isUpdating}
+              disabled={!dirty || isUpdating || quotaExceeded}
+              onClick={() => void handleSaveSettings()}
+            >
+              保存
+            </Button>
+          </div>
         )}
       </div>
       {hasGameSchema && subTab === "game" && matchedApp ? (

@@ -449,6 +449,7 @@ export function GameConfigEditor({
       {advancedFields.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Segmented
+            size="sm"
             label="配置模式切换"
             value={activeView}
             onChange={(v) => {
