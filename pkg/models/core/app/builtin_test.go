@@ -306,10 +306,7 @@ func assertWave4BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 	t.Helper()
 	switch appName {
 	case "vintage-story":
-		raw := byPath["data/serverconfig.json"]
-		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"Port": 42420`) {
-			t.Fatalf("vintage-story data/serverconfig.json invalid:\n%s", raw)
-		}
+		assertVintageStoryConfigValid(t, byPath["data/serverconfig.json"])
 	case "eco-server":
 		raw := byPath["Configs/Network.eco"]
 		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"GameServerPort": 3000`) || !strings.Contains(raw, `"WebServerPort": 3001`) {
@@ -331,6 +328,33 @@ func assertWave4BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		if !strings.Contains(ini, "[General]") || !strings.Contains(ini, "scum.MaxPlayers=") {
 			t.Fatalf("scum-dedicated ServerSettings.ini incomplete:\n%s", ini)
 		}
+	}
+}
+
+func assertVintageStoryConfigValid(t *testing.T, raw string) {
+	t.Helper()
+	var parsed struct {
+		Port            int    `json:"Port"`
+		DefaultRoleCode string `json:"DefaultRoleCode"`
+		WorldConfig     struct {
+			SaveFileLocation string `json:"SaveFileLocation"`
+		} `json:"WorldConfig"`
+		Roles []struct {
+			Code string `json:"Code"`
+		} `json:"Roles"`
+	}
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		t.Fatalf("vintage-story data/serverconfig.json invalid JSON: %v\n%s", err, raw)
+	}
+	if parsed.Port != 42420 || parsed.DefaultRoleCode != "suplayer" || parsed.WorldConfig.SaveFileLocation != "/data/data/Saves/default.vcdbs" {
+		t.Fatalf("vintage-story serverconfig defaults incomplete: %+v", parsed)
+	}
+	codes := make(map[string]bool, len(parsed.Roles))
+	for _, r := range parsed.Roles {
+		codes[r.Code] = true
+	}
+	if !codes["suplayer"] || !codes["admin"] {
+		t.Fatalf("vintage-story Roles missing suplayer/admin: %+v", parsed.Roles)
 	}
 }
 
