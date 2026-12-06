@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License" /></a>
-  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.0.0-indigo.svg" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-indigo.svg" alt="Release v2.1.0" /></a>
   <img src="https://img.shields.io/badge/Go-1.26-00ADD8.svg" alt="Go 1.26" />
   <img src="https://img.shields.io/badge/Next.js-15-black.svg" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Docker%20Compose-Ready-2496ED.svg" alt="Docker Compose Ready" />
@@ -38,9 +38,9 @@
   基于 Docker 隔离每个游戏实例的进程、文件目录与端口空间，支持内置游戏多版本切换及任意自定义 Docker 容器镜像部署。
 - **可视化参数表单与开服预设**
   内置官方默认、轻松休闲、硬核挑战等多种游戏预设与中文化参数表单（例如《泰拉瑞亚》世界大小/难度、《幻兽帕鲁》倍率设置、《饥荒联机版》主世界与洞穴开关等），修改后自动渲染生成配置文件，告别手改格式出错。
-- **Steam 创意工坊 & Modrinth 模组/插件直装**
-  - 原生对接 **Steam 创意工坊**（支持按热门/最新搜索浏览，**无 API Key 时也可直接粘贴单品或合集链接解析安装**）与 **Modrinth / PaperMC 插件库**。
-  - 服务端内部使用统一内容寻址 `.blob-cache` 缓存分发，兼容 `flat_dir`、`tmod_latest`、`dst_local_mods`、`workshop_tree` 四种游戏挂载模式。
+- **多源模组 / 插件市场直装（22 款游戏原生支持）**
+  - 原生对接 **Steam 创意工坊**（无 API Key 亦可直接粘贴单品或合集链接免 Key 安装）、**Modrinth**、**PaperMC / Fabric / NeoForge**、**Thunderstore / BepInEx**、**mod.io**、**uMod / Oxide**、**ficsit / SML**、**Factorio Mod Portal** 与 **CS2 / 7DTD GitHub 插件源**。
+  - 服务端内部使用统一内容寻址 `.blob-cache` 缓存分发，按游戏类型自动注入对应目录并支持模组配置文件可视化编辑。
 - **安全在线备份与一键回档**
   内嵌 SeaweedFS S3 对象存储，支持在控制面板一键打包备份或回滚存档；针对《饥荒联机版》主世界（Master）+ 洞穴（Caves）双分片架构，备份前会自动执行 `c_save()` 并确认双分片日志落盘完成后再打包，防止回档损坏世界。
 - **实时 Web 终端、文件管理与定时任务**
@@ -57,23 +57,43 @@
 
 ## 支持的游戏
 
-目前已内置 **13 款主流多人联机游戏** 声明式模板（支持持续通过单个 YAML 文件扩展），并支持 **自定义容器镜像**：
+目前已内置 **33 款主流多人联机游戏** 声明式模板（含 8 款基于 `runtime-wine` 的 Windows 专用服务端，支持持续通过单个 YAML 文件扩展），并支持 **自定义容器镜像**：
 
 | 游戏 | 默认类别 | 模组 / 插件支持 | 推荐最低规格 | 配置文件清单 |
 | :--- | :--- | :--- | :--- | :--- |
 | **Minecraft（Java · Paper / Vanilla）** | 沙盒建造 | Modrinth / JAR 插件目录 (`plugins`) | 2 vCPU / 4 GiB / 20 GiB | [01-minecraft-paper.yaml](./pkg/models/core/app/manifests/01-minecraft-paper.yaml) |
-| **幻兽帕鲁 (Palworld)** | 生存合作 | — | 4 vCPU / 8 GiB / 40 GiB | [02-palworld-dedicated.yaml](./pkg/models/core/app/manifests/02-palworld-dedicated.yaml) |
+| **Minecraft（Java · Fabric）** | 沙盒建造 | Modrinth 精确版本锁定模组 (`mods`) | 2 vCPU / 4 GiB / 20 GiB | [01b-minecraft-fabric.yaml](./pkg/models/core/app/manifests/01b-minecraft-fabric.yaml) |
+| **Minecraft（Java · NeoForge）** | 沙盒建造 | Modrinth 精确版本锁定模组 (`mods`) | 2 vCPU / 4 GiB / 20 GiB | [01c-minecraft-neoforge.yaml](./pkg/models/core/app/manifests/01c-minecraft-neoforge.yaml) |
+| **Minecraft 基岩版（Bedrock）** | 沙盒建造 | — | 2 vCPU / 2 GiB / 10 GiB | [01d-minecraft-bedrock.yaml](./pkg/models/core/app/manifests/01d-minecraft-bedrock.yaml) |
+| **幻兽帕鲁 (Palworld)** | 生存合作 | Thunderstore / UE4SS & Pak 模组 | 4 vCPU / 8 GiB / 40 GiB | [02-palworld-dedicated.yaml](./pkg/models/core/app/manifests/02-palworld-dedicated.yaml) |
 | **泰拉瑞亚 (Terraria 原版)** | 沙盒建造 | — | 1 vCPU / 2 GiB / 10 GiB | [03-terraria-vanilla.yaml](./pkg/models/core/app/manifests/03-terraria-vanilla.yaml) |
 | **泰拉瑞亚 (tModLoader)** | 沙盒建造 | Steam 创意工坊模组直装 / 合集导入 | 2 vCPU / 4 GiB / 20 GiB | [04-terraria-tmodloader.yaml](./pkg/models/core/app/manifests/04-terraria-tmodloader.yaml) |
 | **僵尸毁灭工程 (Project Zomboid)** | 生存合作 | Steam 创意工坊模组直装 | 4 vCPU / 8 GiB / 20 GiB | [05-project-zomboid.yaml](./pkg/models/core/app/manifests/05-project-zomboid.yaml) |
 | **饥荒联机版 (Don't Starve Together)** | 生存合作 | Steam 创意工坊 + 主/洞双分片安全备份 | 2 vCPU / 4 GiB / 20 GiB | [06-dont-starve-together.yaml](./pkg/models/core/app/manifests/06-dont-starve-together.yaml) |
-| **七日杀 (7 Days to Die)** | 生存合作 | — | 4 vCPU / 8 GiB / 40 GiB | [07-seven-days-to-die.yaml](./pkg/models/core/app/manifests/07-seven-days-to-die.yaml) |
-| **英灵神殿 (Valheim)** | 生存合作 | — | 2 vCPU / 4 GiB / 20 GiB | [07b-valheim-dedicated.yaml](./pkg/models/core/app/manifests/07b-valheim-dedicated.yaml) |
-| **护核纪元 (Core Keeper)** | 沙盒建造 | — | 2 vCPU / 4 GiB / 15 GiB | [07c-core-keeper.yaml](./pkg/models/core/app/manifests/07c-core-keeper.yaml) |
-| **幸福工厂 (Satisfactory)** | 沙盒建造 | — | 4 vCPU / 8 GiB / 30 GiB | [07d-satisfactory-dedicated.yaml](./pkg/models/core/app/manifests/07d-satisfactory-dedicated.yaml) |
+| **七日杀 (7 Days to Die)** | 生存合作 | GitHub 服务端模组直装 (`Mods`) | 4 vCPU / 8 GiB / 40 GiB | [07-seven-days-to-die.yaml](./pkg/models/core/app/manifests/07-seven-days-to-die.yaml) |
+| **英灵神殿 (Valheim)** | 生存合作 | Thunderstore / BepInEx | 2 vCPU / 4 GiB / 20 GiB | [07b-valheim-dedicated.yaml](./pkg/models/core/app/manifests/07b-valheim-dedicated.yaml) |
+| **护核纪元 (Core Keeper)** | 沙盒建造 | Thunderstore & mod.io | 2 vCPU / 4 GiB / 15 GiB | [07c-core-keeper.yaml](./pkg/models/core/app/manifests/07c-core-keeper.yaml) |
+| **幸福工厂 (Satisfactory)** | 沙盒建造 | ficsit.app / SML 模组 | 4 vCPU / 8 GiB / 30 GiB | [07d-satisfactory-dedicated.yaml](./pkg/models/core/app/manifests/07d-satisfactory-dedicated.yaml) |
 | **求生之路 2 (Left 4 Dead 2)** | 生存合作 | 创意工坊 / VPK 插件目录 | 2 vCPU / 2 GiB / 15 GiB | [07e-left-4-dead-2.yaml](./pkg/models/core/app/manifests/07e-left-4-dead-2.yaml) |
-| **反恐精英 2 (Counter-Strike 2)** | 动作射击 | — | 4 vCPU / 8 GiB / 45 GiB | [07f-counter-strike-2.yaml](./pkg/models/core/app/manifests/07f-counter-strike-2.yaml) |
-| **腐蚀 (Rust)** | 生存合作 | — | 4 vCPU / 12 GiB / 40 GiB | [07g-rust-dedicated.yaml](./pkg/models/core/app/manifests/07g-rust-dedicated.yaml) |
+| **反恐精英 2 (Counter-Strike 2)** | 动作射击 | Metamod / CounterStrikeSharp / 创意工坊地图 | 4 vCPU / 8 GiB / 80 GiB | [07f-counter-strike-2.yaml](./pkg/models/core/app/manifests/07f-counter-strike-2.yaml) |
+| **腐蚀 (Rust)** | 生存合作 | uMod / Oxide 插件 | 4 vCPU / 12 GiB / 40 GiB | [07g-rust-dedicated.yaml](./pkg/models/core/app/manifests/07g-rust-dedicated.yaml) |
+| **异星工厂 (Factorio)** | 沙盒建造 | Factorio 官方 Mod Portal | 2 vCPU / 2 GiB / 10 GiB | [07h-factorio-dedicated.yaml](./pkg/models/core/app/manifests/07h-factorio-dedicated.yaml) |
+| **方舟：生存进化 (ARK)** | 生存合作 | Steam 创意工坊模组直装 | 4 vCPU / 10 GiB / 45 GiB | [07i-ark-survival-evolved.yaml](./pkg/models/core/app/manifests/07i-ark-survival-evolved.yaml) |
+| **盖瑞模组 (Garry's Mod)** | 沙盒建造 | Steam 创意工坊（自动 `.gma` 解包） | 2 vCPU / 4 GiB / 20 GiB | [07j-garrys-mod.yaml](./pkg/models/core/app/manifests/07j-garrys-mod.yaml) |
+| **未转变者 (Unturned)** | 生存合作 | Steam 创意工坊模组直装 | 2 vCPU / 2 GiB / 10 GiB | [07k-unturned-dedicated.yaml](./pkg/models/core/app/manifests/07k-unturned-dedicated.yaml) |
+| **欧洲卡车模拟 2 (ETS2)** | 模拟经营 | — | 1 vCPU / 2 GiB / 5 GiB | [07l-ets2-dedicated.yaml](./pkg/models/core/app/manifests/07l-ets2-dedicated.yaml) |
+| **灵魂面甲 (Soulmask)** *(Wine)* | 生存合作 | Steam 创意工坊模组直装 | 4 vCPU / 12 GiB / 25 GiB | [07m-soulmask-dedicated.yaml](./pkg/models/core/app/manifests/07m-soulmask-dedicated.yaml) |
+| **雾锁王国 (Enshrouded)** *(Wine)* | 生存合作 | — | 4 vCPU / 8 GiB / 20 GiB | [07n-enshrouded-dedicated.yaml](./pkg/models/core/app/manifests/07n-enshrouded-dedicated.yaml) |
+| **夜族崛起 (V Rising)** *(Wine)* | 生存合作 | Thunderstore / BepInEx | 4 vCPU / 8 GiB / 15 GiB | [07o-vrising-dedicated.yaml](./pkg/models/core/app/manifests/07o-vrising-dedicated.yaml) |
+| **奈斯启示录 (Necesse)** | 沙盒建造 | Steam 创意工坊模组直装 | 2 vCPU / 2 GiB / 10 GiB | [07p-necesse-dedicated.yaml](./pkg/models/core/app/manifests/07p-necesse-dedicated.yaml) |
+| **森林之子 (Sons of the Forest)** *(Wine)* | 生存合作 | Thunderstore / BepInEx | 4 vCPU / 8 GiB / 20 GiB | [07q-sons-of-the-forest.yaml](./pkg/models/core/app/manifests/07q-sons-of-the-forest.yaml) |
+| **非生物因素 (Abiotic Factor)** *(Wine)* | 生存合作 | — | 4 vCPU / 8 GiB / 20 GiB | [07r-abiotic-factor.yaml](./pkg/models/core/app/manifests/07r-abiotic-factor.yaml) |
+| **流放者柯南 (Conan Exiles)** *(Wine)* | 生存合作 | Steam 创意工坊模组直装 | 4 vCPU / 8 GiB / 25 GiB | [07s-conan-exiles.yaml](./pkg/models/core/app/manifests/07s-conan-exiles.yaml) |
+| **复古物语 (Vintage Story)** | 沙盒建造 | — | 2 vCPU / 4 GiB / 15 GiB | [07t-vintage-story.yaml](./pkg/models/core/app/manifests/07t-vintage-story.yaml) |
+| **生态 (Eco)** | 模拟经营 | — | 4 vCPU / 6 GiB / 15 GiB | [07u-eco-server.yaml](./pkg/models/core/app/manifests/07u-eco-server.yaml) |
+| **潜渊症 (Barotrauma)** | 生存合作 | — | 2 vCPU / 2 GiB / 10 GiB | [07v-barotrauma.yaml](./pkg/models/core/app/manifests/07v-barotrauma.yaml) |
+| **翼星求生 (Icarus)** *(Wine)* | 生存合作 | — | 4 vCPU / 8 GiB / 25 GiB | [07w-icarus-dedicated.yaml](./pkg/models/core/app/manifests/07w-icarus-dedicated.yaml) |
+| **人渣 (SCUM)** *(Wine)* | 生存合作 | — | 4 vCPU / 16 GiB / 30 GiB | [07x-scum-dedicated.yaml](./pkg/models/core/app/manifests/07x-scum-dedicated.yaml) |
 | **自定义容器镜像 (Custom Container)** | 自定义 | — | 1 vCPU / 2 GiB / 10 GiB | [08-custom-container.yaml](./pkg/models/core/app/manifests/08-custom-container.yaml) |
 
 ---

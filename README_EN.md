@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License" /></a>
-  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.0.0-indigo.svg" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.1.0-indigo.svg" alt="Release v2.1.0" /></a>
   <img src="https://img.shields.io/badge/Go-1.26-00ADD8.svg" alt="Go 1.26" />
   <img src="https://img.shields.io/badge/Next.js-15-black.svg" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Docker%20Compose-Ready-2496ED.svg" alt="Docker Compose Ready" />
@@ -38,9 +38,9 @@
   Isolates processes, save directories, and dynamic port allocations (`20000-29999`) per server with built-in multi-version switching and custom Docker image support.
 - **Visual Config Forms & Built-in Presets**
   Pre-configured gameplay presets and form schemas automatically render game config files (`server.properties`, `PalWorldSettings.ini`, `cluster.ini`, `serverconfig.xml`, etc.).
-- **Steam Workshop & Modrinth Integration**
-  - Install plugins and mods directly from **Steam Workshop** (browse/search with a Steam Web API Key, or paste any item/collection URL directly without an API Key) and **Modrinth / PaperMC**.
-  - Deduplicated content-addressed `.blob-cache` storage with game-specific materialization modes (`flat_dir`, `tmod_latest`, `dst_local_mods`, `workshop_tree`).
+- **Multi-Source Mod & Plugin Ecosystems (22 Games Built-In)**
+  - Install mods and plugins directly from **Steam Workshop** (browse with a Steam Web API Key, or paste any item/collection URL directly without a Key), **Modrinth**, **PaperMC / Fabric / NeoForge**, **Thunderstore / BepInEx**, **mod.io**, **uMod / Oxide**, **ficsit / SML**, **Factorio Mod Portal**, and **CS2 / 7DTD GitHub** sources.
+  - Deduplicated content-addressed `.blob-cache` storage with game-specific materialization injectors and visual addon config editors.
 - **Safe Online Backups & One-Click Restore**
   Built-in SeaweedFS S3 object storage for `tar.gz` backups and restores. For **Don't Starve Together**, backups automatically inject `c_save()` and verify both `Master` and `Caves` shards flush to disk before archiving.
 - **Real-Time Web Terminal, File Manager & Cron Schedules**
@@ -54,23 +54,43 @@
 
 ## Supported Games
 
-GamePanel Lite ships with **13 built-in game manifests** plus **Custom Container** support:
+GamePanel Lite ships with **33 built-in game manifests** (including 8 Windows dedicated servers powered by `runtime-wine`) plus **Custom Container** support:
 
 | Game | Category | Mods / Plugins | Recommended Minimum Spec | Manifest |
 | :--- | :--- | :--- | :--- | :--- |
 | **Minecraft (Java · Paper / Vanilla)** | Sandbox | Modrinth / JAR plugins (`plugins/`) | 2 vCPU / 4 GiB / 20 GiB | [01-minecraft-paper.yaml](./pkg/models/core/app/manifests/01-minecraft-paper.yaml) |
-| **Palworld** | Survival | — | 4 vCPU / 8 GiB / 40 GiB | [02-palworld-dedicated.yaml](./pkg/models/core/app/manifests/02-palworld-dedicated.yaml) |
+| **Minecraft (Java · Fabric)** | Sandbox | Modrinth version-pinned mods (`mods/`) | 2 vCPU / 4 GiB / 20 GiB | [01b-minecraft-fabric.yaml](./pkg/models/core/app/manifests/01b-minecraft-fabric.yaml) |
+| **Minecraft (Java · NeoForge)** | Sandbox | Modrinth version-pinned mods (`mods/`) | 2 vCPU / 4 GiB / 20 GiB | [01c-minecraft-neoforge.yaml](./pkg/models/core/app/manifests/01c-minecraft-neoforge.yaml) |
+| **Minecraft Bedrock** | Sandbox | — | 2 vCPU / 2 GiB / 10 GiB | [01d-minecraft-bedrock.yaml](./pkg/models/core/app/manifests/01d-minecraft-bedrock.yaml) |
+| **Palworld** | Survival | Thunderstore / UE4SS & Pak mods | 4 vCPU / 8 GiB / 40 GiB | [02-palworld-dedicated.yaml](./pkg/models/core/app/manifests/02-palworld-dedicated.yaml) |
 | **Terraria (Vanilla)** | Sandbox | — | 1 vCPU / 2 GiB / 10 GiB | [03-terraria-vanilla.yaml](./pkg/models/core/app/manifests/03-terraria-vanilla.yaml) |
 | **Terraria (tModLoader)** | Sandbox | Steam Workshop (URL & Collection import) | 2 vCPU / 4 GiB / 20 GiB | [04-terraria-tmodloader.yaml](./pkg/models/core/app/manifests/04-terraria-tmodloader.yaml) |
 | **Project Zomboid** | Survival | Steam Workshop | 4 vCPU / 8 GiB / 20 GiB | [05-project-zomboid.yaml](./pkg/models/core/app/manifests/05-project-zomboid.yaml) |
 | **Don't Starve Together** | Survival | Steam Workshop + Dual-Shard Safe Backup | 2 vCPU / 4 GiB / 20 GiB | [06-dont-starve-together.yaml](./pkg/models/core/app/manifests/06-dont-starve-together.yaml) |
-| **7 Days to Die** | Survival | — | 4 vCPU / 8 GiB / 40 GiB | [07-seven-days-to-die.yaml](./pkg/models/core/app/manifests/07-seven-days-to-die.yaml) |
-| **Valheim** | Survival | — | 2 vCPU / 4 GiB / 20 GiB | [07b-valheim-dedicated.yaml](./pkg/models/core/app/manifests/07b-valheim-dedicated.yaml) |
-| **Core Keeper** | Sandbox | — | 2 vCPU / 4 GiB / 15 GiB | [07c-core-keeper.yaml](./pkg/models/core/app/manifests/07c-core-keeper.yaml) |
-| **Satisfactory** | Sandbox | — | 4 vCPU / 8 GiB / 30 GiB | [07d-satisfactory-dedicated.yaml](./pkg/models/core/app/manifests/07d-satisfactory-dedicated.yaml) |
+| **7 Days to Die** | Survival | GitHub server mods (`Mods/`) | 4 vCPU / 8 GiB / 40 GiB | [07-seven-days-to-die.yaml](./pkg/models/core/app/manifests/07-seven-days-to-die.yaml) |
+| **Valheim** | Survival | Thunderstore / BepInEx | 2 vCPU / 4 GiB / 20 GiB | [07b-valheim-dedicated.yaml](./pkg/models/core/app/manifests/07b-valheim-dedicated.yaml) |
+| **Core Keeper** | Sandbox | Thunderstore & mod.io | 2 vCPU / 4 GiB / 15 GiB | [07c-core-keeper.yaml](./pkg/models/core/app/manifests/07c-core-keeper.yaml) |
+| **Satisfactory** | Sandbox | ficsit.app / SML | 4 vCPU / 8 GiB / 30 GiB | [07d-satisfactory-dedicated.yaml](./pkg/models/core/app/manifests/07d-satisfactory-dedicated.yaml) |
 | **Left 4 Dead 2** | Survival | Workshop / VPK addons | 2 vCPU / 2 GiB / 15 GiB | [07e-left-4-dead-2.yaml](./pkg/models/core/app/manifests/07e-left-4-dead-2.yaml) |
-| **Counter-Strike 2** | FPS | — | 4 vCPU / 8 GiB / 45 GiB | [07f-counter-strike-2.yaml](./pkg/models/core/app/manifests/07f-counter-strike-2.yaml) |
-| **Rust** | Survival | — | 4 vCPU / 12 GiB / 40 GiB | [07g-rust-dedicated.yaml](./pkg/models/core/app/manifests/07g-rust-dedicated.yaml) |
+| **Counter-Strike 2** | FPS | Metamod / CounterStrikeSharp / Workshop maps | 4 vCPU / 8 GiB / 80 GiB | [07f-counter-strike-2.yaml](./pkg/models/core/app/manifests/07f-counter-strike-2.yaml) |
+| **Rust** | Survival | uMod / Oxide plugins | 4 vCPU / 12 GiB / 40 GiB | [07g-rust-dedicated.yaml](./pkg/models/core/app/manifests/07g-rust-dedicated.yaml) |
+| **Factorio** | Sandbox | Factorio Mod Portal | 2 vCPU / 2 GiB / 10 GiB | [07h-factorio-dedicated.yaml](./pkg/models/core/app/manifests/07h-factorio-dedicated.yaml) |
+| **ARK: Survival Evolved** | Survival | Steam Workshop | 4 vCPU / 10 GiB / 45 GiB | [07i-ark-survival-evolved.yaml](./pkg/models/core/app/manifests/07i-ark-survival-evolved.yaml) |
+| **Garry's Mod** | Sandbox | Steam Workshop (`.gma` extraction) | 2 vCPU / 4 GiB / 20 GiB | [07j-garrys-mod.yaml](./pkg/models/core/app/manifests/07j-garrys-mod.yaml) |
+| **Unturned** | Survival | Steam Workshop | 2 vCPU / 2 GiB / 10 GiB | [07k-unturned-dedicated.yaml](./pkg/models/core/app/manifests/07k-unturned-dedicated.yaml) |
+| **Euro Truck Simulator 2 (ETS2)** | Simulation | — | 1 vCPU / 2 GiB / 5 GiB | [07l-ets2-dedicated.yaml](./pkg/models/core/app/manifests/07l-ets2-dedicated.yaml) |
+| **Soulmask** *(Wine)* | Survival | Steam Workshop | 4 vCPU / 12 GiB / 25 GiB | [07m-soulmask-dedicated.yaml](./pkg/models/core/app/manifests/07m-soulmask-dedicated.yaml) |
+| **Enshrouded** *(Wine)* | Survival | — | 4 vCPU / 8 GiB / 20 GiB | [07n-enshrouded-dedicated.yaml](./pkg/models/core/app/manifests/07n-enshrouded-dedicated.yaml) |
+| **V Rising** *(Wine)* | Survival | Thunderstore / BepInEx | 4 vCPU / 8 GiB / 15 GiB | [07o-vrising-dedicated.yaml](./pkg/models/core/app/manifests/07o-vrising-dedicated.yaml) |
+| **Necesse** | Sandbox | Steam Workshop | 2 vCPU / 2 GiB / 10 GiB | [07p-necesse-dedicated.yaml](./pkg/models/core/app/manifests/07p-necesse-dedicated.yaml) |
+| **Sons of the Forest** *(Wine)* | Survival | Thunderstore / BepInEx | 4 vCPU / 8 GiB / 20 GiB | [07q-sons-of-the-forest.yaml](./pkg/models/core/app/manifests/07q-sons-of-the-forest.yaml) |
+| **Abiotic Factor** *(Wine)* | Survival | — | 4 vCPU / 8 GiB / 20 GiB | [07r-abiotic-factor.yaml](./pkg/models/core/app/manifests/07r-abiotic-factor.yaml) |
+| **Conan Exiles** *(Wine)* | Survival | Steam Workshop | 4 vCPU / 8 GiB / 25 GiB | [07s-conan-exiles.yaml](./pkg/models/core/app/manifests/07s-conan-exiles.yaml) |
+| **Vintage Story** | Sandbox | — | 2 vCPU / 4 GiB / 15 GiB | [07t-vintage-story.yaml](./pkg/models/core/app/manifests/07t-vintage-story.yaml) |
+| **Eco** | Simulation | — | 4 vCPU / 6 GiB / 15 GiB | [07u-eco-server.yaml](./pkg/models/core/app/manifests/07u-eco-server.yaml) |
+| **Barotrauma** | Survival | — | 2 vCPU / 2 GiB / 10 GiB | [07v-barotrauma.yaml](./pkg/models/core/app/manifests/07v-barotrauma.yaml) |
+| **Icarus** *(Wine)* | Survival | — | 4 vCPU / 8 GiB / 25 GiB | [07w-icarus-dedicated.yaml](./pkg/models/core/app/manifests/07w-icarus-dedicated.yaml) |
+| **SCUM** *(Wine)* | Survival | — | 4 vCPU / 16 GiB / 30 GiB | [07x-scum-dedicated.yaml](./pkg/models/core/app/manifests/07x-scum-dedicated.yaml) |
 | **Custom Container** | Custom | — | 1 vCPU / 2 GiB / 10 GiB | [08-custom-container.yaml](./pkg/models/core/app/manifests/08-custom-container.yaml) |
 
 ---
