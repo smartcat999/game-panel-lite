@@ -116,10 +116,10 @@ export default function LandingPage({
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub 开源仓库"
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full p-2 text-sm font-medium text-[#3D4258] transition-colors hover:bg-white hover:text-[#14161F] sm:px-3.5 sm:py-2 ${focusRing}`}
+              title="GitHub"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#3D4258] transition-colors hover:bg-white hover:text-[#14161F] active:scale-[0.98] ${focusRing}`}
             >
-              <GitHubIcon className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">GitHub</span>
+              <GitHubIcon className="h-5 w-5 shrink-0" />
             </a>
             <button
               type="button"
