@@ -859,6 +859,8 @@ type RegistryConfig struct {
 	WorkerLeaseTTL     time.Duration `yaml:"workerLeaseTTL" mapstructure:"workerLeaseTTL" env:"GP_REGISTRY_WORKER_LEASE_TTL"`
 	WorkerConcurrency  int           `yaml:"workerConcurrency" mapstructure:"workerConcurrency" env:"GP_REGISTRY_WORKER_CONCURRENCY"`
 	SteamCMDBin        string        `yaml:"steamcmdBin" mapstructure:"steamcmdBin" env:"GP_REGISTRY_STEAMCMD_BIN"`
+	SteamCMDUsername   string        `yaml:"steamcmdUsername" mapstructure:"steamcmdUsername" env:"GP_REGISTRY_STEAMCMD_USERNAME"`
+	SteamCMDPassword   string        `yaml:"steamcmdPassword" mapstructure:"steamcmdPassword" env:"GP_REGISTRY_STEAMCMD_PASSWORD"`
 	SteamWebAPIKey     string        `yaml:"steamWebAPIKey" mapstructure:"steamWebAPIKey" env:"GP_REGISTRY_STEAM_WEB_API_KEY"`
 	ModIOAPIKey        string        `yaml:"modioApiKey" mapstructure:"modioApiKey" env:"GP_REGISTRY_MODIO_API_KEY"`
 	FactorioModsAuth   string        `yaml:"factorioModsAuth" mapstructure:"factorioModsAuth" env:"GP_REGISTRY_FACTORIO_MODS_AUTH"`

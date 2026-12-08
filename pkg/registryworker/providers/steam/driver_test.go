@@ -80,6 +80,28 @@ func TestResolveSteamPlatformsPrecedence(t *testing.T) {
 	}
 }
 
+func TestResolveSteamLoginRequired(t *testing.T) {
+	up := &registryv1.Upstream{
+		Metadata: metav1.ObjectMeta{
+			Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"},
+		},
+	}
+	if !resolveSteamLoginRequired(nil, up) {
+		t.Fatalf("expected upstream steam-login-required=true")
+	}
+	artFalse := &registryv1.Artifact{
+		Metadata: metav1.ObjectMeta{
+			Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "false"},
+		},
+	}
+	if resolveSteamLoginRequired(artFalse, up) {
+		t.Fatalf("expected artifact override to disable login requirement")
+	}
+	if resolveSteamLoginRequired(nil, &registryv1.Upstream{}) {
+		t.Fatalf("expected default anonymous login when annotation is absent")
+	}
+}
+
 func TestIsManifestOnlyWorkshopApp(t *testing.T) {
 	for _, appID := range []int{addonmirror.SteamAppCS2, addonmirror.SteamAppARK, addonmirror.SteamAppSoulmask} {
 		if !isManifestOnlyWorkshopApp(appID) {

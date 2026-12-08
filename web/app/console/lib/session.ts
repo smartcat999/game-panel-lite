@@ -125,6 +125,7 @@ const ERROR_PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/invalid credentials/i, () => "用户名或密码错误"],
   [/mod\.io api key is not configured/i, () => "尚未配置 mod.io API 密钥，请联系管理员在镜像设置中填写或使用 Thunderstore 模组源"],
   [/factorio mod portal credentials are not configured/i, () => "尚未配置 Factorio Mod 门户账号凭据，请联系管理员在镜像设置中填写 username:token 后下载"],
+  [/steamcmd account login required/i, () => "该游戏服务端或创意工坊不支持 Steam 匿名下载，请联系管理员在 registry-worker 配置拥有该游戏的 Steam 账号凭据"],
   [/bad gateway:.*(?:api\.steampowered\.com|steamcommunity\.com)/i, () => "连接 Steam 创意工坊失败，请检查节点网络或代理配置后重试"],
   [/bad gateway:.*modrinth/i, () => "连接 Modrinth 模组/插件源失败，请稍后重试"],
   [/bad gateway:.*thunderstore/i, () => "连接 Thunderstore 模组源失败，请稍后重试"],

@@ -76,6 +76,9 @@ const (
 	SteamAppAbioticFactor            = driver.SteamAppAbioticFactor
 	SteamAppConanExiles              = driver.SteamAppConanExiles
 	SteamAppBarotrauma               = driver.SteamAppBarotrauma
+	SteamAppStarbound                = driver.SteamAppStarbound
+	SteamAppDayZ                     = driver.SteamAppDayZ
+	SteamAppArma3                    = driver.SteamAppArma3
 	SteamServerAppPalworld           = driver.SteamServerAppPalworld
 	SteamServerAppProjectZomboid     = driver.SteamServerAppProjectZomboid
 	SteamServerAppDontStarveTogether = driver.SteamServerAppDontStarveTogether

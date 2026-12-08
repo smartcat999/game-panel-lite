@@ -45,7 +45,8 @@ func (serverSyncDriver) Sync(ctx context.Context, req driver.SyncRequest) (*driv
 		appID = strconv.Itoa(req.Upstream.SteamAppID)
 	}
 	platforms := resolveSteamPlatforms(req.Artifact, req.Upstream)
-	return syncServer(ctx, req.Runtime, req.Reporter, req.Artifact, appID, platforms, req.TmpDir)
+	loginRequired := resolveSteamLoginRequired(req.Artifact, req.Upstream)
+	return syncServer(ctx, req.Runtime, req.Reporter, req.Artifact, appID, platforms, loginRequired, req.TmpDir)
 }
 
 type workshopSyncDriver struct{}
@@ -56,7 +57,7 @@ func (workshopSyncDriver) Sync(ctx context.Context, req driver.SyncRequest) (*dr
 	return syncWorkshopMod(ctx, req.Runtime, req.Reporter, req.Mirror, req.Source, req.Artifact, req.Upstream, req.TmpDir)
 }
 
-func runWithRetry(ctx context.Context, rt driver.Runtime, rep driver.Reporter, basePct int32, label, installDir string, args []string) error {
+func runWithRetry(ctx context.Context, rt driver.Runtime, rep driver.Reporter, basePct int32, label, installDir string, args []string, loginRequired bool) error {
 	var lastErr error
 	for attempt := 1; attempt <= maxSteamCMDAttempts; attempt++ {
 		if ctx.Err() != nil {
@@ -69,11 +70,14 @@ func runWithRetry(ctx context.Context, rt driver.Runtime, rep driver.Reporter, b
 		if rep != nil {
 			rep.LogLine(msg)
 		}
-		if lastErr = ExecAttempt(ctx, rt, rep, basePct, label, installDir, args); lastErr == nil {
+		if lastErr = execAttemptWithAuth(ctx, rt, rep, basePct, label, installDir, args, loginRequired); lastErr == nil {
 			return nil
 		}
 		if rep != nil {
 			rep.Logf("SteamCMD 尝试 %d/%d 失败: %v", attempt, maxSteamCMDAttempts, lastErr)
+		}
+		if errors.Is(lastErr, driver.ErrSteamLoginRequired) {
+			return lastErr
 		}
 	}
 	return lastErr
@@ -81,8 +85,13 @@ func runWithRetry(ctx context.Context, rt driver.Runtime, rep driver.Reporter, b
 
 // ExecAttempt runs one SteamCMD pull invocation and forwards queue/download telemetry hooks to rep.
 func ExecAttempt(ctx context.Context, rt driver.Runtime, rep driver.Reporter, basePct int32, label, installDir string, args []string) error {
+	return execAttemptWithAuth(ctx, rt, rep, basePct, label, installDir, args, false)
+}
+
+func execAttemptWithAuth(ctx context.Context, rt driver.Runtime, rep driver.Reporter, basePct int32, label, installDir string, args []string, loginRequired bool) error {
 	speed := &driver.ByteSpeedTracker{}
 	hooks := driver.SteamHooks{
+		LoginRequired: loginRequired,
 		OnWait: func() {
 			if rep != nil {
 				rep.Stage(registryv1.ArtifactStageQueued, 0, "排队等待下载通道")
@@ -108,6 +117,19 @@ func ExecAttempt(ctx context.Context, rt driver.Runtime, rep driver.Reporter, ba
 		},
 	}
 	return rt.SteamExec().Run(ctx, installDir, args, hooks)
+}
+
+func resolveSteamLoginRequired(art *registryv1.Artifact, up *registryv1.Upstream) bool {
+	if art != nil {
+		if v := strings.TrimSpace(art.Metadata.Annotations[registryv1.AnnotationSteamLoginRequired]); v != "" {
+			return strings.EqualFold(v, "true") || v == "1"
+		}
+	}
+	if up != nil {
+		v := strings.TrimSpace(up.Metadata.Annotations[registryv1.AnnotationSteamLoginRequired])
+		return strings.EqualFold(v, "true") || v == "1"
+	}
+	return false
 }
 
 func resolveSteamPlatforms(art *registryv1.Artifact, up *registryv1.Upstream) string {
@@ -150,7 +172,7 @@ func buildServerUpdateArgs(appID, branch, platforms string) []string {
 	return append(args, "validate")
 }
 
-func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, platforms, tmpDir string) (*driver.BuiltPayload, error) {
+func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, platforms string, loginRequired bool, tmpDir string) (*driver.BuiltPayload, error) {
 	if strings.TrimSpace(appID) == "" || appID == "0" {
 		return nil, fmt.Errorf("steam appID is required for artifact %q", art.Metadata.Name)
 	}
@@ -160,7 +182,7 @@ func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art
 		return nil, err
 	}
 	args := buildServerUpdateArgs(appID, branch, platforms)
-	if err := runWithRetry(ctx, rt, rep, 5, "下载游戏包 "+appID, staging, args); err != nil {
+	if err := runWithRetry(ctx, rt, rep, 5, "下载游戏包 "+appID, staging, args, loginRequired); err != nil {
 		if errors.Is(context.Cause(ctx), driver.ErrArtifactAborted) {
 			driver.CleanupStagingDir(staging)
 		}
@@ -221,7 +243,8 @@ func syncWorkshopMod(ctx context.Context, rt driver.Runtime, rep driver.Reporter
 	if strings.HasPrefix(directURL, "http://") || strings.HasPrefix(directURL, "https://") {
 		return downloadDirectWorkshopUGC(ctx, rt, rep, svc, art, up.SteamAppID, directURL, item, tmpDir)
 	}
-	return downloadSteamCMDWorkshopItem(ctx, rt, rep, art, appID, workshopID, up.SteamAppID, item, tmpDir)
+	loginRequired := resolveSteamLoginRequired(art, up)
+	return downloadSteamCMDWorkshopItem(ctx, rt, rep, art, appID, workshopID, up.SteamAppID, loginRequired, item, tmpDir)
 }
 
 func downloadDirectWorkshopUGC(ctx context.Context, rt driver.Runtime, rep driver.Reporter, svc *addonmirror.Service, art *registryv1.Artifact, steamAppID int, directURL string, item *addonmirror.Item, tmpDir string) (*driver.BuiltPayload, error) {
@@ -250,14 +273,14 @@ func downloadDirectWorkshopUGC(ctx context.Context, rt driver.Runtime, rep drive
 	return p, nil
 }
 
-func downloadSteamCMDWorkshopItem(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, workshopID string, steamAppID int, item *addonmirror.Item, tmpDir string) (*driver.BuiltPayload, error) {
+func downloadSteamCMDWorkshopItem(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, workshopID string, steamAppID int, loginRequired bool, item *addonmirror.Item, tmpDir string) (*driver.BuiltPayload, error) {
 	installDir := filepath.Join(rt.WorkDir(), "steam-workshop", appID)
 	contentDir := filepath.Join(installDir, "steamapps", "workshop", "content", appID, workshopID)
 	_ = os.RemoveAll(contentDir)
 
 	label := fmt.Sprintf("下载创意工坊模组 %s", workshopID)
 	args := []string{"+workshop_download_item", appID, workshopID, "validate"}
-	if err := runWithRetry(ctx, rt, rep, 10, label, installDir, args); err != nil {
+	if err := runWithRetry(ctx, rt, rep, 10, label, installDir, args, loginRequired); err != nil {
 		return nil, fmt.Errorf("steamcmd workshop_download_item %s/%s: %w", appID, workshopID, err)
 	}
 	info, err := os.Stat(contentDir)

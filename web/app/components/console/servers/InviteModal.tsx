@@ -128,6 +128,27 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["首次开服请确认服主已在 ats_data/ 上传客户端导出的 server_packages.sii 与 server_packages.dat", "启动美国卡车模拟并加载匹配版本与模组后，进入「车队」→「浏览车队」搜索房间名", "选中房间并输入密码（若有）即可加入联机车队"];
     case "arma-reforger":
       return ["打开 Arma Reforger 主界面，进入「Multiplayer」", `点击「Direct Join」，输入上方地址 ${endpoint || "IP:端口"}`, "客户端将自动下载配置好的 Bohemia Workshop 模组后进入战场"];
+    case "starbound": {
+      const hp = splitHostPort(endpoint);
+      const addrStep = hp
+        ? `在服务器地址填入 ${hp.host}、端口填入 ${hp.port}`
+        : `依次填入上方地址 ${endpoint || "IP:端口"} 的主机与 TCP 端口`;
+      return ["打开 Starbound 主界面，点击「Join Game」选择角色", addrStep, "若服主关闭了匿名登录，请同时输入分配的服务器账号与密码后点击「Join Server」"];
+    }
+    case "dayz": {
+      const hp = splitHostPort(endpoint);
+      const addrStep = hp
+        ? `在「Direct Connect」填入 IP ${hp.host} 与端口 ${hp.port}`
+        : `在「Direct Connect」填入上方地址 ${endpoint || "IP:端口"}`;
+      return ["通过 Steam 启动 DayZ Launcher，切换到「Servers」页", addrStep, "点击连接，Launcher 将提示加载匹配的创意工坊模组并进入末日世界"];
+    }
+    case "arma3": {
+      const hp = splitHostPort(endpoint);
+      const addrStep = hp
+        ? `在「Direct Connect」填入 IP ${hp.host} 与端口 ${hp.port}`
+        : `在「Direct Connect」填入上方地址 ${endpoint || "IP:端口"}`;
+      return ["打开 Arma 3 Launcher，切换到「Servers」页", addrStep, "点击「Setup DLCs and Mods and Join」自动对齐创意工坊模组后加入战局"];
+    }
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

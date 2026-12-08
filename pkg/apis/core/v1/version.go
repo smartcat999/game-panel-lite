@@ -45,6 +45,9 @@ const (
 	AppOpenTTD               = "openttd"
 	AppATSDedicated          = "ats-dedicated"
 	AppArmaReforger          = "arma-reforger"
+	AppStarbound             = "starbound"
+	AppDayZ                  = "dayz"
+	AppArma3                 = "arma3"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

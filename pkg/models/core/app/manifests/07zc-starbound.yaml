@@ -1,0 +1,304 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: starbound
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+displayName: 星界边境 Starbound
+tagline: 2D 宇宙星际沙盒冒险 · 官方 Linux 原生专用服
+summary: 支持 Steam 创意工坊 .pak 模组自动装配、玩家上限、资产校验、匿名登录与账号白名单管理、在线日志人数探测及完整宇宙存档备份；首次从 Steam 拉取服务端与创意工坊模组需在 registry-worker 配置拥有 Starbound 的 Steam 账号。
+category: sandbox
+coverImage: /landing/games/starbound.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '2'
+  memory: 2Gi
+  storage: 10Gi
+ports:
+- name: game
+  protocol: TCP
+  targetPort: 21025
+serverBinding:
+  repository: starbound-server
+  package: starbound
+  targetPath: .
+addonBinding:
+  repository: starbound-workshop
+  installMode: starbound_workshop
+  targetDir: mods
+env:
+  SERVER_NAME: GamePanel 星界边境服
+  MAX_PLAYERS: '8'
+  MAX_TEAM_SIZE: '4'
+  ALLOW_ANONYMOUS_CONNECTIONS: 'true'
+  ALLOW_ASSETS_MISMATCH: 'false'
+  ALLOW_ADMIN_COMMANDS_FROM_ANYONE: 'false'
+  RUN_RCON_SERVER: 'false'
+  RCON_SERVER_PASSWORD: ''
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 星界边境服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 标识当前星界边境宇宙服务器的名称
+  fileTarget: storage/starbound_server.config
+- name: maxPlayers
+  label: 最大玩家人数
+  type: number
+  default: '8'
+  min: 1
+  max: 64
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 允许同时连入星系宇宙的玩家上限
+  fileTarget: storage/starbound_server.config
+- name: maxTeamSize
+  label: 队伍人数上限
+  type: number
+  default: '4'
+  min: 1
+  max: 16
+  step: 1
+  envKey: MAX_TEAM_SIZE
+  group: 玩法规则
+  help: 单个小队最多可容纳的冒险者数量
+  fileTarget: storage/starbound_server.config
+- name: allowAnonymousConnections
+  label: 允许匿名免账号加入
+  type: boolean
+  default: 'true'
+  envKey: ALLOW_ANONYMOUS_CONNECTIONS
+  group: 联机安全
+  help: 关闭后仅允许在 serverUsers 账号清单中登记的玩家登录
+  fileTarget: storage/starbound_server.config
+- name: allowAssetsMismatch
+  label: 允许客户端与服务端资产不一致
+  type: boolean
+  default: 'false'
+  envKey: ALLOW_ASSETS_MISMATCH
+  group: 模组兼容
+  help: 开启后允许客户端携带额外纯客户端美化模组直接连入
+  fileTarget: storage/starbound_server.config
+- name: allowAdminCommandsFromAnyone
+  label: 允许所有玩家使用管理员指令
+  type: boolean
+  default: 'false'
+  envKey: ALLOW_ADMIN_COMMANDS_FROM_ANYONE
+  group: 联机安全
+  help: 建议保持关闭，仅通过控制台为受信任账号授予管理员权限
+  fileTarget: storage/starbound_server.config
+- name: runRconServer
+  label: 启用内部远程控制接口
+  type: boolean
+  default: 'false'
+  envKey: RUN_RCON_SERVER
+  group: 高级运维
+  help: 开启后在本机回环地址监听管理端口以便外部工具接入
+  fileTarget: storage/starbound_server.config
+- name: rconServerPassword
+  label: 远程控制访问密码
+  type: password
+  default: ''
+  envKey: RCON_SERVER_PASSWORD
+  group: 高级运维
+  help: 启用远程控制接口时使用的校验密码
+  fileTarget: storage/starbound_server.config
+configPresets:
+- id: friends-coop
+  name: 好友开荒宇宙（8 人·免账号直连）
+  description: 支持熟人直连与客户端美化模组兼容，开箱即可探索星系
+  values:
+    maxPlayers: '8'
+    maxTeamSize: '4'
+    allowAnonymousConnections: 'true'
+    allowAssetsMismatch: 'true'
+- id: strict-whitelist
+  name: 严格账号白名单（校验模组一致）
+  description: 关闭匿名登录并校验客户端模组资产完全一致，适合长期多人模组服
+  values:
+    maxPlayers: '16'
+    allowAnonymousConnections: 'false'
+    allowAssetsMismatch: 'false'
+fileTemplates:
+- path: storage/starbound_server.config
+  content: |
+    {
+      "allowAdminCommands": true,
+      "allowAdminCommandsFromAnyone": {{allowAdminCommandsFromAnyone}},
+      "allowAnonymousConnections": {{allowAnonymousConnections}},
+      "allowAssetsMismatch": {{allowAssetsMismatch}},
+      "anonymousConnectionsAreAdmin": false,
+      "checkAssetsDigest": false,
+      "clearPlayerFiles": false,
+      "clearUniverseFiles": false,
+      "clientIPJoinable": false,
+      "clientP2PJoinable": true,
+      "configurationVersion": {
+        "basic": 2,
+        "server": 4
+      },
+      "gameServerBind": "0.0.0.0",
+      "gameServerPort": 21025,
+      "interactiveHighlight": true,
+      "maxPlayers": {{maxPlayers}},
+      "maxTeamSize": {{maxTeamSize}},
+      "queryServerBind": "0.0.0.0",
+      "queryServerPort": 21025,
+      "rconServerBind": "127.0.0.1",
+      "rconServerPassword": "{{rconServerPassword}}",
+      "rconServerPort": 21026,
+      "rconServerTimeout": 1000,
+      "runQueryServer": false,
+      "runRconServer": {{runRconServer}},
+      "serverFidelity": "automatic",
+      "serverName": "{{serverName}}",
+      "serverOverrideAssetsDigest": null,
+      "serverUsers": {},
+      "upnpPortForwarding": false
+    }
+preStartCommand: |
+  mkdir -p /data/storage/universe /data/mods
+  chmod +x /data/linux/starbound_server 2>/dev/null || true
+startupCommand: |
+  BIN="/data/linux/starbound_server"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 4 -type f -name 'starbound_server' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: starbound_server not found under /data" >&2; exit 1; }
+  chmod +x "$BIN" 2>/dev/null || true
+  cd "$(dirname "$BIN")"
+  exec ./starbound_server
+preStopCommand: |
+  pkill -INT -f '[s]tarbound_server' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[s]tarbound_server' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: |-
+  python3 -c '
+  import json,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  arg2=p[2] if len(p)>2 else ""
+  arg3=p[3] if len(p)>3 else ""
+  cfg="/data/storage/starbound_server.config"
+  out=""
+  if op=="mods":
+    d="/data/mods"
+    items=sorted(x for x in os.listdir(d) if not x.startswith(".")) if os.path.isdir(d) else []
+    out="\n".join(items) if items else "当前尚未装配 Starbound 模组"
+  elif op in ("users","user-add","user-del"):
+    if not os.path.exists(cfg):
+      print("starbound_server.config 尚未生成",file=sys.stderr)
+      sys.exit(1)
+    doc=json.load(open(cfg,"r",encoding="utf-8"))
+    users=doc.setdefault("serverUsers",{})
+    if op=="users":
+      lines=[]
+      for k,v in sorted(users.items()):
+        adm=bool(v.get("admin"))
+        lines.append(f"{k} (admin={adm})")
+      out="\n".join(lines) if lines else "当前未配置独立服务器账号"
+    elif op=="user-add" and arg and arg2:
+      is_admin=arg3.lower() in ("true","1","yes","admin")
+      users[arg]={"admin":is_admin,"password":arg2}
+      json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+      out=f"OK: 已写入账号 {arg}（admin={is_admin}，重启生效）"
+    elif op=="user-del" and arg:
+      users.pop(arg,None)
+      json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+      out=f"OK: 已移除账号 {arg}（重启生效）"
+    else:
+      sys.exit(1)
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: sb-mods
+  title: 查看已装配模组列表
+  group: 模组管理
+  command: mods
+  starred: true
+- id: sb-users
+  title: 查看账号白名单
+  group: 玩家管理
+  command: users
+  starred: true
+- id: sb-user-add
+  title: 添加服务器账号
+  group: 玩家管理
+  command: user-add {{username}} {{password}} {{isAdmin}}
+  starred: false
+  params:
+  - name: username
+    label: 账号名称
+    type: text
+  - name: password
+    label: 登录密码
+    type: text
+  - name: isAdmin
+    label: 授予管理员权限
+    type: select
+    defaultValue: 'false'
+    options:
+    - value: 'false'
+      label: 普通玩家
+    - value: 'true'
+      label: 管理员
+- id: sb-user-del
+  title: 移除服务器账号
+  group: 玩家管理
+  command: user-del {{username}}
+  starred: false
+  danger: true
+  params:
+  - name: username
+    label: 账号名称
+    type: text
+storagePolicy:
+  backupSubtree: storage
+  anchorFiles:
+  - storage/starbound_server.config
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import os,re
+    p="/data/storage/starbound_server.log"
+    online=set()
+    if os.path.exists(p):
+      for ln in open(p,"r",encoding="utf-8",errors="ignore"):
+        if "UniverseServer: Acquiring universe lock file" in ln:
+          online.clear()
+        m=re.search(r"Client .* <(\d+)> .* connected",ln)
+        if m:
+          online.add(m.group(1))
+        m2=re.search(r"Client .* <(\d+)> .* disconnected",ln)
+        if m2:
+          online.discard(m2.group(1))
+    print("GP_ONLINE="+str(len(online)))' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

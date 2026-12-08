@@ -3,6 +3,7 @@ package steamcmd
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,8 @@ func init() {
 			bin:      cfg.SteamCMDBin,
 			workDir:  cfg.WorkerWorkDir,
 			proxyURL: cfg.UpstreamProxyURL,
+			username: strings.TrimSpace(cfg.SteamCMDUsername),
+			password: strings.TrimSpace(cfg.SteamCMDPassword),
 		}
 	})
 }
@@ -28,6 +31,8 @@ type execSteamRunner struct {
 	bin      string
 	workDir  string
 	proxyURL string
+	username string
+	password string
 }
 
 func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []string, hooks driver.SteamHooks) error {
@@ -51,7 +56,12 @@ func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []str
 	_ = os.MkdirAll(homeDir, 0o755)
 	_ = os.MkdirAll(installDir, 0o755)
 
-	fullArgs := append([]string{"+force_install_dir", installDir, "+login", "anonymous"}, args...)
+	loginArgs, err := r.buildLoginArgs(hooks.LoginRequired)
+	if err != nil {
+		return err
+	}
+	fullArgs := append([]string{"+force_install_dir", installDir}, loginArgs...)
+	fullArgs = append(fullArgs, args...)
 	fullArgs = append(fullArgs, "+quit")
 	cmd := exec.CommandContext(ctx, r.bin, fullArgs...)
 	configureProcessGroup(cmd)
@@ -71,6 +81,19 @@ func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []str
 		}
 	}
 	return cmd.Wait()
+}
+
+func (r *execSteamRunner) buildLoginArgs(loginRequired bool) ([]string, error) {
+	if !loginRequired {
+		return []string{"+login", "anonymous"}, nil
+	}
+	if strings.TrimSpace(r.username) == "" {
+		return nil, fmt.Errorf("%w: 请在 registry-worker 配置拥有该游戏的 Steam 账号（GP_REGISTRY_STEAMCMD_USERNAME / GP_REGISTRY_STEAMCMD_PASSWORD）", driver.ErrSteamLoginRequired)
+	}
+	if strings.TrimSpace(r.password) != "" {
+		return []string{"+login", r.username, r.password}, nil
+	}
+	return []string{"+login", r.username}, nil
 }
 
 func (r *execSteamRunner) buildCmdEnv(homeDir, runtimeDir string) []string {

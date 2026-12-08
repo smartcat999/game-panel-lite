@@ -35,6 +35,7 @@ const (
 	AnnotationRetryRequestedAt   = "registry.gamepanel.io/retry-requested-at"
 	AnnotationHydrateRequestedAt = "registry.gamepanel.io/hydrate-requested-at"
 	AnnotationSteamPlatforms     = "registry.gamepanel.io/steam-platforms"
+	AnnotationSteamLoginRequired = "registry.gamepanel.io/steam-login-required"
 
 	PackageSourceSteamCMDScheme = "steamcmd://"
 	PrincipalRegistryWorker     = "system:registry-worker"

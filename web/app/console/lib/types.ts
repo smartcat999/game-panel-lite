@@ -173,6 +173,8 @@ export interface InstanceAddon {
     | "vintagestory_mod"
     | "barotrauma_workshop"
     | "eco_mod"
+    | "starbound_workshop"
+    | "bohemia_workshop"
     | string;
   targetDir?: string;
   disabled?: boolean;
@@ -508,6 +510,8 @@ export interface AppAddonBinding {
     | "vintagestory_mod"
     | "barotrauma_workshop"
     | "eco_mod"
+    | "starbound_workshop"
+    | "bohemia_workshop"
     | string;
   targetDir: string;
   label?: string;

@@ -53,7 +53,7 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 			"enshrouded-dedicated", "vrising-dedicated",
 			"minecraft-bedrock", "minecraft-forge", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles",
 			"vintage-story", "eco-server", "barotrauma", "icarus-dedicated", "scum-dedicated",
-			"mindustry", "openttd", "ats-dedicated", "arma-reforger":
+			"mindustry", "openttd", "ats-dedicated", "arma-reforger", "starbound", "dayz", "arma3":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -676,4 +676,47 @@ func TestExtractWave5BuiltInGamesConfigAndSecrets(t *testing.T) {
 	check("arma-reforger", "u-ar", map[string]string{
 		"config.json": "{\n  \"game\": {\n    \"name\": \"AR1\",\n    \"password\": \"secret-ar\",\n    \"passwordAdmin\": \"secret-ara\",\n    \"maxPlayers\": 64,\n    \"gameProperties\": {\n      \"disableThirdPerson\": true,\n      \"battlEye\": false\n    }\n  }\n}\n",
 	}, []string{"secret-ar", "secret-ara"}, map[string]string{"maxPlayers": "64", "disableThirdPerson": "true", "battlEye": "false"})
+}
+
+func TestExtractWave5BBuiltInGamesConfigAndSecrets(t *testing.T) {
+	check := func(appName, uid string, files map[string]string, secrets []string, want map[string]string) {
+		t.Helper()
+		appObj := findBuiltInApp(t, appName)
+		ex := ExtractArchiveConfigFields(appObj, uid, files, ".")
+		assertNoPlaintextSecrets(t, ex, secrets...)
+		items := indexPreviewItems(BuildBackupConfigPreview(appObj, nil, ex, ".", "."))
+		for k, wv := range want {
+			if items[k].ArchiveValue != wv {
+				t.Fatalf("%s[%s] got %q, want %q (item=%+v)", appName, k, items[k].ArchiveValue, wv, items[k])
+			}
+		}
+	}
+	check("starbound", "u-sb", map[string]string{
+		"storage/starbound_server.config": "{\n  \"serverName\": \"SB1\",\n  \"maxPlayers\": 16,\n  \"allowAnonymousConnections\": false,\n  \"allowAssetsMismatch\": true,\n  \"rconServerPassword\": \"secret-sb\"\n}\n",
+	}, []string{"secret-sb"}, map[string]string{"maxPlayers": "16", "allowAnonymousConnections": "false", "allowAssetsMismatch": "true"})
+	check("dayz", "u-dz", map[string]string{
+		"serverDZ.cfg": "hostname = \"DZ1\";\npassword = \"secret-dz\";\npasswordAdmin = \"secret-dza\";\nmaxPlayers = 60;\nverifySignatures = 0;\ndisable3rdPerson = 1;\nenableWhitelist = 1;\nclass Missions\n{\n    class DayZ\n    {\n        template = \"dayzOffline.enoch\";\n    };\n};\n",
+	}, []string{"secret-dz", "secret-dza"}, map[string]string{"maxPlayers": "60", "verifySignatures": "关闭签名校验", "disableThirdPerson": "true", "enableWhitelist": "true", "missionTemplate": "利沃尼亚 · 林海扩展图"})
+	check("arma3", "u-a3", map[string]string{
+		"server.cfg": "hostname = \"A3\";\npassword = \"secret-a3\";\npasswordAdmin = \"secret-a3a\";\nmaxPlayers = 48;\nmotd[] = { \"Hello Arma\" };\nverifySignatures = 2;\nBattlEye = 0;\ndisableVoN = 1;\npersistent = 0;\n",
+	}, []string{"secret-a3", "secret-a3a"}, map[string]string{"maxPlayers": "48", "motd": "Hello Arma", "verifySignatures": "严格校验模组签名", "battlEye": "false", "disableVoN": "true", "persistent": "false"})
+}
+
+func TestExtractWave5BBackupAddons(t *testing.T) {
+	sb := ExtractArchiveAddons(findBuiltInApp(t, "starbound"), []string{"mods/729480149.pak", "mods/998877665/contents.pak"}, nil)
+	if len(sb) != 2 || sb[0].InstallMode != corev1.AddonInstallModeStarboundWorkshop || sb[0].Package != "729480149" || sb[1].Package != "998877665" {
+		t.Fatalf("unexpected starbound backup addons: %+v", sb)
+	}
+	dz := ExtractArchiveAddons(findBuiltInApp(t, "dayz"),
+		[]string{"mods/@1559212036/addons/cf.pbo"},
+		map[string]string{"saves/gp_bohemia_mods.txt": "mods/@1559212036;mods/@2116151222\n"})
+	if len(dz) != 2 || dz[0].InstallMode != corev1.AddonInstallModeBohemiaWorkshop || dz[0].Package != "1559212036" || dz[1].Package != "2116151222" {
+		t.Fatalf("unexpected dayz backup addons: %+v", dz)
+	}
+	a3 := ExtractArchiveAddons(findBuiltInApp(t, "arma3"),
+		[]string{"mods/@450814997/addons/cba_main.pbo"},
+		map[string]string{"saves/gp_bohemia_mods.txt": "mods/@450814997;mods/@463939057\n"})
+	if len(a3) != 2 || a3[0].InstallMode != corev1.AddonInstallModeBohemiaWorkshop || a3[0].Package != "450814997" || a3[1].Package != "463939057" {
+		t.Fatalf("unexpected arma3 backup addons: %+v", a3)
+	}
 }

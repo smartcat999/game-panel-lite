@@ -51,6 +51,9 @@ func expectedBuiltInAppOrder() []string {
 		"openttd",
 		"ats-dedicated",
 		"arma-reforger",
+		"starbound",
+		"dayz",
+		"arma3",
 		"custom-container",
 	}
 }
@@ -365,6 +368,21 @@ func assertWave5BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		raw := byPath["config.json"]
 		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"bindPort": 2001`) || !strings.Contains(raw, `"port": 17777`) {
 			t.Fatalf("arma-reforger config.json invalid:\n%s", raw)
+		}
+	case "starbound":
+		raw := byPath["storage/starbound_server.config"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"gameServerPort": 21025`) || !strings.Contains(raw, `"maxPlayers":`) {
+			t.Fatalf("starbound storage/starbound_server.config invalid:\n%s", raw)
+		}
+	case "dayz":
+		cfg := byPath["serverDZ.cfg"]
+		if !strings.Contains(cfg, "steamQueryPort = 27016;") || !strings.Contains(cfg, "dayzOffline.chernarusplus") {
+			t.Fatalf("dayz serverDZ.cfg incomplete:\n%s", cfg)
+		}
+	case "arma3":
+		cfg := byPath["server.cfg"]
+		if !strings.Contains(cfg, "verifySignatures = 2;") || !strings.Contains(cfg, "BattlEye = 1;") {
+			t.Fatalf("arma3 server.cfg incomplete:\n%s", cfg)
 		}
 	}
 }
@@ -710,6 +728,9 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"barotrauma", "barotrauma-workshop", corev1.AddonInstallModeBarotraumaWorkshop, "LocalMods", "2852315967", ""},
 		{"eco-server", "eco-modio", corev1.AddonInstallModeEcoMod, "Mods/UserCode", "big-shovel", ""},
 		{"minecraft-forge", "mc-forge-mods", corev1.AddonInstallModeFlatDir, "mods", "jei", "forge-unix-args.txt"},
+		{"starbound", "starbound-workshop", corev1.AddonInstallModeStarboundWorkshop, "mods", "729480149", "starbound_server"},
+		{"dayz", "dayz-workshop", corev1.AddonInstallModeBohemiaWorkshop, "mods", "1559212036", "gp_bohemia_mods.txt"},
+		{"arma3", "arma3-workshop", corev1.AddonInstallModeBohemiaWorkshop, "mods", "450814997", "gp_bohemia_mods.txt"},
 	}
 	for _, tc := range cases {
 		appObj := byName[tc.app]

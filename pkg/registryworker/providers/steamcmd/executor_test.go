@@ -66,3 +66,19 @@ func assertChildProcessDead(t *testing.T, pidFile string) {
 	}
 	t.Fatalf("expected child process %d to be terminated with SIGKILL", pid)
 }
+
+func TestBuildLoginArgsFailClosedAndAuthenticated(t *testing.T) {
+	anon := &execSteamRunner{}
+	args, err := anon.buildLoginArgs(false)
+	if err != nil || len(args) != 2 || args[0] != "+login" || args[1] != "anonymous" {
+		t.Fatalf("unexpected anonymous login args: %v err=%v", args, err)
+	}
+	if _, err := anon.buildLoginArgs(true); !errors.Is(err, driver.ErrSteamLoginRequired) {
+		t.Fatalf("expected ErrSteamLoginRequired when username empty, got %v", err)
+	}
+	authed := &execSteamRunner{username: "botuser", password: "secret"}
+	args, err = authed.buildLoginArgs(true)
+	if err != nil || len(args) != 3 || args[1] != "botuser" || args[2] != "secret" {
+		t.Fatalf("unexpected authenticated login args: %v err=%v", args, err)
+	}
+}

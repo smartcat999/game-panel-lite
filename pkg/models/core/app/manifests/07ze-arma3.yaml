@@ -1,0 +1,319 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: arma3
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: fps
+displayName: 武装突袭 3 Arma 3
+tagline: 经典大规模海陆空联合作战模拟 · 官方 Linux 原生专用服
+summary: 支持 Steam 创意工坊模组自动小写化与密钥装配、签名防作弊校验、BattlEye 开关、语音通信质量、持久任务运行及 A2S 在线人数探测；首次从 Steam 拉取服务端与创意工坊模组需在 registry-worker 配置拥有 Arma 3 的 Steam 账号。
+category: fps
+coverImage: /landing/games/arma3.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: standard
+resources:
+  cpu: '4'
+  memory: 6Gi
+  storage: 30Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 2302
+- name: query
+  protocol: UDP
+  targetPort: 2303
+- name: steam
+  protocol: UDP
+  targetPort: 2304
+- name: von
+  protocol: UDP
+  targetPort: 2305
+- name: battleye
+  protocol: UDP
+  targetPort: 2306
+serverBinding:
+  repository: arma3-server
+  package: arma3
+  targetPath: .
+addonBinding:
+  repository: arma3-workshop
+  installMode: bohemia_workshop
+  targetDir: mods
+env:
+  SERVER_NAME: GamePanel 武装突袭 3 联机服
+  SERVER_PASSWORD: ''
+  ADMIN_PASSWORD: arma3admin
+  MAX_PLAYERS: '32'
+  MOTD: 欢迎加入 GamePanel 武装突袭 3 战术服务器！
+  VERIFY_SIGNATURES: '2'
+  BATTLEYE: 'true'
+  DISABLE_VON: 'false'
+  VON_CODEC_QUALITY: '15'
+  PERSISTENT: 'true'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 武装突袭 3 联机服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的房间名称
+  fileTarget: server.cfg
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开加入
+  fileTarget: server.cfg
+- name: adminPassword
+  label: 管理员登录密码
+  type: password
+  required: true
+  default: arma3admin
+  envKey: ADMIN_PASSWORD
+  group: 联机安全
+  help: 游戏内聊天框输入 #login 密码 获取管理员权限
+  fileTarget: server.cfg
+- name: maxPlayers
+  label: 最大参战人数
+  type: number
+  default: '32'
+  min: 2
+  max: 128
+  step: 2
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线作战玩家上限
+  fileTarget: server.cfg
+- name: motd
+  label: 进服欢迎公告
+  type: text
+  default: 欢迎加入 GamePanel 武装突袭 3 战术服务器！
+  envKey: MOTD
+  group: 基础设置
+  help: 玩家连入大厅后定时轮播的战术公告内容
+  fileTarget: server.cfg
+- name: verifySignatures
+  label: 模组签名校验级别
+  type: select
+  default: '2'
+  envKey: VERIFY_SIGNATURES
+  group: 联机安全
+  help: 建议保持严格校验，面板已自动同步创意工坊模组密钥至 keys 目录
+  fileTarget: server.cfg
+  options:
+  - value: '2'
+    label: 严格校验模组签名
+  - value: '0'
+    label: 关闭签名校验
+- name: battlEye
+  label: 启用反作弊保护
+  type: boolean
+  default: 'true'
+  envKey: BATTLEYE
+  group: 联机安全
+  help: 启用官方 BattlEye 服务端反作弊校验
+  fileTarget: server.cfg
+- name: disableVoN
+  label: 禁用游戏内置语音
+  type: boolean
+  default: 'false'
+  envKey: DISABLE_VON
+  group: 玩法规则
+  help: 使用外部电台插件时可关闭内置语音以减少冗余带宽
+  fileTarget: server.cfg
+- name: vonCodecQuality
+  label: 内置语音编码质量
+  type: number
+  default: '15'
+  min: 1
+  max: 30
+  step: 1
+  envKey: VON_CODEC_QUALITY
+  group: 玩法规则
+  help: 11 至 20 为高清频段，数值越高语音越清晰但占用更高带宽
+  fileTarget: server.cfg
+- name: persistent
+  label: 无人在线时保持任务运行
+  type: boolean
+  default: 'true'
+  envKey: PERSISTENT
+  group: 玩法规则
+  help: 开启后所有玩家离线时战场任务进度仍持续保留
+  fileTarget: server.cfg
+configPresets:
+- id: squad-coop
+  name: 战队合作任务（24 人·高清语音）
+  description: 适合熟人战队运行解放战争或反抗军合作任务，保持持久战场进度
+  values:
+    maxPlayers: '24'
+    verifySignatures: '2'
+    battlEye: 'true'
+    vonCodecQuality: '18'
+    persistent: 'true'
+- id: mod-sandbox
+  name: 多模组沙盒演练（关闭签名·自由测试）
+  description: 关闭签名校验便于快速调试本地自制任务与非标准模组包
+  values:
+    maxPlayers: '32'
+    verifySignatures: '0'
+    battlEye: 'false'
+fileTemplates:
+- path: server.cfg
+  content: |
+    hostname = "{{serverName}}";
+    password = "{{serverPassword}}";
+    passwordAdmin = "{{adminPassword}}";
+    maxPlayers = {{maxPlayers}};
+    motd[] = { "{{motd}}" };
+    motdInterval = 30;
+    verifySignatures = {{verifySignatures}};
+    BattlEye = {{if eq .Values.battlEye "true"}}1{{else}}0{{end}};
+    disableVoN = {{if eq .Values.disableVoN "true"}}1{{else}}0{{end}};
+    vonCodec = 1;
+    vonCodecQuality = {{vonCodecQuality}};
+    persistent = {{if eq .Values.persistent "true"}}1{{else}}0{{end}};
+    kickDuplicate = 1;
+    allowedFilePatching = 0;
+    steamProtocolMaxDataSize = 4096;
+preStartCommand: |
+  mkdir -p /data/profiles /data/mpmissions /data/mods /data/keys /data/saves
+  chmod +x /data/arma3server_x64 /data/arma3server 2>/dev/null || true
+startupCommand: |
+  BIN="/data/arma3server_x64"
+  if [ ! -f "$BIN" ]; then
+    BIN="/data/arma3server"
+  fi
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 3 -type f \( -name 'arma3server_x64' -o -name 'arma3server' \) 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: arma3server_x64 not found under /data" >&2; exit 1; }
+  chmod +x "$BIN" 2>/dev/null || true
+  cd "$(dirname "$BIN")"
+  MOD_ARG=""
+  if [ -s /data/saves/gp_bohemia_mods.txt ]; then
+    MOD_LIST="$(tr -d '\r\n' < /data/saves/gp_bohemia_mods.txt)"
+    if [ -n "$MOD_LIST" ]; then
+      MOD_ARG="-mod=$MOD_LIST"
+    fi
+  fi
+  if [ -n "$MOD_ARG" ]; then
+    exec "$BIN" -config=/data/server.cfg -port=2302 -profiles=/data/profiles -name=server -world=empty "$MOD_ARG"
+  fi
+  exec "$BIN" -config=/data/server.cfg -port=2302 -profiles=/data/profiles -name=server -world=empty
+preStopCommand: |
+  pkill -INT -f '[a]rma3server' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[a]rma3server' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: |-
+  python3 -c '
+  import os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  def read_ids(path):
+    if not os.path.exists(path): return []
+    return [ln.strip() for ln in open(path,"r",encoding="utf-8",errors="ignore") if ln.strip() and not ln.strip().startswith("//")]
+  def write_ids(path,ids):
+    open(path,"w",encoding="utf-8").write(("\n".join(ids)+"\n") if ids else "")
+  if op=="mods":
+    mod_txt="/data/saves/gp_bohemia_mods.txt"
+    mods=open(mod_txt,"r",encoding="utf-8").read().strip() if os.path.exists(mod_txt) else ""
+    keys=sorted(x for x in os.listdir("/data/keys") if x.lower().endswith(".bikey")) if os.path.isdir("/data/keys") else []
+    mods_label=mods if mods else "无"
+    out=f"已启用模组参数: {mods_label}\n已加载密钥数量: {len(keys)}"
+  elif op=="missions":
+    d="/data/mpmissions"
+    items=sorted(x for x in os.listdir(d) if x.lower().endswith(".pbo")) if os.path.isdir(d) else []
+    out="\n".join(items) if items else "mpmissions 目录暂无自定义 .pbo 任务包"
+  elif op=="bans":
+    ids=read_ids("/data/ban.txt")
+    out="\n".join(ids) if ids else "当前封禁名单为空"
+  elif op in ("ban","unban") and arg:
+    ids=[x for x in read_ids("/data/ban.txt") if x!=arg]
+    if op=="ban": ids.append(arg)
+    write_ids("/data/ban.txt",ids)
+    out=f"OK: {op} {arg}（当前封禁人数={len(ids)}）"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: arma3-mods
+  title: 查看已装配模组与密钥
+  group: 模组管理
+  command: mods
+  starred: true
+- id: arma3-missions
+  title: 查看已上传任务包列表
+  group: 任务管理
+  command: missions
+  starred: true
+- id: arma3-bans
+  title: 查看封禁名单
+  group: 玩家管理
+  command: bans
+  starred: false
+- id: arma3-ban
+  title: 封禁玩家
+  group: 玩家管理
+  command: ban {{playerId}}
+  starred: false
+  danger: true
+  params:
+  - name: playerId
+    label: 玩家 SteamID64 或 BattlEye GUID
+    type: text
+- id: arma3-unban
+  title: 解除玩家封禁
+  group: 玩家管理
+  command: unban {{playerId}}
+  starred: false
+  params:
+  - name: playerId
+    label: 玩家 SteamID64 或 BattlEye GUID
+    type: text
+storagePolicy:
+  backupSubtree: server.cfg,profiles,mpmissions,ban.txt
+  anchorFiles:
+  - server.cfg
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,2303)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,2303)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

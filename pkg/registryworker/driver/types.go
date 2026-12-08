@@ -16,6 +16,9 @@ const DefaultSteamExecutorDriver = "steamcmd"
 // ErrArtifactAborted signals that an active sync was cancelled because the Artifact was deleted or reassigned.
 var ErrArtifactAborted = errors.New("artifact sync aborted")
 
+// ErrSteamLoginRequired signals that a SteamCMD app or workshop item requires a non-anonymous Steam account.
+var ErrSteamLoginRequired = errors.New("steamcmd account login required")
+
 // BuiltPayload describes the materialized local artifact ready for S3 blob upload and Artifact status commit.
 type BuiltPayload struct {
 	LocalPath     string
@@ -49,9 +52,10 @@ type Reporter interface {
 
 // SteamHooks exposes lifecycle callbacks invoked while waiting for, acquiring, and streaming a SteamCMD download slot.
 type SteamHooks struct {
-	OnWait     func()
-	OnAcquired func()
-	OnLine     func(string)
+	LoginRequired bool
+	OnWait        func()
+	OnAcquired    func()
+	OnLine        func(string)
 }
 
 // SteamExecutor abstracts SteamCMD execution so unit and integration tests can mock pulls without a Steam binary.

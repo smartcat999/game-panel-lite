@@ -41,6 +41,9 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	3792580:                          513710,                // SCUM Dedicated Server -> SCUM
 	2239530:                          270880,                // American Truck Simulator Dedicated Server -> American Truck Simulator
 	1874900:                          1874880,               // Arma Reforger Dedicated Server -> Arma Reforger
+	533830:                           SteamAppStarbound,     // Starbound Dedicated Server -> Starbound
+	223350:                           SteamAppDayZ,          // DayZ Dedicated Server -> DayZ
+	233780:                           SteamAppArma3,         // Arma 3 Dedicated Server -> Arma 3
 }
 
 // SteamNewsAppID maps a Steam dedicated server tool AppID to its public base game AppID.

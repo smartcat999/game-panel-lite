@@ -55,12 +55,18 @@ func upsertBuiltInUpstream(ctx context.Context, upDB *upstreamdb.DB, up *registr
 	if err != nil || existing == nil {
 		return nil
 	}
-	want := up.Metadata.Annotations[registryv1.AnnotationSteamPlatforms]
-	if want != "" && existing.Metadata.Annotations[registryv1.AnnotationSteamPlatforms] != want {
-		if existing.Metadata.Annotations == nil {
-			existing.Metadata.Annotations = make(map[string]string, 1)
+	changed := false
+	for _, key := range []string{registryv1.AnnotationSteamPlatforms, registryv1.AnnotationSteamLoginRequired} {
+		want := up.Metadata.Annotations[key]
+		if want != "" && existing.Metadata.Annotations[key] != want {
+			if existing.Metadata.Annotations == nil {
+				existing.Metadata.Annotations = make(map[string]string, 2)
+			}
+			existing.Metadata.Annotations[key] = want
+			changed = true
 		}
-		existing.Metadata.Annotations[registryv1.AnnotationSteamPlatforms] = want
+	}
+	if changed {
 		_, _ = upDB.Update(ctx, existing)
 	}
 	return nil
@@ -110,6 +116,9 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "openttd-official"}, Provider: registryv1.UpstreamProviderOpenTTD, Endpoint: "https://cdn.openttd.org"},
 		{Metadata: metav1.ObjectMeta{Name: "steam-ats-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2239530},
 		{Metadata: metav1.ObjectMeta{Name: "steam-arma-reforger-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1874900},
+		{Metadata: metav1.ObjectMeta{Name: "steam-starbound-server", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 533830},
+		{Metadata: metav1.ObjectMeta{Name: "steam-dayz-server", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 223350},
+		{Metadata: metav1.ObjectMeta{Name: "steam-arma3-server", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 233780},
 	}
 }
 
@@ -144,6 +153,9 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "vintagestory-mods-db"}, Provider: registryv1.UpstreamProviderVintageStoryMods, Endpoint: "https://mods.vintagestory.at"},
 		{Metadata: metav1.ObjectMeta{Name: "steam-barotrauma-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 602960},
 		{Metadata: metav1.ObjectMeta{Name: "modio-eco"}, Provider: registryv1.UpstreamProviderModIO, Endpoint: "https://api.mod.io/v1/games/254"},
+		{Metadata: metav1.ObjectMeta{Name: "steam-starbound-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 211820},
+		{Metadata: metav1.ObjectMeta{Name: "steam-dayz-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 221100},
+		{Metadata: metav1.ObjectMeta{Name: "steam-arma3-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 107410},
 	}
 }
 
@@ -191,6 +203,9 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("openttd-server", "运输大亨 OpenTTD 服务端", registryv1.FormatServerPackage, "openttd-official"),
 		proxyRepo("ats-server", "美国卡车模拟服务端", registryv1.FormatServerPackage, "steam-ats-server"),
 		proxyRepo("arma-reforger-server", "武装突袭：重铸者服务端", registryv1.FormatServerPackage, "steam-arma-reforger-server"),
+		proxyRepo("starbound-server", "星界边境服务端", registryv1.FormatServerPackage, "steam-starbound-server"),
+		proxyRepo("dayz-server", "DayZ 服务端", registryv1.FormatServerPackage, "steam-dayz-server"),
+		proxyRepo("arma3-server", "武装突袭 3 服务端", registryv1.FormatServerPackage, "steam-arma3-server"),
 	}
 }
 
@@ -225,6 +240,9 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("vintagestory-mods", "复古物语官方 Mod DB", registryv1.FormatVintageStoryMod, "vintagestory-mods-db"),
 		proxyRepo("barotrauma-workshop", "潜渊症创意工坊", registryv1.FormatWorkshopMod, "steam-barotrauma-workshop"),
 		proxyRepo("eco-modio", "生态 Eco mod.io 官方模组库", registryv1.FormatModIOMod, "modio-eco"),
+		proxyRepo("starbound-workshop", "星界边境创意工坊", registryv1.FormatWorkshopMod, "steam-starbound-workshop"),
+		proxyRepo("dayz-workshop", "DayZ 创意工坊", registryv1.FormatWorkshopMod, "steam-dayz-workshop"),
+		proxyRepo("arma3-workshop", "武装突袭 3 创意工坊", registryv1.FormatWorkshopMod, "steam-arma3-workshop"),
 	}
 }
 

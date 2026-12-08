@@ -79,6 +79,9 @@ const (
 	SteamAppAbioticFactor            = 427410
 	SteamAppConanExiles              = 440900
 	SteamAppBarotrauma               = 602960
+	SteamAppStarbound                = 211820
+	SteamAppDayZ                     = 221100
+	SteamAppArma3                    = 107410
 	SteamServerAppPalworld           = 2394010
 	SteamServerAppProjectZomboid     = 380870
 	SteamServerAppDontStarveTogether = 343050
