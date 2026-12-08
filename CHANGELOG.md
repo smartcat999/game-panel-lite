@@ -2,6 +2,31 @@
 
 All notable changes to **GamePanel Lite** are documented in this file.
 
+## [v2.2.0] - 2026-12-08
+
+**GamePanel Lite v2.2.0** 将内置联机游戏模板从 33 款扩展至 **41 款（+ 自定义容器）**，支持一键模组/插件市场的游戏提升至 **31 款**，实现全部 41 款游戏 **100% 控制台快捷指令与实时在线玩家指标全覆盖**，并新增 SteamCMD 非匿名账号登录支持与多项实机启动稳定性修复。
+
+### Games & Runtime Expansion
+- **新增 8 款主流与硬核联机游戏模板（总计 41 款 + 自定义容器）**：
+  - **Minecraft Forge**（`01e-minecraft-forge.yaml`）：独立 Forge 加载器模板，支持全版本列表拉取、离线 `--installServer` 打包（支持 JVM 出站代理与失败自动重试）、`forge-unix-args.txt` 与 Modrinth Forge 模组直装。
+  - **像素工厂 Mindustry**（`07y-mindustry.yaml`）：官方 GitHub Release 自动拉取，新增官方 `Anuken/MindustryMods` 1,000+ 模组索引一键装入 `config/mods/`，支持 UDP 实时在线人数探测。
+  - **运输大亨 OpenTTD**（`07z-openttd.yaml`）：自动打包官方 OpenGFX 基础图像集实现开箱即用，支持声明式 `[newgrf]` 扩展清单同步、BaNaNaS 在线内容控制台指令及 `runtime:latest` 补齐 `libfluidsynth3` 依赖。
+  - **美国卡车模拟 ATS**（`07za-ats-dedicated.yaml`）：SCS 原生 Linux 车队专用服，支持 `export_server_packages`（`.sii`/`.dat`）校验与房管指令。
+  - **武装突袭：重铸者 Arma Reforger**（`07zb-arma-reforger.yaml`）：支持埃弗龙/阿兰德场景切换、声明式 `workshopMods` 清单与 `config.json` 双向同步及 A2S 在线人数探测。
+  - **星界边境 Starbound**（`07zc-starbound.yaml`）、**DayZ**（`07zd-dayz.yaml`）、**武装突袭 3 Arma 3**（`07ze-arma3.yaml`）：官方 Linux 原生专用服，新增 `starbound_workshop`（`.pak` 防冲突重命名）与共享 `bohemia_workshop`（自动小写化 `mods/@<wid>/`、同步 `.bikey` 密钥至 `keys/` 并生成 `-mod=` 参数）。
+- **SteamCMD 非匿名账号登录支持（Fail-Closed）**：
+  - 新增 `GP_REGISTRY_STEAMCMD_USERNAME` / `GP_REGISTRY_STEAMCMD_PASSWORD` 与 `registry.gamepanel.io/steam-login-required` 注解；匿名游戏继续沿用 `+login anonymous`，需正版账号认证的游戏在未配置账号时立即给出明确中文提示并快速失败。
+
+### Mod Ecosystems & Operations Parity
+- **Wave 4 模组生态全面接入**：
+  - **复古物语 Vintage Story**：接入官方 Mod DB（`vintagestorymods` / `vintagestory_mod`），支持版本与侧别校验并完成实机 `.NET 10` 验证。
+  - **潜渊症 Barotrauma**：接入 Steam 创意工坊内容包与代码 Mod（`barotrauma_workshop`），自动维护 `config_player.xml` 加载顺序。
+  - **生态 Eco**：接入 mod.io 官方模组源（`eco_mod`）自动装配至 `Mods/UserCode`。
+  - **欧洲卡车模拟 2 ETS2**：新增启动期与控制台 `server_packages.sii`/`.dat` 文件头及 DLC/Mod 校验。
+- **全游戏运维体验齐平**：
+  - 补齐 10 款既有游戏的真实 `consoleDelivery` 与 `consoleActions` 快捷指令，补齐 4 款游戏的 `online_players` 在线玩家指标，全平台 41 款游戏达成 100% 覆盖。
+  - 控制台分类导航新增 `strategy`（策略模拟）排序，优化多游戏浏览体验。
+
 ## [v2.1.0] - 2026-12-07
 
 **GamePanel Lite v2.1.0** 将开箱即用的联机游戏模板从 13 款大幅扩展至 **33 款（含 8 款基于 `runtime-wine` 的 Windows 专用服务端）+ 自定义容器**，并全面打通 **22 款游戏的模组/插件生态**，同时带来了路径式工作区路由、设置页与标签栏重构、Mojang 国内镜像加速、饥荒双分片存档确认与多项底层稳定性加固。

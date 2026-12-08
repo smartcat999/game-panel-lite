@@ -142,7 +142,7 @@ function CommandMenu({
         id: "about",
         group: "快捷操作",
         label: "关于 GamePanel",
-        hint: "v2.1.0",
+        hint: "v2.2.0",
         icon: <Info className="h-4 w-4" />,
         run: onOpenAbout,
       },
@@ -290,7 +290,7 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 GamePanel Lite
               </h2>
               <Badge tone="accent">
-                <Mono>v2.1.0</Mono>
+                <Mono>v2.2.0</Mono>
               </Badge>
               <Badge tone="neutral">开源版</Badge>
             </div>
@@ -303,7 +303,7 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="my-5 divide-y divide-[#EEF0F7] overflow-hidden rounded-2xl border border-[#EEF0F7] bg-[#F7F8FC]">
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
             <span className="shrink-0 text-[#5B6075]">发行版本</span>
-            <Mono className="truncate font-medium text-[#14161F]">v2.1.0 (core.gamepanel.io/v1)</Mono>
+            <Mono className="truncate font-medium text-[#14161F]">v2.2.0 (core.gamepanel.io/v1)</Mono>
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
             <span className="shrink-0 text-[#5B6075]">开源协议</span>

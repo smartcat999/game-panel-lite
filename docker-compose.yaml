@@ -52,7 +52,7 @@ services:
       retries: 10
 
   apiserver:
-    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-apiserver:${GP_IMAGE_TAG:-v2.1.0}
+    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-apiserver:${GP_IMAGE_TAG:-v2.2.0}
     container_name: gamepanel-lite-apiserver
     restart: unless-stopped
     depends_on:
@@ -111,7 +111,7 @@ services:
       retries: 10
 
   controller-manager:
-    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-controller-manager:${GP_IMAGE_TAG:-v2.1.0}
+    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-controller-manager:${GP_IMAGE_TAG:-v2.2.0}
     container_name: gamepanel-lite-controller-manager
     restart: unless-stopped
     depends_on:
@@ -161,7 +161,7 @@ services:
       retries: 6
 
   registry-worker:
-    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-registry-worker:${GP_IMAGE_TAG:-v2.1.0}
+    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-registry-worker:${GP_IMAGE_TAG:-v2.2.0}
     container_name: gamepanel-lite-registry-worker
     restart: unless-stopped
     depends_on:
@@ -193,7 +193,7 @@ services:
       retries: 6
 
   node-agent:
-    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-node-agent:${GP_IMAGE_TAG:-v2.1.0}
+    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-node-agent:${GP_IMAGE_TAG:-v2.2.0}
     container_name: gamepanel-lite-node-agent
     pid: host
     restart: unless-stopped
@@ -234,7 +234,7 @@ services:
       - ${GP_AGENT_WORK_DIR:-/var/lib/gamepanel/instances}:${GP_AGENT_WORK_DIR:-/var/lib/gamepanel/instances}
 
   web:
-    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-web:${GP_IMAGE_TAG:-v2.1.0}
+    image: ${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-web:${GP_IMAGE_TAG:-v2.2.0}
     container_name: gamepanel-lite-web
     restart: unless-stopped
     depends_on:
