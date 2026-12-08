@@ -11,6 +11,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/forge"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/http"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/mindustry"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/mindustrymods"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/modio"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/modrinth"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/neoforge"

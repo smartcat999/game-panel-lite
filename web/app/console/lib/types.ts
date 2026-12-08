@@ -603,6 +603,7 @@ export interface RegistryUpstream {
     | "factorio"
     | "factoriomods"
     | "vintagestorymods"
+    | "mindustrymods"
     | "modrinth"
     | "thunderstore"
     | "umod"
@@ -645,6 +646,7 @@ export interface RegistryRepository {
       | "modio_mod"
       | "factorio_mod"
       | "vintagestory_mod"
+      | "mindustry_mod"
       | "generic"
       | string;
     upstreamName?: string;

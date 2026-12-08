@@ -50,6 +50,7 @@ const (
 	UpstreamProviderFactorio         = "factorio"
 	UpstreamProviderFactorioMods     = "factoriomods"
 	UpstreamProviderVintageStoryMods = "vintagestorymods"
+	UpstreamProviderMindustryMods    = "mindustrymods"
 	UpstreamProviderModrinth         = "modrinth"
 	UpstreamProviderThunderstore     = "thunderstore"
 	UpstreamProviderUMod             = "umod"
@@ -75,6 +76,7 @@ const (
 	FormatModIOMod        = "modio_mod"
 	FormatFactorioMod     = "factorio_mod"
 	FormatVintageStoryMod = "vintagestory_mod"
+	FormatMindustryMod    = "mindustry_mod"
 	FormatGeneric         = "generic"
 
 	ArchiveFormatRaw   = "raw"

@@ -13,6 +13,7 @@ const (
 	ProviderForge            = driver.ProviderForge
 	ProviderOpenTTD          = driver.ProviderOpenTTD
 	ProviderMindustry        = driver.ProviderMindustry
+	ProviderMindustryMods    = driver.ProviderMindustryMods
 	ProviderFactorio         = driver.ProviderFactorio
 	ProviderThunderstore     = driver.ProviderThunderstore
 	ProviderUMod             = driver.ProviderUMod
@@ -40,6 +41,7 @@ const (
 	FormatModIOMod        = driver.FormatModIOMod
 	FormatFactorioMod     = driver.FormatFactorioMod
 	FormatVintageStoryMod = driver.FormatVintageStoryMod
+	FormatMindustryMod    = driver.FormatMindustryMod
 	FormatGeneric         = driver.FormatGeneric
 
 	ArchiveFormatRaw   = driver.ArchiveFormatRaw
@@ -106,6 +108,7 @@ const (
 	DefaultModIOBaseURL                = driver.DefaultModIOBaseURL
 	DefaultFactorioModsBaseURL         = driver.DefaultFactorioModsBaseURL
 	DefaultVintageStoryModsBaseURL     = driver.DefaultVintageStoryModsBaseURL
+	DefaultMindustryModsBaseURL        = driver.DefaultMindustryModsBaseURL
 	maxProxiedImageBytes               = 8 << 20 // 8 MiB
 	maxCachedThumbnailBytes            = 256 << 10
 )

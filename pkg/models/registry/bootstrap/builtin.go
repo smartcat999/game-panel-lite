@@ -156,6 +156,7 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-starbound-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 211820},
 		{Metadata: metav1.ObjectMeta{Name: "steam-dayz-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 221100},
 		{Metadata: metav1.ObjectMeta{Name: "steam-arma3-workshop", Annotations: map[string]string{registryv1.AnnotationSteamLoginRequired: "true"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 107410},
+		{Metadata: metav1.ObjectMeta{Name: "mindustry-mods-index"}, Provider: registryv1.UpstreamProviderMindustryMods, Endpoint: "https://raw.githubusercontent.com/Anuken/MindustryMods/master"},
 	}
 }
 
@@ -243,6 +244,7 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("starbound-workshop", "星界边境创意工坊", registryv1.FormatWorkshopMod, "steam-starbound-workshop"),
 		proxyRepo("dayz-workshop", "DayZ 创意工坊", registryv1.FormatWorkshopMod, "steam-dayz-workshop"),
 		proxyRepo("arma3-workshop", "武装突袭 3 创意工坊", registryv1.FormatWorkshopMod, "steam-arma3-workshop"),
+		proxyRepo("mindustry-mods", "像素工厂官方 Mod 索引", registryv1.FormatMindustryMod, "mindustry-mods-index"),
 	}
 }
 

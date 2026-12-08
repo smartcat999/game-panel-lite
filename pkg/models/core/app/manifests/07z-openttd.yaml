@@ -39,6 +39,7 @@ env:
   MAP_SIZE: '9'
   LANDSCAPE: temperate
   MIN_ACTIVE_CLIENTS: '1'
+  NEWGRF_CONFIG: ''
 configSchema:
 - name: serverName
   label: 服务器名称
@@ -126,6 +127,14 @@ configSchema:
     label: 无人在线时自动暂停
   - value: '0'
     label: 无人在线也持续运转
+- name: newgrfConfig
+  label: 启用 NewGRF 扩展清单
+  type: text
+  default: ''
+  envKey: NEWGRF_CONFIG
+  group: 模组管理
+  help: 可选填写已上传至 newgrf 或经 BaNaNaS 下载的扩展包条目（分号或换行分隔），开服时自动写入 openttd.cfg 的 [newgrf] 段
+  fileTarget: saves/openttd-newgrf.txt
 configPresets:
 - id: coop-rail
   name: 好友铁路合作（标准图·无人暂停）
@@ -168,9 +177,32 @@ fileTemplates:
     graphicsset = "OpenGFX"
     soundsset = "NoSound"
     musicset = "NoMusic"
+- path: saves/openttd-newgrf.txt
+  content: |
+    {{newgrfConfig}}
 preStartCommand: |
-  mkdir -p /data/config /data/save /data/baseset /data/content_download
+  mkdir -p /data/config /data/save /data/saves /data/baseset /data/newgrf /data/content_download/newgrf
   chmod +x /data/openttd 2>/dev/null || true
+  python3 -c '
+  import os,re
+  cfg,ngf="/data/config/openttd.cfg","/data/saves/openttd-newgrf.txt"
+  if not os.path.exists(cfg) or not os.path.exists(ngf):
+    raise SystemExit
+  raw=open(ngf,"r",encoding="utf-8",errors="ignore").read().strip()
+  entries=[x.strip() for x in re.split(r"[\r\n;]+",raw) if x.strip() and not x.strip().startswith("#")]
+  if not entries:
+    raise SystemExit
+  lines=open(cfg,"r",encoding="utf-8",errors="ignore").read().splitlines()
+  out,skip=[],False
+  for ln in lines:
+    s=ln.strip()
+    if s.startswith("[") and s.endswith("]"):
+      skip=(s.lower()=="[newgrf]")
+    if not skip:
+      out.append(ln)
+  out.extend(["","[newgrf]"]+entries)
+  open(cfg,"w",encoding="utf-8").write("\n".join(out)+"\n")
+  '
 startupCommand: |
   BIN="/data/openttd"
   if [ ! -f "$BIN" ]; then
@@ -246,8 +278,32 @@ consoleActions:
   - name: clientId
     label: 玩家编号
     type: text
+- id: ottd-content-update
+  title: 刷新官方在线扩展目录
+  group: 模组管理
+  command: content update
+  starred: false
+- id: ottd-content-select
+  title: 选择在线扩展包编号
+  group: 模组管理
+  command: content select {{contentId}}
+  starred: false
+  params:
+  - name: contentId
+    label: 在线内容编号
+    type: text
+- id: ottd-content-download
+  title: 下载已选扩展包
+  group: 模组管理
+  command: content download
+  starred: false
+- id: ottd-content-state
+  title: 查看已选扩展包状态
+  group: 模组管理
+  command: content state
+  starred: false
 storagePolicy:
-  backupSubtree: config,save
+  backupSubtree: config,save,newgrf,content_download,saves
   anchorFiles:
   - config/openttd.cfg
   replaceOnRestore: true

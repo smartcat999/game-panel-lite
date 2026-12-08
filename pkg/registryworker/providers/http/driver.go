@@ -27,6 +27,7 @@ func init() {
 		registryv1.UpstreamProviderModIO,
 		registryv1.UpstreamProviderFactorioMods,
 		registryv1.UpstreamProviderVintageStoryMods,
+		registryv1.UpstreamProviderMindustryMods,
 		addonmirror.ProviderTerraria,
 		addonmirror.ProviderTModLoader,
 		addonmirror.ProviderBedrock,

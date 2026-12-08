@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: strategy
 displayName: 像素工厂 Mindustry
 tagline: 自动化产线与塔防联机 · 官方轻量级 Java 专用服
-summary: 支持官方 Release 自动拉取、开局地图与玩法模式配置、房间名称与简介、UDP 实时在线人数探测、完整控制台指令与零开销优雅退出。
+summary: 支持官方 Release 自动拉取与官方 Mod 索引一键装配、开局地图与玩法模式配置、房间名称与简介、UDP 实时在线人数探测、完整控制台指令与零开销优雅退出。
 category: strategy
 coverImage: /landing/games/mindustry.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
@@ -31,6 +31,10 @@ serverBinding:
   repository: mindustry-server
   package: mindustry
   targetPath: .
+addonBinding:
+  repository: mindustry-mods
+  installMode: flat_dir
+  targetDir: config/mods
 env:
   SERVER_NAME: GamePanel 像素工厂服
   SERVER_DESC: 由 GamePanel 托管的像素工厂联机服务器

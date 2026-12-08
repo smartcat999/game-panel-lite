@@ -728,6 +728,7 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"barotrauma", "barotrauma-workshop", corev1.AddonInstallModeBarotraumaWorkshop, "LocalMods", "2852315967", ""},
 		{"eco-server", "eco-modio", corev1.AddonInstallModeEcoMod, "Mods/UserCode", "big-shovel", ""},
 		{"minecraft-forge", "mc-forge-mods", corev1.AddonInstallModeFlatDir, "mods", "jei", "forge-unix-args.txt"},
+		{"mindustry", "mindustry-mods", corev1.AddonInstallModeFlatDir, "config/mods", "anuken__examplejavamod", ""},
 		{"starbound", "starbound-workshop", corev1.AddonInstallModeStarboundWorkshop, "mods", "729480149", "starbound_server"},
 		{"dayz", "dayz-workshop", corev1.AddonInstallModeBohemiaWorkshop, "mods", "1559212036", "gp_bohemia_mods.txt"},
 		{"arma3", "arma3-workshop", corev1.AddonInstallModeBohemiaWorkshop, "mods", "450814997", "gp_bohemia_mods.txt"},

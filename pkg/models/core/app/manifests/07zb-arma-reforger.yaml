@@ -42,6 +42,7 @@ env:
   CROSS_PLATFORM: 'false'
   MAX_FPS: '60'
   MAX_VIEW_DISTANCE: '2500'
+  WORKSHOP_MODS: ''
 configSchema:
 - name: serverName
   label: 服务器名称
@@ -134,6 +135,14 @@ configSchema:
   group: 性能调优
   help: 服务端允许客户端渲染的最大可视距离（米）
   fileTarget: config.json
+- name: workshopMods
+  label: 创意工坊模组清单
+  type: text
+  default: ''
+  envKey: WORKSHOP_MODS
+  group: 模组管理
+  help: 逗号或分号分隔的 Bohemia Workshop 模组，支持「GUID」「GUID:名称」「GUID:名称:版本」或直接粘贴官方 JSON 数组，开服时自动写入 config.json
+  fileTarget: saves/reforger-mods.txt
 configPresets:
 - id: arland-coop
   name: 好友特种合作（阿兰德小队渗透）
@@ -192,9 +201,43 @@ fileTemplates:
         "mods": []
       }
     }
+- path: saves/reforger-mods.txt
+  content: |
+    {{workshopMods}}
 preStartCommand: |
-  mkdir -p /data/profile
+  mkdir -p /data/profile /data/saves
   chmod +x /data/ArmaReforgerServer 2>/dev/null || true
+  python3 -c '
+  import json,os,re
+  cfg,modf="/data/config.json","/data/saves/reforger-mods.txt"
+  if not os.path.exists(cfg) or not os.path.exists(modf):
+    raise SystemExit
+  raw=open(modf,"r",encoding="utf-8",errors="ignore").read().strip()
+  mods=[]
+  if raw.startswith("["):
+    try:
+      arr=json.loads(raw)
+      for item in arr:
+        if isinstance(item,dict) and item.get("modId"):
+          e={"modId":str(item["modId"]).strip(),"name":str(item.get("name") or item["modId"]).strip()}
+          if item.get("version"): e["version"]=str(item["version"]).strip()
+          mods.append(e)
+    except Exception:
+      pass
+  elif raw:
+    for tok in re.split(r"[\r\n,;]+",raw):
+      tok=tok.strip()
+      if not tok or tok.startswith("#"): continue
+      parts=[x.strip() for x in tok.split(":")]
+      mid=parts[0]
+      if not mid: continue
+      e={"modId":mid,"name":parts[1] if len(parts)>1 and parts[1] else mid}
+      if len(parts)>2 and parts[2]: e["version"]=parts[2]
+      mods.append(e)
+  doc=json.load(open(cfg,"r",encoding="utf-8"))
+  doc.setdefault("game",{})["mods"]=mods
+  json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+  '
 startupCommand: |
   BIN="/data/ArmaReforgerServer"
   if [ ! -f "$BIN" ]; then
@@ -240,11 +283,17 @@ consoleDelivery: |-
     mods.append(entry)
     game["mods"]=mods
     json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    os.makedirs("/data/saves",exist_ok=True)
+    lines=[":".join([x["modId"],x.get("name",x["modId"]),x["version"]]) if x.get("version") else ":".join([x["modId"],x.get("name",x["modId"])]) for x in mods]
+    open("/data/saves/reforger-mods.txt","w",encoding="utf-8").write(",".join(lines)+"\n")
     out=f"OK: 已添加 Workshop 模组 {arg}（重启生效，总数={len(mods)}）"
   elif op=="mod-del" and arg:
     mods=[m for m in (game.get("mods") or []) if m.get("modId")!=arg]
     game["mods"]=mods
     json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    os.makedirs("/data/saves",exist_ok=True)
+    lines=[":".join([x["modId"],x.get("name",x["modId"]),x["version"]]) if x.get("version") else ":".join([x["modId"],x.get("name",x["modId"])]) for x in mods]
+    open("/data/saves/reforger-mods.txt","w",encoding="utf-8").write((",".join(lines)+"\n") if lines else "")
     out=f"OK: 已移除 Workshop 模组 {arg}（重启生效，总数={len(mods)}）"
   elif op in ("admin","unadmin") and arg:
     admins=[x for x in (game.get("admins") or []) if x!=arg]
@@ -308,7 +357,7 @@ consoleActions:
     label: Bohemia 玩家 Identity ID
     type: text
 storagePolicy:
-  backupSubtree: config.json,profile
+  backupSubtree: config.json,profile,saves/reforger-mods.txt
   anchorFiles:
   - config.json
   replaceOnRestore: true

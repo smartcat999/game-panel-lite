@@ -16,6 +16,7 @@ const (
 	ProviderForge            = "forge"
 	ProviderOpenTTD          = "openttd"
 	ProviderMindustry        = "mindustry"
+	ProviderMindustryMods    = "mindustrymods"
 	ProviderFactorio         = "factorio"
 	ProviderThunderstore     = "thunderstore"
 	ProviderUMod             = "umod"
@@ -43,6 +44,7 @@ const (
 	FormatModIOMod        = "modio_mod"
 	FormatFactorioMod     = "factorio_mod"
 	FormatVintageStoryMod = "vintagestory_mod"
+	FormatMindustryMod    = "mindustry_mod"
 	FormatGeneric         = "generic"
 
 	ArchiveFormatRaw   = "raw"
@@ -99,6 +101,7 @@ const (
 	DefaultModIOBaseURL                = "https://api.mod.io/v1"
 	DefaultFactorioModsBaseURL         = "https://mods.factorio.com"
 	DefaultVintageStoryModsBaseURL     = "https://mods.vintagestory.at"
+	DefaultMindustryModsBaseURL        = "https://raw.githubusercontent.com/Anuken/MindustryMods/master"
 	DefaultFabricMetaBaseURL           = "https://meta.fabricmc.net"
 	DefaultMojangManifestURL           = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 	DefaultMojangMirrorBase            = "https://bmclapi2.bangbang93.com"
