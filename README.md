@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dev.gamepanel.site">在线体验 Demo</a> · <a href="./README_EN.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#支持的游戏">支持的游戏</a> · <a href="./docs/deployment-and-https.md">HTTPS 与运维</a> · <a href="./docs/game-guides.md">游戏开服指南</a> · <a href="./CONTRIBUTING.md">参与贡献</a>
+  <a href="https://gamepanel.site">官网与社区活动</a> · <a href="https://dev.gamepanel.site">在线体验 Demo</a> · <a href="./README_EN.md">English</a> · <a href="#快速开始">快速开始</a> · <a href="#支持的游戏">支持的游戏</a> · <a href="./docs/deployment-and-https.md">HTTPS 与运维</a> · <a href="./docs/game-guides.md">游戏开服指南</a> · <a href="./CONTRIBUTING.md">参与贡献</a>
 </p>
 
 <p align="center">

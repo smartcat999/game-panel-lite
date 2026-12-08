@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dev.gamepanel.site">Live Demo</a> · <a href="./README.md">简体中文</a> · <a href="#quick-start">Quick Start</a> · <a href="#supported-games">Supported Games</a> · <a href="./docs/deployment-and-https.md">Deployment &amp; HTTPS</a> · <a href="./CONTRIBUTING.md">Contributing</a>
+  <a href="https://gamepanel.site">Official Site</a> · <a href="https://dev.gamepanel.site">Live Demo</a> · <a href="./README.md">简体中文</a> · <a href="#quick-start">Quick Start</a> · <a href="#supported-games">Supported Games</a> · <a href="./docs/deployment-and-https.md">Deployment &amp; HTTPS</a> · <a href="./CONTRIBUTING.md">Contributing</a>
 </p>
 
 <p align="center">
