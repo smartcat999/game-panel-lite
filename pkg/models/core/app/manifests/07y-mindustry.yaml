@@ -140,19 +140,17 @@ startupCommand: |
     JAR="$(find /data -maxdepth 3 -type f -name 'server-release.jar' 2>/dev/null | head -n1 || true)"
   fi
   [ -n "$JAR" ] && [ -f "$JAR" ] || { echo "ERROR: server-release.jar not found under /data" >&2; exit 1; }
+  MD_NAME="$(printf '%s' "$MD_NAME" | tr ',' ' ')"
+  MD_DESC="$(printf '%s' "$MD_DESC" | tr ',' ' ')"
+  MD_MAP="$(printf '%s' "$MD_MAP" | tr ',' ' ')"
   HOST_ARG="host"
   if [ -n "$MD_MAP" ]; then
     HOST_ARG="host $MD_MAP $MD_MODE"
   else
     HOST_ARG="host Ancient_Caldera $MD_MODE"
   fi
-  exec java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -jar "$JAR" \
-    "config port 6567" \
-    "config name $MD_NAME" \
-    "config desc $MD_DESC" \
-    "config strict $MD_STRICT" \
-    "config autoPause $MD_PAUSE" \
-    "$HOST_ARG"
+  CMD_LIST="config port 6567,config name $MD_NAME,config desc $MD_DESC,config strict $MD_STRICT,config autoPause $MD_PAUSE,$HOST_ARG"
+  exec java --enable-native-access=ALL-UNNAMED -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -jar "$JAR" "$CMD_LIST"
 preStopCommand: |
   mc-send-to-console "save autosave" >/dev/null 2>&1 || true
   sleep 1

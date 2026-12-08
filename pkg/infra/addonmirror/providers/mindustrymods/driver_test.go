@@ -45,7 +45,7 @@ func TestMindustryModsSearchAndRelease(t *testing.T) {
 		switch r.URL.Path {
 		case "/mods.json":
 			_, _ = w.Write([]byte(`[
-				{"repo":"Anuken/ExampleJavaMod","internalName":"example-java","name":"[#88a4ff]Example Java","author":"[accent]Anuken","lastUpdated":"2026-12-01T00:00:00Z","stars":42,"version":"1.2.0","minGameVersion":"160","hasIcon":true,"hasJava":true,"description":"Java mod"},
+				{"repo":"Anuken/ExampleJavaMod","internalName":"example-java","name":"[#88a4ff]Example Java","author":"[accent]Anuken","lastUpdated":"2026-12-01T00:00:00Z","stars":42,"version":"[blue]1.2 beta","minGameVersion":"160","hasIcon":true,"hasJava":true,"description":"Java mod"},
 				{"repo":"PlayerOne/ContentMod","internalName":"content-mod","name":"Content Mod","author":"PlayerOne","lastUpdated":"2026-12-05T00:00:00Z","stars":10,"version":"0.5","hasIcon":false,"hasJava":false,"description":"JSON mod"},
 				{"repo":"Hidden/Mod","name":"Hidden","hidden":true}
 			]`))
@@ -67,7 +67,7 @@ func TestMindustryModsSearchAndRelease(t *testing.T) {
 	if err != nil || res.Total != 2 || len(res.Items) != 2 {
 		t.Fatalf("Search unexpected: err=%v res=%+v", err, res)
 	}
-	if res.Items[0].Title != "Example Java" || res.Items[0].Author != "Anuken" || !strings.HasSuffix(res.Items[0].IconURL, "/icons/Anuken_ExampleJavaMod") {
+	if res.Items[0].Title != "Example Java" || res.Items[0].Author != "Anuken" || res.Items[0].LatestVersion != "1.2-beta" || !strings.HasSuffix(res.Items[0].IconURL, "/icons/Anuken_ExampleJavaMod") {
 		t.Fatalf("unexpected first item: %+v", res.Items[0])
 	}
 	relJava, err := drv.ResolveRelease(context.Background(), stubRuntime{}, src, driver.ResolveReleaseRequest{Package: "anuken__examplejavamod", Version: "latest"})

@@ -3,6 +3,7 @@ package forge
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -28,5 +29,26 @@ func TestFinalizeForgeDirUnixArgsAndShim(t *testing.T) {
 	}
 	if err := finalizeForgeDir(dir2); err != nil {
 		t.Fatalf("finalizeForgeDir shim: %v", err)
+	}
+}
+
+func TestBuildJVMProxyArgs(t *testing.T) {
+	httpArgs := buildJVMProxyArgs("http://127.0.0.1:7890")
+	wantHTTP := []string{
+		"-Dhttp.proxyHost=127.0.0.1",
+		"-Dhttps.proxyHost=127.0.0.1",
+		"-Dhttp.nonProxyHosts=localhost|127.0.0.1",
+		"-Dhttp.proxyPort=7890",
+		"-Dhttps.proxyPort=7890",
+	}
+	if !slices.Equal(httpArgs, wantHTTP) {
+		t.Fatalf("http proxy args = %v, want %v", httpArgs, wantHTTP)
+	}
+	socksArgs := buildJVMProxyArgs("socks5://10.0.0.2:1080")
+	if !slices.Equal(socksArgs, []string{"-DsocksProxyHost=10.0.0.2", "-DsocksProxyPort=1080"}) {
+		t.Fatalf("socks proxy args = %v", socksArgs)
+	}
+	if got := buildJVMProxyArgs(""); got != nil {
+		t.Fatalf("expected nil for empty proxy, got %v", got)
 	}
 }

@@ -12,9 +12,10 @@ import (
 )
 
 var (
-	ghURLRe    = regexp.MustCompile(`(?i)github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)`)
-	ghSlugRe   = regexp.MustCompile(`^([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)$`)
-	colorTagRe = regexp.MustCompile(`\[(?:#[0-9a-fA-F]{3,8}|[a-zA-Z0-9_-]{0,16})\]`)
+	ghURLRe     = regexp.MustCompile(`(?i)github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)`)
+	ghSlugRe    = regexp.MustCompile(`^([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)$`)
+	colorTagRe  = regexp.MustCompile(`\[(?:#[0-9a-fA-F]{3,8}|[a-zA-Z0-9_-]{0,16})\]`)
+	verUnsafeRe = regexp.MustCompile(`[^A-Za-z0-9._+-]+`)
 )
 
 func init() {
@@ -221,7 +222,7 @@ func resolveSourceZipFallback(ctx context.Context, rt driver.Runtime, src driver
 	if err := rt.DoGetJSON(ctx, infoURL, &info); err == nil && strings.TrimSpace(info.DefaultBranch) != "" {
 		branch = strings.TrimSpace(info.DefaultBranch)
 	}
-	ver := driver.FirstNonEmpty(strings.TrimSpace(entry.Version), strings.TrimSpace(reqVer), branch)
+	ver := driver.FirstNonEmpty(sanitizeVersion(entry.Version), sanitizeVersion(reqVer), branch)
 	if driver.IsLatestAlias(ver) {
 		ver = branch
 	}
@@ -269,7 +270,7 @@ func entryToItem(e indexEntry, base string) driver.Item {
 	author := stripColorTags(strings.Split(strings.ReplaceAll(e.Author, "\r\n", "\n"), "\n")[0])
 	desc := stripColorTags(e.Description)
 	summary := firstLine(desc)
-	ver := driver.FirstNonEmpty(strings.TrimSpace(e.Version), "latest")
+	ver := driver.FirstNonEmpty(sanitizeVersion(e.Version), "latest")
 	iconURL := driver.GitHubAvatarURL(owner)
 	if e.HasIcon && owner != "" && repo != "" {
 		iconURL = base + "/icons/" + owner + "_" + repo
@@ -391,6 +392,12 @@ func githubAPIBase(endpoint string) string {
 
 func stripColorTags(raw string) string {
 	return strings.TrimSpace(colorTagRe.ReplaceAllString(raw, ""))
+}
+
+func sanitizeVersion(raw string) string {
+	clean := stripColorTags(raw)
+	clean = verUnsafeRe.ReplaceAllString(clean, "-")
+	return strings.Trim(clean, "-")
 }
 
 func firstLine(s string) string {

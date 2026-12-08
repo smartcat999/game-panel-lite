@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,13 +15,17 @@ import (
 	"time"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror"
 	"github.com/smartcat999/game-panel-cloud/pkg/registryworker/driver"
 )
 
-const installerTimeout = 10 * time.Minute
+const (
+	installerTimeout     = 10 * time.Minute
+	maxInstallerAttempts = 2
+)
 
-type installerRunner func(ctx context.Context, installerJar, stagingDir string, rep driver.Reporter) error
+type installerRunner func(ctx context.Context, installerJar, stagingDir, proxyURL string, rep driver.Reporter) error
 
 func init() {
 	driver.RegisterSyncDriver(registryv1.UpstreamProviderForge, "*", newBundleDriver(nil))
@@ -65,7 +70,8 @@ func (d *bundleDriver) Sync(ctx context.Context, req driver.SyncRequest) (*drive
 	if req.Reporter != nil {
 		req.Reporter.Stage(registryv1.ArtifactStageArchiving, 45, "正在构建 Minecraft Forge 服务端运行时")
 	}
-	if err := d.runInstaller(ctx, installerPath, stagingDir, req.Reporter); err != nil {
+	proxyURL := resolveProxyURL(req.Upstream)
+	if err := d.runInstaller(ctx, installerPath, stagingDir, proxyURL, req.Reporter); err != nil {
 		return nil, err
 	}
 	if err := finalizeForgeDir(stagingDir); err != nil {
@@ -131,20 +137,71 @@ func fetchFile(ctx context.Context, client *http.Client, rawURL, dstPath string)
 	return closeErr
 }
 
-func runForgeInstaller(ctx context.Context, installerJar, stagingDir string, rep driver.Reporter) error {
-	runCtx, cancel := context.WithTimeout(ctx, installerTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(runCtx, "java", "-Xmx1G", "-jar", installerJar, "--installServer", ".")
-	cmd.Dir = stagingDir
-	var outBuf bytes.Buffer
-	cmd.Stdout = &outBuf
-	cmd.Stderr = &outBuf
-	err := cmd.Run()
-	streamTailLogs(rep, outBuf.Bytes(), err != nil)
-	if err != nil {
-		return fmt.Errorf("forge installer failed: %w", err)
+func resolveProxyURL(up *registryv1.Upstream) string {
+	if up != nil && strings.TrimSpace(up.ProxyURL) != "" {
+		return strings.TrimSpace(up.ProxyURL)
 	}
-	return nil
+	return strings.TrimSpace(config.Get().Registry.UpstreamProxyURL)
+}
+
+func buildJVMProxyArgs(rawProxy string) []string {
+	trimmed := strings.TrimSpace(rawProxy)
+	if trimmed == "" {
+		return nil
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Hostname() == "" {
+		return nil
+	}
+	host, port := u.Hostname(), u.Port()
+	switch strings.ToLower(u.Scheme) {
+	case "socks5", "socks5h":
+		args := []string{"-DsocksProxyHost=" + host}
+		if port != "" {
+			args = append(args, "-DsocksProxyPort="+port)
+		}
+		return args
+	case "http", "https":
+		args := []string{
+			"-Dhttp.proxyHost=" + host,
+			"-Dhttps.proxyHost=" + host,
+			"-Dhttp.nonProxyHosts=localhost|127.0.0.1",
+		}
+		if port != "" {
+			args = append(args, "-Dhttp.proxyPort="+port, "-Dhttps.proxyPort="+port)
+		}
+		return args
+	default:
+		return nil
+	}
+}
+
+func runForgeInstaller(ctx context.Context, installerJar, stagingDir, proxyURL string, rep driver.Reporter) error {
+	args := append([]string{"-Xmx1G"}, buildJVMProxyArgs(proxyURL)...)
+	args = append(args, "-jar", installerJar, "--installServer", ".")
+	var lastErr error
+	for attempt := 1; attempt <= maxInstallerAttempts; attempt++ {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		runCtx, cancel := context.WithTimeout(ctx, installerTimeout)
+		cmd := exec.CommandContext(runCtx, "java", args...)
+		cmd.Dir = stagingDir
+		var outBuf bytes.Buffer
+		cmd.Stdout = &outBuf
+		cmd.Stderr = &outBuf
+		err := cmd.Run()
+		cancel()
+		streamTailLogs(rep, outBuf.Bytes(), err != nil)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if rep != nil && attempt < maxInstallerAttempts {
+			rep.Logf("Forge 安装器尝试 %d/%d 失败，准备重试: %v", attempt, maxInstallerAttempts, err)
+		}
+	}
+	return fmt.Errorf("forge installer failed: %w", lastErr)
 }
 
 func finalizeForgeDir(stagingDir string) error {
