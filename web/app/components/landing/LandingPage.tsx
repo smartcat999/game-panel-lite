@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { formatAppCategory } from "../../console/lib/presets";
 import LogoMark from "./LogoMark";
@@ -111,6 +112,13 @@ export default function LandingPage({
             <span>GamePanel Lite</span>
           </button>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <Link
+              href="/tools/dst"
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-[#3D4258] transition-colors hover:bg-white hover:text-[#2B3AE8] active:scale-[0.98] sm:px-3.5 sm:py-2 sm:text-sm ${focusRing}`}
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#2B3AE8]" aria-hidden="true" />
+              <span>饥荒活动</span>
+            </Link>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
@@ -202,6 +210,49 @@ export default function LandingPage({
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-8 flex flex-col items-start justify-between gap-5 rounded-[28px] border border-[#E3E6F2] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-2xl bg-[#14161F] sm:h-20 sm:w-32">
+                <Image
+                  src="/images/tools/dst/events/finders-feast-2026/hero-scene.jpg"
+                  alt="饥荒联机版冬日寻宝盛宴活动场景"
+                  fill
+                  sizes="128px"
+                  className="object-cover"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF1FF] px-2.5 py-0.5 text-xs font-semibold text-[#2B3AE8]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#2B3AE8]" aria-hidden="true" />
+                    2026 冬季活动
+                  </span>
+                </div>
+                <h3 className="mt-1.5 text-lg font-bold tracking-tight text-[#14161F] sm:text-xl">
+                  饥荒联机版 · 冬日寻宝盛宴
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-[#5B6075]">
+                  3D 折纸皮影舞台、全图交互点位与 PC 精准雷达脚本，查完点位顺手一键开服。
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-auto">
+              <Link
+                href="/tools/dst"
+                className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full border border-[#14161F]/15 bg-[#F5F7FD] px-5 py-2.5 text-sm font-semibold text-[#14161F] transition-colors hover:border-[#2B3AE8] hover:text-[#2B3AE8] active:scale-[0.98] sm:flex-none ${focusRing}`}
+              >
+                3D 剧场
+              </Link>
+              <Link
+                href="/tools/dst/events/finders-feast-2026"
+                className={`inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-full bg-[#2B3AE8] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#2230D0] active:scale-[0.98] sm:flex-none ${focusRing}`}
+              >
+                寻宝点位
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -347,14 +398,22 @@ export default function LandingPage({
             <LogoMark />
             GamePanel Lite
           </div>
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-[#5B6075] transition-colors hover:text-[#2B3AE8] ${focusRing}`}
-          >
-            Powered by GamePanel Lite
-          </a>
+          <div className="flex items-center gap-5">
+            <Link
+              href="/tools/dst"
+              className={`rounded text-[13px] font-medium text-[#5B6075] transition-colors hover:text-[#2B3AE8] ${focusRing}`}
+            >
+              饥荒活动专区
+            </Link>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex items-center gap-1.5 rounded text-[13px] font-medium text-[#5B6075] transition-colors hover:text-[#2B3AE8] ${focusRing}`}
+            >
+              Powered by GamePanel Lite
+            </a>
+          </div>
         </div>
       </footer>
     </div>
