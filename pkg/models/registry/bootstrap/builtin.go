@@ -135,6 +135,9 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-necesse-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1169040},
 		{Metadata: metav1.ObjectMeta{Name: "steam-conan-exiles-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 440900},
 		{Metadata: metav1.ObjectMeta{Name: "factorio-mods-portal"}, Provider: registryv1.UpstreamProviderFactorioMods, Endpoint: "https://mods.factorio.com"},
+		{Metadata: metav1.ObjectMeta{Name: "vintagestory-mods-db"}, Provider: registryv1.UpstreamProviderVintageStoryMods, Endpoint: "https://mods.vintagestory.at"},
+		{Metadata: metav1.ObjectMeta{Name: "steam-barotrauma-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 602960},
+		{Metadata: metav1.ObjectMeta{Name: "modio-eco"}, Provider: registryv1.UpstreamProviderModIO, Endpoint: "https://api.mod.io/v1/games/254"},
 	}
 }
 
@@ -207,6 +210,9 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("necesse-workshop", "奈斯启示录创意工坊", registryv1.FormatWorkshopMod, "steam-necesse-workshop"),
 		proxyRepo("conan-exiles-workshop", "流放者柯南创意工坊", registryv1.FormatWorkshopMod, "steam-conan-exiles-workshop"),
 		proxyRepo("factorio-mods", "异星工厂官方 Mod 门户", registryv1.FormatFactorioMod, "factorio-mods-portal"),
+		proxyRepo("vintagestory-mods", "复古物语官方 Mod DB", registryv1.FormatVintageStoryMod, "vintagestory-mods-db"),
+		proxyRepo("barotrauma-workshop", "潜渊症创意工坊", registryv1.FormatWorkshopMod, "steam-barotrauma-workshop"),
+		proxyRepo("eco-modio", "生态 Eco mod.io 官方模组库", registryv1.FormatModIOMod, "modio-eco"),
 	}
 }
 

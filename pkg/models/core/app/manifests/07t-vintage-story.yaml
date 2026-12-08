@@ -31,6 +31,10 @@ serverBinding:
   repository: vintagestory-server
   package: vintagestory
   targetPath: .
+addonBinding:
+  repository: vintagestory-mods
+  installMode: vintagestory_mod
+  targetDir: data/Mods
 env:
   SERVER_NAME: GamePanel 复古物语服
   WELCOME_MESSAGE: 欢迎来到由 GamePanel 托管的复古物语世界
@@ -557,3 +561,21 @@ storagePolicy:
   - data/serverconfig.json
   replaceOnRestore: true
   backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxClients
+  probeCommand: |-
+    python3 -c 'import os,re
+    c=0
+    p="/data/data/Logs/server-main.txt"
+    if os.path.exists(p):
+      for ln in open(p,"r",encoding="utf-8",errors="ignore"):
+        if "Dedicated Server now running" in ln or "Server startup" in ln: c=0
+        elif re.search(r"\]\s+\S+.*\bjoins\.",ln): c+=1
+        elif re.search(r"\]\s+\S+.*\bleft\.|disconnected",ln,re.I): c=max(0,c-1)
+    print(f"GP_ONLINE={c}")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

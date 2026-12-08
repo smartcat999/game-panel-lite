@@ -6,27 +6,28 @@ import (
 )
 
 const (
-	ProviderSteamWorkshop = "steam_workshop"
-	ProviderModrinth      = "modrinth"
-	ProviderPaperMC       = "papermc"
-	ProviderPurpur        = "purpur"
-	ProviderVanilla       = "vanilla"
-	ProviderFabricMC      = "fabricmc"
-	ProviderNeoForge      = "neoforge"
-	ProviderFactorio      = "factorio"
-	ProviderThunderstore  = "thunderstore"
-	ProviderUMod          = "umod"
-	ProviderFicsit        = "ficsit"
-	ProviderCS2Plugins    = "cs2plugins"
-	ProviderSevenDaysMods = "sevendaysmods"
-	ProviderModIO         = "modio"
-	ProviderSteam         = "steam"
-	ProviderHTTP          = "http"
-	ProviderTerraria      = "terraria"
-	ProviderTModLoader    = "tmodloader"
-	ProviderBedrock       = "bedrock"
-	ProviderVintageStory  = "vintagestory"
-	ProviderFactorioMods  = "factoriomods"
+	ProviderSteamWorkshop    = "steam_workshop"
+	ProviderModrinth         = "modrinth"
+	ProviderPaperMC          = "papermc"
+	ProviderPurpur           = "purpur"
+	ProviderVanilla          = "vanilla"
+	ProviderFabricMC         = "fabricmc"
+	ProviderNeoForge         = "neoforge"
+	ProviderFactorio         = "factorio"
+	ProviderThunderstore     = "thunderstore"
+	ProviderUMod             = "umod"
+	ProviderFicsit           = "ficsit"
+	ProviderCS2Plugins       = "cs2plugins"
+	ProviderSevenDaysMods    = "sevendaysmods"
+	ProviderModIO            = "modio"
+	ProviderSteam            = "steam"
+	ProviderHTTP             = "http"
+	ProviderTerraria         = "terraria"
+	ProviderTModLoader       = "tmodloader"
+	ProviderBedrock          = "bedrock"
+	ProviderVintageStory     = "vintagestory"
+	ProviderVintageStoryMods = "vintagestorymods"
+	ProviderFactorioMods     = "factoriomods"
 
 	FormatServerPackage   = "server_package"
 	FormatWorkshopMod     = "workshop_mod"
@@ -38,6 +39,7 @@ const (
 	FormatSevenDaysMod    = "sevendays_mod"
 	FormatModIOMod        = "modio_mod"
 	FormatFactorioMod     = "factorio_mod"
+	FormatVintageStoryMod = "vintagestory_mod"
 	FormatGeneric         = "generic"
 
 	ArchiveFormatRaw   = "raw"
@@ -73,6 +75,7 @@ const (
 	SteamAppNecesse                  = 1169040
 	SteamAppAbioticFactor            = 427410
 	SteamAppConanExiles              = 440900
+	SteamAppBarotrauma               = 602960
 	SteamServerAppPalworld           = 2394010
 	SteamServerAppProjectZomboid     = 380870
 	SteamServerAppDontStarveTogether = 343050
@@ -89,6 +92,7 @@ const (
 	DefaultGitHubAvatarBaseURL         = "https://avatars.githubusercontent.com"
 	DefaultModIOBaseURL                = "https://api.mod.io/v1"
 	DefaultFactorioModsBaseURL         = "https://mods.factorio.com"
+	DefaultVintageStoryModsBaseURL     = "https://mods.vintagestory.at"
 	DefaultFabricMetaBaseURL           = "https://meta.fabricmc.net"
 	DefaultMojangManifestURL           = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 	DefaultMojangMirrorBase            = "https://bmclapi2.bangbang93.com"

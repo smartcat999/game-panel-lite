@@ -30,6 +30,10 @@ serverBinding:
   repository: eco-server
   package: eco
   targetPath: .
+addonBinding:
+  repository: eco-modio
+  installMode: eco_mod
+  targetDir: Mods/UserCode
 env:
   SERVER_DESCRIPTION: GamePanel 生态模拟联机服
   SERVER_PASSWORD: ''
@@ -108,7 +112,7 @@ fileTemplates:
       "RelayAddress": ""
     }
 preStartCommand: |
-  mkdir -p /data/Configs /data/Storage
+  mkdir -p /data/Configs /data/Storage /data/Mods/UserCode
   chmod +x /data/EcoServer 2>/dev/null || true
 startupCommand: |
   BIN="/data/EcoServer"
@@ -126,9 +130,111 @@ preStopCommand: |
     sleep 0.5
   done
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,json,os,sys,urllib.request
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  if op=="info":
+    data=json.loads(urllib.request.urlopen("http://127.0.0.1:3001/info",timeout=2).read().decode("utf-8","replace"))
+    online=len(data["OnlinePlayers"]) if isinstance(data.get("OnlinePlayers"),list) else data.get("OnlinePlayers",0)
+    desc,ver,mc,tp=data.get("Description","Eco"),data.get("Version","?"),data.get("MaxConnections",0),data.get("TotalPlayers",0)
+    out=f"服务器: {desc} | 版本: {ver} | 在线: {online}/{mc} | 总玩家: {tp}"
+  elif op=="saves":
+    files=sorted(x for x in glob.glob("/data/Storage/*") if os.path.isfile(x))
+    out="\n".join(f"{os.path.basename(x)} ({os.path.getsize(x)} bytes)" for x in files) if files else "暂无生态世界存档"
+  elif op in ("admin","unadmin","ban","unban") and arg:
+    f="/data/Configs/Users.eco"
+    os.makedirs("/data/Configs",exist_ok=True)
+    doc=json.load(open(f,"r",encoding="utf-8")) if os.path.exists(f) else {"Admins":{"$values":[]},"Banned":{"$values":[]}}
+    key="Admins" if op in ("admin","unadmin") else "Banned"
+    sec=doc.get(key)
+    vals=sec.get("$values",[]) if isinstance(sec,dict) else (sec if isinstance(sec,list) else [])
+    vals=[x for x in vals if x!=arg]
+    if op in ("admin","ban"): vals.append(arg)
+    if isinstance(sec,dict): sec["$values"]=vals
+    else: doc[key]={"$type":"System.Collections.Generic.List`1[[System.String, System.Private.CoreLib]], System.Private.CoreLib","$values":vals}
+    json.dump(doc,open(f,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    out=f"OK: {op} {arg}"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: eco-info
+  title: 查询世界状态与在线人数
+  group: 状态管理
+  command: info
+  starred: true
+- id: eco-saves
+  title: 查看世界存储文件
+  group: 世界管理
+  command: saves
+  starred: true
+- id: eco-admin-add
+  title: 添加管理员
+  group: 玩家管理
+  command: admin {{id}}
+  starred: true
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: eco-admin-del
+  title: 移除管理员
+  group: 玩家管理
+  command: unadmin {{id}}
+  starred: false
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: eco-ban
+  title: 封禁公民
+  group: 玩家管理
+  command: ban {{id}}
+  starred: false
+  danger: true
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: eco-unban
+  title: 解封公民
+  group: 玩家管理
+  command: unban {{id}}
+  starred: false
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
 storagePolicy:
   backupSubtree: Configs,Storage
   anchorFiles:
   - Configs/Network.eco
   replaceOnRestore: true
   backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线公民
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxConnections
+  probeCommand: |-
+    python3 -c 'import json,urllib.request
+    try:
+      d=json.loads(urllib.request.urlopen("http://127.0.0.1:3001/info",timeout=1.5).read().decode("utf-8","replace"))
+      v=d.get("OnlinePlayers",0)
+      n=len(v) if isinstance(v,list) else int(v or 0)
+      print(f"GP_ONLINE={n}")
+    except Exception:
+      print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

@@ -191,9 +191,120 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  cfg_dir="/data/SCUM/Saved/Config/WindowsServer"
+  if op=="saves":
+    dbs=sorted(glob.glob("/data/SCUM/Saved/SaveFiles/*.db*"))
+    out="\n".join(f"{os.path.basename(x)} ({os.path.getsize(x)} bytes)" for x in dbs) if dbs else "暂无 SCUM 荒岛数据库存档"
+  elif op in ("admin","unadmin","ban","unban","whitelist","unwhitelist") and arg:
+    os.makedirs(cfg_dir,exist_ok=True)
+    fname="AdminUsers.ini" if op in ("admin","unadmin") else ("BannedUsers.ini" if op in ("ban","unban") else "WhitelistedUsers.ini")
+    f=cfg_dir+"/"+fname
+    lines=[x.strip() for x in open(f).read().splitlines() if x.strip()] if os.path.exists(f) else []
+    lines=[x for x in lines if x!=arg]
+    if op in ("admin","ban","whitelist"): lines.append(arg)
+    open(f,"w").write("\n".join(lines)+("\n" if lines else ""))
+    out=f"OK: {op} {arg}"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: scum-saves
+  title: 查看荒岛数据库存档
+  group: 世界管理
+  command: saves
+  starred: true
+- id: scum-admin-add
+  title: 添加管理员
+  group: 玩家管理
+  command: admin {{steamid}}
+  starred: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: scum-admin-del
+  title: 移除管理员
+  group: 玩家管理
+  command: unadmin {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: scum-ban
+  title: 封禁玩家
+  group: 玩家管理
+  command: ban {{steamid}}
+  starred: false
+  danger: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: scum-unban
+  title: 解封玩家
+  group: 玩家管理
+  command: unban {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: scum-whitelist-add
+  title: 添加白名单
+  group: 玩家管理
+  command: whitelist {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: scum-whitelist-del
+  title: 移除白名单
+  group: 玩家管理
+  command: unwhitelist {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
 storagePolicy:
   backupSubtree: SCUM/Saved
   anchorFiles:
   - SCUM/Saved/Config/WindowsServer/ServerSettings.ini
   replaceOnRestore: true
   backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,7779)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,7779)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

@@ -102,6 +102,7 @@ function looksLikeResolveInput(input: string, isSteam: boolean): boolean {
     trimmed.includes("ficsit.app/") ||
     trimmed.includes("mod.io/") ||
     trimmed.includes("mods.factorio.com/") ||
+    trimmed.includes("mods.vintagestory.at/") ||
     trimmed.includes("github.com/") ||
     /^workshop-\d+$/i.test(trimmed)
   ) {

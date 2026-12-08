@@ -184,6 +184,36 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  op=sys.argv[1].strip()
+  out=""
+  if op=="prospects":
+    files=sorted(glob.glob("/data/Icarus/Saved/PlayerData/DedicatedServer/Prospects/*.json"))
+    out="\n".join(f"{os.path.basename(x)} ({os.path.getsize(x)} bytes)" for x in files) if files else "暂无翼星勘探任务存档"
+  elif op=="status":
+    ini="/data/Icarus/Saved/Config/WindowsServer/ServerSettings.ini"
+    out=open(ini,"r",encoding="utf-8",errors="ignore").read().strip() if os.path.exists(ini) else "ServerSettings.ini 尚未生成"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {op}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: ic-prospects
+  title: 查看勘探任务存档列表
+  group: 世界管理
+  command: prospects
+  starred: true
+- id: ic-status
+  title: 查看当前服务端配置
+  group: 状态管理
+  command: status
+  starred: true
 storagePolicy:
   backupSubtree: Icarus/Saved
   replaceOnRestore: true

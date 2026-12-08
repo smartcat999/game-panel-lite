@@ -170,6 +170,9 @@ export interface InstanceAddon {
     | "conan_workshop"
     | "necesse_workshop"
     | "factorio_mod"
+    | "vintagestory_mod"
+    | "barotrauma_workshop"
+    | "eco_mod"
     | string;
   targetDir?: string;
   disabled?: boolean;
@@ -502,6 +505,9 @@ export interface AppAddonBinding {
     | "conan_workshop"
     | "necesse_workshop"
     | "factorio_mod"
+    | "vintagestory_mod"
+    | "barotrauma_workshop"
+    | "eco_mod"
     | string;
   targetDir: string;
   label?: string;
@@ -590,6 +596,7 @@ export interface RegistryUpstream {
     | "neoforge"
     | "factorio"
     | "factoriomods"
+    | "vintagestorymods"
     | "modrinth"
     | "thunderstore"
     | "umod"
@@ -631,6 +638,7 @@ export interface RegistryRepository {
       | "sevendays_mod"
       | "modio_mod"
       | "factorio_mod"
+      | "vintagestory_mod"
       | "generic"
       | string;
     upstreamName?: string;

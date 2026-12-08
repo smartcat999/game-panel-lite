@@ -30,6 +30,10 @@ serverBinding:
   repository: barotrauma-server
   package: barotrauma
   targetPath: .
+addonBinding:
+  repository: barotrauma-workshop
+  installMode: barotrauma_workshop
+  targetDir: LocalMods
 env:
   SERVER_NAME: GamePanel 潜渊症号
   SERVER_PASSWORD: ''
@@ -156,6 +160,7 @@ fileTemplates:
       autorestart="{{autoRestart}}"
       enableupnp="false" />
 preStartCommand: |
+  mkdir -p /data/LocalMods
   chmod +x /data/DedicatedServer 2>/dev/null || true
 startupCommand: |
   BIN="/data/DedicatedServer"
@@ -196,7 +201,7 @@ consoleActions:
     label: 玩家名称
     type: text
 storagePolicy:
-  backupSubtree: serversettings.xml,Data
+  backupSubtree: serversettings.xml,config_player.xml,Data
   anchorFiles:
   - serversettings.xml
   replaceOnRestore: true

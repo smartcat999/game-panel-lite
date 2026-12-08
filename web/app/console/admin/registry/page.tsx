@@ -1577,7 +1577,7 @@ export default function AdminRegistryPage() {
                   <Field
                     label="模组 / 插件编号或链接"
                     htmlFor="prepull-addon-id"
-                    hint="支持 Steam 创意工坊、Thunderstore、Modrinth、Factorio Mod 门户、ficsit.app、mod.io 或 GitHub 模组/插件链接"
+                    hint="支持 Steam 创意工坊、Thunderstore、Modrinth、Factorio Mod 门户、Vintage Story Mod DB、ficsit.app、mod.io 或 GitHub 模组/插件链接"
                   >
                     <Input
                       id="prepull-addon-id"

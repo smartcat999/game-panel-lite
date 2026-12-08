@@ -208,6 +208,27 @@ startupCommand: |
   fi
   [ "$WAIT_STOP" -eq 0 ] || exit 0
   PKG_SII="$(find_pkg_sii)"
+  PKG_DAT="${PKG_SII%.sii}.dat"
+  python3 -c '
+  import os,re,sys
+  sii,dat=sys.argv[1],sys.argv[2]
+  if os.path.getsize(sii)<=0 or os.path.getsize(dat)<=0:
+    print("[ETS2] ERROR: server_packages.sii 或 server_packages.dat 为空文件，请重新执行 export_server_packages 后上传。",file=sys.stderr)
+    sys.exit(1)
+  head=open(sii,"rb").read(16)
+  if not (head.startswith(b"SiiN") or head.startswith(b"BSII") or head.startswith(b"ScsC")):
+    print("[ETS2] ERROR: server_packages.sii 文件头校验失败（期望 SiiNunit/BSII/ScsC），请勿手写该文件。",file=sys.stderr)
+    sys.exit(1)
+  if head.startswith(b"SiiN"):
+    raw=open(sii,"r",encoding="utf-8",errors="ignore").read()
+    dlcs=len(re.findall(r"dlc_packages\[\d*\]:",raw))
+    mods=len(re.findall(r"mod_packages\[\d*\]:",raw))
+    m=re.search(r"map_name:\s*\"?([^\"\r\n]+)\"?",raw)
+    mname=m.group(1) if m else "unknown"
+    print(f"[ETS2] 已校验导出包：map={mname}, DLC={dlcs}, Mod={mods}, dat={os.path.getsize(dat)} bytes")
+  else:
+    print(f"[ETS2] 已校验二进制/加密导出包：sii={os.path.getsize(sii)} bytes, dat={os.path.getsize(dat)} bytes")
+  ' "$PKG_SII" "$PKG_DAT"
   exec /data/bin/linux_x64/eurotrucks2_server -homedir /data/ets2_data -nosingle -server /data/ets2_data/server_config.sii -server_packages "$PKG_SII"
 preStopCommand: |
   pkill -INT -f '[e]urotrucks2_server' 2>/dev/null || true
@@ -217,8 +238,90 @@ preStopCommand: |
     sleep 0.5
   done
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import os,re,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  if op=="packages":
+    found=""
+    for cand in ("/data/ets2_data/server_packages.sii","/data/ets2_data/Euro Truck Simulator 2/server_packages.sii"):
+      if os.path.exists(cand):
+        found=cand
+        break
+    if not found:
+      out="尚未检测到 server_packages.sii，请先在客户端执行 export_server_packages 并上传至 ets2_data/"
+    else:
+      dat=found[:-4]+".dat"
+      head=open(found,"rb").read(16)
+      if not os.path.exists(dat) or os.path.getsize(dat)<=0:
+        out=f"异常：{os.path.basename(found)} 缺少有效的配对 .dat 文件"
+      elif head.startswith(b"SiiN"):
+        txt=open(found,"r",encoding="utf-8",errors="ignore").read()
+        dlcs=len(re.findall(r"dlc_packages\[\d*\]:",txt))
+        mods=len(re.findall(r"mod_packages\[\d*\]:",txt))
+        m=re.search(r"map_name:\s*\"?([^\"\r\n]+)\"?",txt)
+        mname=m.group(1) if m else "unknown"
+        out=f"导出包有效：map={mname}, DLC={dlcs}, Mod={mods}, dat={os.path.getsize(dat)} bytes"
+      elif head.startswith(b"BSII") or head.startswith(b"ScsC"):
+        out=f"导出包有效（加密/二进制 SII）：sii={os.path.getsize(found)} bytes, dat={os.path.getsize(dat)} bytes"
+      else:
+        out="异常：server_packages.sii 文件头无效（非 SiiNunit/BSII/ScsC）"
+  elif op in ("mod","unmod") and arg:
+    cfg="/data/ets2_data/server_config.sii"
+    if not os.path.exists(cfg):
+      sys.exit(1)
+    lines=open(cfg,"r",encoding="utf-8",errors="ignore").read().splitlines()
+    mods=[m.group(1) for ln in lines for m in [re.match(r"^\s*moderator_list\[\d+\]:\s*(\d+)",ln)] if m]
+    mods=[x for x in mods if x!=arg]
+    if op=="mod":
+      mods.append(arg)
+    kept=[ln for ln in lines if not re.match(r"^\s*moderator_list(?:\[\d+\])?:",ln)]
+    idx=next((i for i,ln in enumerate(kept) if "player_collisions:" in ln),len(kept)-2)
+    ins=[f" moderator_list: {len(mods)}"]+[f" moderator_list[{i}]: {x}" for i,x in enumerate(mods)]
+    kept=kept[:idx]+ins+kept[idx:]
+    open(cfg,"w",encoding="utf-8").write("\n".join(kept)+"\n")
+    out=f"OK: {op} {arg}（重启生效，当前房管数={len(mods)}）"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: ets2-packages
+  title: 校验车队导出包与模组清单
+  group: 状态管理
+  command: packages
+  starred: true
+- id: ets2-mod-add
+  title: 添加车队房管
+  group: 玩家管理
+  command: mod {{steamid}}
+  starred: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: ets2-mod-del
+  title: 移除车队房管
+  group: 玩家管理
+  command: unmod {{steamid}}
+  starred: false
+  danger: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
 storagePolicy:
   backupSubtree: ets2_data
+  anchorFiles:
+  - ets2_data/server_config.sii
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

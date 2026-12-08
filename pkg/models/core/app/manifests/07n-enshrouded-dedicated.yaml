@@ -180,6 +180,40 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  op=sys.argv[1].strip()
+  out=""
+  if op=="saves":
+    files=sorted(p for p in glob.glob("/data/savegame/*") if os.path.isfile(p))
+    out="\n".join(f"{os.path.basename(x)} ({os.path.getsize(x)} bytes)" for x in files) if files else "暂无雾锁王国世界存档"
+  elif op=="status":
+    log="/data/logs/enshrouded_server.log"
+    if os.path.exists(log):
+      lines=[ln for ln in open(log,"r",encoding="utf-8",errors="ignore").read().splitlines() if ln.strip()]
+      out="\n".join(lines[-12:]) if lines else "日志尚无内容"
+    else:
+      out="尚未生成 enshrouded_server.log"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {op}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: en-saves
+  title: 查看世界存档列表
+  group: 世界管理
+  command: saves
+  starred: true
+- id: en-status
+  title: 查看最近服务端日志摘要
+  group: 状态管理
+  command: status
+  starred: true
 storagePolicy:
   backupSubtree: savegame,enshrouded_server.json
   replaceOnRestore: true

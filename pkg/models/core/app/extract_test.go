@@ -624,3 +624,25 @@ func TestExtractWave4BuiltInGamesConfigAndSecrets(t *testing.T) {
 		"SCUM/Saved/Config/WindowsServer/ServerSettings.ini": "[General]\nscum.ServerName=Scum1\nscum.ServerPassword=secret-scum\nscum.MaxPlayers=64\nscum.AllowThirdPerson=0\n",
 	}, []string{"secret-scum"}, map[string]string{"maxPlayers": "64", "allowThirdPerson": "仅限第一人称"})
 }
+
+func TestExtractWave4BackupAddons(t *testing.T) {
+	vsApp := findBuiltInApp(t, "vintage-story")
+	vsAddons := ExtractArchiveAddons(vsApp, []string{"data/Mods/CarryOn-1.22.0_v2.0.0.zip"}, nil)
+	if len(vsAddons) != 1 || vsAddons[0].Package != "carryon" || vsAddons[0].InstallMode != corev1.AddonInstallModeVintageStoryMod {
+		t.Fatalf("unexpected vintage-story extracted addons: %+v", vsAddons)
+	}
+
+	baroApp := findBuiltInApp(t, "barotrauma")
+	baroAddons := ExtractArchiveAddons(baroApp, nil, map[string]string{
+		"config_player.xml": `<config><contentpackages><regularpackages><package path="LocalMods/2852315967/filelist.xml" /></regularpackages></contentpackages></config>`,
+	})
+	if len(baroAddons) != 1 || baroAddons[0].Package != "2852315967" || baroAddons[0].InstallMode != corev1.AddonInstallModeBarotraumaWorkshop {
+		t.Fatalf("unexpected barotrauma extracted addons: %+v", baroAddons)
+	}
+
+	ecoApp := findBuiltInApp(t, "eco-server")
+	ecoAddons := ExtractArchiveAddons(ecoApp, []string{"Mods/UserCode/big-shovel/Extra.cs", "Mods/__core__/Core.cs"}, nil)
+	if len(ecoAddons) != 1 || ecoAddons[0].Package != "big-shovel" || ecoAddons[0].InstallMode != corev1.AddonInstallModeEcoMod {
+		t.Fatalf("unexpected eco extracted addons: %+v", ecoAddons)
+	}
+}

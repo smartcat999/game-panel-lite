@@ -231,6 +231,91 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  base="/data/AbioticFactor/Saved/SaveGames/Server"
+  if op=="saves":
+    worlds=sorted(glob.glob(base+"/Worlds/*"))
+    out="\n".join(os.path.basename(x) for x in worlds) if worlds else "暂无设施世界存档"
+  elif op in ("admin","unadmin") and arg:
+    os.makedirs(base,exist_ok=True)
+    f=base+"/Admin.ini"
+    raw=open(f).read() if os.path.exists(f) else "[Moderators]\n"
+    lines=[x.strip() for x in raw.splitlines() if x.strip()]
+    entry=f"Moderator={arg}"
+    lines=[x for x in lines if x!=entry]
+    if "[Moderators]" not in lines: lines.insert(0,"[Moderators]")
+    if op=="admin": lines.append(entry)
+    open(f,"w").write("\n".join(lines)+"\n")
+    out=f"OK: {op} {arg}"
+  elif op in ("ban","unban") and arg:
+    os.makedirs(base,exist_ok=True)
+    f=base+"/BannedPlayers.ini"
+    raw=open(f).read() if os.path.exists(f) else "[BannedPlayers]\n"
+    lines=[x.strip() for x in raw.splitlines() if x.strip()]
+    entry=f"BannedPlayer={arg}"
+    lines=[x for x in lines if x!=entry]
+    if "[BannedPlayers]" not in lines: lines.insert(0,"[BannedPlayers]")
+    if op=="ban": lines.append(entry)
+    open(f,"w").write("\n".join(lines)+"\n")
+    out=f"OK: {op} {arg}"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: af-saves
+  title: 查看设施世界存档
+  group: 世界管理
+  command: saves
+  starred: true
+- id: af-admin-add
+  title: 添加管理员
+  group: 玩家管理
+  command: admin {{steamid}}
+  starred: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: af-admin-del
+  title: 移除管理员
+  group: 玩家管理
+  command: unadmin {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: af-ban
+  title: 封禁玩家
+  group: 玩家管理
+  command: ban {{steamid}}
+  starred: false
+  danger: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: af-unban
+  title: 解封玩家
+  group: 玩家管理
+  command: unban {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
 storagePolicy:
   backupSubtree: AbioticFactor/Saved,saves
   replaceOnRestore: true

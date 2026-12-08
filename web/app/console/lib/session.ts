@@ -132,6 +132,7 @@ const ERROR_PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/bad gateway:.*ficsit/i, () => "连接 ficsit.app 模组源失败，请稍后重试"],
   [/bad gateway:.*(?:api\.mod\.io|modio)/i, () => "连接 mod.io 模组源失败，请稍后重试"],
   [/bad gateway:.*mods\.factorio\.com/i, () => "连接 Factorio Mod 门户失败，请稍后重试"],
+  [/bad gateway:.*mods\.vintagestory\.at/i, () => "连接 Vintage Story 官方 Mod DB 失败，请稍后重试"],
   [/bad gateway:.*(?:github|sourcemm|alliedmods|cs2plugins|sevendaysmods)/i, () => "连接 GitHub 模组/插件源失败，请稍后重试"],
   [/bad gateway:.*(?:upstream .* request failed|upstream status \d+|EOF|timeout|deadline exceeded|connection refused|tls)/i, () => "上游软件源连接中断或响应超时，请稍后重试"],
 ];

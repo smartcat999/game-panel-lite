@@ -194,6 +194,77 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  cfg_dir="/data/ConanSandbox/Saved/Config/WindowsServer"
+  if op=="saves":
+    dbs=sorted(glob.glob("/data/ConanSandbox/Saved/*.db*"))
+    out="\n".join(f"{os.path.basename(x)} ({os.path.getsize(x)} bytes)" for x in dbs) if dbs else "暂无柯南世界数据库存档"
+  elif op in ("whitelist","unwhitelist","ban","unban") and arg:
+    os.makedirs(cfg_dir,exist_ok=True)
+    f=cfg_dir+"/"+("whitelist.txt" if op in ("whitelist","unwhitelist") else "blacklist.txt")
+    lines=[x.strip() for x in open(f).read().splitlines() if x.strip()] if os.path.exists(f) else []
+    lines=[x for x in lines if x!=arg]
+    if op in ("whitelist","ban"): lines.append(arg)
+    open(f,"w").write("\n".join(lines)+("\n" if lines else ""))
+    out=f"OK: {op} {arg}"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: ce-saves
+  title: 查看世界数据库存档
+  group: 世界管理
+  command: saves
+  starred: true
+- id: ce-whitelist-add
+  title: 添加白名单玩家
+  group: 玩家管理
+  command: whitelist {{id}}
+  starred: true
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: ce-whitelist-del
+  title: 移除白名单
+  group: 玩家管理
+  command: unwhitelist {{id}}
+  starred: false
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: ce-ban
+  title: 加入黑名单封禁
+  group: 玩家管理
+  command: ban {{id}}
+  starred: false
+  danger: true
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
+- id: ce-unban
+  title: 移出黑名单解封
+  group: 玩家管理
+  command: unban {{id}}
+  starred: false
+  params:
+  - name: id
+    label: 玩家 ID
+    type: text
 storagePolicy:
   backupSubtree: ConanSandbox/Saved
   replaceOnRestore: true

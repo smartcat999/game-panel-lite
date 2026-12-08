@@ -22,4 +22,5 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/umod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/vanilla"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/vintagestory"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/providers/vintagestorymods"
 )

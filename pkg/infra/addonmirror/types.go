@@ -3,27 +3,28 @@ package addonmirror
 import "github.com/smartcat999/game-panel-cloud/pkg/infra/addonmirror/driver"
 
 const (
-	ProviderSteamWorkshop = driver.ProviderSteamWorkshop
-	ProviderModrinth      = driver.ProviderModrinth
-	ProviderPaperMC       = driver.ProviderPaperMC
-	ProviderPurpur        = driver.ProviderPurpur
-	ProviderVanilla       = driver.ProviderVanilla
-	ProviderFabricMC      = driver.ProviderFabricMC
-	ProviderNeoForge      = driver.ProviderNeoForge
-	ProviderFactorio      = driver.ProviderFactorio
-	ProviderThunderstore  = driver.ProviderThunderstore
-	ProviderUMod          = driver.ProviderUMod
-	ProviderFicsit        = driver.ProviderFicsit
-	ProviderCS2Plugins    = driver.ProviderCS2Plugins
-	ProviderSevenDaysMods = driver.ProviderSevenDaysMods
-	ProviderModIO         = driver.ProviderModIO
-	ProviderSteam         = driver.ProviderSteam
-	ProviderHTTP          = driver.ProviderHTTP
-	ProviderTerraria      = driver.ProviderTerraria
-	ProviderTModLoader    = driver.ProviderTModLoader
-	ProviderBedrock       = driver.ProviderBedrock
-	ProviderVintageStory  = driver.ProviderVintageStory
-	ProviderFactorioMods  = driver.ProviderFactorioMods
+	ProviderSteamWorkshop    = driver.ProviderSteamWorkshop
+	ProviderModrinth         = driver.ProviderModrinth
+	ProviderPaperMC          = driver.ProviderPaperMC
+	ProviderPurpur           = driver.ProviderPurpur
+	ProviderVanilla          = driver.ProviderVanilla
+	ProviderFabricMC         = driver.ProviderFabricMC
+	ProviderNeoForge         = driver.ProviderNeoForge
+	ProviderFactorio         = driver.ProviderFactorio
+	ProviderThunderstore     = driver.ProviderThunderstore
+	ProviderUMod             = driver.ProviderUMod
+	ProviderFicsit           = driver.ProviderFicsit
+	ProviderCS2Plugins       = driver.ProviderCS2Plugins
+	ProviderSevenDaysMods    = driver.ProviderSevenDaysMods
+	ProviderModIO            = driver.ProviderModIO
+	ProviderSteam            = driver.ProviderSteam
+	ProviderHTTP             = driver.ProviderHTTP
+	ProviderTerraria         = driver.ProviderTerraria
+	ProviderTModLoader       = driver.ProviderTModLoader
+	ProviderBedrock          = driver.ProviderBedrock
+	ProviderVintageStory     = driver.ProviderVintageStory
+	ProviderVintageStoryMods = driver.ProviderVintageStoryMods
+	ProviderFactorioMods     = driver.ProviderFactorioMods
 
 	FormatServerPackage   = driver.FormatServerPackage
 	FormatWorkshopMod     = driver.FormatWorkshopMod
@@ -35,6 +36,7 @@ const (
 	FormatSevenDaysMod    = driver.FormatSevenDaysMod
 	FormatModIOMod        = driver.FormatModIOMod
 	FormatFactorioMod     = driver.FormatFactorioMod
+	FormatVintageStoryMod = driver.FormatVintageStoryMod
 	FormatGeneric         = driver.FormatGeneric
 
 	ArchiveFormatRaw   = driver.ArchiveFormatRaw
@@ -70,6 +72,7 @@ const (
 	SteamAppNecesse                  = driver.SteamAppNecesse
 	SteamAppAbioticFactor            = driver.SteamAppAbioticFactor
 	SteamAppConanExiles              = driver.SteamAppConanExiles
+	SteamAppBarotrauma               = driver.SteamAppBarotrauma
 	SteamServerAppPalworld           = driver.SteamServerAppPalworld
 	SteamServerAppProjectZomboid     = driver.SteamServerAppProjectZomboid
 	SteamServerAppDontStarveTogether = driver.SteamServerAppDontStarveTogether
@@ -93,6 +96,7 @@ const (
 	DefaultGitHubAvatarBaseURL         = driver.DefaultGitHubAvatarBaseURL
 	DefaultModIOBaseURL                = driver.DefaultModIOBaseURL
 	DefaultFactorioModsBaseURL         = driver.DefaultFactorioModsBaseURL
+	DefaultVintageStoryModsBaseURL     = driver.DefaultVintageStoryModsBaseURL
 	maxProxiedImageBytes               = 8 << 20 // 8 MiB
 	maxCachedThumbnailBytes            = 256 << 10
 )

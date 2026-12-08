@@ -668,6 +668,9 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"necesse-dedicated", "necesse-workshop", corev1.AddonInstallModeNecesseWorkshop, "mods", "2893104512", ""},
 		{"sons-of-the-forest", "sotf-thunderstore", corev1.AddonInstallModeBepInEx, "BepInEx", "BepInEx-BepInExPack_IL2CPP", "WINEDLLOVERRIDES"},
 		{"factorio-dedicated", "factorio-mods", corev1.AddonInstallModeFactorioMod, "mods", "bobinserters", ""},
+		{"vintage-story", "vintagestory-mods", corev1.AddonInstallModeVintageStoryMod, "data/Mods", "carryon", ""},
+		{"barotrauma", "barotrauma-workshop", corev1.AddonInstallModeBarotraumaWorkshop, "LocalMods", "2852315967", ""},
+		{"eco-server", "eco-modio", corev1.AddonInstallModeEcoMod, "Mods/UserCode", "big-shovel", ""},
 	}
 	for _, tc := range cases {
 		appObj := byName[tc.app]

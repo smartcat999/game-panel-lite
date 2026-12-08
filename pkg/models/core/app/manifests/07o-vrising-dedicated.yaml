@@ -212,6 +212,76 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import glob,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  if op=="saves":
+    dirs=sorted(glob.glob("/data/save-data/Saves/v*/*"))
+    out="\n".join(os.path.relpath(x,"/data/save-data/Saves") for x in dirs) if dirs else "暂无夜族崛起世界存档"
+  elif op in ("admin","unadmin","ban","unban") and arg:
+    f="/data/save-data/Settings/"+("adminlist.txt" if op in ("admin","unadmin") else "banlist.txt")
+    os.makedirs("/data/save-data/Settings",exist_ok=True)
+    lines=[x.strip() for x in open(f).read().splitlines() if x.strip()] if os.path.exists(f) else []
+    lines=[x for x in lines if x!=arg]
+    if op in ("admin","ban"): lines.append(arg)
+    open(f,"w").write("\n".join(lines)+("\n" if lines else ""))
+    out=f"OK: {op} {arg}"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: vr-saves
+  title: 查看世界存档目录
+  group: 世界管理
+  command: saves
+  starred: true
+- id: vr-admin-add
+  title: 添加管理员
+  group: 玩家管理
+  command: admin {{steamid}}
+  starred: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: vr-admin-del
+  title: 移除管理员
+  group: 玩家管理
+  command: unadmin {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: vr-ban
+  title: 封禁玩家
+  group: 玩家管理
+  command: ban {{steamid}}
+  starred: false
+  danger: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: vr-unban
+  title: 解封玩家
+  group: 玩家管理
+  command: unban {{steamid}}
+  starred: false
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
 storagePolicy:
   backupSubtree: save-data
   replaceOnRestore: true

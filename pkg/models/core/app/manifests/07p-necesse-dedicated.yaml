@@ -119,7 +119,7 @@ startupCommand: |
   [ -n "$JAR" ] && [ -f "$JAR" ] || { echo "ERROR: Server.jar not found under /data" >&2; exit 1; }
   PAUSE_FLAG="0"
   [ "$NC_PAUSE" = "true" ] && PAUSE_FLAG="1"
-  set -- java -Xms512M -jar "$JAR" -nogui -localdir -world "$NC_WORLD" -port 14159 -slots "$NC_SLOTS" -pausewhenempty "$PAUSE_FLAG"
+  set -- java -Xms512M -jar "$JAR" -nogui -localdir -logging 1 -world "$NC_WORLD" -port 14159 -slots "$NC_SLOTS" -pausewhenempty "$PAUSE_FLAG"
   [ -n "$NC_PASS" ] && set -- "$@" -password "$NC_PASS"
   [ -n "$NC_OWNER" ] && set -- "$@" -owner "$NC_OWNER"
   exec "$@"
@@ -171,3 +171,22 @@ storagePolicy:
   - saves
   replaceOnRestore: true
   backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import os,re
+    c=0
+    for p in ("/data/latest-server-log.txt","/data/logs/latest-server-log.txt"):
+      if os.path.exists(p):
+        for ln in open(p,"r",encoding="utf-8",errors="ignore"):
+          if "Started server" in ln: c=0
+          elif re.search(r"\bconnected with\b|\bjoined the server\b",ln,re.I): c+=1
+          elif re.search(r"\bdisconnected\b|\bleft the server\b",ln,re.I): c=max(0,c-1)
+        break
+    print(f"GP_ONLINE={c}")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

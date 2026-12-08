@@ -5,12 +5,14 @@ import (
 
 	// Self-register built-in addon injectors for each corev1.AddonInstallMode.
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/arkworkshop"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/barotraumaworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/bepinex"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/conanworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/corekeeper"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2workshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/dst"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/ecomod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/factoriomod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/flatdir"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/gmodworkshop"
@@ -22,6 +24,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/soulmaskworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/tmod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/unturnedworkshop"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/vintagestorymod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/workshoptree"
 )
 

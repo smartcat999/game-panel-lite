@@ -167,6 +167,64 @@ preStopCommand: |
   done
   WINEPREFIX=/data/.wine wineserver -k 2>/dev/null || true
 published: true
+consoleDelivery: |-
+  python3 -c '
+  import socket,sys
+  cmd=sys.argv[1].strip()
+  out=""
+  try:
+    s=socket.create_connection(("127.0.0.1",18888),2.0)
+    s.settimeout(1.2)
+    try: s.recv(4096)
+    except Exception: pass
+    s.sendall((cmd+"\r\n").encode("utf-8"))
+    chunks=[]
+    for _ in range(4):
+      try:
+        data=s.recv(4096)
+        if not data: break
+        chunks.append(data)
+      except Exception:
+        break
+    s.close()
+    out=b"".join(chunks).decode("utf-8","replace").strip()
+  except Exception as e:
+    print(f"连接 Soulmask EchoPort(18888) 失败: {e}",file=sys.stderr)
+    sys.exit(1)
+  try:
+    msg=out or "OK"
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Echo] > {cmd}\n{msg}\n")
+  except Exception:
+    pass
+  print(out or "OK")
+  ' {{cmd}}
+consoleActions:
+- id: sm-save
+  title: 立即强制存盘
+  group: 世界管理
+  command: save 1
+  starred: true
+- id: sm-backup
+  title: 触发世界快照备份
+  group: 世界管理
+  command: backup
+  starred: true
+- id: sm-invite-code
+  title: 查询房间邀请码
+  group: 状态管理
+  command: qi
+  starred: true
+- id: sm-close-countdown
+  title: 30 秒倒计时安全停服
+  group: 进程管理
+  command: close 30
+  starred: false
+  danger: true
+- id: sm-cancel-close
+  title: 取消停服倒计时
+  group: 进程管理
+  command: cancelclose
+  starred: false
 storagePolicy:
   backupSubtree: WS/Saved,saves
   replaceOnRestore: true

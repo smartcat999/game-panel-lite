@@ -47,7 +47,8 @@ export function addonBindingMeta(binding?: AppAddonBinding): AddonBindingMeta {
     mode === "ark_workshop" ||
     mode === "soulmask_workshop" ||
     mode === "conan_workshop" ||
-    mode === "necesse_workshop";
+    mode === "necesse_workshop" ||
+    mode === "barotrauma_workshop";
   const isPlugin =
     !isSteam &&
     (mode === "" || mode === "flat_dir" || mode === "oxide" || mode === "cs2_plugin") &&
