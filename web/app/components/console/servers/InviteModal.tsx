@@ -39,6 +39,8 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["使用对应版本的 Minecraft Fabric 客户端并安装所需模组后，进入「多人游戏」", "点击「添加服务器」，粘贴上方地址", "选中服务器，点击「加入服务器」"];
     case "minecraft-neoforge":
       return ["使用对应版本的 Minecraft NeoForge 客户端并安装所需模组后，进入「多人游戏」", "点击「添加服务器」，粘贴上方地址", "选中服务器，点击「加入服务器」"];
+    case "minecraft-forge":
+      return ["使用对应版本的 Minecraft Forge 客户端并安装所需模组后，进入「多人游戏」", "点击「添加服务器」，粘贴上方地址", "选中服务器，点击「加入服务器」"];
     case "minecraft-bedrock": {
       const hp = splitHostPort(endpoint);
       const addrStep = hp
@@ -118,6 +120,14 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["打开翼星求生，选择「Play」→「Join」", `切换至「Dedicated」标签页，点击「Direct Connect」并输入 ${endpoint || "IP:端口"}`, "若有进服密码按提示输入，选择或创建勘探任务即可降落星球"];
     case "scum-dedicated":
       return ["打开 SCUM 主界面，选择「Multi Play」", `在底部 IP 输入框填入上方地址 ${endpoint || "IP:端口"} 后点击「Connect」`, "若有进服密码按提示输入，等待角色创建或同步完成后进入荒岛"];
+    case "mindustry":
+      return ["打开 Mindustry 主界面，进入「游玩」→「加入游戏」", `点击「添加服务器」，粘贴上方地址 ${endpoint || "IP:端口"}`, "选中服务器条目即可直接连入工业星球"];
+    case "openttd":
+      return ["打开 OpenTTD 主界面，点击「多人游戏」", `点击「添加服务器」，输入上方地址 ${endpoint || "IP:端口"}`, "双击房间并输入密码（若有）即可新建或加入运输公司"];
+    case "ats-dedicated":
+      return ["首次开服请确认服主已在 ats_data/ 上传客户端导出的 server_packages.sii 与 server_packages.dat", "启动美国卡车模拟并加载匹配版本与模组后，进入「车队」→「浏览车队」搜索房间名", "选中房间并输入密码（若有）即可加入联机车队"];
+    case "arma-reforger":
+      return ["打开 Arma Reforger 主界面，进入「Multiplayer」", `点击「Direct Join」，输入上方地址 ${endpoint || "IP:端口"}`, "客户端将自动下载配置好的 Bohemia Workshop 模组后进入战场"];
     default:
       return ["打开游戏，进入多人联机", "选择直连 / 添加服务器", "粘贴上方地址即可加入"];
   }

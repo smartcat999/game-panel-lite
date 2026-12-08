@@ -1,0 +1,336 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: arma-reforger
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: fps
+displayName: 武装突袭：重铸者 Arma Reforger
+tagline: 冷战大地图硬核战术军事模拟 · 官方 Linux 原生专用服
+summary: 支持埃弗龙/阿兰德冲突与战局导演任务切换、Bohemia 创意工坊 Mod GUID 清单配置、第一人称锁定、BattlEye 与跨平台开关及 A2S 在线人数探测。
+category: fps
+coverImage: /landing/games/arma-reforger.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: standard
+resources:
+  cpu: '4'
+  memory: 6Gi
+  storage: 25Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 2001
+- name: query
+  protocol: UDP
+  targetPort: 17777
+serverBinding:
+  repository: arma-reforger-server
+  package: arma-reforger
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 武装突袭重铸者服
+  SERVER_PASSWORD: ''
+  ADMIN_PASSWORD: armareforgeradmin
+  SCENARIO_ID: '{ECC61978EDCC2B5A}Missions/23_Campaign.conf'
+  MAX_PLAYERS: '32'
+  VISIBLE: 'true'
+  DISABLE_THIRD_PERSON: 'false'
+  BATTLEYE: 'true'
+  CROSS_PLATFORM: 'false'
+  MAX_FPS: '60'
+  MAX_VIEW_DISTANCE: '2500'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 武装突袭重铸者服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器中的房间名称
+  fileTarget: config.json
+- name: scenarioId
+  label: 战场任务场景
+  type: select
+  default: '{ECC61978EDCC2B5A}Missions/23_Campaign.conf'
+  envKey: SCENARIO_ID
+  group: 玩法规则
+  help: 选择开局加载的官方战役、特种行动或战局导演模式
+  fileTarget: config.json
+  options:
+  - value: '{ECC61978EDCC2B5A}Missions/23_Campaign.conf'
+    label: 冲突模式 · 埃弗龙大岛
+  - value: '{C41618FD18E9D714}Missions/23_Campaign_Arland.conf'
+    label: 冲突模式 · 阿兰德快节奏
+  - value: '{DAA03C6E6099D50F}Missions/24_CombatOps.conf'
+    label: 特种作战 · 阿兰德合作任务
+  - value: '{59AD59368755F41A}Missions/21_GM_Eden.conf'
+    label: 战局导演 · 埃弗龙沙盒
+  - value: '{2BBBE828037C6F4B}Missions/22_GM_Arland.conf'
+    label: 战局导演 · 阿兰德沙盒
+- name: maxPlayers
+  label: 最大参战人数
+  type: number
+  default: '32'
+  min: 2
+  max: 128
+  step: 2
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线作战玩家上限
+  fileTarget: config.json
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开加入
+  fileTarget: config.json
+- name: adminPassword
+  label: 管理员登录密码
+  type: password
+  required: true
+  default: armareforgeradmin
+  envKey: ADMIN_PASSWORD
+  group: 联机安全
+  help: 游戏内聊天框输入 #login 密码 获取战局管理员权限
+  fileTarget: config.json
+- name: visible
+  label: 在官方大厅公开展示
+  type: boolean
+  default: 'true'
+  envKey: VISIBLE
+  group: 联机安全
+  help: 开启后向 Bohemia 官方列表公布该服务器
+  fileTarget: config.json
+- name: disableThirdPerson
+  label: 强制锁定第一人称视角
+  type: boolean
+  default: 'false'
+  envKey: DISABLE_THIRD_PERSON
+  group: 玩法规则
+  help: 开启后禁用第三人称视角，提供硬核拟真交战体验
+  fileTarget: config.json
+- name: battlEye
+  label: 启用反作弊保护
+  type: boolean
+  default: 'true'
+  envKey: BATTLEYE
+  group: 联机安全
+  help: 启用官方 BattlEye 服务端反作弊校验
+  fileTarget: config.json
+- name: maxViewDistance
+  label: 战场最大视距
+  type: number
+  default: '2500'
+  min: 500
+  max: 5000
+  step: 250
+  envKey: MAX_VIEW_DISTANCE
+  group: 性能调优
+  help: 服务端允许客户端渲染的最大可视距离（米）
+  fileTarget: config.json
+configPresets:
+- id: arland-coop
+  name: 好友特种合作（阿兰德小队渗透）
+  description: 16 人特种作战合作任务，适合熟人小队语音战术配合
+  values:
+    scenarioId: '{DAA03C6E6099D50F}Missions/24_CombatOps.conf'
+    maxPlayers: '16'
+    disableThirdPerson: 'false'
+- id: everon-hardcore
+  name: 埃弗龙硬核大冲突（锁第一人称·64 人）
+  description: 经典冷战大岛占点拉锯战并强制锁定第一人称视角
+  values:
+    scenarioId: '{ECC61978EDCC2B5A}Missions/23_Campaign.conf'
+    maxPlayers: '64'
+    disableThirdPerson: 'true'
+fileTemplates:
+- path: config.json
+  content: |
+    {
+      "bindAddress": "0.0.0.0",
+      "bindPort": 2001,
+      "publicAddress": "",
+      "publicPort": 2001,
+      "a2s": {
+        "address": "0.0.0.0",
+        "port": 17777
+      },
+      "operating": {
+        "lobbyPlayerSynchronise": true,
+        "playerSaveTime": 120,
+        "aiLimit": -1,
+        "slotReservationTimeout": 60
+      },
+      "game": {
+        "name": "{{serverName}}",
+        "password": "{{serverPassword}}",
+        "passwordAdmin": "{{adminPassword}}",
+        "admins": [],
+        "scenarioId": "{{scenarioId}}",
+        "maxPlayers": {{maxPlayers}},
+        "visible": {{visible}},
+        "crossPlatform": false,
+        "supportedPlatforms": [
+          "PLATFORM_PC"
+        ],
+        "gameProperties": {
+          "serverMaxViewDistance": {{maxViewDistance}},
+          "serverMinGrassDistance": 50,
+          "networkViewDistance": 1500,
+          "disableThirdPerson": {{disableThirdPerson}},
+          "fastValidation": true,
+          "battlEye": {{battlEye}},
+          "VONDisableUI": false,
+          "VONDisableDirectSpeechUI": false
+        },
+        "mods": []
+      }
+    }
+preStartCommand: |
+  mkdir -p /data/profile
+  chmod +x /data/ArmaReforgerServer 2>/dev/null || true
+startupCommand: |
+  BIN="/data/ArmaReforgerServer"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 3 -type f -name 'ArmaReforgerServer' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: ArmaReforgerServer not found under /data" >&2; exit 1; }
+  chmod +x "$BIN" 2>/dev/null || true
+  exec "$BIN" -config /data/config.json -profile /data/profile -maxFPS "${MAX_FPS:-60}"
+preStopCommand: |
+  pkill -INT -f '[A]rmaReforgerServer' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 25 ] && pgrep -f '[A]rmaReforgerServer' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: |-
+  python3 -c '
+  import json,os,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  arg2=p[2] if len(p)>2 else ""
+  cfg="/data/config.json"
+  out=""
+  if not os.path.exists(cfg):
+    print("config.json 尚未生成",file=sys.stderr)
+    sys.exit(1)
+  doc=json.load(open(cfg,"r",encoding="utf-8"))
+  game=doc.setdefault("game",{})
+  if op=="mods":
+    mods=game.get("mods") or []
+    lines=[]
+    for m in mods:
+      mid,mname,mver=m.get("modId","?"),m.get("name",""),m.get("version","latest")
+      lines.append(f"{mid} ({mname}) v{mver}")
+    out="\n".join(lines) if lines else "当前未配置 Bohemia Workshop 模组"
+  elif op=="mod-add" and arg:
+    mods=[m for m in (game.get("mods") or []) if m.get("modId")!=arg]
+    entry={"modId":arg,"name":arg}
+    if arg2: entry["version"]=arg2
+    mods.append(entry)
+    game["mods"]=mods
+    json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    out=f"OK: 已添加 Workshop 模组 {arg}（重启生效，总数={len(mods)}）"
+  elif op=="mod-del" and arg:
+    mods=[m for m in (game.get("mods") or []) if m.get("modId")!=arg]
+    game["mods"]=mods
+    json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    out=f"OK: 已移除 Workshop 模组 {arg}（重启生效，总数={len(mods)}）"
+  elif op in ("admin","unadmin") and arg:
+    admins=[x for x in (game.get("admins") or []) if x!=arg]
+    if op=="admin": admins.append(arg)
+    game["admins"]=admins
+    json.dump(doc,open(cfg,"w",encoding="utf-8"),indent=2,ensure_ascii=False)
+    out=f"OK: {op} {arg}（重启生效）"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: ar-mods
+  title: 查看已配置模组清单
+  group: 模组管理
+  command: mods
+  starred: true
+- id: ar-mod-add
+  title: 添加创意工坊模组
+  group: 模组管理
+  command: mod-add {{modId}} {{version}}
+  starred: true
+  params:
+  - name: modId
+    label: Bohemia Mod GUID
+    type: text
+  - name: version
+    label: 指定版本（可留空取最新）
+    type: text
+    defaultValue: ''
+- id: ar-mod-del
+  title: 移除创意工坊模组
+  group: 模组管理
+  command: mod-del {{modId}}
+  starred: false
+  danger: true
+  params:
+  - name: modId
+    label: Bohemia Mod GUID
+    type: text
+- id: ar-admin-add
+  title: 添加管理员账号
+  group: 玩家管理
+  command: admin {{identity}}
+  starred: false
+  params:
+  - name: identity
+    label: Bohemia 玩家 Identity ID
+    type: text
+- id: ar-admin-del
+  title: 移除管理员账号
+  group: 玩家管理
+  command: unadmin {{identity}}
+  starred: false
+  params:
+  - name: identity
+    label: Bohemia 玩家 Identity ID
+    type: text
+storagePolicy:
+  backupSubtree: config.json,profile
+  anchorFiles:
+  - config.json
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,17777)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,17777)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

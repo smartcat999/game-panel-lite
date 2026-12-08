@@ -1,0 +1,389 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: minecraft-forge
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: sandbox
+builtIn: true
+displayName: Minecraft Forge
+tagline: Java 版 · Forge 经典模组加载器联机服
+summary: 独立 Minecraft Forge 模组加载器服务端，兼容 1.20.1 等经典大型整合包与最新 Forge 版本，支持 Modrinth Forge 模组源、离线构建启动与完整控制台管理。
+category: sandbox
+coverImage: /landing/games/minecraft-forge.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- '26.3'
+- 1.21.11
+- 1.21.1
+- 1.20.1
+recommendedVersion: 1.20.1
+recommendedPlan: standard
+resources:
+  cpu: '2'
+  memory: 4Gi
+  storage: 20Gi
+ports:
+- name: game
+  protocol: TCP
+  targetPort: 25565
+serverBinding:
+  repository: mc-forge
+  package: forge
+  targetPath: .
+addonBinding:
+  repository: mc-forge-mods
+  installMode: flat_dir
+  targetDir: mods
+capabilities:
+- console
+- mods
+- whitelist
+- versions
+- files
+- backups
+env:
+  EULA: 'TRUE'
+  MEMORY: 3G
+  ONLINE_MODE: 'FALSE'
+  TYPE: FORGE
+  VERSION: 1.20.1
+configSchema:
+- name: motd
+  label: 服务器欢迎语
+  type: text
+  required: true
+  default: 欢迎来到我们的 Minecraft Forge 模组服务器
+  envKey: MOTD
+  group: 基础设置
+  help: 显示在多人游戏列表中的描述文字
+  fileTarget: server.properties
+- name: serverName
+  label: 服务器名称标识
+  type: text
+  required: true
+  default: Minecraft Forge Server
+  group: 基础设置
+  help: 面板与监控展示的服务器名称
+  fileTarget: server.properties
+- name: maxPlayers
+  label: 最大同时在线人数
+  type: number
+  default: '20'
+  min: 1
+  max: 100
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 同时在线玩家上限
+  fileTarget: server.properties
+- name: difficulty
+  label: 游戏难度
+  type: select
+  default: normal
+  envKey: DIFFICULTY
+  group: 基础设置
+  help: 影响怪物生成与饥饿机制
+  fileTarget: server.properties
+  options:
+  - value: peaceful
+    label: 和平
+  - value: easy
+    label: 简单
+  - value: normal
+    label: 普通
+  - value: hard
+    label: 困难
+- name: gamemode
+  label: 默认游戏模式
+  type: select
+  default: survival
+  envKey: MODE
+  group: 基础设置
+  help: 新玩家首次进入时的默认模式
+  fileTarget: server.properties
+  options:
+  - value: survival
+    label: 生存模式
+  - value: creative
+    label: 创造模式
+  - value: adventure
+    label: 冒险模式
+  - value: spectator
+    label: 旁观模式
+- name: onlineMode
+  label: 开启正版账号验证
+  type: boolean
+  default: 'false'
+  envKey: ONLINE_MODE
+  group: 基础设置
+  help: 关闭后允许第三方启动器与离线账号直接进入
+  fileTarget: server.properties
+- name: whiteList
+  label: 启用白名单准入控制
+  type: boolean
+  default: 'false'
+  envKey: ENABLE_WHITELIST
+  group: 基础设置
+  help: 开启后仅白名单内玩家可进服
+  fileTarget: server.properties
+- name: levelName
+  label: 世界存档名称
+  type: text
+  default: world
+  envKey: LEVEL
+  group: 世界生成
+  help: 存档文件夹名称，修改会生成新世界
+  fileTarget: server.properties
+- name: levelSeed
+  label: 世界生成种子
+  type: text
+  envKey: SEED
+  group: 世界生成
+  help: 留空则随机生成地图种子
+  fileTarget: server.properties
+- name: pvp
+  label: 允许玩家间伤害
+  type: boolean
+  default: 'true'
+  envKey: PVP
+  group: 生存战斗
+  help: 关闭后玩家之间无法互相攻击
+  fileTarget: server.properties
+- name: allowFlight
+  label: 允许飞行模组滞空
+  type: boolean
+  default: 'true'
+  envKey: ALLOW_FLIGHT
+  group: 生存战斗
+  help: 建议开启，避免玩家因飞行模组、骑乘或卡顿被误踢
+  fileTarget: server.properties
+- name: enableCommandBlock
+  label: 启用命令方块
+  type: boolean
+  default: 'true'
+  envKey: ENABLE_COMMAND_BLOCK
+  group: 生存战斗
+  help: 允许在游戏内运行命令方块逻辑
+  fileTarget: server.properties
+- name: viewDistance
+  label: 视野区块距离
+  type: number
+  default: '10'
+  min: 4
+  max: 32
+  step: 1
+  envKey: VIEW_DISTANCE
+  group: 性能视距
+  help: 服务端向客户端发送的视野半径区块数
+  fileTarget: server.properties
+- name: simulationDistance
+  label: 实体模拟距离
+  type: number
+  default: '8'
+  min: 4
+  max: 32
+  step: 1
+  envKey: SIMULATION_DISTANCE
+  group: 性能视距
+  help: 红石与怪物活跃加载区块半径
+  fileTarget: server.properties
+- name: spawnProtection
+  label: 出生点保护半径
+  type: number
+  default: '0'
+  min: 0
+  max: 64
+  step: 1
+  envKey: SPAWN_PROTECTION
+  group: 性能视距
+  help: 设为 0 允许所有玩家在出生点建造
+  fileTarget: server.properties
+configPresets:
+- id: casual-forge
+  name: 好友休闲模组服（离线可进·自由建造）
+  description: 关闭正版验证与出生点保护，适合好友联机畅玩经典 Forge 整合包
+  values:
+    onlineMode: 'false'
+    whiteList: 'false'
+    difficulty: normal
+    allowFlight: 'true'
+    spawnProtection: '0'
+- id: whitelist-modpack
+  name: 长期整合包白名单服（正版验证·高视距）
+  description: 开启正版验证与白名单准入，适合长期科技魔法大型 Forge 模组服
+  values:
+    onlineMode: 'true'
+    whiteList: 'true'
+    difficulty: hard
+    viewDistance: '12'
+    simulationDistance: '10'
+fileTemplates:
+- path: eula.txt
+  content: |
+    eula=true
+- path: server.properties
+  content: |
+    # Managed by GamePanel Cloud ({{serverName}})
+    motd={{motd}}
+    server-name={{serverName}}
+    max-players={{maxPlayers}}
+    difficulty={{difficulty}}
+    gamemode={{gamemode}}
+    online-mode={{onlineMode}}
+    white-list={{whiteList}}
+    level-name={{levelName}}
+    level-seed={{levelSeed}}
+    pvp={{pvp}}
+    allow-flight={{allowFlight}}
+    enable-command-block={{enableCommandBlock}}
+    view-distance={{viewDistance}}
+    simulation-distance={{simulationDistance}}
+    spawn-protection={{spawnProtection}}
+preStartCommand: |
+  mkdir -p /data/mods /data/config
+  rm -f /data/*/session.lock 2>/dev/null || true
+startupCommand: |
+  set -- -XX:+UseContainerSupport -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=70.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -Dterminal.jline=false -Dterminal.ansi=true
+  if [ -f /data/forge-unix-args.txt ]; then
+    exec java "$@" @/data/forge-unix-args.txt --nogui
+  fi
+  SHIM="$(find /data -maxdepth 2 -type f -name 'forge-*-shim.jar' 2>/dev/null | head -n1 || true)"
+  if [ -n "$SHIM" ] && [ -f "$SHIM" ]; then
+    exec java "$@" -jar "$SHIM" --nogui
+  fi
+  ARGS="$(find /data/libraries/net/minecraftforge/forge -maxdepth 3 -type f -name 'unix_args.txt' 2>/dev/null | head -n1 || true)"
+  if [ -n "$ARGS" ] && [ -f "$ARGS" ]; then
+    exec java "$@" "@$ARGS" --nogui
+  fi
+  echo "ERROR: Forge startup args or shim jar not found under /data" >&2
+  exit 1
+preStopCommand: |
+  mc-send-to-console "save-all" || true
+  mc-send-to-console "stop" || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f 'forge-unix-args\.txt|forge-.*-shim\.jar|net\.minecraftforge|cpw\.mods\.bootstraplauncher' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: mc-time-set
+  title: 设置时间段
+  group: 时间天气
+  command: time set {{time}}
+  starred: true
+  params:
+  - name: time
+    label: 时间段
+    type: select
+    defaultValue: day
+    options:
+    - value: day
+      label: 白天
+    - value: noon
+      label: 正午
+    - value: night
+      label: 夜晚
+- id: mc-weather
+  title: 切换天气
+  group: 时间天气
+  command: weather {{weather}}
+  starred: true
+  params:
+  - name: weather
+    label: 天气
+    type: select
+    defaultValue: clear
+    options:
+    - value: clear
+      label: 晴天
+    - value: rain
+      label: 降雨
+    - value: thunder
+      label: 雷暴
+- id: mc-save-all
+  title: 立即保存世界
+  group: 存档规则
+  command: save-all
+  starred: true
+- id: mc-keep-inventory
+  title: 死亡不掉落
+  group: 存档规则
+  command: gamerule keepInventory {{enabled}}
+  starred: true
+  params:
+  - name: enabled
+    label: 状态
+    type: select
+    defaultValue: 'true'
+    options:
+    - value: 'true'
+      label: 开启
+    - value: 'false'
+      label: 关闭
+- id: mc-say
+  title: 全服公告广播
+  group: 存档规则
+  command: say {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 服务器将在 5 分钟后进行例行维护
+- id: mc-op
+  title: 授予管理员
+  group: 玩家权限
+  command: op {{player}}
+  starred: false
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+- id: mc-kick
+  title: 踢出玩家
+  group: 玩家权限
+  command: kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+- id: mc-whitelist-add
+  title: 添加白名单玩家
+  group: 玩家权限
+  command: whitelist add {{player}}
+  starred: false
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: world,world_nether,world_the_end,config
+  anchorFiles:
+  - world/level.dat
+  replaceOnRestore: true
+  backupRequiresStop: false
+  preBackupCommand: save-all flush
+  regeneratePaths:
+  - world
+  - world_nether
+  - world_the_end
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  mode: regex_value
+  probeCommand: list
+  pattern: 'There are (\d+) of a max of \d+ players online'
+  itemPattern: 'There are \d+ of a max of \d+ players online:\s*(.+)'
+  incPattern: '([A-Za-z0-9_]{2,16}) joined the game'
+  decPattern: '([A-Za-z0-9_]{2,16}) left the game'
+  maxConfigKey: maxPlayers
+  bindParam: player
+  quickActionIds:
+  - mc-op
+  - mc-kick

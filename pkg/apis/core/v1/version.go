@@ -10,6 +10,7 @@ const (
 	AppMinecraftPaper        = "minecraft-paper"
 	AppMinecraftFabric       = "minecraft-fabric"
 	AppMinecraftNeoForge     = "minecraft-neoforge"
+	AppMinecraftForge        = "minecraft-forge"
 	AppPalworldDedicated     = "palworld-dedicated"
 	AppTerrariaVanilla       = "terraria-vanilla"
 	AppTerrariaTModLoader    = "terraria-tmodloader"
@@ -40,6 +41,10 @@ const (
 	AppBarotrauma            = "barotrauma"
 	AppIcarusDedicated       = "icarus-dedicated"
 	AppSCUMDedicated         = "scum-dedicated"
+	AppMindustry             = "mindustry"
+	AppOpenTTD               = "openttd"
+	AppATSDedicated          = "ats-dedicated"
+	AppArmaReforger          = "arma-reforger"
 
 	EnvPreStartHook = "PRE_START_HOOK"
 	EnvStartupCmd   = "STARTUP_CMD"

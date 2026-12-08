@@ -31,6 +31,7 @@ func init() {
 		addonmirror.ProviderTModLoader,
 		addonmirror.ProviderBedrock,
 		addonmirror.ProviderVintageStory,
+		addonmirror.ProviderMindustry,
 	} {
 		driver.RegisterSyncDriver(p, "*", drv)
 	}

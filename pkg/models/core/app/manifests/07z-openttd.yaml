@@ -1,0 +1,282 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: openttd
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: simulation
+displayName: 运输大亨 OpenTTD
+tagline: 经典铁路公路海运空运联机经营 · 官方开源原生专用服
+summary: 内置 OpenGFX 基础图像集实现开箱即用，支持公司与在线人数上限、房间密码、地图尺寸、气候地貌选择、控制台即时存盘与优雅退出。
+category: simulation
+coverImage: /landing/games/openttd.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- '15.3'
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '1'
+  memory: 1Gi
+  storage: 5Gi
+ports:
+- name: game
+  protocol: TCP
+  targetPort: 3979
+- name: game-udp
+  protocol: UDP
+  targetPort: 3979
+serverBinding:
+  repository: openttd-server
+  package: openttd
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 运输大亨联机服
+  SERVER_PASSWORD: ''
+  MAX_CLIENTS: '16'
+  MAX_COMPANIES: '8'
+  MAP_SIZE: '9'
+  LANDSCAPE: temperate
+  MIN_ACTIVE_CLIENTS: '1'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 运输大亨联机服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在 OpenTTD 多人服务器列表中的房间名称
+  fileTarget: config/openttd.cfg
+- name: serverPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SERVER_PASSWORD
+  group: 联机安全
+  help: 留空则允许公开免密加入
+  fileTarget: config/openttd.cfg
+- name: maxClients
+  label: 最大在线玩家数
+  type: number
+  default: '16'
+  min: 2
+  max: 64
+  step: 1
+  envKey: MAX_CLIENTS
+  group: 基础设置
+  help: 同时连入服务器的玩家数量上限
+  fileTarget: config/openttd.cfg
+- name: maxCompanies
+  label: 最大运输公司数量
+  type: number
+  default: '8'
+  min: 1
+  max: 15
+  step: 1
+  envKey: MAX_COMPANIES
+  group: 玩法规则
+  help: 同一张地图允许创建的最大运输公司数量
+  fileTarget: config/openttd.cfg
+- name: mapSize
+  label: 地图边长规模
+  type: select
+  default: '9'
+  envKey: MAP_SIZE
+  group: 世界生成
+  help: 控制新开局地图的网格边长（2 的幂次）
+  fileTarget: config/openttd.cfg
+  options:
+  - value: '8'
+    label: 紧凑地图 · 256×256
+  - value: '9'
+    label: 标准地图 · 512×512
+  - value: '10'
+    label: 大型地图 · 1024×1024
+  - value: '11'
+    label: 超大地图 · 2048×2048
+- name: landscape
+  label: 气候地貌类型
+  type: select
+  default: temperate
+  envKey: LANDSCAPE
+  group: 世界生成
+  help: 选择新世界的气候与产业链风格
+  fileTarget: config/openttd.cfg
+  options:
+  - value: temperate
+    label: 温带田园
+  - value: arctic
+    label: 寒带雪原
+  - value: tropic
+    label: 热带沙漠雨林
+  - value: toyland
+    label: 玩具王国
+- name: minActiveClients
+  label: 无人在线暂停策略
+  type: select
+  default: '1'
+  envKey: MIN_ACTIVE_CLIENTS
+  group: 玩法规则
+  help: 设为至少 1 人时房间空置自动暂停游戏年份推进
+  fileTarget: config/openttd.cfg
+  options:
+  - value: '1'
+    label: 无人在线时自动暂停
+  - value: '0'
+    label: 无人在线也持续运转
+configPresets:
+- id: coop-rail
+  name: 好友铁路合作（标准图·无人暂停）
+  description: 512x512 温带地图，无人时自动暂停年份，适合好友协作建设庞大路网
+  values:
+    mapSize: '9'
+    landscape: temperate
+    maxCompanies: '4'
+    minActiveClients: '1'
+- id: tycoon-league
+  name: 大型商业联赛（大图·多公司竞争）
+  description: 1024x1024 大地图支持多达 12 家公司同场竞争干线运力
+  values:
+    mapSize: '10'
+    landscape: temperate
+    maxCompanies: '12'
+    minActiveClients: '1'
+fileTemplates:
+- path: config/openttd.cfg
+  content: |
+    [network]
+    server_name = {{serverName}}
+    server_password = {{serverPassword}}
+    server_port = 3979
+    server_bind_ip = 0.0.0.0
+    server_game_type = local
+    max_clients = {{maxClients}}
+    max_companies = {{maxCompanies}}
+    min_active_clients = {{minActiveClients}}
+    autoclean_companies = false
+    pause_on_join = false
+
+    [game_creation]
+    landscape = {{landscape}}
+    map_x = {{mapSize}}
+    map_y = {{mapSize}}
+    starting_year = 1950
+
+    [misc]
+    graphicsset = "OpenGFX"
+    soundsset = "NoSound"
+    musicset = "NoMusic"
+preStartCommand: |
+  mkdir -p /data/config /data/save /data/baseset /data/content_download
+  chmod +x /data/openttd 2>/dev/null || true
+startupCommand: |
+  BIN="/data/openttd"
+  if [ ! -f "$BIN" ]; then
+    BIN="$(find /data -maxdepth 3 -type f -name 'openttd' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: openttd binary not found under /data" >&2; exit 1; }
+  chmod +x "$BIN" 2>/dev/null || true
+  export HOME=/data XDG_CONFIG_HOME=/data/config XDG_DATA_HOME=/data
+  SAVE_FILE="$(ls -t /data/save/*.sav 2>/dev/null | head -n1 || true)"
+  if [ -n "$SAVE_FILE" ] && [ -f "$SAVE_FILE" ]; then
+    exec "$BIN" -D 0.0.0.0:3979 -c /data/config/openttd.cfg -g "$SAVE_FILE"
+  fi
+  exec "$BIN" -D 0.0.0.0:3979 -c /data/config/openttd.cfg
+preStopCommand: |
+  mc-send-to-console "save /data/save/autosave" >/dev/null 2>&1 || true
+  sleep 1
+  mc-send-to-console "exit" >/dev/null 2>&1 || pkill -INT -f '[o]penttd' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f '[o]penttd' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: ottd-clients
+  title: 查看在线玩家
+  group: 状态管理
+  command: clients
+  starred: true
+- id: ottd-companies
+  title: 查看公司经营概览
+  group: 状态管理
+  command: companies
+  starred: true
+- id: ottd-save
+  title: 立即保存世界存档
+  group: 世界管理
+  command: save /data/save/{{name}}
+  starred: true
+  params:
+  - name: name
+    label: 存档名称
+    type: text
+    defaultValue: autosave
+- id: ottd-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: say "{{msg}}"
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 服务器即将执行例行存盘维护
+- id: ottd-pause
+  title: 暂停游戏进程
+  group: 世界管理
+  command: pause
+  starred: false
+- id: ottd-unpause
+  title: 恢复游戏进程
+  group: 世界管理
+  command: unpause
+  starred: false
+- id: ottd-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: kick {{clientId}}
+  starred: false
+  danger: true
+  params:
+  - name: clientId
+    label: 玩家编号
+    type: text
+storagePolicy:
+  backupSubtree: config,save
+  anchorFiles:
+  - config/openttd.cfg
+  replaceOnRestore: true
+  backupRequiresStop: false
+  preBackupCommand: save /data/save/autosave
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxClients
+  probeCommand: |-
+    python3 -c 'import socket
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(b"\x03\x00\x00",(h,3979)); d,_=s.recvfrom(2048)
+        if len(d)>20 and d[2]==1:
+          p=4
+          if d[3]>=4:
+            cnt=d[p]; p+=1
+            for _ in range(cnt): p+=4+16
+          p+=12
+          p=d.find(0,p)+1
+          p=d.find(0,p)+1
+          p+=1+1
+          clients=d[p+1]
+          print(f"GP_ONLINE={clients}"); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

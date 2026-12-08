@@ -44,6 +44,8 @@ const (
 	UpstreamProviderVanilla          = "vanilla"
 	UpstreamProviderFabricMC         = "fabricmc"
 	UpstreamProviderNeoForge         = "neoforge"
+	UpstreamProviderForge            = "forge"
+	UpstreamProviderOpenTTD          = "openttd"
 	UpstreamProviderFactorio         = "factorio"
 	UpstreamProviderFactorioMods     = "factoriomods"
 	UpstreamProviderVintageStoryMods = "vintagestorymods"
@@ -86,6 +88,7 @@ const (
 	ModrinthLoaderPaper    = "paper"
 	ModrinthLoaderFabric   = "fabric"
 	ModrinthLoaderNeoForge = "neoforge"
+	ModrinthLoaderForge    = "forge"
 
 	CatalogSortPopular   = "popular"
 	CatalogSortDownloads = "downloads"

@@ -347,9 +347,9 @@ func TestSteamNewsURLMapsDedicatedServerToBaseGame(t *testing.T) {
 func TestRegisteredDriversAndCapabilities(t *testing.T) {
 	registered := Drivers()
 	for _, want := range []string{
-		ProviderPaperMC, ProviderPurpur, ProviderVanilla, ProviderFabricMC, ProviderNeoForge, ProviderFactorio, ProviderFactorioMods, ProviderHTTP,
+		ProviderPaperMC, ProviderPurpur, ProviderVanilla, ProviderFabricMC, ProviderNeoForge, ProviderForge, ProviderOpenTTD, ProviderFactorio, ProviderFactorioMods, ProviderHTTP,
 		ProviderModrinth, ProviderThunderstore, ProviderSteam, ProviderSteamWorkshop,
-		ProviderTerraria, ProviderTModLoader, ProviderBedrock, ProviderVintageStory, ProviderVintageStoryMods,
+		ProviderTerraria, ProviderTModLoader, ProviderBedrock, ProviderVintageStory, ProviderVintageStoryMods, ProviderMindustry,
 	} {
 		if !slices.Contains(registered, want) {
 			t.Fatalf("missing registered driver %q in %v", want, registered)

@@ -11,13 +11,13 @@ import (
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 )
 
-func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
-	apps := BuiltInApps()
-	wantOrder := []string{
+func expectedBuiltInAppOrder() []string {
+	return []string{
 		"minecraft-paper",
 		"minecraft-fabric",
 		"minecraft-neoforge",
 		"minecraft-bedrock",
+		"minecraft-forge",
 		"palworld-dedicated",
 		"terraria-vanilla",
 		"terraria-tmodloader",
@@ -47,8 +47,17 @@ func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
 		"barotrauma",
 		"icarus-dedicated",
 		"scum-dedicated",
+		"mindustry",
+		"openttd",
+		"ats-dedicated",
+		"arma-reforger",
 		"custom-container",
 	}
+}
+
+func TestBuiltInAppsRenderAllTemplatesCleanly(t *testing.T) {
+	apps := BuiltInApps()
+	wantOrder := expectedBuiltInAppOrder()
 	if len(apps) != len(wantOrder) {
 		t.Fatalf("expected %d built-in apps, got %d", len(wantOrder), len(apps))
 	}
@@ -327,6 +336,35 @@ func assertWave4BuiltInFilesValid(t *testing.T, appName string, byPath map[strin
 		ini := byPath["SCUM/Saved/Config/WindowsServer/ServerSettings.ini"]
 		if !strings.Contains(ini, "[General]") || !strings.Contains(ini, "scum.MaxPlayers=") {
 			t.Fatalf("scum-dedicated ServerSettings.ini incomplete:\n%s", ini)
+		}
+	default:
+		assertWave5BuiltInFilesValid(t, appName, byPath)
+	}
+}
+
+func assertWave5BuiltInFilesValid(t *testing.T, appName string, byPath map[string]string) {
+	t.Helper()
+	switch appName {
+	case "minecraft-forge":
+		if !strings.Contains(byPath["eula.txt"], "eula=true") || !strings.Contains(byPath["server.properties"], "max-players=") {
+			t.Fatalf("minecraft-forge templates incomplete")
+		}
+	case "mindustry":
+		if !strings.Contains(byPath["config/mindustry-server.conf"], "gameMode=") {
+			t.Fatalf("mindustry config incomplete")
+		}
+	case "openttd":
+		if !strings.Contains(byPath["config/openttd.cfg"], "server_port = 3979") || !strings.Contains(byPath["config/openttd.cfg"], `graphicsset = "OpenGFX"`) {
+			t.Fatalf("openttd config incomplete:\n%s", byPath["config/openttd.cfg"])
+		}
+	case "ats-dedicated":
+		if !strings.Contains(byPath["ats_data/server_config.sii"], "SiiNunit") || !strings.Contains(byPath["ats_data/server_config.sii"], "connection_dedicated_port: 27015") {
+			t.Fatalf("ats-dedicated server_config.sii incomplete")
+		}
+	case "arma-reforger":
+		raw := byPath["config.json"]
+		if !json.Valid([]byte(raw)) || !strings.Contains(raw, `"bindPort": 2001`) || !strings.Contains(raw, `"port": 17777`) {
+			t.Fatalf("arma-reforger config.json invalid:\n%s", raw)
 		}
 	}
 }
@@ -671,6 +709,7 @@ func assertBuiltInWave1And2AddonBindings(t *testing.T, byName map[string]*corev1
 		{"vintage-story", "vintagestory-mods", corev1.AddonInstallModeVintageStoryMod, "data/Mods", "carryon", ""},
 		{"barotrauma", "barotrauma-workshop", corev1.AddonInstallModeBarotraumaWorkshop, "LocalMods", "2852315967", ""},
 		{"eco-server", "eco-modio", corev1.AddonInstallModeEcoMod, "Mods/UserCode", "big-shovel", ""},
+		{"minecraft-forge", "mc-forge-mods", corev1.AddonInstallModeFlatDir, "mods", "jei", "forge-unix-args.txt"},
 	}
 	for _, tc := range cases {
 		appObj := byName[tc.app]

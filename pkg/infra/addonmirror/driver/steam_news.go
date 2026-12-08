@@ -39,6 +39,8 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	1026340:                          602960,                // Barotrauma Dedicated Server -> Barotrauma
 	2089300:                          1149460,               // Icarus Dedicated Server -> Icarus
 	3792580:                          513710,                // SCUM Dedicated Server -> SCUM
+	2239530:                          270880,                // American Truck Simulator Dedicated Server -> American Truck Simulator
+	1874900:                          1874880,               // Arma Reforger Dedicated Server -> Arma Reforger
 }
 
 // SteamNewsAppID maps a Steam dedicated server tool AppID to its public base game AppID.

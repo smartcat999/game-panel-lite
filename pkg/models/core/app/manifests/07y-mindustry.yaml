@@ -1,0 +1,245 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: mindustry
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: strategy
+displayName: 像素工厂 Mindustry
+tagline: 自动化产线与塔防联机 · 官方轻量级 Java 专用服
+summary: 支持官方 Release 自动拉取、开局地图与玩法模式配置、房间名称与简介、UDP 实时在线人数探测、完整控制台指令与零开销优雅退出。
+category: strategy
+coverImage: /landing/games/mindustry.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- v160.8
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '1'
+  memory: 1Gi
+  storage: 5Gi
+ports:
+- name: game
+  protocol: TCP
+  targetPort: 6567
+- name: game-udp
+  protocol: UDP
+  targetPort: 6567
+serverBinding:
+  repository: mindustry-server
+  package: mindustry
+  targetPath: .
+env:
+  SERVER_NAME: GamePanel 像素工厂服
+  SERVER_DESC: 由 GamePanel 托管的像素工厂联机服务器
+  GAME_MODE: survival
+  AUTO_HOST_MAP: ''
+  STRICT_MODE: 'true'
+  PAUSE_EMPTY: 'true'
+configSchema:
+- name: serverName
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel 像素工厂服
+  envKey: SERVER_NAME
+  group: 基础设置
+  help: 显示在游戏服务器列表中的房间名称
+  fileTarget: config/mindustry-server.conf
+- name: serverDesc
+  label: 服务器简介
+  type: text
+  default: 由 GamePanel 托管的像素工厂联机服务器
+  envKey: SERVER_DESC
+  group: 基础设置
+  help: 玩家查看服务器信息时显示的简短介绍
+  fileTarget: config/mindustry-server.conf
+- name: gameMode
+  label: 默认玩法模式
+  type: select
+  default: survival
+  envKey: GAME_MODE
+  group: 玩法规则
+  help: 启动后自动开局时使用的默认玩法规则
+  fileTarget: config/mindustry-server.conf
+  options:
+  - value: survival
+    label: 生存波次防守
+  - value: attack
+    label: 攻防推图模式
+  - value: pvp
+    label: 玩家阵营对战
+  - value: sandbox
+    label: 无限资源沙盒
+- name: autoHostMap
+  label: 启动默认地图名称
+  type: text
+  default: ''
+  envKey: AUTO_HOST_MAP
+  group: 玩法规则
+  help: 留空则由服务端随机选取内置地图开局，填写具体地图名则优先加载对应地图
+  fileTarget: config/mindustry-server.conf
+- name: strictMode
+  label: 启用严格防作弊校验
+  type: boolean
+  default: 'true'
+  envKey: STRICT_MODE
+  group: 联机安全
+  help: 开启后服务端严格校验客户端建筑与单位行为
+  fileTarget: config/mindustry-server.conf
+- name: pauseEmpty
+  label: 无人在线时自动暂停
+  type: boolean
+  default: 'true'
+  envKey: PAUSE_EMPTY
+  group: 玩法规则
+  help: 房间内没有玩家时暂停波次倒计时与敌人刷新
+  fileTarget: config/mindustry-server.conf
+configPresets:
+- id: coop-survival
+  name: 好友协作塔防（生存波次·无人暂停）
+  description: 适合好友协作建设自动化物流与防线，离线不推进波次
+  values:
+    gameMode: survival
+    pauseEmpty: 'true'
+    strictMode: 'true'
+- id: creative-sandbox
+  name: 蓝图测试沙盒（无限资源·自由演练）
+  description: 切换为沙盒模式，适合多人共同设计蓝图与测试高阶炮塔阵列
+  values:
+    gameMode: sandbox
+    pauseEmpty: 'true'
+    strictMode: 'false'
+fileTemplates:
+- path: config/mindustry-server.conf
+  content: |
+    serverName={{serverName}}
+    serverDesc={{serverDesc}}
+    gameMode={{gameMode}}
+    autoHostMap={{autoHostMap}}
+    strictMode={{strictMode}}
+    pauseEmpty={{pauseEmpty}}
+preStartCommand: |
+  mkdir -p /data/config/mods /data/config/maps /data/config/saves
+startupCommand: |
+  get_cfg() { [ -f /data/config/mindustry-server.conf ] && sed -n "s/^$1=//p" /data/config/mindustry-server.conf | head -n1 || true; }
+  MD_NAME="$(get_cfg serverName)"; [ -n "$MD_NAME" ] || MD_NAME="${SERVER_NAME:-GamePanel 像素工厂服}"
+  MD_DESC="$(get_cfg serverDesc)"; [ -n "$MD_DESC" ] || MD_DESC="${SERVER_DESC:-由 GamePanel 托管的像素工厂联机服务器}"
+  MD_MODE="$(get_cfg gameMode)"; [ -n "$MD_MODE" ] || MD_MODE="${GAME_MODE:-survival}"
+  MD_MAP="$(get_cfg autoHostMap)"; [ -n "$MD_MAP" ] || MD_MAP="${AUTO_HOST_MAP:-}"
+  MD_STRICT="$(get_cfg strictMode)"; [ -n "$MD_STRICT" ] || MD_STRICT="${STRICT_MODE:-true}"
+  MD_PAUSE="$(get_cfg pauseEmpty)"; [ -n "$MD_PAUSE" ] || MD_PAUSE="${PAUSE_EMPTY:-true}"
+  JAR="/data/server-release.jar"
+  if [ ! -f "$JAR" ]; then
+    JAR="$(find /data -maxdepth 3 -type f -name 'server-release.jar' 2>/dev/null | head -n1 || true)"
+  fi
+  [ -n "$JAR" ] && [ -f "$JAR" ] || { echo "ERROR: server-release.jar not found under /data" >&2; exit 1; }
+  HOST_ARG="host"
+  if [ -n "$MD_MAP" ]; then
+    HOST_ARG="host $MD_MAP $MD_MODE"
+  else
+    HOST_ARG="host Ancient_Caldera $MD_MODE"
+  fi
+  exec java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -jar "$JAR" \
+    "config port 6567" \
+    "config name $MD_NAME" \
+    "config desc $MD_DESC" \
+    "config strict $MD_STRICT" \
+    "config autoPause $MD_PAUSE" \
+    "$HOST_ARG"
+preStopCommand: |
+  mc-send-to-console "save autosave" >/dev/null 2>&1 || true
+  sleep 1
+  mc-send-to-console "exit" >/dev/null 2>&1 || pkill -INT -f 'server-release\.jar' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f 'server-release\.jar' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: mc-send-to-console
+consoleActions:
+- id: md-status
+  title: 查看服务端运行状态
+  group: 状态管理
+  command: status
+  starred: true
+- id: md-players
+  title: 查看在线玩家列表
+  group: 状态管理
+  command: players
+  starred: true
+- id: md-save
+  title: 立即保存当前进度
+  group: 世界管理
+  command: save {{slot}}
+  starred: true
+  params:
+  - name: slot
+    label: 存档名称
+    type: text
+    defaultValue: manual
+- id: md-say
+  title: 全服公告广播
+  group: 玩家交互
+  command: say {{msg}}
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 请注意，下一波敌军即将到达
+- id: md-skipwave
+  title: 立即跳过至下一波次
+  group: 世界管理
+  command: nextwave
+  starred: false
+- id: md-kick
+  title: 踢出玩家
+  group: 玩家交互
+  command: kick {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+- id: md-ban
+  title: 封禁玩家
+  group: 玩家交互
+  command: ban name {{player}}
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家名称
+    type: text
+storagePolicy:
+  backupSubtree: config
+  anchorFiles:
+  - config/mindustry-server.conf
+  replaceOnRestore: true
+  backupRequiresStop: false
+  preBackupCommand: save autosave
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  probeCommand: |-
+    python3 -c 'import socket
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(b"\xfe\x01",(h,6567)); d,_=s.recvfrom(1024)
+        off=0
+        for _ in range(2):
+          n=d[off]; off+=1+n
+        players=int.from_bytes(d[off:off+4],"big",signed=True)
+        print(f"GP_ONLINE={max(0,players)}"); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

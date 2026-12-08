@@ -1,0 +1,347 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: ats-dedicated
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: simulation
+displayName: 美国卡车模拟 ATS
+tagline: 8 人联机北美货运车队 · 洲际公路长途驾驶模拟专用服
+summary: 官方原生 Linux 车队专用服，复用与欧卡 2 一致的导出包校验机制，支持车队名称、密码、碰撞与限速规则及 A2S 在线人数探测；首次开服需在客户端执行 export_server_packages 并上传 server_packages.sii 与 server_packages.dat 至 ats_data 目录。
+category: simulation
+coverImage: /landing/games/ats-dedicated.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- latest
+recommendedVersion: latest
+recommendedPlan: lite
+resources:
+  cpu: '1'
+  memory: 2Gi
+  storage: 5Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 27015
+- name: query
+  protocol: UDP
+  targetPort: 27016
+serverBinding:
+  repository: ats-server
+  package: ats
+  targetPath: .
+env:
+  LOBBY_NAME: GamePanel 美卡车队房间
+  DESCRIPTION: 欢迎加入好友联机北美货运车队，祝洲际旅途安全顺利！
+  WELCOME_MESSAGE: 美卡车队房间已就绪，请安全驾驶！
+  PASSWORD: ''
+  MAX_PLAYERS: '8'
+  MAX_VEHICLES_TOTAL: '100'
+  PLAYER_COLLISIONS: 'true'
+  FORCE_SPEED_LIMITER: 'false'
+  SHOW_FRIENDS_ONLY: 'false'
+  SERVER_LOGON_TOKEN: ''
+configSchema:
+- name: lobbyName
+  label: 车队房间名称
+  type: text
+  required: true
+  default: GamePanel 美卡车队房间
+  envKey: LOBBY_NAME
+  group: 基础设置
+  help: 显示在游戏多人联机大厅搜索结果中的房间名称
+  fileTarget: ats_data/server_config.sii
+- name: description
+  label: 车队简介说明
+  type: text
+  default: 欢迎加入好友联机北美货运车队，祝洲际旅途安全顺利！
+  envKey: DESCRIPTION
+  group: 基础设置
+  help: 房间列表详情页显示的说明文字
+  fileTarget: ats_data/server_config.sii
+- name: welcomeMessage
+  label: 进服欢迎语
+  type: text
+  default: 美卡车队房间已就绪，请安全驾驶！
+  envKey: WELCOME_MESSAGE
+  group: 基础设置
+  help: 车手进入房间后聊天框收到的系统欢迎提示
+  fileTarget: ats_data/server_config.sii
+- name: password
+  label: 房间密码
+  type: password
+  default: ''
+  envKey: PASSWORD
+  group: 基础设置
+  help: 留空则允许所有匹配模组版本的车手加入
+  fileTarget: ats_data/server_config.sii
+- name: maxPlayers
+  label: 最大车队人数
+  type: number
+  default: '8'
+  min: 2
+  max: 8
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 官方原生车队联机房间人数上限
+  fileTarget: ats_data/server_config.sii
+- name: maxVehiclesTotal
+  label: 全图电脑车流上限
+  type: number
+  default: '100'
+  min: 10
+  max: 200
+  step: 10
+  envKey: MAX_VEHICLES_TOTAL
+  group: 驾驶规则
+  help: 路上同步生成的电脑车辆最大总数
+  fileTarget: ats_data/server_config.sii
+- name: playerCollisions
+  label: 开启玩家车辆碰撞
+  type: boolean
+  default: 'true'
+  envKey: PLAYER_COLLISIONS
+  group: 驾驶规则
+  help: 关闭后玩家卡车相互穿过不会发生追尾或剐蹭事故
+  fileTarget: ats_data/server_config.sii
+- name: forceSpeedLimiter
+  label: 强制开启限速器
+  type: boolean
+  default: 'false'
+  envKey: FORCE_SPEED_LIMITER
+  group: 驾驶规则
+  help: 强制所有玩家卡车受限速器约束，适合拟真编队护航
+  fileTarget: ats_data/server_config.sii
+- name: showFriendsOnly
+  label: 仅对好友可见
+  type: boolean
+  default: 'false'
+  envKey: SHOW_FRIENDS_ONLY
+  group: 联机可见性
+  help: 关闭时可通过房间号或搜索房间名称直接连入
+  fileTarget: ats_data/server_config.sii
+- name: serverLogonToken
+  label: 持久房间登录令牌
+  type: password
+  default: ''
+  envKey: SERVER_LOGON_TOKEN
+  group: 联机可见性
+  help: 可选填写官方申请的持久服务器令牌以固定房间搜索编号
+  fileTarget: ats_data/server_config.sii
+configPresets:
+- id: relaxed-convoy
+  name: 欢乐洲际狂飙（解除限速·关闭碰撞）
+  description: 不限制车速且关闭玩家间物理碰撞，适合自由跑图与长途兜风
+  values:
+    playerCollisions: 'false'
+    forceSpeedLimiter: 'false'
+- id: realistic-convoy
+  name: 拟真洲际护航（真实碰撞·强制限速）
+  description: 开启车辆碰撞与统一限速器，适合编队按现实交规长途运输
+  values:
+    playerCollisions: 'true'
+    forceSpeedLimiter: 'true'
+fileTemplates:
+- path: ats_data/server_config.sii
+  content: |
+    SiiNunit
+    {
+    server_config : _nameless.1 {
+     lobby_name: "{{lobbyName}}"
+     description: "{{description}}"
+     welcome_message: "{{welcomeMessage}}"
+     password: "{{password}}"
+     max_players: {{maxPlayers}}
+     max_vehicles_total: {{maxVehiclesTotal}}
+     max_ai_vehicles_player: 50
+     max_ai_vehicles_player_spawn: 50
+     connection_virtual_port: 100
+     query_virtual_port: 101
+     connection_dedicated_port: 27015
+     query_dedicated_port: 27016
+     server_logon_token: "{{serverLogonToken}}"
+     player_damage: true
+     traffic: true
+     hide_in_company: false
+     hide_colliding: true
+     force_speed_limiter: {{forceSpeedLimiter}}
+     mods_optioning: true
+     timezones: 0
+     service_no_collision: true
+     in_menu_ghosting: true
+     name_tags: true
+     friends_only: {{showFriendsOnly}}
+     show_server: true
+     player_collisions: {{playerCollisions}}
+    }
+    }
+preStartCommand: |
+  chmod +x /data/bin/linux_x64/amtrucks_server 2>/dev/null || true
+  mkdir -p /data/ats_data
+  if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
+    mkdir -p /data/.steam/sdk64 /data/bin/linux_x64
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/.steam/sdk64/steamclient.so
+    ln -sf /opt/steamcmd/linux64/steamclient.so /data/bin/linux_x64/steamclient.so
+  fi
+startupCommand: |
+  export LD_LIBRARY_PATH="/data/bin/linux_x64:/data/linux64:${LD_LIBRARY_PATH:-}"
+  find_pkg_sii() {
+    for p in "/data/ats_data/server_packages.sii" "/data/ats_data/American Truck Simulator/server_packages.sii"; do
+      if [ -f "$p" ] && [ -f "${p%.sii}.dat" ]; then
+        echo "$p"
+        return 0
+      fi
+    done
+    return 1
+  }
+  WAIT_STOP=0
+  trap 'WAIT_STOP=1' TERM INT
+  if ! find_pkg_sii >/dev/null 2>&1; then
+    echo "[ATS] 等待上传 server_packages.sii 与 server_packages.dat："
+    echo "[ATS] 请在游戏客户端开启控制台并进入存档后执行 export_server_packages，"
+    echo "[ATS] 再通过面板文件管理将导出的 server_packages.sii 与 server_packages.dat 上传到 ats_data/ 目录。"
+    while [ "$WAIT_STOP" -eq 0 ] && ! find_pkg_sii >/dev/null 2>&1; do
+      sleep 10 &
+      wait $! 2>/dev/null || true
+    done
+  fi
+  [ "$WAIT_STOP" -eq 0 ] || exit 0
+  PKG_SII="$(find_pkg_sii)"
+  PKG_DAT="${PKG_SII%.sii}.dat"
+  python3 -c '
+  import os,re,sys
+  sii,dat=sys.argv[1],sys.argv[2]
+  if os.path.getsize(sii)<=0 or os.path.getsize(dat)<=0:
+    print("[ATS] ERROR: server_packages.sii 或 server_packages.dat 为空文件，请重新执行 export_server_packages 后上传。",file=sys.stderr)
+    sys.exit(1)
+  head=open(sii,"rb").read(16)
+  if not (head.startswith(b"SiiN") or head.startswith(b"BSII") or head.startswith(b"ScsC")):
+    print("[ATS] ERROR: server_packages.sii 文件头校验失败（期望 SiiNunit/BSII/ScsC），请勿手写该文件。",file=sys.stderr)
+    sys.exit(1)
+  if head.startswith(b"SiiN"):
+    raw=open(sii,"r",encoding="utf-8",errors="ignore").read()
+    dlcs=len(re.findall(r"dlc_packages\[\d*\]:",raw))
+    mods=len(re.findall(r"mod_packages\[\d*\]:",raw))
+    m=re.search(r"map_name:\s*\"?([^\"\r\n]+)\"?",raw)
+    mname=m.group(1) if m else "unknown"
+    print(f"[ATS] 已校验导出包：map={mname}, DLC={dlcs}, Mod={mods}, dat={os.path.getsize(dat)} bytes")
+  else:
+    print(f"[ATS] 已校验二进制/加密导出包：sii={os.path.getsize(sii)} bytes, dat={os.path.getsize(dat)} bytes")
+  ' "$PKG_SII" "$PKG_DAT"
+  exec /data/bin/linux_x64/amtrucks_server -homedir /data/ats_data -nosingle -server /data/ats_data/server_config.sii -server_packages "$PKG_SII"
+preStopCommand: |
+  pkill -INT -f '[a]mtrucks_server' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f '[a]mtrucks_server' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: |-
+  python3 -c '
+  import os,re,sys
+  raw_cmd=sys.argv[1].strip()
+  p=raw_cmd.split()
+  op=p[0] if p else ""
+  arg=p[1] if len(p)>1 else ""
+  out=""
+  if op=="packages":
+    found=""
+    for cand in ("/data/ats_data/server_packages.sii","/data/ats_data/American Truck Simulator/server_packages.sii"):
+      if os.path.exists(cand):
+        found=cand
+        break
+    if not found:
+      out="尚未检测到 server_packages.sii，请先在客户端执行 export_server_packages 并上传至 ats_data/"
+    else:
+      dat=found[:-4]+".dat"
+      head=open(found,"rb").read(16)
+      if not os.path.exists(dat) or os.path.getsize(dat)<=0:
+        out=f"异常：{os.path.basename(found)} 缺少有效的配对 .dat 文件"
+      elif head.startswith(b"SiiN"):
+        txt=open(found,"r",encoding="utf-8",errors="ignore").read()
+        dlcs=len(re.findall(r"dlc_packages\[\d*\]:",txt))
+        mods=len(re.findall(r"mod_packages\[\d*\]:",txt))
+        m=re.search(r"map_name:\s*\"?([^\"\r\n]+)\"?",txt)
+        mname=m.group(1) if m else "unknown"
+        out=f"导出包有效：map={mname}, DLC={dlcs}, Mod={mods}, dat={os.path.getsize(dat)} bytes"
+      elif head.startswith(b"BSII") or head.startswith(b"ScsC"):
+        out=f"导出包有效（加密/二进制 SII）：sii={os.path.getsize(found)} bytes, dat={os.path.getsize(dat)} bytes"
+      else:
+        out="异常：server_packages.sii 文件头无效（非 SiiNunit/BSII/ScsC）"
+  elif op in ("mod","unmod") and arg:
+    cfg="/data/ats_data/server_config.sii"
+    if not os.path.exists(cfg):
+      sys.exit(1)
+    lines=open(cfg,"r",encoding="utf-8",errors="ignore").read().splitlines()
+    mods=[m.group(1) for ln in lines for m in [re.match(r"^\s*moderator_list\[\d+\]:\s*(\d+)",ln)] if m]
+    mods=[x for x in mods if x!=arg]
+    if op=="mod":
+      mods.append(arg)
+    kept=[ln for ln in lines if not re.match(r"^\s*moderator_list(?:\[\d+\])?:",ln)]
+    idx=next((i for i,ln in enumerate(kept) if "player_collisions:" in ln),len(kept)-2)
+    ins=[f" moderator_list: {len(mods)}"]+[f" moderator_list[{i}]: {x}" for i,x in enumerate(mods)]
+    kept=kept[:idx]+ins+kept[idx:]
+    open(cfg,"w",encoding="utf-8").write("\n".join(kept)+"\n")
+    out=f"OK: {op} {arg}（重启生效，当前房管数={len(mods)}）"
+  else:
+    sys.exit(1)
+  try:
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+  except Exception:
+    pass
+  print(out)
+  ' {{cmd}}
+consoleActions:
+- id: ats-packages
+  title: 校验车队导出包与模组清单
+  group: 状态管理
+  command: packages
+  starred: true
+- id: ats-mod-add
+  title: 添加车队房管
+  group: 玩家管理
+  command: mod {{steamid}}
+  starred: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+- id: ats-mod-del
+  title: 移除车队房管
+  group: 玩家管理
+  command: unmod {{steamid}}
+  starred: false
+  danger: true
+  params:
+  - name: steamid
+    label: SteamID64
+    type: text
+storagePolicy:
+  backupSubtree: ats_data
+  anchorFiles:
+  - ats_data/server_config.sii
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.8); s.sendto(q,(h,27016)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27016)); d,_=s.recvfrom(4096)
+        pos=6
+        for _ in range(4): pos=d.find(0,pos)+1
+        print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

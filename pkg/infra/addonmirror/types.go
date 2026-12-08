@@ -10,6 +10,9 @@ const (
 	ProviderVanilla          = driver.ProviderVanilla
 	ProviderFabricMC         = driver.ProviderFabricMC
 	ProviderNeoForge         = driver.ProviderNeoForge
+	ProviderForge            = driver.ProviderForge
+	ProviderOpenTTD          = driver.ProviderOpenTTD
+	ProviderMindustry        = driver.ProviderMindustry
 	ProviderFactorio         = driver.ProviderFactorio
 	ProviderThunderstore     = driver.ProviderThunderstore
 	ProviderUMod             = driver.ProviderUMod
@@ -85,6 +88,9 @@ const (
 	DefaultFastMirrorBase              = driver.DefaultFastMirrorBase
 	DefaultNeoForgeMavenBaseURL        = driver.DefaultNeoForgeMavenBaseURL
 	DefaultNeoForgeMirrorBase          = driver.DefaultNeoForgeMirrorBase
+	DefaultForgeMavenBaseURL           = driver.DefaultForgeMavenBaseURL
+	DefaultForgePromotionsURL          = driver.DefaultForgePromotionsURL
+	DefaultOpenTTDCDNBaseURL           = driver.DefaultOpenTTDCDNBaseURL
 	DefaultMinecraftLibrariesBaseURL   = driver.DefaultMinecraftLibrariesBaseURL
 	DefaultMinecraftLibrariesMirrorURL = driver.DefaultMinecraftLibrariesMirrorURL
 	DefaultFabricServerMainClass       = driver.DefaultFabricServerMainClass

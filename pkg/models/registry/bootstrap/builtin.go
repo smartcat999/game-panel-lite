@@ -75,6 +75,7 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "papermc-official"}, Provider: registryv1.UpstreamProviderPaperMC, Endpoint: "https://fill.papermc.io"},
 		{Metadata: metav1.ObjectMeta{Name: "fabricmc-official"}, Provider: registryv1.UpstreamProviderFabricMC, Endpoint: "https://meta.fabricmc.net"},
 		{Metadata: metav1.ObjectMeta{Name: "neoforge-official"}, Provider: registryv1.UpstreamProviderNeoForge, Endpoint: "https://maven.neoforged.net"},
+		{Metadata: metav1.ObjectMeta{Name: "forge-official"}, Provider: registryv1.UpstreamProviderForge, Endpoint: "https://maven.minecraftforge.net"},
 		{Metadata: metav1.ObjectMeta{Name: "bedrock-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://net-secondary.web.minecraft-services.net"},
 		{Metadata: metav1.ObjectMeta{Name: "terraria-official"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://terraria.org"},
 		{Metadata: metav1.ObjectMeta{Name: "tmodloader-github"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://api.github.com"},
@@ -105,6 +106,10 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-barotrauma-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1026340},
 		{Metadata: metav1.ObjectMeta{Name: "steam-icarus-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2089300},
 		{Metadata: metav1.ObjectMeta{Name: "steam-scum-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 3792580},
+		{Metadata: metav1.ObjectMeta{Name: "mindustry-github"}, Provider: registryv1.UpstreamProviderHTTP, Endpoint: "https://api.github.com"},
+		{Metadata: metav1.ObjectMeta{Name: "openttd-official"}, Provider: registryv1.UpstreamProviderOpenTTD, Endpoint: "https://cdn.openttd.org"},
+		{Metadata: metav1.ObjectMeta{Name: "steam-ats-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 2239530},
+		{Metadata: metav1.ObjectMeta{Name: "steam-arma-reforger-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1874900},
 	}
 }
 
@@ -113,6 +118,7 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-paper"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderPaper, ModrinthProjectType: registryv1.ModrinthProjectPlugin},
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-fabric"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderFabric, ModrinthProjectType: registryv1.ModrinthProjectMod},
 		{Metadata: metav1.ObjectMeta{Name: "modrinth-neoforge"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderNeoForge, ModrinthProjectType: registryv1.ModrinthProjectMod},
+		{Metadata: metav1.ObjectMeta{Name: "modrinth-forge"}, Provider: registryv1.UpstreamProviderModrinth, Endpoint: "https://api.modrinth.com/v2", ModrinthLoader: registryv1.ModrinthLoaderForge, ModrinthProjectType: registryv1.ModrinthProjectMod},
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-valheim"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/valheim"},
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-palworld"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/palworld"},
 		{Metadata: metav1.ObjectMeta{Name: "thunderstore-core-keeper"}, Provider: registryv1.UpstreamProviderThunderstore, Endpoint: "https://thunderstore.io/c/core-keeper"},
@@ -150,6 +156,7 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("mc-paper", "Minecraft Paper 服务端", registryv1.FormatServerPackage, "papermc-official"),
 		proxyRepo("mc-fabric", "Minecraft Fabric 服务端", registryv1.FormatServerPackage, "fabricmc-official"),
 		proxyRepo("mc-neoforge", "Minecraft NeoForge 服务端", registryv1.FormatServerPackage, "neoforge-official"),
+		proxyRepo("mc-forge", "Minecraft Forge 服务端", registryv1.FormatServerPackage, "forge-official"),
 		proxyRepo("mc-bedrock", "Minecraft 基岩版服务端", registryv1.FormatServerPackage, "bedrock-official"),
 		proxyRepo("terraria-vanilla", "泰拉瑞亚原版服务端", registryv1.FormatServerPackage, "terraria-official"),
 		proxyRepo("terraria-tmodloader", "泰拉瑞亚 tModLoader 服务端", registryv1.FormatServerPackage, "tmodloader-github"),
@@ -180,6 +187,10 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("barotrauma-server", "潜渊症服务端", registryv1.FormatServerPackage, "steam-barotrauma-server"),
 		proxyRepo("icarus-server", "翼星求生服务端", registryv1.FormatServerPackage, "steam-icarus-server"),
 		proxyRepo("scum-server", "人渣 SCUM 服务端", registryv1.FormatServerPackage, "steam-scum-server"),
+		proxyRepo("mindustry-server", "像素工厂服务端", registryv1.FormatServerPackage, "mindustry-github"),
+		proxyRepo("openttd-server", "运输大亨 OpenTTD 服务端", registryv1.FormatServerPackage, "openttd-official"),
+		proxyRepo("ats-server", "美国卡车模拟服务端", registryv1.FormatServerPackage, "steam-ats-server"),
+		proxyRepo("arma-reforger-server", "武装突袭：重铸者服务端", registryv1.FormatServerPackage, "steam-arma-reforger-server"),
 	}
 }
 
@@ -188,6 +199,7 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("mc-paper-plugins", "Minecraft Paper 插件镜像", registryv1.FormatModrinthAddon, "modrinth-paper"),
 		proxyRepo("mc-fabric-mods", "Minecraft Fabric 模组镜像", registryv1.FormatModrinthAddon, "modrinth-fabric"),
 		proxyRepo("mc-neoforge-mods", "Minecraft NeoForge 模组镜像", registryv1.FormatModrinthAddon, "modrinth-neoforge"),
+		proxyRepo("mc-forge-mods", "Minecraft Forge 模组镜像", registryv1.FormatModrinthAddon, "modrinth-forge"),
 		proxyRepo("valheim-thunderstore", "英灵神殿 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-valheim"),
 		proxyRepo("palworld-thunderstore", "幻兽帕鲁 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-palworld"),
 		proxyRepo("core-keeper-thunderstore", "护核纪元 Thunderstore 模组库", registryv1.FormatThunderstoreMod, "thunderstore-core-keeper"),
@@ -234,11 +246,14 @@ func defaultBuiltInPolicies() []*registryv1.ReplicationPolicy {
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-paper"}, Repository: "mc-paper", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"paper"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-fabric"}, Repository: "mc-fabric", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"fabric"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-neoforge"}, Repository: "mc-neoforge", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"neoforge"}, IntervalMinutes: 360},
+		{Metadata: metav1.ObjectMeta{Name: "sync-mc-forge"}, Repository: "mc-forge", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"forge"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-mc-bedrock"}, Repository: "mc-bedrock", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"bedrock"}, IntervalMinutes: 360},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-vanilla"}, Repository: "terraria-vanilla", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-vanilla"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-terraria-tmodloader"}, Repository: "terraria-tmodloader", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"terraria-tmodloader"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-factorio"}, Repository: "factorio-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"factorio"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-vintage-story"}, Repository: "vintagestory-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"vintagestory"}, IntervalMinutes: 720},
+		{Metadata: metav1.ObjectMeta{Name: "sync-mindustry"}, Repository: "mindustry-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"mindustry"}, IntervalMinutes: 720},
+		{Metadata: metav1.ObjectMeta{Name: "sync-openttd"}, Repository: "openttd-server", Enabled: false, Mode: registryv1.ReplicationModeTrackReleases, Packages: []string{"openttd"}, IntervalMinutes: 720},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-tmodloader"}, Repository: "tmodloader-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 		{Metadata: metav1.ObjectMeta{Name: "sync-popular-dst"}, Repository: "dst-workshop", Enabled: false, Mode: registryv1.ReplicationModeTopPopular, TopN: 10, IntervalMinutes: 1440},
 	}

@@ -594,6 +594,8 @@ export interface RegistryUpstream {
     | "vanilla"
     | "fabricmc"
     | "neoforge"
+    | "forge"
+    | "openttd"
     | "factorio"
     | "factoriomods"
     | "vintagestorymods"

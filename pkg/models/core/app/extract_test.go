@@ -51,8 +51,9 @@ func TestBuiltInAppsRoundTripNoFalseDiffs(t *testing.T) {
 		case "valheim-dedicated", "core-keeper", "satisfactory-dedicated", "left-4-dead-2", "counter-strike-2", "rust-dedicated",
 			"factorio-dedicated", "ark-survival-evolved", "garrys-mod", "ets2-dedicated", "soulmask-dedicated",
 			"enshrouded-dedicated", "vrising-dedicated",
-			"minecraft-bedrock", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles",
-			"vintage-story", "eco-server", "barotrauma", "icarus-dedicated", "scum-dedicated":
+			"minecraft-bedrock", "minecraft-forge", "necesse-dedicated", "sons-of-the-forest", "abiotic-factor", "conan-exiles",
+			"vintage-story", "eco-server", "barotrauma", "icarus-dedicated", "scum-dedicated",
+			"mindustry", "openttd", "ats-dedicated", "arma-reforger":
 			if len(seenNames) != len(a.ConfigSchema) {
 				t.Errorf("%s extracted %d/%d ConfigSchema fields on round-trip", a.Metadata.Name, len(seenNames), len(a.ConfigSchema))
 			}
@@ -645,4 +646,34 @@ func TestExtractWave4BackupAddons(t *testing.T) {
 	if len(ecoAddons) != 1 || ecoAddons[0].Package != "big-shovel" || ecoAddons[0].InstallMode != corev1.AddonInstallModeEcoMod {
 		t.Fatalf("unexpected eco extracted addons: %+v", ecoAddons)
 	}
+}
+
+func TestExtractWave5BuiltInGamesConfigAndSecrets(t *testing.T) {
+	check := func(appName, uid string, files map[string]string, secrets []string, want map[string]string) {
+		t.Helper()
+		appObj := findBuiltInApp(t, appName)
+		ex := ExtractArchiveConfigFields(appObj, uid, files, ".")
+		assertNoPlaintextSecrets(t, ex, secrets...)
+		items := indexPreviewItems(BuildBackupConfigPreview(appObj, nil, ex, ".", "."))
+		for k, wv := range want {
+			if items[k].ArchiveValue != wv {
+				t.Fatalf("%s[%s] got %q, want %q (item=%+v)", appName, k, items[k].ArchiveValue, wv, items[k])
+			}
+		}
+	}
+	check("minecraft-forge", "u-fg", map[string]string{
+		"server.properties": "motd=ForgeWorld\nmax-players=32\ndifficulty=hard\nonline-mode=true\n",
+	}, nil, map[string]string{"maxPlayers": "32", "difficulty": "困难", "onlineMode": "true"})
+	check("mindustry", "u-md", map[string]string{
+		"config/mindustry-server.conf": "serverName=MD1\ngameMode=sandbox\nstrictMode=false\npauseEmpty=false\n",
+	}, nil, map[string]string{"gameMode": "无限资源沙盒", "strictMode": "false", "pauseEmpty": "false"})
+	check("openttd", "u-ottd", map[string]string{
+		"config/openttd.cfg": "[network]\nserver_name = TTD1\nserver_password = secret-ttd\nmax_clients = 24\nmax_companies = 10\nmin_active_clients = 0\n[game_creation]\nlandscape = arctic\nmap_x = 10\n",
+	}, []string{"secret-ttd"}, map[string]string{"maxClients": "24", "maxCompanies": "10", "minActiveClients": "无人在线也持续运转", "landscape": "寒带雪原", "mapSize": "大型地图 · 1024×1024"})
+	check("ats-dedicated", "u-ats", map[string]string{
+		"ats_data/server_config.sii": "SiiNunit\n{\nserver_config : _nameless.1 {\n lobby_name: \"ATS1\"\n password: \"secret-ats\"\n max_players: 6\n player_collisions: false\n force_speed_limiter: true\n}\n}\n",
+	}, []string{"secret-ats"}, map[string]string{"maxPlayers": "6", "playerCollisions": "false", "forceSpeedLimiter": "true"})
+	check("arma-reforger", "u-ar", map[string]string{
+		"config.json": "{\n  \"game\": {\n    \"name\": \"AR1\",\n    \"password\": \"secret-ar\",\n    \"passwordAdmin\": \"secret-ara\",\n    \"maxPlayers\": 64,\n    \"gameProperties\": {\n      \"disableThirdPerson\": true,\n      \"battlEye\": false\n    }\n  }\n}\n",
+	}, []string{"secret-ar", "secret-ara"}, map[string]string{"maxPlayers": "64", "disableThirdPerson": "true", "battlEye": "false"})
 }
