@@ -2,6 +2,22 @@
 
 All notable changes to **GamePanel Lite** are documented in this file.
 
+## [v2.2.1] - 2026-12-09
+
+**GamePanel Lite v2.2.1** 是一次面向生产环境的安全加固与稳定性维护版本，涵盖会话与凭据隔离、WebSocket 代理安全、异步备份上传闭环、游戏模板与运行时镜像修复，以及 S3 流式传输与上游 SSRF 防护。
+
+### Security Hardening
+- **会话与凭据隔离**：`sessions` 自助接口与路径鉴权严格限定 `SubjectKindUser`，阻断同名普通用户读取或撤销节点会话；Factorio Mod Portal 凭据从 `Artifact.Spec.SourceURL` 移除并改为下载期运行时注入，同时收敛 `Upstream.APIKey` 可见范围并对响应查询参数脱敏；SteamCMD 非匿名登录密码改为 `0600` 临时 `+runscript` 投递并在日志与错误输出中脱敏。
+- **Web 代理与文件系统防护**：加固 `web/ws-proxy-server.mjs`，拦截路径穿越（`..` / 编码斜杠）、校验 WebSocket Upgrade 同源 `Origin`、客户端断连即时销毁上游连接并默认不信任伪造 `X-Forwarded-For`；移除硬编码默认文件票据/图片代理回退秘钥；加固 `hostpath` 符号链接校验与 `WildcardToSQLLike` 反斜杠转义；为 `addonmirror` 上游 API 与下载客户端补齐链路本地/元数据地址（`169.254.0.0/16`、`fe80::/10`）与公网跳私网重定向 SSRF 防护。
+
+### Core Reliability & Runtime Fixes
+- **异步幂等备份上传与原子实例删除**：`POST /files { action: "upload_backup" }` 改为纯意图入队（`PendingQuota` -> 控制器异步扣减配额转 `Ready` -> 客户端领取预签名上传地址转 `Uploading`），API 路径零同步配额写入与退款；Instance 物理 `DELETE` 补齐 `uid` + `resource_version` + 零 finalizer 原子 CAS 校验；Docker 端口绑定对未分配的 `PublishedPort <= 0` 显式报错。
+- **消息队列、S3 与任务日志**：NATS JetStream 补齐 `registry.v1.>` 主题并动态推导持久流路由；S3 `Get`/`Put` 拆分为独立无总超时流式客户端并显式设置 `ContentLength`，`CreateMultipartUpload` 正确透传 `Content-Type`；修复 `pkg/infra/tasklog` 锁超时写状态与 `PipeReader` 提前关闭导致的 goroutine/订阅泄漏；全量 22 个领域仓库补齐 `metadata.continue` 游标翻页。
+- **游戏模板与运行时镜像**：9 款 JSON 模板改用 `toJson` 安全转义并支持无损回读提取；修复 7 款游戏 `storagePolicy.anchorFiles` 子树前缀；修复 `barotraumaworkshop` 清空模组时误删 `config_player.xml`；补齐 `cs2workshop` 备份提取器与 `addonBinding.additional` 遍历；修复 Starbound 控制台回显明文密码、Terraria/tModLoader 特殊字符种子转义及 MindustryMods UTF-8 截断；`runtime` / `runtime-wine` 镜像引入 `tini` 转发 `SIGTERM`/`SIGINT`、直装 .NET 8/10 运行时并修复 Xvfb 动态 `$DISPLAY` 与属主保留问题。
+
+### Web Console Improvements
+- 修复 `ConsoleProvider` 将有限 `0` 配额强转为默认值的缺陷；修正服务器详情页 `gamepanel.io/app` 标签键；修复 `InviteModal` 中 IPv6 `[host]:port` 解析；收口 `InfoTabs`、`FloatingTerminal`、`ConsoleTab`、`nodes` 页面的卡片嵌套与徽章密度。
+
 ## [v2.2.0] - 2026-12-08
 
 **GamePanel Lite v2.2.0** 将内置联机游戏模板从 33 款扩展至 **41 款（+ 自定义容器）**，支持一键模组/插件市场的游戏提升至 **31 款**，实现全部 41 款游戏 **100% 控制台快捷指令与实时在线玩家指标全覆盖**，并新增 SteamCMD 非匿名账号登录支持与多项实机启动稳定性修复。
