@@ -218,24 +218,14 @@ export default function LoginPage() {
               </button>
 
               {demoUser && (
-                <div className="pt-2">
-                  <div className="flex items-center gap-3 pb-4 text-xs text-[#7A7F95]">
-                    <span className="h-px flex-1 bg-[#E1E5F5]" />
-                    <span>或免注册体验</span>
-                    <span className="h-px flex-1 bg-[#E1E5F5]" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDemoLogin}
-                    disabled={loading || demoLoading}
-                    className={`w-full rounded-full border border-[#C9D2F2] bg-[#F4F6FE] px-6 py-3.5 text-[15px] font-semibold text-[#2331C4] transition-[transform,background-color,border-color,opacity] hover:-translate-y-0.5 hover:border-[#2B3AE8] hover:bg-[#EAF0FF] active:translate-y-0 active:scale-[0.98] disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70 ${focusRing}`}
-                  >
-                    {demoLoading ? "正在进入只读演示…" : `一键体验只读演示（${demoUser}）`}
-                  </button>
-                  <p className="mt-2.5 text-center text-xs text-[#6B7188]">
-                    无需账号密码，可直接浏览实例、应用商店与实时监控
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleDemoLogin}
+                  disabled={loading || demoLoading}
+                  className={`w-full rounded-full border border-[#D5DAEE] bg-white/90 px-6 py-3.5 text-[15px] font-semibold text-[#2B3AE8] transition-[transform,background-color,border-color,opacity] hover:-translate-y-0.5 hover:border-[#2B3AE8]/50 hover:bg-[#F4F6FE] active:translate-y-0 active:scale-[0.98] disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70 ${focusRing}`}
+                >
+                  {demoLoading ? "正在进入…" : "游客体验"}
+                </button>
               )}
             </form>
           </div>
