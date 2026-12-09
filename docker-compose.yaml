@@ -247,6 +247,8 @@ services:
       GAMEPANEL_NODE_AGENT_URL: http://node-agent:8082
       GAMEPANEL_S3_URL: http://seaweedfs:8333
       GP_S3_BUCKET: ${GP_S3_BUCKET:-gamepanel-backups}
+      GP_DEMO_USERNAME: ${GP_DEMO_USERNAME:-}
+      GP_DEMO_PASSWORD: ${GP_DEMO_PASSWORD:-}
     ports:
       - "${GP_WEB_BIND_IP:-0.0.0.0}:${GP_WEB_PORT:-3000}:3000"
 

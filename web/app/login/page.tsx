@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import LogoMark from "../components/landing/LogoMark";
 import VoxelIsland from "../components/landing/VoxelIsland";
@@ -18,7 +18,64 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoUser, setDemoUser] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const autoDemoTriggeredRef = useRef(false);
+
+  const navigateAfterLogin = useCallback(() => {
+    const next = new URLSearchParams(window.location.search).get("next");
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/console");
+  }, [router]);
+
+  const handleDemoLogin = useCallback(async () => {
+    setError(null);
+    setDemoLoading(true);
+    try {
+      const res = await fetch("/api/demo-login", { method: "POST", cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.token) {
+        setError(
+          typeof body?.message === "string" && body.message
+            ? body.message
+            : "演示账号登录失败，请稍后重试",
+        );
+        return;
+      }
+      saveSession({
+        token: body.token,
+        sessionName: typeof body?.sessionName === "string" ? body.sessionName : undefined,
+        userName: typeof body?.userName === "string" && body.userName ? body.userName : "viewer",
+      });
+      navigateAfterLogin();
+    } catch {
+      setError("网络连接失败，请检查网络后重试");
+    } finally {
+      setDemoLoading(false);
+    }
+  }, [navigateAfterLogin]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/demo-login", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { enabled?: boolean; username?: string } | null) => {
+        if (cancelled || !data?.enabled || !data.username) return;
+        setDemoUser(data.username);
+        const wantsAutoDemo =
+          new URLSearchParams(window.location.search).get("demo") === "1";
+        if (wantsAutoDemo && !autoDemoTriggeredRef.current) {
+          autoDemoTriggeredRef.current = true;
+          void handleDemoLogin();
+        }
+      })
+      .catch(() => {
+        // Demo mode is optional; ignore probe errors on self-hosted setups.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [handleDemoLogin]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -63,8 +120,7 @@ export default function LoginPage() {
           username.trim(),
       });
       // Only allow same-origin relative redirects (e.g. /console?to=new&game=...).
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/console");
+      navigateAfterLogin();
     } catch (err) {
       setError(
         err instanceof Error
@@ -155,11 +211,32 @@ export default function LoginPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || demoLoading}
                 className={`mt-2 w-full rounded-full bg-[#2B3AE8] px-6 py-4 text-base font-semibold text-white shadow-[0_14px_30px_-12px_rgba(43,58,232,0.8)] transition-[transform,background-color,opacity] hover:-translate-y-0.5 hover:bg-[#2230D0] active:translate-y-0 active:scale-[0.98] disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70 ${focusRing}`}
               >
                 {loading ? "正在登录…" : "登录"}
               </button>
+
+              {demoUser && (
+                <div className="pt-2">
+                  <div className="flex items-center gap-3 pb-4 text-xs text-[#7A7F95]">
+                    <span className="h-px flex-1 bg-[#E1E5F5]" />
+                    <span>或免注册体验</span>
+                    <span className="h-px flex-1 bg-[#E1E5F5]" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDemoLogin}
+                    disabled={loading || demoLoading}
+                    className={`w-full rounded-full border border-[#C9D2F2] bg-[#F4F6FE] px-6 py-3.5 text-[15px] font-semibold text-[#2331C4] transition-[transform,background-color,border-color,opacity] hover:-translate-y-0.5 hover:border-[#2B3AE8] hover:bg-[#EAF0FF] active:translate-y-0 active:scale-[0.98] disabled:translate-y-0 disabled:cursor-wait disabled:opacity-70 ${focusRing}`}
+                  >
+                    {demoLoading ? "正在进入只读演示…" : `一键体验只读演示（${demoUser}）`}
+                  </button>
+                  <p className="mt-2.5 text-center text-xs text-[#6B7188]">
+                    无需账号密码，可直接浏览实例、应用商店与实时监控
+                  </p>
+                </div>
+              )}
             </form>
           </div>
         </div>
