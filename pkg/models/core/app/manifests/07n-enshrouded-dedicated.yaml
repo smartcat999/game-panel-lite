@@ -129,20 +129,20 @@ fileTemplates:
 - path: enshrouded_server.json
   content: |
     {
-      "name": "{{serverName}}",
+      "name": {{ index .Values "serverName" | toJson }},
       "saveDirectory": "./savegame",
       "logDirectory": "./logs",
       "ip": "0.0.0.0",
       "queryPort": 15637,
       "slotCount": {{maxPlayers}},
-      "voiceChatMode": "{{voiceChatMode}}",
+      "voiceChatMode": {{ index .Values "voiceChatMode" | toJson }},
       "enableVoiceChat": {{enableVoiceChat}},
       "enableTextChat": {{enableTextChat}},
-      "gameSettingsPreset": "{{gameSettingsPreset}}",
+      "gameSettingsPreset": {{ index .Values "gameSettingsPreset" | toJson }},
       "userGroups": [
         {
           "name": "Default",
-          "password": "{{password}}",
+          "password": {{ index .Values "password" | toJson }},
           "canKickBan": false,
           "canAccessInventories": true,
           "canEditWorld": true,

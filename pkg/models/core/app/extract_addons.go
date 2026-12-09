@@ -77,22 +77,36 @@ func SnapshotInstanceAddons(addons []corev1.InstanceAddon) []corev1.InstanceBack
 }
 
 // ExtractArchiveAddons discovers installed mods or plugins from archive entries and small text files
-// by delegating to the registered AddonExtractor for App.AddonBinding (or inferred layout).
+// by delegating to the registered AddonExtractor for App.AddonBinding (including Additional sources).
 func ExtractArchiveAddons(appObj *corev1.App, files []string, textFiles map[string]string) []corev1.InstanceBackupAddon {
 	ctx := &driver.ExtractContext{TextFiles: textFiles, BinaryPaths: files, SourcePath: "."}
-	binding := resolveArchiveAddonBinding(appObj, ctx)
-	if binding == nil || binding.InstallMode == "" {
+	bindings := resolveArchiveAddonBindings(appObj, ctx)
+	if len(bindings) == 0 {
 		return nil
 	}
-	ext, ok := driver.LookupAddonExtractor(binding.InstallMode)
-	if !ok {
-		return nil
+	seen := make(map[string]bool)
+	var out []corev1.InstanceBackupAddon
+	for _, binding := range bindings {
+		if binding == nil || binding.InstallMode == "" {
+			continue
+		}
+		ext, ok := driver.LookupAddonExtractor(binding.InstallMode)
+		if !ok {
+			continue
+		}
+		for _, item := range ext.Extract(ctx, binding) {
+			key := strings.ToLower(item.InstallMode + ":" + item.Package)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, item)
+			if len(out) >= driver.MaxExtractedBackupAddons {
+				return out
+			}
+		}
 	}
-	items := ext.Extract(ctx, binding)
-	if len(items) > driver.MaxExtractedBackupAddons {
-		return items[:driver.MaxExtractedBackupAddons]
-	}
-	return items
+	return out
 }
 
 // BuildBackupAddonPreview compares snapshot or archive-extracted addons against current Spec.Addons.
@@ -119,12 +133,26 @@ func fieldPrimaryTemplatePath(appObj *corev1.App, fieldName string) string {
 	return ""
 }
 
-func resolveArchiveAddonBinding(appObj *corev1.App, ctx *driver.ExtractContext) *corev1.AppAddonBinding {
+func resolveArchiveAddonBindings(appObj *corev1.App, ctx *driver.ExtractContext) []*corev1.AppAddonBinding {
 	if appObj != nil && appObj.AddonBinding != nil && appObj.AddonBinding.InstallMode != "" {
-		cp := *appObj.AddonBinding
-		return &cp
+		primary := *appObj.AddonBinding
+		bindings := []*corev1.AppAddonBinding{&primary}
+		for _, extra := range appObj.AddonBinding.Additional {
+			if strings.TrimSpace(extra.InstallMode) == "" {
+				continue
+			}
+			bindings = append(bindings, &corev1.AppAddonBinding{
+				Repository:  extra.Repository,
+				InstallMode: extra.InstallMode,
+				TargetDir:   extra.TargetDir,
+			})
+		}
+		return bindings
 	}
-	return driver.InferAddonBinding(ctx)
+	if inferred := driver.InferAddonBinding(ctx); inferred != nil {
+		return []*corev1.AppAddonBinding{inferred}
+	}
+	return nil
 }
 
 func selectBackupAddonRecords(snapshotAddons, extractedAddons []corev1.InstanceBackupAddon, sourcePath, defaultMode string) []corev1.InstanceBackupAddon {

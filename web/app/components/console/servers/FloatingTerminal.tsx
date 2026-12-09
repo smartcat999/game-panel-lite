@@ -1126,7 +1126,7 @@ export function FloatingTerminal({
                         Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1)));
 
                       return (
-                        <div key={m.id} className="rounded-2xl border border-[#E3E6F2] bg-white p-3">
+                        <div key={m.id} className="rounded-2xl bg-[#F7F8FC] p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-baseline gap-2">
                               <span className="text-xs font-medium text-[#5B6075]">{m.label}</span>
@@ -1335,7 +1335,7 @@ export function FloatingTerminal({
                 /* Sub-View 1 (Default): System Resources (CPU, Memory, Storage) */
                 <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
                   {/* CPU Trend Card */}
-                  <div className="rounded-2xl border border-[#E3E6F2] bg-white p-3">
+                  <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
                     <span className="text-xs font-medium text-[#5B6075]">CPU 负载</span>
@@ -1362,7 +1362,7 @@ export function FloatingTerminal({
               </div>
 
               {/* Memory Trend Card */}
-              <div className="rounded-2xl border border-[#E3E6F2] bg-white p-3">
+              <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
                     <span className="text-xs font-medium text-[#5B6075]">内存占用</span>
@@ -1389,7 +1389,7 @@ export function FloatingTerminal({
               </div>
 
               {/* Network Throughput Trend Card */}
-              <div className="rounded-2xl border border-[#E3E6F2] bg-white p-3">
+              <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
                     <span className="text-xs font-medium text-[#5B6075]">网络速率</span>
@@ -1417,7 +1417,7 @@ export function FloatingTerminal({
               </div>
 
               {/* Compact Storage Bar */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E3E6F2] bg-white px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F8FC] px-3.5 py-2.5">
                 <div className="flex items-baseline gap-2">
                   <span className="text-xs font-medium text-[#5B6075]">存储空间</span>
                   <span className="text-xs font-semibold text-[#14161F]">{formatBytes(curDiskBytes)}</span>

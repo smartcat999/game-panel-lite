@@ -143,7 +143,7 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*regis
 	}
 	return &metav1.List[*registryv1.Upstream]{
 		TypeMeta: metav1.TypeMeta{APIVersion: registryv1.GroupVersion, Kind: "UpstreamList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(opts.Offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

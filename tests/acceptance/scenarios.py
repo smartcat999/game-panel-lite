@@ -1019,6 +1019,24 @@ print(json.dumps({'size':stat.st_size,'blocks_bytes':stat.st_blocks*512}))''', t
                     {"quota_account": zero_snap["quota_account"][0]})
         self.conservation("recovery.backup_account_conservation", zero_snap)
 
+    def claim_direct_upload(self, uid, path, size_bytes, timeout=20):
+        slot = self.http("POST", self.path(uid) + "/files", {
+            "action": "upload_backup", "path": path, "sizeBytes": size_bytes,
+        })
+        op_id = slot.get("operationID") or ""
+        obj_path = slot.get("path") or path
+        deadline = time.monotonic() + timeout
+        while not slot.get("directURL"):
+            if slot.get("stage") == "Failed":
+                raise ScenarioError("Direct backup upload quota denied", {"slot": slot})
+            if time.monotonic() >= deadline:
+                raise ScenarioError("Timed out waiting for direct backup upload URL", {"slot": slot})
+            time.sleep(0.3)
+            slot = self.http("POST", self.path(uid) + "/files", {
+                "action": "upload_backup", "operationID": op_id, "path": obj_path, "sizeBytes": size_bytes,
+            })
+        return slot
+
     def direct_upload_backup_restore(self, uid):
         unit = b"GP-ZIP-" + self.nonce.encode() + b"\n"
         world_bytes = (unit * ((64 * 1024 // len(unit)) + 1))[:64 * 1024]
@@ -1034,9 +1052,7 @@ print(json.dumps({'size':stat.st_size,'blocks_bytes':stat.st_blocks*512}))''', t
         reserve_bytes = len(zip_bytes) + 4096
 
         t_upload = time.monotonic()
-        init_resp = self.http("POST", self.path(uid) + "/files", {
-            "action": "upload_backup", "path": "imported-world.zip", "sizeBytes": reserve_bytes,
-        })
+        init_resp = self.claim_direct_upload(uid, "imported-world.zip", reserve_bytes)
         zip_key = init_resp["path"]
         put_zip_st, _, _ = self.raw_http(
             "PUT", init_resp["directURL"], body=zip_bytes, token="", headers={"Content-Type": "application/zip"},
@@ -1124,9 +1140,7 @@ print(json.dumps({'size':stat.st_size,'blocks_bytes':stat.st_blocks*512}))''', t
                     duration_ms=mapped_rto_ms)
 
         zip_in_s3 = self.s3_object_exists(zip_key)
-        over_init = self.http("POST", self.path(uid) + "/files", {
-            "action": "upload_backup", "path": "oversize.zip", "sizeBytes": 1024,
-        })
+        over_init = self.claim_direct_upload(uid, "oversize.zip", 1024)
         over_key, over_op = over_init["path"], over_init["operationID"]
         put_over_st, _, _ = self.raw_http(
             "PUT", over_init["directURL"], body=b"X" * 2048, token="", headers={"Content-Type": "application/zip"},

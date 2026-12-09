@@ -321,7 +321,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: ats_data
   anchorFiles:
-  - ats_data/server_config.sii
+  - server_config.sii
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

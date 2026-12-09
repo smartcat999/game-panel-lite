@@ -284,7 +284,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: SCUM/Saved
   anchorFiles:
-  - SCUM/Saved/Config/WindowsServer/ServerSettings.ini
+  - Config/WindowsServer/ServerSettings.ini
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

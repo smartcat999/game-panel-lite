@@ -70,3 +70,46 @@ func TestInjectOrderedPackagesAndCleanup(t *testing.T) {
 		t.Fatalf("expected cleaned regularpackages, got:\n%s", string(cleaned))
 	}
 }
+
+func TestBarotraumaPreservesUserConfigPlayerAndDollarPaths(t *testing.T) {
+	wsDir := t.TempDir()
+	extDir := t.TempDir()
+	root, err := os.OpenRoot(wsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+
+	userCfg := "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config language=\"Simplified Chinese\">\n  <contentpackages>\n    <corepackage path=\"Content/ContentPackages/Vanilla.xml\" />\n    <regularpackages />\n  </contentpackages>\n</config>\n"
+	if err := os.WriteFile(filepath.Join(wsDir, configPlayerFile), []byte(userCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := strings.Repeat("a", 64)
+	if err := os.MkdirAll(filepath.Join(extDir, h), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(extDir, h, "filelist.xml"), []byte("<contentpackage />"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws := &driver.WorkspaceContext{
+		Root:             root,
+		DisableReflink:   true,
+		Next:             &driver.AddonsManifest{Digests: make(map[string]string)},
+		BlobExtractedDir: func(hex string) string { return filepath.Join(extDir, hex) },
+	}
+	inj := &Injector{}
+	if err := inj.Inject(ws, corev1.InstanceAddon{Package: "123456"}, &driver.CachedArtifactMeta{
+		Coordinate: "barotrauma.123456.1", HexDigest: h, Digest: "sha256:" + h,
+	}); err != nil {
+		t.Fatalf("Inject failed: %v", err)
+	}
+	for _, f := range ws.Next.Files {
+		if f == configPlayerFile {
+			t.Fatal("config_player.xml must not be registered in ws.Next.Files so user settings are not deleted")
+		}
+	}
+	rendered := renderConfigPlayerXML(userCfg, []string{"LocalMods/123456/$1_special/filelist.xml"})
+	if !strings.Contains(rendered, `LocalMods/123456/$1_special/filelist.xml`) || !strings.Contains(rendered, `language="Simplified Chinese"`) {
+		t.Fatalf("expected literal $1 preserved and user language kept, got:\n%s", rendered)
+	}
+}

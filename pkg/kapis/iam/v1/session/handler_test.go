@@ -303,3 +303,43 @@ func TestNodeTokenOneTimeStorageRotationAndRenewal(t *testing.T) {
 		t.Fatalf("expected t3 to verify after admin rotation: %v", err)
 	}
 }
+
+func TestOrdinaryUserCannotInspectOrRevokeSameNamedNodeSession(t *testing.T) {
+	ctx := context.Background()
+	op, _, h := newTestSessionServer(t)
+
+	nodeSess, err := op.RotateNode(ctx, "edge-node")
+	if err != nil {
+		t.Fatalf("RotateNode: %v", err)
+	}
+	userSess, err := op.Issue(ctx, iamv1.SubjectKindUser, "edge-node", "edge-node")
+	if err != nil {
+		t.Fatalf("Issue user: %v", err)
+	}
+	attacker := request.UserInfo{
+		SessionID: userSess.Metadata.Name,
+		Kind:      iamv1.SubjectKindUser,
+		Name:      "edge-node",
+		Groups:    []string{request.GroupAuthenticated},
+	}
+
+	if rec := serveWithUser(h, http.MethodGet, "/apis/iam.gamepanel.io/v1/sessions/"+nodeSess.Metadata.Name, attacker); rec.Code != http.StatusForbidden {
+		t.Fatalf("GET node session by same-named user = %d, want 403", rec.Code)
+	}
+	if rec := serveWithUser(h, http.MethodDelete, "/apis/iam.gamepanel.io/v1/sessions/"+nodeSess.Metadata.Name, attacker); rec.Code != http.StatusForbidden {
+		t.Fatalf("DELETE node session by same-named user = %d, want 403", rec.Code)
+	}
+	delByField := "/apis/iam.gamepanel.io/v1/sessions?fieldSelector=" + url.QueryEscape("metadata.name="+nodeSess.Metadata.Name)
+	if rec := serveWithUser(h, http.MethodDelete, delByField, attacker); rec.Code != http.StatusForbidden {
+		t.Fatalf("DELETE /sessions?fieldSelector=node by same-named user = %d, want 403", rec.Code)
+	}
+	if _, err := op.Verify(ctx, nodeSess.Token); err != nil {
+		t.Fatalf("node session should remain valid: %v", err)
+	}
+
+	authz := authorization.NewPathAuthorizer()
+	nodePrincipal := request.UserInfo{SessionID: nodeSess.Metadata.Name, Kind: iamv1.SubjectKindNode, Name: "edge-node", Groups: []string{request.GroupAuthenticated}}
+	assertPathDecision(t, authz, http.MethodGet, "/apis/iam.gamepanel.io/v1/sessions", nodePrincipal, authorization.DecisionNoOpinion)
+	assertPathDecision(t, authz, http.MethodDelete, "/apis/iam.gamepanel.io/v1/sessions", nodePrincipal, authorization.DecisionNoOpinion)
+	assertPathDecision(t, authz, http.MethodDelete, "/apis/iam.gamepanel.io/v1/sessions/"+nodeSess.Metadata.Name, attacker, authorization.DecisionNoOpinion)
+}

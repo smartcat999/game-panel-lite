@@ -196,6 +196,18 @@ func ListEntriesInRoot(root *os.Root, rawPath string) ([]corev1.InstanceFileEntr
 	if err != nil {
 		return nil, err
 	}
+	if rel != "." {
+		if err := rejectReservedMetadataPath(rel); err != nil {
+			return nil, err
+		}
+		ok, err := checkExistingDirChain(root, rel)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+	}
 	entries, err := fs.ReadDir(root.FS(), rel)
 	if err != nil {
 		return nil, err
@@ -430,20 +442,27 @@ func RenameInRoot(root *os.Root, rawOldPath, rawNewPath string) error {
 	}
 	osOldRel := filepath.FromSlash(oldRel)
 	osNewRel := filepath.FromSlash(newRel)
+	if oldParent := path.Dir(oldRel); oldParent != "." && oldParent != "" {
+		if ok, err := checkExistingDirChain(root, oldParent); err != nil {
+			return err
+		} else if !ok {
+			return os.ErrNotExist
+		}
+	}
 	if _, err := root.Lstat(osOldRel); err != nil {
 		return err
 	}
 	if oldRel == newRel {
 		return nil
 	}
-	if _, err := root.Lstat(osNewRel); err == nil {
-		return os.ErrExist
-	}
 	newParent := path.Dir(newRel)
 	if newParent != "." && newParent != "" {
-		if err := root.MkdirAll(filepath.FromSlash(newParent), 0o755); err != nil {
+		if _, err := EnsureSafeDirInRoot(root, newParent); err != nil {
 			return err
 		}
+	}
+	if _, err := root.Lstat(osNewRel); err == nil {
+		return os.ErrExist
 	}
 	return root.Rename(osOldRel, osNewRel)
 }
@@ -533,15 +552,14 @@ func walkArchiveTargets(root *os.Root, tw *tar.Writer, includePaths []string, on
 	roots := normalizeArchiveRoots(includePaths)
 	seen := make(map[string]bool)
 	for _, start := range roots {
-		if start != "." {
-			if _, _, err := StatInRoot(root, start, false); err != nil {
-				if os.IsNotExist(err) {
-					continue
-				}
-				return err
-			}
+		ok, err := validateArchiveStart(root, start)
+		if err != nil {
+			return err
 		}
-		err := fs.WalkDir(root.FS(), start, func(relPath string, d fs.DirEntry, err error) error {
+		if !ok {
+			continue
+		}
+		err = fs.WalkDir(root.FS(), start, func(relPath string, d fs.DirEntry, err error) error {
 			if seen[relPath] {
 				return nil
 			}
@@ -559,6 +577,35 @@ func walkArchiveTargets(root *os.Root, tw *tar.Writer, includePaths []string, on
 		}
 	}
 	return nil
+}
+
+func validateArchiveStart(root *os.Root, start string) (bool, error) {
+	if start == "." {
+		return true, nil
+	}
+	if err := rejectReservedMetadataPath(start); err != nil {
+		return false, err
+	}
+	if parent := path.Dir(start); parent != "." && parent != "" {
+		ok, err := checkExistingDirChain(root, parent)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return false, nil
+		}
+	}
+	info, err := root.Lstat(filepath.FromSlash(start))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return false, nil
+	}
+	return true, nil
 }
 
 func normalizeArchiveRoots(includePaths []string) []string {

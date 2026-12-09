@@ -70,7 +70,7 @@ func extractStarboundWorkshopID(rel string) (string, bool) {
 		return "", false
 	}
 	first, rest, hasSlash := strings.Cut(after, "/")
-	if hasSlash && rest != "" && isDigitsOnly(first) {
+	if hasSlash && rest != "" && driver.IsDigitsOnly(first) {
 		return first, true
 	}
 	if !strings.HasSuffix(low, ".pak") {
@@ -78,20 +78,8 @@ func extractStarboundWorkshopID(rel string) (string, bool) {
 	}
 	stem := strings.TrimSuffix(path.Base(clean), path.Ext(clean))
 	id, _, _ := strings.Cut(stem, "-")
-	if !isDigitsOnly(id) {
+	if !driver.IsDigitsOnly(id) {
 		return "", false
 	}
 	return id, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

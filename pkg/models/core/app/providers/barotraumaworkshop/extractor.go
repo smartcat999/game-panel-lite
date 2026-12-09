@@ -97,7 +97,7 @@ func extractFromLocalMods(ctx *driver.ExtractContext, addID func(id, archPath st
 func parseConfigPlayerIDs(raw string) []string {
 	var out []string
 	for _, m := range pkgAttrRe.FindAllStringSubmatch(strings.ReplaceAll(raw, "\\", "/"), -1) {
-		if len(m) >= 3 && isDigitsOnly(m[2]) {
+		if len(m) >= 3 && driver.IsDigitsOnly(m[2]) {
 			out = append(out, m[2])
 		}
 	}
@@ -113,20 +113,8 @@ func extractWorkshopIDFromPath(rel string) (string, bool) {
 	}
 	rest := low[idx+len(prefix):]
 	seg, _, ok := strings.Cut(rest, "/")
-	if !ok || !isDigitsOnly(seg) {
+	if !ok || !driver.IsDigitsOnly(seg) {
 		return "", false
 	}
 	return seg, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

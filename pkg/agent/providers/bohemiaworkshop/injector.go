@@ -40,7 +40,7 @@ func (*Injector) Mode() string {
 // Inject lowercases all files under mods/@<wid>/, installs lowercase .bikey files into keys/, and records ordered mod paths.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, meta *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return fmt.Errorf("bohemia_workshop addon %q requires a numeric Steam Workshop ID", addon.Package)
 	}
 	targetDir := driver.ResolveTargetDir(addon.TargetDir, defaultTargetDir)
@@ -105,16 +105,4 @@ func materializeLowercaseTreeAndKeys(ws *driver.WorkspaceContext, srcDir, modDir
 		return nil
 	})
 	return count, err
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

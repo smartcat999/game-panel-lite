@@ -205,10 +205,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateNodeList(ctx, rows, total, opts.LabelSelector)
+	return s.hydrateNodeList(ctx, rows, opts.Offset, total, opts.LabelSelector)
 }
 
-func (s *DB) hydrateNodeList(ctx context.Context, rows []corev1.NodeRecord, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Node], error) {
+func (s *DB) hydrateNodeList(ctx context.Context, rows []corev1.NodeRecord, offset, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Node], error) {
 	hbMap := make(map[string]corev1.NodeHeartbeatRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -234,7 +234,7 @@ func (s *DB) hydrateNodeList(ctx context.Context, rows []corev1.NodeRecord, tota
 	}
 	return &metav1.List[*corev1.Node]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "NodeList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

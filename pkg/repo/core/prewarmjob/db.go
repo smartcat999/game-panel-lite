@@ -190,10 +190,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateJobList(ctx, rows, total, opts.LabelSelector)
+	return s.hydrateJobList(ctx, rows, opts.Offset, total, opts.LabelSelector)
 }
 
-func (s *DB) hydrateJobList(ctx context.Context, rows []corev1.PrewarmJobRecord, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.PrewarmJob], error) {
+func (s *DB) hydrateJobList(ctx context.Context, rows []corev1.PrewarmJobRecord, offset, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.PrewarmJob], error) {
 	stMap := make(map[string]corev1.PrewarmJobStateRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -219,7 +219,7 @@ func (s *DB) hydrateJobList(ctx context.Context, rows []corev1.PrewarmJobRecord,
 	}
 	return &metav1.List[*corev1.PrewarmJob]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "PrewarmJobList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

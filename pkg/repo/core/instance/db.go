@@ -298,7 +298,7 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateInstanceList(ctx, rows, total, opts.LabelSelector)
+	return s.hydrateInstanceList(ctx, rows, opts.Offset, total, opts.LabelSelector)
 }
 
 func applyInstanceFieldSelectors(tx *gorm.DB, selectors map[string]string) (*gorm.DB, error) {
@@ -329,7 +329,7 @@ func applyInstanceFieldSelectors(tx *gorm.DB, selectors map[string]string) (*gor
 	return tx, nil
 }
 
-func (s *DB) hydrateInstanceList(ctx context.Context, rows []corev1.InstanceRecord, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Instance], error) {
+func (s *DB) hydrateInstanceList(ctx context.Context, rows []corev1.InstanceRecord, offset, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Instance], error) {
 	obsMap := make(map[string]corev1.InstanceObservationRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -356,7 +356,7 @@ func (s *DB) hydrateInstanceList(ctx context.Context, rows []corev1.InstanceReco
 	}
 	return &metav1.List[*corev1.Instance]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "InstanceList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }
@@ -373,6 +373,16 @@ func (s *DB) DeleteIfUID(ctx context.Context, tenant, name, expectedUID string) 
 		deleteCachedUsage(ctx, expectedUID)
 	}
 	return pgutil.DeleteByCondition(ctx, s.orm, "instances", "tenant = ? AND name = ?", []any{tenant, name}, expectedUID)
+}
+
+func (s *DB) DeleteIfUIDAndRV(ctx context.Context, tenant, name, expectedUID, expectedRV string) error {
+	if s == nil {
+		return errors.New("db is nil")
+	}
+	if expectedUID != "" {
+		deleteCachedUsage(ctx, expectedUID)
+	}
+	return pgutil.DeleteByUIDAndRV(ctx, s.orm, "instances", "tenant = ? AND name = ?", []any{tenant, name}, expectedUID, expectedRV, true)
 }
 
 type cachedUsageEntry struct {

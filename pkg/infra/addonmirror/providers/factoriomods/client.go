@@ -373,11 +373,19 @@ func parseFactorioAuth(raw string) (username, token string, ok bool) {
 	return "", "", false
 }
 
-func buildDownloadURL(base, relPath, username, token string) string {
-	q := url.Values{}
-	q.Set("username", username)
-	q.Set("token", token)
-	return fmt.Sprintf("%s/%s?%s", base, strings.TrimLeft(strings.TrimSpace(relPath), "/"), q.Encode())
+func buildDownloadURL(base, relPath string) string {
+	return fmt.Sprintf("%s/%s", base, strings.TrimLeft(strings.TrimSpace(relPath), "/"))
+}
+
+func sameDownloadOrigin(target *url.URL, base string) bool {
+	if target == nil || target.Host == "" {
+		return false
+	}
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" {
+		return false
+	}
+	return strings.EqualFold(target.Host, parsed.Host)
 }
 
 func parseReleasedAt(raw string) *time.Time {

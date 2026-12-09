@@ -64,10 +64,7 @@ func (o *operator) resolveNodeAgentToken(ctx context.Context, nodeName string) s
 			}
 		}
 	}
-	if tok := strings.TrimSpace(o.agentToken); tok != "" {
-		return tok
-	}
-	return "dev-agent-token"
+	return strings.TrimSpace(o.agentToken)
 }
 
 func instanceSubresourcePath(tenant, name, sub string) string {

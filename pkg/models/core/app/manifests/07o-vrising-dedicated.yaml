@@ -158,22 +158,22 @@ fileTemplates:
 - path: save-data/Settings/ServerHostSettings.json
   content: |
     {
-      "Name": "{{serverName}}",
-      "Description": "{{serverDescription}}",
+      "Name": {{ index .Values "serverName" | toJson }},
+      "Description": {{ index .Values "serverDescription" | toJson }},
       "Port": 9876,
       "QueryPort": 9877,
       "MaxConnectedUsers": {{maxPlayers}},
       "MaxConnectedAdmins": 4,
       "ServerFps": 30,
-      "SaveName": "{{saveName}}",
-      "Password": "{{password}}",
+      "SaveName": {{ index .Values "saveName" | toJson }},
+      "Password": {{ index .Values "password" | toJson }},
       "Secure": true,
       "ListOnSteam": {{listOnSteam}},
       "ListOnEOS": false,
       "AutoSaveCount": {{autosaveCount}},
       "AutoSaveInterval": {{autosaveInterval}},
       "CompressSaveFiles": true,
-      "GameSettingsPreset": "{{gameSettingsPreset}}",
+      "GameSettingsPreset": {{ index .Values "gameSettingsPreset" | toJson }},
       "API": {
         "Enabled": false
       },

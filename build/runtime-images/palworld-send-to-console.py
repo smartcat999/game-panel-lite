@@ -29,7 +29,7 @@ def rcon_fallback(line: str) -> None:
     elif op == "shutdown" and len(parts) == 2:
         sp = parts[1].split(None, 1)
         fb = "Shutdown " + sp[0] + (" " + sp[1].replace(" ", "\u00a0") if len(sp) > 1 else "")
-    p = subprocess.run(["rcon-cli", fb])
+    p = subprocess.run(["rcon-cli", "--", fb])
     sys.exit(p.returncode)
 
 

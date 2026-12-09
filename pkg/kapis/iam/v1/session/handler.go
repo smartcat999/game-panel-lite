@@ -311,8 +311,8 @@ func requireUserSessionCaller(w http.ResponseWriter, r *http.Request) (request.U
 		apiruntime.WriteError(w, http.StatusUnauthorized, "authentication required")
 		return request.UserInfo{}, false
 	}
-	if u.Kind == iamv1.SubjectKindNode {
-		apiruntime.WriteError(w, http.StatusForbidden, "node principals cannot manage user login sessions")
+	if u.Kind != iamv1.SubjectKindUser {
+		apiruntime.WriteError(w, http.StatusForbidden, "only user principals can manage user login sessions")
 		return request.UserInfo{}, false
 	}
 	return u, true
@@ -363,7 +363,7 @@ func (h *handler) canAccessSession(r *http.Request, sess *iamv1.Session, verb st
 	if u.SessionID != "" && u.SessionID == sess.Metadata.Name {
 		return true
 	}
-	if u.Kind != iamv1.SubjectKindNode && sess.Kind != iamv1.SubjectKindNode && u.Name != "" && u.Name == sess.User {
+	if u.Kind == iamv1.SubjectKindUser && sess.Kind == iamv1.SubjectKindUser && u.Name != "" && u.Name == sess.User {
 		return true
 	}
 	return h.canI != nil && h.canI(r.Context(), iamv1.GroupName, "sessions", verb, sess.Metadata.Name)

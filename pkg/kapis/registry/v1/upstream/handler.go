@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	upstreammodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/upstream"
 )
@@ -20,6 +21,17 @@ func sanitizeUpstream(u *registryv1.Upstream) *registryv1.Upstream {
 	cp := *u
 	cp.APIKey = ""
 	return &cp
+}
+
+func sanitizeUpstreamForCaller(r *http.Request, u *registryv1.Upstream) *registryv1.Upstream {
+	if u == nil {
+		return nil
+	}
+	if usr, ok := request.UserFrom(r.Context()); ok &&
+		usr.Kind == request.KindSystem && usr.Name == registryv1.PrincipalRegistryWorker {
+		return u
+	}
+	return sanitizeUpstream(u)
 }
 
 func (h *handler) ListUpstreams(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +71,7 @@ func (h *handler) GetUpstream(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
-	apiruntime.WriteJSON(w, http.StatusOK, sanitizeUpstream(obj))
+	apiruntime.WriteJSON(w, http.StatusOK, sanitizeUpstreamForCaller(r, obj))
 }
 
 func (h *handler) UpdateUpstream(w http.ResponseWriter, r *http.Request) {

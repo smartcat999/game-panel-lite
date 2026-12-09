@@ -91,7 +91,7 @@ func parseModlistIDs(raw string) []string {
 			continue
 		}
 		first, _, _ := strings.Cut(strings.TrimLeft(tok, "/"), "/")
-		if isDigitsOnly(first) && strings.HasSuffix(strings.ToLower(tok), ".pak") {
+		if driver.IsDigitsOnly(first) && strings.HasSuffix(strings.ToLower(tok), ".pak") {
 			out = append(out, first)
 		}
 	}
@@ -107,20 +107,8 @@ func extractWorkshopIDFromPakPath(rel string) (string, bool) {
 	}
 	rest := low[idx+len(prefix):]
 	seg, _, ok := strings.Cut(rest, "/")
-	if !ok || !isDigitsOnly(seg) {
+	if !ok || !driver.IsDigitsOnly(seg) {
 		return "", false
 	}
 	return seg, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

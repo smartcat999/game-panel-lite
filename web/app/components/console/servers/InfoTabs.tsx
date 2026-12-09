@@ -202,14 +202,12 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-1 divide-y divide-[#EEF0F7] border-b border-[#EEF0F7] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
       {tiles.map((t) => (
-        <Card key={t.label} className="px-5 py-4">
+        <div key={t.label} className="px-6 py-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-medium text-[#5B6075]">{t.label}</span>
-            <Badge tone={t.pct >= 90 ? "danger" : t.pct >= 75 ? "warning" : "neutral"}>
-              <span className="font-mono tabular-nums">{t.pct}%</span>
-            </Badge>
+            <span className="font-mono text-xs font-medium tabular-nums text-[#5B6075]">{t.pct}%</span>
           </div>
 
           <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
@@ -218,13 +216,13 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
           </div>
 
           <Meter label={t.label} used={t.pct} max={100} hideHeader barClassName="mt-3" />
-        </Card>
+        </div>
       ))}
 
-      <Card className="px-5 py-4">
+      <div className="px-6 py-4">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-medium text-[#5B6075]">网络速率</span>
-          <Badge tone={running ? "success" : "neutral"}>{running ? "实时" : "离线"}</Badge>
+          <span className="text-xs font-medium text-[#5B6075]">{running ? "实时" : "离线"}</span>
         </div>
 
         <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
@@ -236,7 +234,7 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
           <span className="text-[#8A90A6]">上行速率</span>
           <span className="font-mono text-[#5B6075]">↑ {formatRateBytes(txRate)}</span>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
@@ -246,45 +244,43 @@ export function OverviewTab({ inst, nodes }: { inst: InstanceItem; nodes: NodeIt
   const endpoint = endpointOf(inst, nodes, apps);
   const command = [...(inst.spec.command || []), ...(inst.spec.args || [])].join(" ");
   return (
-    <div className="space-y-6">
+    <Card>
       <SpecTiles inst={inst} />
-      <Card>
-        <CardHeader title="基本信息" />
-        <InfoList
-          rows={[
-            ["游戏应用", gameOf(inst, apps).title],
-            [
-              "连接地址",
-              endpoint ? (
-                <span className="inline-flex items-center gap-0.5">
-                  <Mono>{endpoint}</Mono>
-                  <CopyButton text={endpoint} label="复制连接地址" />
-                </span>
-              ) : (
-                <span className="text-[#8A90A6]">待分配</span>
-              ),
-            ],
-            ["计算节点", inst.spec.nodeName || "等待调度"],
-            ...(inst.spec.serverArtifact
-              ? ([
-                  [
-                    "服务端版本",
-                    <Mono key="srv-art">
-                      {inst.spec.serverArtifact.version}（{inst.spec.serverArtifact.repository}/{inst.spec.serverArtifact.package}）
-                    </Mono>,
-                  ],
-                ] as Array<[string, ReactNode]>)
-              : []),
-            ["镜像地址", inst.spec.image ? <Mono>{inst.spec.image}</Mono> : "—"],
-            ...(command ? ([["启动命令", <Mono key="cmd">{command}</Mono>]] as Array<[string, ReactNode]>) : []),
-            ...(inst.spec.workingDir
-              ? ([["工作目录", <Mono key="wd">{inst.spec.workingDir}</Mono>]] as Array<[string, ReactNode]>)
-              : []),
-            ["创建时间", formatTime(inst.metadata.creationTimestamp)],
-          ]}
-        />
-      </Card>
-    </div>
+      <CardHeader title="基本信息" />
+      <InfoList
+        rows={[
+          ["游戏应用", gameOf(inst, apps).title],
+          [
+            "连接地址",
+            endpoint ? (
+              <span className="inline-flex items-center gap-0.5">
+                <Mono>{endpoint}</Mono>
+                <CopyButton text={endpoint} label="复制连接地址" />
+              </span>
+            ) : (
+              <span className="text-[#8A90A6]">待分配</span>
+            ),
+          ],
+          ["计算节点", inst.spec.nodeName || "等待调度"],
+          ...(inst.spec.serverArtifact
+            ? ([
+                [
+                  "服务端版本",
+                  <Mono key="srv-art">
+                    {inst.spec.serverArtifact.version}（{inst.spec.serverArtifact.repository}/{inst.spec.serverArtifact.package}）
+                  </Mono>,
+                ],
+              ] as Array<[string, ReactNode]>)
+            : []),
+          ["镜像地址", inst.spec.image ? <Mono>{inst.spec.image}</Mono> : "—"],
+          ...(command ? ([["启动命令", <Mono key="cmd">{command}</Mono>]] as Array<[string, ReactNode]>) : []),
+          ...(inst.spec.workingDir
+            ? ([["工作目录", <Mono key="wd">{inst.spec.workingDir}</Mono>]] as Array<[string, ReactNode]>)
+            : []),
+          ["创建时间", formatTime(inst.metadata.creationTimestamp)],
+        ]}
+      />
+    </Card>
   );
 }
 

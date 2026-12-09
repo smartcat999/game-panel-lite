@@ -28,12 +28,42 @@ type syncReporter struct {
 	art       *registryv1.Artifact
 	startedAt time.Time
 	abort     context.CancelCauseFunc
+	secrets   []string
 
 	mu             sync.Mutex
 	buf            []string
 	lastLogFlush   time.Time
 	lastStatusPush time.Time
 	lastStage      registryv1.ArtifactSyncStage
+}
+
+func (r *syncReporter) SetSecrets(secrets ...string) {
+	if r == nil {
+		return
+	}
+	out := make([]string, 0, len(secrets))
+	for _, s := range secrets {
+		if trimmed := strings.TrimSpace(s); len(trimmed) >= 4 {
+			out = append(out, trimmed)
+		}
+	}
+	r.mu.Lock()
+	r.secrets = out
+	r.mu.Unlock()
+}
+
+func (r *syncReporter) Redact(raw string) string {
+	if r == nil || raw == "" {
+		return raw
+	}
+	r.mu.Lock()
+	secs := r.secrets
+	r.mu.Unlock()
+	out := raw
+	for _, s := range secs {
+		out = strings.ReplaceAll(out, s, "[REDACTED]")
+	}
+	return out
 }
 
 func newSyncReporter(ctx context.Context, cli client.Interface, art *registryv1.Artifact, abort ...context.CancelCauseFunc) *syncReporter {
@@ -73,7 +103,7 @@ func (r *syncReporter) LogLine(raw string) {
 	if r == nil || r.cli == nil || r.art == nil {
 		return
 	}
-	cleaned := sanitizeLogLine(raw)
+	cleaned := sanitizeLogLine(r.Redact(raw))
 	if cleaned == "" {
 		return
 	}
@@ -119,8 +149,9 @@ func (r *syncReporter) PushNotice(ctx context.Context, line string) {
 	if r == nil || r.cli == nil || r.art == nil {
 		return
 	}
+	cleaned := sanitizeLogLine(r.Redact(line))
 	r.mu.Lock()
-	if cleaned := sanitizeLogLine(line); cleaned != "" {
+	if cleaned != "" {
 		r.buf = append(r.buf, fmt.Sprintf("[%s] %s", time.Now().Format("15:04:05"), cleaned))
 	}
 	batch := r.takeBatchLocked()
@@ -182,7 +213,7 @@ func (r *syncReporter) pushStatus(stage registryv1.ArtifactSyncStage, pct int32,
 	r.art.Status.TotalBytes = total
 	r.art.Status.SpeedBytesPerSec = speed
 	r.art.Status.StartedAt = &r.startedAt
-	r.art.Status.Message = msg
+	r.art.Status.Message = r.redactLocked(msg)
 	snap := *r.art
 	r.mu.Unlock()
 
@@ -239,6 +270,14 @@ func (p *progressReader) Read(buf []byte) (int, error) {
 		}
 	}
 	return n, err
+}
+
+func (r *syncReporter) redactLocked(raw string) string {
+	out := raw
+	for _, s := range r.secrets {
+		out = strings.ReplaceAll(out, s, "[REDACTED]")
+	}
+	return out
 }
 
 func sanitizeLogLine(raw string) string {

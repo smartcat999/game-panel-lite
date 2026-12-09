@@ -157,7 +157,7 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	}
 	return &metav1.List[*corev1.RuntimeClass]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "RuntimeClassList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(opts.Offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

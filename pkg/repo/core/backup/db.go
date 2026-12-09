@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
@@ -61,7 +62,7 @@ func getRecordWhere(tx *gorm.DB, query string, args ...any) (Record, error) {
 	return toRecord(row)
 }
 
-func (s *DB) Register(ctx context.Context, c Command) (Record, error) {
+func (s *DB) Register(ctx context.Context, c Command, createdAt ...time.Time) (Record, error) {
 	hash, err := c.fingerprint()
 	if err != nil {
 		return Record{}, err
@@ -86,6 +87,10 @@ func (s *DB) Register(ctx context.Context, c Command) (Record, error) {
 	rec := corev1.BackupCommandRecord{
 		OperationID: c.OperationID, InstanceUID: c.Owner.InstanceUID, ObjectKey: c.ObjectKey,
 		RequestHash: hash, Command: raw, Phase: string(PendingQuota), Version: 1,
+	}
+	if len(createdAt) > 0 && !createdAt[0].IsZero() {
+		rec.CreatedAt = createdAt[0].UTC()
+		rec.UpdatedAt = rec.CreatedAt
 	}
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&rec).Error; err != nil {
 		return Record{}, pgutil.Error(err, c.OperationID)

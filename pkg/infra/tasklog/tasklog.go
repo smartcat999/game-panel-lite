@@ -74,9 +74,11 @@ func (s *store) Reset(ctx context.Context, key string) error {
 		return errors.New("tasklog key is required")
 	}
 	if s.kv != nil {
-		if unlock, ok := cache.LockOn(ctx, s.kv, "tasklog:lock:"+key, 5*time.Second, 500*time.Millisecond); ok {
-			defer unlock()
+		unlock, ok := cache.LockOn(ctx, s.kv, "tasklog:lock:"+key, 5*time.Second, 500*time.Millisecond)
+		if !ok {
+			return errors.New("tasklog lock timeout")
 		}
+		defer unlock()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -132,9 +134,11 @@ func (s *store) Snapshot(ctx context.Context, key string, tailLines int) ([]stri
 
 func (s *store) mutateState(ctx context.Context, key string, fn func(*logState)) (logState, error) {
 	if s.kv != nil {
-		if unlock, ok := cache.LockOn(ctx, s.kv, "tasklog:lock:"+key, 5*time.Second, 500*time.Millisecond); ok {
-			defer unlock()
+		unlock, ok := cache.LockOn(ctx, s.kv, "tasklog:lock:"+key, 5*time.Second, 500*time.Millisecond)
+		if !ok {
+			return logState{}, errors.New("tasklog lock timeout")
 		}
+		defer unlock()
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

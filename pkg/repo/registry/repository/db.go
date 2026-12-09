@@ -174,10 +174,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*regis
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateList(ctx, rows, total)
+	return s.hydrateList(ctx, rows, opts.Offset, total)
 }
 
-func (s *DB) hydrateList(ctx context.Context, rows []registryv1.RepositoryRecord, total int) (*metav1.List[*registryv1.Repository], error) {
+func (s *DB) hydrateList(ctx context.Context, rows []registryv1.RepositoryRecord, offset, total int) (*metav1.List[*registryv1.Repository], error) {
 	stateMap := make(map[string]registryv1.RepositoryStateRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -199,7 +199,7 @@ func (s *DB) hydrateList(ctx context.Context, rows []registryv1.RepositoryRecord
 	}
 	return &metav1.List[*registryv1.Repository]{
 		TypeMeta: metav1.TypeMeta{APIVersion: registryv1.GroupVersion, Kind: "RepositoryList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

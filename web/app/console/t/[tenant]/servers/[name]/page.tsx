@@ -249,7 +249,7 @@ function ServerDetail() {
   const game = gameOf(inst, apps);
   const matchedApp = resolveRichApp(
     inst.metadata.labels?.["gamepanel.io/preset"] ||
-      inst.metadata.labels?.["core.gamepanel.io/app"] ||
+      inst.metadata.labels?.["gamepanel.io/app"] ||
       game.id,
     apps,
   );

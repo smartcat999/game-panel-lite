@@ -208,12 +208,13 @@ func TestDirectBackupUploadPhaseGatingStagingAndExpiryFence(t *testing.T) {
 	payloadSize := int64(len(payload))
 	opID := "op-sec-upload-01"
 
-	// 1. Direct upload URL targets staging key, never canonical ObjectKey.
-	initRes, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	// 1. Direct upload intent returns PendingQuota (no URL), reconciler funds PendingQuota -> Ready,
+	//    and idempotent upload_backup claims Ready -> Uploading targeting staging key, never canonical ObjectKey.
+	initRes := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: opID, Path: "backups/sec-save.tar.gz", SizeBytes: payloadSize,
 	})
-	if err != nil || initRes.ExpiresAt == nil {
-		t.Fatalf("upload_backup init failed: res=%+v err=%v", initRes, err)
+	if initRes.ExpiresAt == nil {
+		t.Fatalf("upload_backup claim missing ExpiresAt: res=%+v", initRes)
 	}
 	parsedInit, err := url.Parse(initRes.DirectURL)
 	if err != nil {
@@ -332,11 +333,11 @@ func TestDirectBackupUploadPhaseGatingStagingAndExpiryFence(t *testing.T) {
 
 	// 6. Expired Uploading window cannot reissue a new URL.
 	opExpired := "op-sec-expired-01"
-	expInit, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	expInit := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: opExpired, Path: "backups/sec-expired.tar.gz", SizeBytes: 64,
 	})
-	if err != nil || expInit.ExpiresAt == nil {
-		t.Fatalf("upload_backup expired setup failed: %v", err)
+	if expInit.ExpiresAt == nil {
+		t.Fatalf("upload_backup expired setup missing ExpiresAt: res=%+v", expInit)
 	}
 	advanceClock(expInit.ExpiresAt.Sub(nowFn()) + time.Second)
 	if _, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
@@ -445,12 +446,9 @@ func TestDirectBackupUploadAbortSweepAndExpiryMargin(t *testing.T) {
 	quotaLimit := len(fillPayload) + len(payload) + 120
 	env := setupDirectUploadRecoveryTest(t, strconv.Itoa(quotaLimit))
 
-	fillRes, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+	fillRes := claimDirectUploadForTest(t, env.ctx, env.instOp, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: "op-fill-01", Path: "backups/fill.tar.gz", SizeBytes: int64(len(fillPayload)),
 	})
-	if err != nil {
-		t.Fatalf("fill upload_backup: %v", err)
-	}
 	if st := putPresignedURL(t, env.memS3.srv.Client(), fillRes.DirectURL, fillPayload); st != http.StatusOK {
 		t.Fatalf("PUT fill staging=%d", st)
 	}
@@ -460,21 +458,30 @@ func TestDirectBackupUploadAbortSweepAndExpiryMargin(t *testing.T) {
 	}
 
 	overSize := int64(len(payload) + 150)
-	if _, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+	overIntent, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: "op-over-quota", Path: "backups/over.tar.gz", SizeBytes: overSize,
-	}); err == nil {
-		t.Fatal("expected over-quota upload_backup to fail")
+	})
+	if err != nil || overIntent.Phase != string(backupdb.PendingQuota) || overIntent.DirectURL != "" {
+		t.Fatalf("expected over-quota upload_backup to persist PendingQuota intent without DirectURL, got %+v err=%v", overIntent, err)
 	}
-	afterAbort, err := env.instOp.Get(env.ctx, "default", env.inst.Metadata.Name)
-	if err != nil || len(afterAbort.Status.Backups) != 1 {
-		t.Fatalf("expected only 1 completed backup in Status.Backups after setup abort, got %+v err=%v", afterAbort.Status.Backups, err)
+	cur, _ = env.instOp.Get(env.ctx, "default", env.inst.Metadata.Name)
+	if err := env.instOp.ReconcileBackups(env.ctx, cur); err == nil {
+		t.Fatal("expected controller ReconcileBackups to reject over-quota direct upload")
 	}
-	okRes, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+	polled, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+		Action: corev1.FileActionUploadBackup, OperationID: overIntent.OperationID, Path: overIntent.Path, SizeBytes: overSize,
+	})
+	if err != nil || polled.Phase != string(backupdb.PendingQuota) || polled.Stage != corev1.BackupStageFailed || polled.Message == "" || polled.DirectURL != "" {
+		t.Fatalf("expected retryable PendingQuota with projected Failed reason, got %+v err=%v", polled, err)
+	}
+	if _, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+		Action: corev1.FileActionDeleteBackup, OperationID: overIntent.OperationID, Path: overIntent.Path,
+	}); err != nil {
+		t.Fatalf("delete_backup to cancel denied PendingQuota failed: %v", err)
+	}
+	okRes := claimDirectUploadForTest(t, env.ctx, env.instOp, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: "op-valid-01", Path: "backups/ok.tar.gz", SizeBytes: int64(len(payload)),
 	})
-	if err != nil {
-		t.Fatalf("expected follow-up upload_backup to succeed after abort, got %v", err)
-	}
 	verifyStagingSweepRecovery(t, env, okRes, payload)
 	verifyDirectUploadExpiryMargin(t, env)
 }
@@ -515,11 +522,11 @@ func verifyStagingSweepRecovery(t *testing.T, env *directUploadRecoveryEnv, res 
 
 func verifyDirectUploadExpiryMargin(t *testing.T, env *directUploadRecoveryEnv) {
 	t.Helper()
-	marginRes, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
+	marginRes := claimDirectUploadForTest(t, env.ctx, env.instOp, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, OperationID: "op-margin-01", Path: "backups/margin.tar.gz", SizeBytes: 64,
 	})
-	if err != nil || marginRes.ExpiresAt == nil {
-		t.Fatalf("upload_backup margin setup failed: %v", err)
+	if marginRes.ExpiresAt == nil {
+		t.Fatalf("upload_backup margin setup missing ExpiresAt: res=%+v", marginRes)
 	}
 	if _, err := env.instOp.Files(env.ctx, "default", env.inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionDeleteBackup, Path: marginRes.Path,
@@ -528,7 +535,7 @@ func verifyDirectUploadExpiryMargin(t *testing.T, env *directUploadRecoveryEnv) 
 	}
 	env.advanceClock(marginRes.ExpiresAt.Sub(env.nowFn()) + 3*time.Second)
 	cur, _ := env.instOp.Get(env.ctx, "default", env.inst.Metadata.Name)
-	err = env.instOp.ReconcileBackups(env.ctx, cur)
+	err := env.instOp.ReconcileBackups(env.ctx, cur)
 	var ctrlErr *corev1.Error
 	if !errors.As(err, &ctrlErr) || ctrlErr.Code != corev1.OutcomeUnknown {
 		t.Fatalf("expected OutcomeUnknown at UploadExpiresAt+3s margin, got %v", err)
@@ -550,4 +557,33 @@ func verifyDirectUploadExpiryMargin(t *testing.T, env *directUploadRecoveryEnv) 
 	if acctAfter.Allocated.BackupsCount != 2 {
 		t.Fatalf("expected 2 backups remaining after expiry margin refund, got %+v", acctAfter.Allocated)
 	}
+}
+
+func claimDirectUploadForTest(t *testing.T, ctx context.Context, instOp instancemodel.Operator, tenant, name string, spec *corev1.InstanceFiles) *corev1.InstanceFiles {
+	t.Helper()
+	intent, err := instOp.Files(ctx, tenant, name, spec)
+	if err != nil {
+		t.Fatalf("upload_backup intent failed: %v", err)
+	}
+	if intent.Phase != string(backupdb.PendingQuota) || intent.DirectURL != "" {
+		t.Fatalf("expected initial upload_backup to return PendingQuota without DirectURL, got %+v", intent)
+	}
+	cur, err := instOp.Get(ctx, tenant, name)
+	if err != nil {
+		t.Fatalf("Get before direct upload reconcile: %v", err)
+	}
+	if err := instOp.ReconcileBackups(ctx, cur); err != nil {
+		t.Fatalf("ReconcileBackups direct upload funding failed: %v", err)
+	}
+	claimSpec := *spec
+	claimSpec.OperationID = intent.OperationID
+	claimSpec.Path = intent.Path
+	claimed, err := instOp.Files(ctx, tenant, name, &claimSpec)
+	if err != nil {
+		t.Fatalf("upload_backup claim failed: %v", err)
+	}
+	if claimed.Phase != string(backupdb.Uploading) || claimed.DirectURL == "" {
+		t.Fatalf("expected Uploading with DirectURL after Ready claim, got %+v", claimed)
+	}
+	return claimed
 }

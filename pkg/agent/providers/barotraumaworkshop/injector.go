@@ -46,7 +46,7 @@ func (*Injector) Mode() string {
 // Inject validates the numeric Workshop ID, materializes LocalMods/<wid>, and locates filelist.xml.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, meta *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return fmt.Errorf("barotrauma_workshop addon %q requires a numeric Steam Workshop ID", addon.Package)
 	}
 	targetDir := driver.ResolveTargetDir(addon.TargetDir, defaultTargetDir)
@@ -65,7 +65,6 @@ func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon,
 		return fmt.Errorf("barotrauma_workshop mod %s materialized zero filelist.xml entries", meta.Coordinate)
 	}
 	ws.Next.Dirs = driver.AppendUniqueStr(ws.Next.Dirs, itemSubDir)
-	ws.Next.Files = driver.AppendUniqueStr(ws.Next.Files, configPlayerFile)
 	st := driver.GetOrInitState(ws, stateKey, func() *barotraumaState { return &barotraumaState{targetDir: targetDir} })
 	for _, fl := range filelists {
 		st.packages = driver.AppendUniqueStr(st.packages, fl)
@@ -112,13 +111,13 @@ func renderConfigPlayerXML(existing string, pkgs []string) string {
 		return fmt.Sprintf("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<config language=\"English\">\n  <contentpackages>\n    <corepackage path=\"%s\" />\n    %s\n  </contentpackages>\n</config>\n", vanillaCorePath, block)
 	}
 	if regularPackagesRe.MatchString(existing) {
-		return regularPackagesRe.ReplaceAllString(existing, block)
+		return regularPackagesRe.ReplaceAllLiteralString(existing, block)
 	}
 	if regularSelfClose.MatchString(existing) {
-		return regularSelfClose.ReplaceAllString(existing, block)
+		return regularSelfClose.ReplaceAllLiteralString(existing, block)
 	}
 	if contentPkgEndRe.MatchString(existing) {
-		return contentPkgEndRe.ReplaceAllString(existing, "    "+block+"\n  </contentpackages>")
+		return contentPkgEndRe.ReplaceAllLiteralString(existing, "    "+block+"\n  </contentpackages>")
 	}
 	return existing
 }
@@ -156,16 +155,4 @@ func collectFilelists(itemSubDir string, materialized []string) []string {
 func xmlEscapeAttr(s string) string {
 	repl := strings.NewReplacer("&", "&amp;", "\"", "&quot;", "<", "&lt;", ">", "&gt;")
 	return repl.Replace(s)
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

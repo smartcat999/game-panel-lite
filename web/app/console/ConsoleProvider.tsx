@@ -545,29 +545,40 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     const reservedCpu = Math.max(sumAll("cpu"), parseNumericQuantity(r.cpu || "0") || 0);
     const reservedMem = Math.max(sumAll("memory"), parseNumericQuantity(r.memory || "0") || 0);
     const reservedDisk = Math.max(sumAll("storage"), parseNumericQuantity(r.storage || "0") || 0);
+    const parseQuotaInt = (raw: string | undefined, fallback: number) => {
+      if (raw === undefined || raw.trim() === "") return fallback;
+      const n = parseInt(raw, 10);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+    const parseQuotaQuantity = (raw: string | undefined, fallback: number) => {
+      if (raw === undefined || raw.trim() === "") return fallback;
+      const n = parseNumericQuantity(raw);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+    const hasTenant = Boolean(tenantObj);
     return {
       instances: {
         used: activeInsts.length,
         reserved: reservedInsts,
-        max: parseInt(q.instances || "10", 10) || 10,
+        max: parseQuotaInt(q.instances, hasTenant ? 0 : 10),
       },
       cpu: {
         used: sumActive("cpu"),
         reserved: reservedCpu,
-        max: parseNumericQuantity(q.cpu || "16") || 16,
+        max: parseQuotaQuantity(q.cpu, hasTenant ? 0 : 16),
       },
       memory: {
         used: sumActive("memory"),
         reserved: reservedMem,
-        max: parseNumericQuantity(q.memory || "32Gi") || 32,
+        max: parseQuotaQuantity(q.memory, hasTenant ? 0 : 32),
       },
       storage: {
         used: sumActive("storage"),
         reserved: reservedDisk,
-        max: parseNumericQuantity(q.storage || "100Gi") || 100,
+        max: parseQuotaQuantity(q.storage, hasTenant ? 0 : 100),
       },
-      backups: { used: usedBackups, max: parseInt(q.backups || "10", 10) || 10 },
-      backupStorage: { used: usedBackupGB, max: parseNumericQuantity(q.backupStorage || "50Gi") || 50 },
+      backups: { used: usedBackups, max: parseQuotaInt(q.backups, hasTenant ? 0 : 10) },
+      backupStorage: { used: usedBackupGB, max: parseQuotaQuantity(q.backupStorage, hasTenant ? 0 : 50) },
     };
   }, [tenantObj, scopedInstances]);
 

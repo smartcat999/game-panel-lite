@@ -203,10 +203,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateList(ctx, rows, total, opts.LabelSelector)
+	return s.hydrateList(ctx, rows, opts.Offset, total, opts.LabelSelector)
 }
 
-func (s *DB) hydrateList(ctx context.Context, rows []corev1.TenantRecord, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Tenant], error) {
+func (s *DB) hydrateList(ctx context.Context, rows []corev1.TenantRecord, offset, total int, sel *metav1.LabelSelector) (*metav1.List[*corev1.Tenant], error) {
 	stateMap := make(map[string]corev1.TenantStateRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -232,7 +232,7 @@ func (s *DB) hydrateList(ctx context.Context, rows []corev1.TenantRecord, total 
 	}
 	return &metav1.List[*corev1.Tenant]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "TenantList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

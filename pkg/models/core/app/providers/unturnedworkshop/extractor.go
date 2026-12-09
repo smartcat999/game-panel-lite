@@ -53,7 +53,7 @@ func (*extractor) Extract(ctx *driver.ExtractContext, binding *corev1.AppAddonBi
 	seen := make(map[string]bool)
 	var out []corev1.InstanceBackupAddon
 	add := func(id, archPath string) {
-		if !isDigitsOnly(id) || seen[id] {
+		if !driver.IsDigitsOnly(id) || seen[id] {
 			return
 		}
 		seen[id] = true
@@ -95,20 +95,8 @@ func scanWorkshopDirs(paths []string, add func(id, archPath string)) {
 		}
 		rest := f[idx+len(contentMarker):]
 		wid, _, _ := strings.Cut(rest, "/")
-		if isDigitsOnly(wid) {
+		if driver.IsDigitsOnly(wid) {
 			add(wid, f[:idx+len(contentMarker)]+wid)
 		}
 	}
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

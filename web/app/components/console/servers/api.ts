@@ -700,21 +700,71 @@ export function useServerFiles(name: string) {
   );
 
   const uploadArchive = useCallback(
-    async (archivePath: string, file: Blob, onProgress?: (pct: number) => void): Promise<ArchiveResult> => {
-      const initRes = await apiFetch(`${instancePath(tenant, name)}/files`, {
-        method: "POST",
-        body: JSON.stringify({
-          action: "upload_backup",
-          path: archivePath,
-          sizeBytes: file.size || 0,
-        }),
-      });
-      await ensureOk(initRes, "获取备份上传地址失败");
-      const initBody = await initRes.json().catch(() => ({}));
-      const directURL: string = initBody?.directURL || "";
-      const operationID: string = initBody?.operationID || "";
-      const objectPath: string = initBody?.path || archivePath;
-      if (!directURL) throw new Error("平台对象存储未返回上传地址");
+    async (
+      archivePath: string,
+      file: Blob,
+      onProgress?: (pct: number) => void,
+      signal?: AbortSignal,
+    ): Promise<ArchiveResult> => {
+      const filesEndpoint = `${instancePath(tenant, name)}/files`;
+      const sizeBytes = file.size || 0;
+      const cancelPending = async (opID: string, objPath: string) => {
+        if (!opID && !objPath) return;
+        await apiFetch(filesEndpoint, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "delete_backup",
+            ...(opID ? { operationID: opID } : {}),
+            path: objPath,
+          }),
+        }).catch(() => {});
+      };
+
+      const requestSlot = async (opID?: string, objPath?: string) => {
+        const res = await apiFetch(filesEndpoint, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "upload_backup",
+            ...(opID ? { operationID: opID } : {}),
+            path: objPath || archivePath,
+            sizeBytes,
+          }),
+          signal,
+        });
+        await ensureOk(res, "获取备份上传地址失败");
+        return res.json().catch(() => ({}));
+      };
+
+      let slot = await requestSlot();
+      let directURL: string = slot?.directURL || "";
+      const operationID: string = slot?.operationID || "";
+      const objectPath: string = slot?.path || archivePath;
+
+      const deadline = Date.now() + 20_000;
+      while (!directURL) {
+        const phase: string = slot?.phase || "";
+        const stage: string = slot?.stage || "";
+        const message: string = slot?.message || "";
+        if (stage === "Failed" || phase === "Deleting" || phase === "Deleted") {
+          await cancelPending(operationID, objectPath);
+          throw new Error(message || "工作区备份配额不足，无法上传备份");
+        }
+        if (signal?.aborted) {
+          await cancelPending(operationID, objectPath);
+          throw new Error("已取消上传");
+        }
+        if (Date.now() >= deadline) {
+          await cancelPending(operationID, objectPath);
+          throw new Error("等待备份配额校验超时，请稍后重试");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (signal?.aborted) {
+          await cancelPending(operationID, objectPath);
+          throw new Error("已取消上传");
+        }
+        slot = await requestSlot(operationID, objectPath);
+        directURL = slot?.directURL || "";
+      }
 
       const uploadURL = toSameOriginDirectURL(directURL).toString();
       const contentType = /\.zip$/i.test(objectPath || archivePath) ? "application/zip" : "application/gzip";
@@ -726,7 +776,7 @@ export function useServerFiles(name: string) {
         "无法连接到备份存储服务，请检查网络后重试",
       );
 
-      const doneRes = await apiFetch(`${instancePath(tenant, name)}/files`, {
+      const doneRes = await apiFetch(filesEndpoint, {
         method: "POST",
         body: JSON.stringify({
           action: "complete_upload_backup",

@@ -171,3 +171,16 @@ func ParseSimpleKVLines(content string) map[string]string {
 	}
 	return out
 }
+
+// IsDigitsOnly reports whether s is a non-empty ASCII decimal digit string.
+func IsDigitsOnly(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}

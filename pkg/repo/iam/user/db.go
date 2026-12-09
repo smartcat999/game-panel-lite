@@ -161,10 +161,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*iamv1
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateList(ctx, rows, total, opts.LabelSelector)
+	return s.hydrateList(ctx, rows, opts.Offset, total, opts.LabelSelector)
 }
 
-func (s *DB) hydrateList(ctx context.Context, rows []iamv1.UserRecord, total int, sel *metav1.LabelSelector) (*metav1.List[*iamv1.User], error) {
+func (s *DB) hydrateList(ctx context.Context, rows []iamv1.UserRecord, offset, total int, sel *metav1.LabelSelector) (*metav1.List[*iamv1.User], error) {
 	stateMap := make(map[string]iamv1.UserStateRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -190,7 +190,7 @@ func (s *DB) hydrateList(ctx context.Context, rows []iamv1.UserRecord, total int
 	}
 	return &metav1.List[*iamv1.User]{
 		TypeMeta: metav1.TypeMeta{APIVersion: iamv1.GroupVersion, Kind: "UserList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

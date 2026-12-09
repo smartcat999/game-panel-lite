@@ -29,4 +29,15 @@ func TestDefaultJetStreamConfigBounds(t *testing.T) {
 	if natsStreamSubjects[0] == "mutated.>" {
 		t.Fatal("expected Subjects slice to be cloned")
 	}
+	if !slices.Contains(natsStreamSubjects, "registry.v1.>") {
+		t.Fatalf("expected registry.v1.> in natsStreamSubjects: %v", natsStreamSubjects)
+	}
+	for _, topic := range []string{"core.v1.instances", "iam.v1.users", "billing.v1.metering", "registry.v1.artifacts", "registry.v1.repositories"} {
+		if !isJetStreamSubject(topic) {
+			t.Fatalf("expected %q to route through JetStream", topic)
+		}
+	}
+	if isJetStreamSubject("infra.v1.tasklogs.demo") {
+		t.Fatal("ephemeral tasklog topic should not route through JetStream")
+	}
 }

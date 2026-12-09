@@ -3,7 +3,9 @@ package addonmirror
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,14 +30,30 @@ const (
 
 // Service provides stateless + Redis pull-through cached catalog browsing, resolution, and image proxying.
 type Service struct {
-	cache cache.Interface
-	opts  Options
+	cache         cache.Interface
+	opts          Options
+	defaultSource Source
 
 	mu        sync.Mutex
 	lastProxy string
 	lastTO    time.Duration
 	apiCli    *http.Client
 	imgCli    *http.Client
+}
+
+var (
+	ephemeralSigningOnce   sync.Once
+	ephemeralSigningSecret string
+)
+
+func getEphemeralSigningSecret() string {
+	ephemeralSigningOnce.Do(func() {
+		var buf [32]byte
+		if _, err := rand.Read(buf[:]); err == nil {
+			ephemeralSigningSecret = hex.EncodeToString(buf[:])
+		}
+	})
+	return ephemeralSigningSecret
 }
 
 // New constructs an addonmirror Service backed by an optional cache.Interface.
@@ -67,7 +85,9 @@ func NewForRegistry(c cache.Interface, regCfg config.RegistryConfig, p RegistryP
 		ModrinthProjectType: p.ModrinthProjectType,
 		ImageProxyPrefix:    p.ImageProxyPrefix,
 	}
-	return New(c, opts), src
+	svc := New(c, opts)
+	svc.defaultSource = src
+	return svc, src
 }
 
 // SteamEndpoint returns the effective Steam API base URL for src.
@@ -123,7 +143,27 @@ func (s *Service) signingSecret() string {
 	if sec := strings.TrimSpace(config.Get().Auth.JWTSecret); sec != "" {
 		return sec
 	}
-	return "gamepanel-addon-mirror-default-key"
+	return getEphemeralSigningSecret()
+}
+
+// AuthenticateDownload injects runtime credentials onto an outbound download request when the
+// upstream driver implements driver.DownloadAuthenticator.
+func (s *Service) AuthenticateDownload(src Source, req *http.Request) error {
+	if s == nil || req == nil {
+		return nil
+	}
+	if strings.TrimSpace(src.Provider) == "" {
+		src = s.defaultSource
+	}
+	drv, ok := LookupDriver(src.Provider)
+	if !ok {
+		return nil
+	}
+	auth, ok := drv.(driver.DownloadAuthenticator)
+	if !ok {
+		return nil
+	}
+	return auth.AuthenticateDownload(s, src, req)
 }
 
 func (s *Service) cacheTTL() time.Duration {
@@ -169,7 +209,12 @@ func (s *Service) ensureClients() (*http.Client, *http.Client) {
 	if s.apiCli != nil && s.imgCli != nil && s.lastProxy == proxyStr && s.lastTO == to {
 		return s.apiCli, s.imgCli
 	}
-	apiTransport := &http.Transport{Proxy: http.ProxyFromEnvironment, MaxIdleConns: 32, IdleConnTimeout: 60 * time.Second}
+	apiTransport := &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		MaxIdleConns:        32,
+		IdleConnTimeout:     60 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second,
+	}
 	imgTransport := &http.Transport{MaxIdleConns: 32, IdleConnTimeout: 60 * time.Second}
 	if proxyStr != "" {
 		if pu, err := url.Parse(proxyStr); err == nil {
@@ -177,9 +222,10 @@ func (s *Service) ensureClients() (*http.Client, *http.Client) {
 			imgTransport.Proxy = http.ProxyURL(pu)
 		}
 	} else {
+		apiTransport.DialContext = newSafeUpstreamDialContext()
 		imgTransport.DialContext = newSafeImageDialContext(s.opts.AllowLoopbackImg)
 	}
-	s.apiCli = &http.Client{Timeout: to, Transport: apiTransport}
+	s.apiCli = &http.Client{Timeout: to, Transport: apiTransport, CheckRedirect: safeUpstreamCheckRedirect}
 	s.imgCli = &http.Client{
 		Timeout:   to,
 		Transport: imgTransport,
@@ -206,13 +252,21 @@ func (s *Service) DownloadHTTPClient() *http.Client {
 		config.Get().Registry.UpstreamProxyURL,
 		config.Get().AddonMirror.UpstreamProxyURL,
 	)
-	tr := &http.Transport{Proxy: http.ProxyFromEnvironment, MaxIdleConns: 16, IdleConnTimeout: 60 * time.Second}
+	tr := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		MaxIdleConns:          16,
+		IdleConnTimeout:       60 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	}
 	if proxyStr != "" {
 		if pu, err := url.Parse(proxyStr); err == nil {
 			tr.Proxy = http.ProxyURL(pu)
 		}
+	} else {
+		tr.DialContext = newSafeUpstreamDialContext()
 	}
-	return &http.Client{Transport: tr}
+	return &http.Client{Transport: tr, CheckRedirect: safeUpstreamCheckRedirect}
 }
 
 func (s *Service) imageHTTPClient() *http.Client {

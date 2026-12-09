@@ -273,3 +273,58 @@ func newSafeImageDialContext(allowLoopback bool) func(ctx context.Context, netwo
 		return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
 	}
 }
+
+func isAlwaysBlockedIP(ip net.IP) bool {
+	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+}
+
+func isLocalOrPrivateHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() || isAlwaysBlockedIP(ip))
+}
+
+func newSafeUpstreamDialContext() func(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		literalIP := net.ParseIP(host)
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil || len(ips) == 0 {
+			return nil, fmt.Errorf("resolve upstream host: %w", err)
+		}
+		for _, ipAddr := range ips {
+			ip := ipAddr.IP
+			if isAlwaysBlockedIP(ip) {
+				return nil, fmt.Errorf("blocked upstream address for %s", host)
+			}
+			if literalIP == nil && !strings.EqualFold(host, "localhost") && ip.IsLoopback() {
+				return nil, fmt.Errorf("blocked loopback resolution for %s", host)
+			}
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+	}
+}
+
+func safeUpstreamCheckRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return fmt.Errorf("stopped after 10 redirects")
+	}
+	if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+		return fmt.Errorf("blocked redirect to unsupported scheme %q", req.URL.Scheme)
+	}
+	targetHost := req.URL.Hostname()
+	if ip := net.ParseIP(targetHost); ip != nil && isAlwaysBlockedIP(ip) {
+		return fmt.Errorf("blocked redirect to reserved address %s", targetHost)
+	}
+	if len(via) > 0 && !isLocalOrPrivateHost(via[0].URL.Hostname()) && isLocalOrPrivateHost(targetHost) {
+		return fmt.Errorf("blocked redirect from public upstream to private host %s", targetHost)
+	}
+	return nil
+}

@@ -21,8 +21,12 @@ func (s *store) Stream(ctx context.Context, key string, opts StreamOptions) (io.
 }
 
 func (s *store) followStream(ctx context.Context, key string, tailLines int) (io.ReadCloser, error) {
+	streamCtx, cancel := context.WithCancel(ctx)
 	events := make(chan mq.Event, 128)
-	sub, err := s.bus.Subscribe(ctx, topicForKey(key), randomGroupID(), func(_ context.Context, ev mq.Event) error {
+	sub, err := s.bus.Subscribe(streamCtx, topicForKey(key), randomGroupID(), func(_ context.Context, ev mq.Event) error {
+		if ev.Name != "" && ev.Name != key {
+			return nil
+		}
 		select {
 		case events <- ev:
 		default:
@@ -30,20 +34,33 @@ func (s *store) followStream(ctx context.Context, key string, tailLines int) (io
 		return nil
 	})
 	if err != nil {
+		cancel()
 		return nil, err
 	}
-	st, err := s.loadState(ctx, key)
+	st, err := s.loadState(streamCtx, key)
 	if err != nil {
 		_ = sub.Unsubscribe()
+		cancel()
 		return nil, err
 	}
 	pr, pw := io.Pipe()
-	go s.pumpFollowPipe(ctx, pw, sub, events, st, tailLines)
-	return pr, nil
+	go s.pumpFollowPipe(streamCtx, key, pw, sub, events, st, tailLines)
+	return &cancelPipeReader{PipeReader: pr, cancel: cancel}, nil
+}
+
+type cancelPipeReader struct {
+	*io.PipeReader
+	cancel context.CancelFunc
+}
+
+func (r *cancelPipeReader) Close() error {
+	r.cancel()
+	return r.PipeReader.Close()
 }
 
 func (s *store) pumpFollowPipe(
 	ctx context.Context,
+	key string,
 	pw *io.PipeWriter,
 	sub mq.Subscription,
 	events <-chan mq.Event,
@@ -63,6 +80,9 @@ func (s *store) pumpFollowPipe(
 		case <-ctx.Done():
 			return
 		case ev := <-events:
+			if ev.Name != "" && ev.Name != key {
+				continue
+			}
 			seq, _ := strconv.ParseInt(ev.Attributes["seq"], 10, 64)
 			if seq > 0 && seq <= lastSeq {
 				continue

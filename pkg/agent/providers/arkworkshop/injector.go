@@ -36,7 +36,7 @@ func (*Injector) Mode() string {
 // Inject records a numeric ARK Steam Workshop mod ID for ordered ActiveMods generation.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, _ *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return &invalidWorkshopIDError{pkg: addon.Package}
 	}
 	st := driver.GetOrInitState(ws, stateKey, func() *arkWorkshopState { return &arkWorkshopState{} })
@@ -72,18 +72,6 @@ type invalidWorkshopIDError struct{ pkg string }
 
 func (e *invalidWorkshopIDError) Error() string {
 	return "ark_workshop addon " + e.pkg + " requires a numeric Steam Workshop ID"
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 func patchGameUserSettings(root *os.Root, activeModsCSV string) error {

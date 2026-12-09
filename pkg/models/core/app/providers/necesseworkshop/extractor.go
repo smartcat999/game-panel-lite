@@ -67,20 +67,8 @@ func extractWorkshopIDFromModJar(rel string) (string, bool) {
 	}
 	base := path.Base(clean)
 	id, _, ok := strings.Cut(base, "-")
-	if !ok || !isDigitsOnly(id) {
+	if !ok || !driver.IsDigitsOnly(id) {
 		return "", false
 	}
 	return id, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

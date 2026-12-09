@@ -47,7 +47,7 @@ func WildcardToSQLLike(pattern string) string {
 	var sb strings.Builder
 	for _, ch := range pattern {
 		switch ch {
-		case '%', '_':
+		case '\\', '%', '_':
 			sb.WriteRune('\\')
 			sb.WriteRune(ch)
 		case '*':

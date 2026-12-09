@@ -219,9 +219,10 @@ func (d *DockerDriver) resolveHostShellImage(ctx context.Context) (string, error
 		}
 	}
 	const fallbackAlpine = "registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/alpine:3.22"
-	_, _ = d.ensureImage(ctx, fallbackAlpine)
-	if _, _, err := d.cli.ImageInspectWithRaw(ctx, fallbackAlpine); err == nil {
-		return fallbackAlpine, nil
+	if ready, err := d.ensureImageWait(ctx, fallbackAlpine, dockerImagePullMaxTimeout); err == nil && ready {
+		if _, _, err := d.cli.ImageInspectWithRaw(ctx, fallbackAlpine); err == nil {
+			return fallbackAlpine, nil
+		}
 	}
 	return "", errors.New("no shell-capable docker image available to launch node shell")
 }

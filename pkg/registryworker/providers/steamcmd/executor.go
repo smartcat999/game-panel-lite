@@ -56,13 +56,13 @@ func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []str
 	_ = os.MkdirAll(homeDir, 0o755)
 	_ = os.MkdirAll(installDir, 0o755)
 
-	loginArgs, err := r.buildLoginArgs(hooks.LoginRequired)
+	fullArgs, cleanup, err := r.buildExecArgs(runtimeDir, installDir, args, hooks.LoginRequired)
 	if err != nil {
 		return err
 	}
-	fullArgs := append([]string{"+force_install_dir", installDir}, loginArgs...)
-	fullArgs = append(fullArgs, args...)
-	fullArgs = append(fullArgs, "+quit")
+	if cleanup != nil {
+		defer cleanup()
+	}
 	cmd := exec.CommandContext(ctx, r.bin, fullArgs...)
 	configureProcessGroup(cmd)
 	cmd.Env = r.buildCmdEnv(homeDir, runtimeDir)
@@ -77,10 +77,27 @@ func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []str
 	scanner := bufio.NewScanner(stdout)
 	for scanner.Scan() {
 		if hooks.OnLine != nil {
-			hooks.OnLine(scanner.Text())
+			hooks.OnLine(r.redactOutputLine(scanner.Text()))
 		}
 	}
 	return cmd.Wait()
+}
+
+func (r *execSteamRunner) buildExecArgs(runtimeDir, installDir string, args []string, loginRequired bool) ([]string, func(), error) {
+	if loginRequired && strings.TrimSpace(r.password) != "" {
+		scriptPath, err := r.writeLoginRunScript(runtimeDir, installDir, args)
+		if err != nil {
+			return nil, nil, err
+		}
+		return []string{"+runscript", scriptPath}, func() { _ = os.Remove(scriptPath) }, nil
+	}
+	loginArgs, err := r.buildLoginArgs(loginRequired)
+	if err != nil {
+		return nil, nil, err
+	}
+	fullArgs := append([]string{"+force_install_dir", installDir}, loginArgs...)
+	fullArgs = append(fullArgs, args...)
+	return append(fullArgs, "+quit"), nil, nil
 }
 
 func (r *execSteamRunner) buildLoginArgs(loginRequired bool) ([]string, error) {
@@ -90,10 +107,95 @@ func (r *execSteamRunner) buildLoginArgs(loginRequired bool) ([]string, error) {
 	if strings.TrimSpace(r.username) == "" {
 		return nil, fmt.Errorf("%w: 请在 registry-worker 配置拥有该游戏的 Steam 账号（GP_REGISTRY_STEAMCMD_USERNAME / GP_REGISTRY_STEAMCMD_PASSWORD）", driver.ErrSteamLoginRequired)
 	}
-	if strings.TrimSpace(r.password) != "" {
-		return []string{"+login", r.username, r.password}, nil
+	return []string{"+login", strings.TrimSpace(r.username)}, nil
+}
+
+func (r *execSteamRunner) writeLoginRunScript(runtimeDir, installDir string, args []string) (string, error) {
+	user := strings.TrimSpace(r.username)
+	if user == "" {
+		return "", fmt.Errorf("%w: 请在 registry-worker 配置拥有该游戏的 Steam 账号（GP_REGISTRY_STEAMCMD_USERNAME / GP_REGISTRY_STEAMCMD_PASSWORD）", driver.ErrSteamLoginRequired)
 	}
-	return []string{"+login", r.username}, nil
+	lines, err := formatRunScriptLines(installDir, user, r.password, args)
+	if err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(runtimeDir, ".steam-runscript-*.txt")
+	if err != nil {
+		return "", fmt.Errorf("create steamcmd runscript: %w", err)
+	}
+	name := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", fmt.Errorf("chmod steamcmd runscript: %w", err)
+	}
+	if _, err := f.WriteString(strings.Join(lines, "\n") + "\n"); err != nil {
+		_ = f.Close()
+		_ = os.Remove(name)
+		return "", fmt.Errorf("write steamcmd runscript: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return "", fmt.Errorf("close steamcmd runscript: %w", err)
+	}
+	return name, nil
+}
+
+func formatRunScriptLines(installDir, user, password string, args []string) ([]string, error) {
+	qDir, err := quoteSteamScriptArg(installDir)
+	if err != nil {
+		return nil, err
+	}
+	qUser, err := quoteSteamScriptArg(user)
+	if err != nil {
+		return nil, err
+	}
+	qPass, err := quoteSteamScriptArg(password)
+	if err != nil {
+		return nil, err
+	}
+	lines := []string{
+		"force_install_dir " + qDir,
+		"login " + qUser + " " + qPass,
+	}
+	var cur []string
+	for _, a := range args {
+		if strings.HasPrefix(a, "+") {
+			if len(cur) > 0 {
+				lines = append(lines, strings.Join(cur, " "))
+				cur = nil
+			}
+			a = strings.TrimPrefix(a, "+")
+		}
+		quoted, err := quoteSteamScriptArg(a)
+		if err != nil {
+			return nil, err
+		}
+		cur = append(cur, quoted)
+	}
+	if len(cur) > 0 {
+		lines = append(lines, strings.Join(cur, " "))
+	}
+	return append(lines, "quit"), nil
+}
+
+func quoteSteamScriptArg(v string) (string, error) {
+	if strings.ContainsAny(v, "\r\n\x00") {
+		return "", fmt.Errorf("steamcmd argument contains control characters")
+	}
+	if v == "" || strings.ContainsAny(v, " \t\"\\") {
+		escaped := strings.ReplaceAll(v, `\`, `\\`)
+		escaped = strings.ReplaceAll(escaped, `"`, `\"`)
+		return `"` + escaped + `"`, nil
+	}
+	return v, nil
+}
+
+func (r *execSteamRunner) redactOutputLine(line string) string {
+	if r == nil || strings.TrimSpace(r.password) == "" {
+		return line
+	}
+	return strings.ReplaceAll(line, r.password, "[REDACTED]")
 }
 
 func (r *execSteamRunner) buildCmdEnv(homeDir, runtimeDir string) []string {

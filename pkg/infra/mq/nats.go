@@ -30,6 +30,7 @@ var natsStreamSubjects = []string{
 	"core.v1.>",
 	"iam.v1.>",
 	"billing.v1.>",
+	"registry.v1.>",
 }
 
 func init() {
@@ -193,9 +194,13 @@ func (n *natsQueue) subscribeJetStream(ctx context.Context, topic, group string,
 }
 
 func isJetStreamSubject(topic string) bool {
-	return strings.HasPrefix(topic, "core.v1.") ||
-		strings.HasPrefix(topic, "iam.v1.") ||
-		strings.HasPrefix(topic, "billing.v1.")
+	for _, pattern := range natsStreamSubjects {
+		prefix := strings.TrimSuffix(pattern, ">")
+		if prefix != "" && strings.HasPrefix(topic, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 var durableSanitizer = strings.NewReplacer(".", "_", ":", "_", " ", "_", "/", "_", "*", "all", ">", "all")

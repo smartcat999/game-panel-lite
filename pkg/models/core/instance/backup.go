@@ -236,47 +236,15 @@ func (o *operator) handleUploadBackupAction(ctx context.Context, existing *corev
 	if !r.Command.DirectUpload {
 		return nil, fmt.Errorf("%w: operation %s is not a direct backup upload", models.ErrConflict, r.Command.OperationID)
 	}
-	res, err := o.issueOrReuseDirectBackupUpload(ctx, existing, r)
-	if err != nil {
-		o.abortUnissuedDirectUpload(ctx, existing, r.Command.OperationID)
-		return nil, err
-	}
-	return res, nil
+	return o.claimOrEnqueueDirectBackupUpload(ctx, existing, r)
 }
 
-func (o *operator) abortUnissuedDirectUpload(ctx context.Context, inst *corev1.Instance, opID string) {
-	if o == nil || o.backupDB == nil || strings.TrimSpace(opID) == "" {
-		return
-	}
-	cur, err := o.backupDB.Get(ctx, opID)
-	if err != nil || !cur.Command.DirectUpload || cur.UploadExpiresAt != nil {
-		return
-	}
-	if cur.Phase != backupdb.PendingQuota && cur.Phase != backupdb.Ready {
-		return
-	}
-	if err := o.closeBackup(ctx, cur, false); err == nil && inst != nil {
-		o.publishTenantReconcile(ctx, inst.Metadata.Tenant)
-	}
-}
-
-func (o *operator) issueOrReuseDirectBackupUpload(ctx context.Context, existing *corev1.Instance, r backupdb.Record) (*corev1.InstanceFiles, error) {
+func (o *operator) claimOrEnqueueDirectBackupUpload(ctx context.Context, existing *corev1.Instance, r backupdb.Record) (*corev1.InstanceFiles, error) {
 	stagingKey := directUploadStagingKey(r.Command.OperationID)
 	for range 3 {
-		if r.Phase == backupdb.PendingQuota {
-			next, err := o.fundBackup(ctx, existing, r)
-			if errors.Is(err, backupdb.ErrConflict) {
-				if r, err = o.backupDB.Get(ctx, r.Command.OperationID); err != nil {
-					return nil, err
-				}
-				continue
-			}
-			if err != nil {
-				return nil, backupConflict(err)
-			}
-			r = next
-		}
 		switch r.Phase {
+		case backupdb.PendingQuota:
+			return o.enqueuePendingDirectUpload(ctx, existing, r)
 		case backupdb.Ready:
 			ttl := o.directUploadTTL(r.Command.MaxBytes)
 			exp := o.now().Add(ttl)
@@ -302,6 +270,25 @@ func (o *operator) issueOrReuseDirectBackupUpload(ctx context.Context, existing 
 		}
 	}
 	return nil, fmt.Errorf("%w: backup upload state changed repeatedly", models.ErrConflict)
+}
+
+func (o *operator) enqueuePendingDirectUpload(ctx context.Context, existing *corev1.Instance, r backupdb.Record) (*corev1.InstanceFiles, error) {
+	if err := o.projectBackup(ctx, r); err != nil {
+		return nil, err
+	}
+	o.publishInstanceEvent(ctx, mq.EventReconcile, existing)
+	out := backupResponse(existing, r)
+	out.Action = corev1.FileActionUploadBackup
+	if cur, err := o.db.Get(ctx, existing.Metadata.Tenant, existing.Metadata.Name); err == nil && cur != nil {
+		for _, b := range cur.Status.Backups {
+			if b.OperationID == r.Command.OperationID || b.Path == r.Command.ObjectKey {
+				out.Stage = b.Stage
+				out.Message = b.Message
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 func (o *operator) reuseUploadingDirectBackupURL(ctx context.Context, existing *corev1.Instance, r backupdb.Record, stagingKey string) (*corev1.InstanceFiles, error) {
@@ -372,7 +359,7 @@ func (o *operator) handleCompleteUploadBackupAction(ctx context.Context, existin
 // requestDeleteBackupAction transitions the backup record to `Deleting`, projects it into
 // status.backups, and wakes up the instance reconciler via MQ to perform S3 cleanup and quota refund.
 func (o *operator) requestDeleteBackupAction(ctx context.Context, existing *corev1.Instance, spec corev1.InstanceFiles) (*corev1.InstanceFiles, error) {
-	key, err := resolveExistingBackupKey(existing, spec.Path)
+	key, err := o.resolveDeleteBackupKey(ctx, existing, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -387,6 +374,23 @@ func (o *operator) requestDeleteBackupAction(ctx context.Context, existing *core
 		Path:     key,
 		Phase:    string(backupdb.Deleting),
 	}, nil
+}
+
+func (o *operator) resolveDeleteBackupKey(ctx context.Context, existing *corev1.Instance, spec corev1.InstanceFiles) (string, error) {
+	if strings.TrimSpace(spec.Path) != "" {
+		return resolveExistingBackupKey(existing, spec.Path)
+	}
+	if strings.TrimSpace(spec.OperationID) != "" && o.backupDB != nil {
+		r, found, err := o.lookupExistingBackupCommand(ctx, existing, spec)
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return r.Command.ObjectKey, nil
+		}
+		return "", fmt.Errorf("%w: backup object is not recorded", models.ErrNotFound)
+	}
+	return resolveExistingBackupKey(existing, spec.Path)
 }
 
 func (o *operator) markBackupDeleting(ctx context.Context, inst *corev1.Instance, key string) error {
@@ -840,7 +844,7 @@ func (o *operator) registerNewBackupCommand(ctx context.Context, inst *corev1.In
 		Storage:          o.s3Client().Binding(),
 		DirectUpload:     spec.Action == corev1.FileActionUploadBackup,
 	}
-	return o.backupDB.Register(ctx, c)
+	return o.backupDB.Register(ctx, c, o.now())
 }
 
 func (o *operator) ensureNoActiveBackupOrRestore(ctx context.Context, inst *corev1.Instance, opID string) error {

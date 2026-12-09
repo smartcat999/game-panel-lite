@@ -1097,6 +1097,8 @@ type InstanceFiles struct {
 	MaxBytes             int64                           `json:"maxBytes,omitempty"`
 	RateLimitBytesPerSec int64                           `json:"rateLimitBytesPerSec,omitempty"`
 	Phase                string                          `json:"phase,omitempty"`
+	Stage                string                          `json:"stage,omitempty"`
+	Message              string                          `json:"message,omitempty"`
 	Ticket               string                          `json:"ticket,omitempty"`
 	DirectURL            string                          `json:"directURL,omitempty"`
 	ExpiresAt            *time.Time                      `json:"expiresAt,omitempty"`

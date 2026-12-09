@@ -62,7 +62,7 @@ func (p *PathAuthorizer) Authorize(_ context.Context, a AttributesRecord) (Decis
 	}
 
 	// Authenticated users can always list, inspect, or revoke their own active sessions.
-	if !a.User.IsAnonymous() && a.User.Kind != iamv1.SubjectKindNode &&
+	if !a.User.IsAnonymous() && a.User.Kind == iamv1.SubjectKindUser &&
 		a.APIGroup == iamv1.GroupName && a.Resource == "sessions" && a.Subresource == "" {
 		if a.Name == "" && (a.Verb == iamv1.VerbList || a.Verb == iamv1.VerbDelete) {
 			return DecisionAllow, "authenticated self-session collection access", nil

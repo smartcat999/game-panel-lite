@@ -155,10 +155,10 @@ fileTemplates:
   content: |
     {
       "gameId": "",
-      "worldName": "{{worldName}}",
+      "worldName": {{ index .Values "worldName" | toJson }},
       "worldMode": {{worldMode}},
       "maxNumberPlayers": {{maxPlayers}},
-      "worldSeed": "{{worldSeed}}",
+      "worldSeed": {{ index .Values "worldSeed" | toJson }},
       "worldIndex": {{worldIndex}},
       "seasonOverride": {{seasonOverride}}
     }

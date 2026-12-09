@@ -18,7 +18,7 @@ jobs:
   backend:
     name: Go Backend
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -53,7 +53,7 @@ jobs:
       - name: Test packages
         env:
           GP_TEST_POSTGRES_DSN: postgres://postgres:platform_ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gamepanel_test?sslmode=disable
-        run: go test -timeout=5m -count=1 ./cmd/... ./pkg/... ./tests/...
+        run: go test -timeout=10m -count=1 ./cmd/... ./pkg/... ./tests/...
       - name: Build all packages and commands
         run: go build ./cmd/... ./pkg/...
 

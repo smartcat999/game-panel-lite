@@ -15,7 +15,7 @@ if [ -f /opt/steamcmd/linux64/steamclient.so ]; then
 elif [ -f /data/linux64/steamclient.so ]; then
   ln -sf /data/linux64/steamclient.so /data/.steam/sdk64/steamclient.so 2>/dev/null || true
 fi
-rm -f /data/*/session.lock /tmp/.X*-lock 2>/dev/null || true
+rm -f /data/*/session.lock /tmp/.X*-lock /tmp/.X11-unix/X* 2>/dev/null || true
 cd /data
 
 # 1. Explicit container command arguments
@@ -30,7 +30,25 @@ fi
 
 # 3. Declarative STARTUP_CMD rendered from App.StartupCommand
 if [ -n "${STARTUP_CMD:-}" ]; then
-  exec sh -c "${STARTUP_CMD}"
+  child=""
+  forward_signal() {
+    sig="$1"
+    if [ -n "$child" ]; then
+      kill "-$sig" "$child" 2>/dev/null || true
+    fi
+  }
+  trap 'forward_signal TERM' TERM
+  trap 'forward_signal INT' INT
+  sh -c "${STARTUP_CMD}" &
+  child="$!"
+  set +e
+  wait "$child"
+  rc=$?
+  while [ "$rc" -gt 128 ] && kill -0 "$child" 2>/dev/null; do
+    wait "$child"
+    rc=$?
+  done
+  exit "$rc"
 fi
 
 echo "[GamePanel Runtime] No STARTUP_CMD configured. Waiting..."

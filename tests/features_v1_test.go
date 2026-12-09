@@ -176,11 +176,11 @@ func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 		instancemodel.WithClock(nowFn),
 	)
 
-	uploadRes, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	uploadRes := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, Path: "backups/import-save.tar.gz", SizeBytes: archiveSize,
 	})
-	if err != nil || !strings.Contains(uploadRes.DirectURL, "X-Amz-Signature=") {
-		t.Fatalf("upload_backup failed: res=%+v err=%v", uploadRes, err)
+	if !strings.Contains(uploadRes.DirectURL, "X-Amz-Signature=") {
+		t.Fatalf("upload_backup missing presigned URL: res=%+v", uploadRes)
 	}
 	if st := putPresignedURL(t, memS3.srv.Client(), uploadRes.DirectURL, archiveBytes); st != http.StatusOK {
 		t.Fatalf("PUT import-save staging failed: %d", st)
@@ -220,12 +220,9 @@ func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 		t.Fatalf("idempotent complete_upload_backup after Completed failed: res=%+v err=%v", idemComplete, err)
 	}
 	// Controller-first race order: ReconcileBackups settles Uploading -> Completed before client calls complete_upload_backup.
-	raceUpload, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	raceUpload := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, Path: "backups/import-controller-first.tar.gz", SizeBytes: archiveSize,
 	})
-	if err != nil {
-		t.Fatalf("upload_backup controller-first race: %v", err)
-	}
 	if st := putPresignedURL(t, memS3.srv.Client(), raceUpload.DirectURL, archiveBytes); st != http.StatusOK {
 		t.Fatalf("PUT controller-first staging failed: %d", st)
 	}
@@ -255,12 +252,9 @@ func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 	}
 
 	// Oversized S3 upload must fail closed, delete the oversized S3 object, and release quota once window expires.
-	overRes, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	overRes := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, Path: "backups/oversized-save.tar.gz", SizeBytes: 64,
 	})
-	if err != nil {
-		t.Fatalf("upload_backup oversized: %v", err)
-	}
 	if st := putPresignedURL(t, memS3.srv.Client(), overRes.DirectURL, bytes.Repeat([]byte("x"), 2048)); st != http.StatusOK {
 		t.Fatalf("PUT oversized staging failed: %d", st)
 	}
@@ -278,12 +272,9 @@ func TestLocalBackupArchiveImportLifecycle(t *testing.T) {
 	}
 
 	// Interrupted upload (never uploaded to S3) deleted via API must transition to Deleted and release quota after window expires.
-	abandRes, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
+	abandRes := claimDirectUploadForTest(t, ctx, instOp, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionUploadBackup, Path: "backups/abandoned-save.tar.gz", SizeBytes: 128,
 	})
-	if err != nil {
-		t.Fatalf("upload_backup abandoned: %v", err)
-	}
 	if _, err := instOp.Files(ctx, "default", inst.Metadata.Name, &corev1.InstanceFiles{
 		Action: corev1.FileActionDeleteBackup, Path: abandRes.Path,
 	}); err != nil {

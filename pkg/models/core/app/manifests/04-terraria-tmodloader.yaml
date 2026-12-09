@@ -276,10 +276,14 @@ preStartCommand: |
   fi
   if [ -f /data/serverconfig.txt ]; then
     [ "${AUTO_CREATE_WORLD:-true}" = "false" ] && sed -i '/^autocreate=/d' /data/serverconfig.txt
+    NEW_SEED=""
     if [ "${WORLD_EVIL:-random}" = "corruption" ]; then
-      sed -i "s|^seed=.*|seed=${AUTOCREATE:-2}.$(( ${DIFFICULTY:-1} + 1 )).1.${SEED:-}|" /data/serverconfig.txt
+      NEW_SEED="${AUTOCREATE:-2}.$(( ${DIFFICULTY:-1} + 1 )).1.${SEED:-}"
     elif [ "${WORLD_EVIL:-random}" = "crimson" ]; then
-      sed -i "s|^seed=.*|seed=${AUTOCREATE:-2}.$(( ${DIFFICULTY:-1} + 1 )).2.${SEED:-}|" /data/serverconfig.txt
+      NEW_SEED="${AUTOCREATE:-2}.$(( ${DIFFICULTY:-1} + 1 )).2.${SEED:-}"
+    fi
+    if [ -n "${NEW_SEED}" ]; then
+      awk -v val="${NEW_SEED}" '/^seed=/{print "seed=" val; next} {print}' /data/serverconfig.txt > /data/serverconfig.txt.tmp && mv /data/serverconfig.txt.tmp /data/serverconfig.txt
     fi
     [ -n "${MODPACK:-}" ] && ! grep -q '^modpack=' /data/serverconfig.txt && echo "modpack=${MODPACK}" >> /data/serverconfig.txt
     [ "${SECURE:-true}" != "false" ] && ! grep -q '^secure=' /data/serverconfig.txt && echo 'secure=1' >> /data/serverconfig.txt

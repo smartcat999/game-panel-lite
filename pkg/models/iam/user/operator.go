@@ -201,7 +201,7 @@ func (o *operator) canManageAllUsers(ctx context.Context, u iamv1.UserInfo) bool
 			continue
 		}
 		for _, rule := range role.Rules {
-			if rule.Matches(iamv1.GroupName, "users", "update", "*", nil) {
+			if rule.Matches(iamv1.GroupName, "users", iamv1.VerbUpdate, "*", nil) {
 				return true
 			}
 		}

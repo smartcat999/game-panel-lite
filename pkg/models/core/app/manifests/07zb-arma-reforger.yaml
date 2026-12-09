@@ -177,11 +177,11 @@ fileTemplates:
         "slotReservationTimeout": 60
       },
       "game": {
-        "name": "{{serverName}}",
-        "password": "{{serverPassword}}",
-        "passwordAdmin": "{{adminPassword}}",
+        "name": {{ index .Values "serverName" | toJson }},
+        "password": {{ index .Values "serverPassword" | toJson }},
+        "passwordAdmin": {{ index .Values "adminPassword" | toJson }},
         "admins": [],
-        "scenarioId": "{{scenarioId}}",
+        "scenarioId": {{ index .Values "scenarioId" | toJson }},
         "maxPlayers": {{maxPlayers}},
         "visible": {{visible}},
         "crossPlatform": false,

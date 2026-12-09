@@ -151,8 +151,9 @@ func SetDefault(c Interface) {
 }
 
 type client struct {
-	cfg         Config
-	restyClient *resty.Client
+	cfg          Config
+	restyClient  *resty.Client
+	streamClient *http.Client
 }
 
 // NewClient constructs an S3 client bound to cfg and httpClient.
@@ -162,10 +163,24 @@ func NewClient(cfg *Config, httpClient *http.Client) Interface {
 		val = *cfg
 	}
 	val.Default()
+	var streamClient *http.Client
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		tr := &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			MaxIdleConns:          32,
+			IdleConnTimeout:       60 * time.Second,
+		}
+		httpClient = &http.Client{Timeout: 30 * time.Second, Transport: tr}
+		streamClient = &http.Client{Transport: tr}
+	} else {
+		cp := *httpClient
+		cp.Timeout = 0
+		streamClient = &cp
 	}
-	return &client{cfg: val, restyClient: resty.NewWithClient(httpClient)}
+	return &client{cfg: val, restyClient: resty.NewWithClient(httpClient), streamClient: streamClient}
 }
 
 func (c *client) IsConfigured() bool {
@@ -312,22 +327,26 @@ func (c *client) Get(ctx context.Context, key string) (io.ReadCloser, *ObjectSta
 	if err != nil {
 		return nil, nil, err
 	}
-	resp, err := c.restyClient.R().SetContext(ctx).SetDoNotParseResponse(true).Get(signedURL)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, signedURL, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	resp, err := c.streamClient.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
 		}
 		return nil, nil, fmt.Errorf("s3 get %s: %w", key, err)
 	}
-	if resp.StatusCode() == http.StatusNotFound {
-		_ = resp.RawBody().Close()
+	if resp.StatusCode == http.StatusNotFound {
+		_ = resp.Body.Close()
 		return nil, nil, ErrNotFound
 	}
-	if resp.StatusCode() != http.StatusOK {
-		_ = resp.RawBody().Close()
-		return nil, nil, fmt.Errorf("s3 get %s returned HTTP %d", key, resp.StatusCode())
+	if resp.StatusCode != http.StatusOK {
+		_ = resp.Body.Close()
+		return nil, nil, fmt.Errorf("s3 get %s returned HTTP %d", key, resp.StatusCode)
 	}
-	return resp.RawBody(), parseObjectStat(key, resp.RawResponse), nil
+	return resp.Body, parseObjectStat(key, resp), nil
 }
 
 func (c *client) Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) error {
@@ -335,22 +354,27 @@ func (c *client) Put(ctx context.Context, key string, body io.Reader, size int64
 	if err != nil {
 		return err
 	}
-	req := c.restyClient.R().SetContext(ctx).SetBody(body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, signedURL, body)
+	if err != nil {
+		return err
+	}
 	if size >= 0 {
-		req.SetContentLength(true)
+		req.ContentLength = size
 	}
 	if strings.TrimSpace(contentType) != "" {
-		req.SetHeader("Content-Type", contentType)
+		req.Header.Set("Content-Type", contentType)
 	}
-	resp, err := req.Put(signedURL)
+	resp, err := c.streamClient.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		return fmt.Errorf("s3 put %s: %w", key, err)
 	}
-	if resp.StatusCode() >= 300 {
-		return fmt.Errorf("s3 put %s returned HTTP %d", key, resp.StatusCode())
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("s3 put %s returned HTTP %d", key, resp.StatusCode)
 	}
 	return nil
 }

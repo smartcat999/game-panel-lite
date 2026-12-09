@@ -35,7 +35,7 @@ func (*Injector) Mode() string {
 // Inject validates and records a numeric Soulmask Steam Workshop mod ID.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, _ *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return fmt.Errorf("soulmask_workshop addon %q requires a numeric Steam Workshop ID", addon.Package)
 	}
 	st := driver.GetOrInitState(ws, stateKey, func() *soulmaskWorkshopState { return &soulmaskWorkshopState{} })
@@ -55,16 +55,4 @@ func (*Injector) Cleanup(root *os.Root, _ driver.AddonsManifest) {
 	if root != nil {
 		_ = root.Remove(filepath.FromSlash(modsFileRelPath))
 	}
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

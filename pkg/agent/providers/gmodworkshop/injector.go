@@ -39,7 +39,7 @@ func (*Injector) Mode() string {
 // Inject extracts GMAD packages or materializes addon trees under garrysmod/addons/gp_ws_<id>.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, meta *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return fmt.Errorf("gmod_workshop addon %q requires a numeric Steam Workshop ID", addon.Package)
 	}
 	targetDir := driver.ResolveTargetDir(addon.TargetDir, defaultAddonsDir)
@@ -125,16 +125,4 @@ func buildWorkshopLua(ids []string) []byte {
 		fmt.Fprintf(&b, "resource.AddWorkshop(%q)\n", id)
 	}
 	return []byte(b.String())
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

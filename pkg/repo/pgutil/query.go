@@ -176,3 +176,46 @@ func DeleteByCondition(ctx context.Context, orm *gorm.DB, table, keyWhereSQL str
 	}
 	return db.ErrConflict
 }
+
+// DeleteByUIDAndRV atomically deletes a row requiring matching UID, resource_version,
+// optional non-null deleted_at, and zero finalizers.
+func DeleteByUIDAndRV(ctx context.Context, orm *gorm.DB, table, keyWhereSQL string, keyArgs []any, expectedUID, expectedRV string, requireDeletedAt bool) error {
+	if orm == nil {
+		return errors.New("db is nil")
+	}
+	if expectedUID == "" || expectedRV == "" {
+		return db.ErrConflict
+	}
+	deletedAtClause := ""
+	if requireDeletedAt {
+		deletedAtClause = "\n\t\t  AND deleted_at IS NOT NULL"
+	}
+	var outcome struct {
+		Deleted bool `gorm:"column:deleted"`
+		Exists  bool `gorm:"column:exists"`
+	}
+	sql := `WITH deleted AS (
+		DELETE FROM ` + table + `
+		WHERE ` + keyWhereSQL + `
+		  AND uid = ?
+		  AND resource_version = ?` + deletedAtClause + `
+		  AND jsonb_array_length(COALESCE(finalizers, '[]'::jsonb)) = 0
+		RETURNING 1
+	)
+	SELECT EXISTS (SELECT 1 FROM deleted) AS deleted,
+	       EXISTS (SELECT 1 FROM ` + table + ` WHERE ` + keyWhereSQL + `) AS exists`
+	args := make([]any, 0, len(keyArgs)*2+2)
+	args = append(args, keyArgs...)
+	args = append(args, expectedUID, expectedRV)
+	args = append(args, keyArgs...)
+	if err := orm.WithContext(ctx).Raw(sql, args...).Scan(&outcome).Error; err != nil {
+		return err
+	}
+	if outcome.Deleted {
+		return nil
+	}
+	if !outcome.Exists {
+		return db.ErrNotFound
+	}
+	return db.ErrConflict
+}

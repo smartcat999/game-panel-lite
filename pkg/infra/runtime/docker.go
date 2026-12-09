@@ -684,16 +684,15 @@ func buildDockerPortBindings(ports []corev1.InstancePort) (nat.PortSet, nat.Port
 		if proto == "" {
 			proto = strings.ToLower(corev1.ProtocolTCP)
 		}
+		if p.PublishedPort <= 0 {
+			return nil, nil, fmt.Errorf("port %d/%s must have a positive publishedPort assigned before runtime execution", p.TargetPort, proto)
+		}
 		natPort, err := nat.NewPort(proto, strconv.Itoa(p.TargetPort))
 		if err != nil {
 			return nil, nil, fmt.Errorf("invalid port %d/%s: %w", p.TargetPort, proto, err)
 		}
 		exposedPorts[natPort] = struct{}{}
-		hostPort := ""
-		if p.PublishedPort > 0 {
-			hostPort = strconv.Itoa(p.PublishedPort)
-		}
-		portBindings[natPort] = append(portBindings[natPort], nat.PortBinding{HostIP: "0.0.0.0", HostPort: hostPort})
+		portBindings[natPort] = append(portBindings[natPort], nat.PortBinding{HostIP: "0.0.0.0", HostPort: strconv.Itoa(p.PublishedPort)})
 	}
 	return exposedPorts, portBindings, nil
 }

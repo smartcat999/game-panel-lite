@@ -2,6 +2,7 @@ package driver
 
 import (
 	"context"
+	"net/http"
 	"net/url"
 	"slices"
 	"sort"
@@ -57,6 +58,12 @@ type Driver interface {
 
 // DriverFactory instantiates a Driver.
 type DriverFactory func() Driver
+
+// DownloadAuthenticator is optionally implemented by Drivers whose upstream file downloads
+// require runtime credential injection so secrets are never persisted in Artifact.Spec.SourceURL.
+type DownloadAuthenticator interface {
+	AuthenticateDownload(rt Runtime, src Source, req *http.Request) error
+}
 
 // HTTPSubDriver handles specialized HTTP-backed server release upstreams (e.g. Terraria, tModLoader)
 // so ProviderHTTP does not hardcode product-specific URL sniffing switches.

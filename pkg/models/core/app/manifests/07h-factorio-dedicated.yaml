@@ -164,16 +164,16 @@ fileTemplates:
 - path: server-settings.json
   content: |
     {
-      "name": "{{serverName}}",
-      "description": "{{serverDescription}}",
+      "name": {{ index .Values "serverName" | toJson }},
+      "description": {{ index .Values "serverDescription" | toJson }},
       "max_players": {{maxPlayers}},
       "visibility": {
         "public": {{publicVisibility}},
         "lan": true
       },
-      "game_password": "{{gamePassword}}",
+      "game_password": {{ index .Values "gamePassword" | toJson }},
       "require_user_verification": false,
-      "allow_commands": "{{allowCommands}}",
+      "allow_commands": {{ index .Values "allowCommands" | toJson }},
       "autosave_interval": {{autosaveInterval}},
       "autosave_slots": {{autosaveSlots}},
       "auto_pause": {{autoPause}},

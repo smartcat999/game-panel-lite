@@ -150,10 +150,10 @@ fileTemplates:
     {
       "FileEditWarning": "",
       "ConfigVersion": "1.10",
-      "ServerName": "{{serverName}}",
+      "ServerName": {{ index .Values "serverName" | toJson }},
       "ServerUrl": null,
       "ServerDescription": null,
-      "WelcomeMessage": "{{welcomeMessage}}",
+      "WelcomeMessage": {{ index .Values "welcomeMessage" | toJson }},
       "Ip": null,
       "Port": 42420,
       "Upnp": false,
@@ -166,7 +166,7 @@ fileTemplates:
       "MasterserverUrl": "http://masterserver.vintagestory.at/api/v1/servers/",
       "ModDbUrl": "https://mods.vintagestory.at/",
       "ClientConnectionTimeout": 150,
-      "Password": "{{serverPassword}}",
+      "Password": {{ index .Values "serverPassword" | toJson }},
       "MapSizeX": 1024000,
       "MapSizeY": 256,
       "MapSizeZ": 1024000,
@@ -558,7 +558,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: data
   anchorFiles:
-  - data/serverconfig.json
+  - serverconfig.json
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

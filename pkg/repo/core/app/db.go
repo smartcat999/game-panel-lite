@@ -184,7 +184,7 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 	}
 	return &metav1.List[*corev1.App]{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "AppList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(opts.Offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

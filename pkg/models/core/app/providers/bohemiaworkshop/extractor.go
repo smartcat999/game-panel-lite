@@ -86,7 +86,7 @@ func parseModList(raw string) []string {
 	var out []string
 	for _, tok := range strings.Split(strings.TrimSpace(raw), ";") {
 		seg := strings.TrimPrefix(path.Base(strings.ReplaceAll(strings.TrimSpace(tok), "\\", "/")), "@")
-		if isDigitsOnly(seg) {
+		if driver.IsDigitsOnly(seg) {
 			out = append(out, seg)
 		}
 	}
@@ -102,20 +102,8 @@ func extractBohemiaWorkshopID(rel string) (string, bool) {
 	}
 	rest := low[idx+len(prefix):]
 	seg, _, ok := strings.Cut(rest, "/")
-	if !ok || !isDigitsOnly(seg) {
+	if !ok || !driver.IsDigitsOnly(seg) {
 		return "", false
 	}
 	return seg, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

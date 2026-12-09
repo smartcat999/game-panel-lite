@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"path"
 	"regexp"
 	"strconv"
@@ -20,6 +21,7 @@ var (
 	wholePlaceholderRe = regexp.MustCompile(`^\{\{\s*(?:\.Values\.)?([a-zA-Z0-9_][a-zA-Z0-9_.]*)\s*\}\}$`)
 	defaultExprRe      = regexp.MustCompile(`^\{\{\s*default\s+"[^"]*"\s+\.Values\.([a-zA-Z0-9_][a-zA-Z0-9_.]*)\s*\}\}$`)
 	pipeDefaultExprRe  = regexp.MustCompile(`^\{\{\s*\.Values\.([a-zA-Z0-9_][a-zA-Z0-9_.]*)\s*\|\s*default\s+"[^"]*"\s*\}\}$`)
+	toJSONExprRe       = regexp.MustCompile(`^\{\{\s*(?:index\s+\.Values\s+"([a-zA-Z0-9_][a-zA-Z0-9_.]*)"|\.Values\.([a-zA-Z0-9_][a-zA-Z0-9_.]*))\s*\|\s*toJson\s*\}\}$`)
 	flexTokenRe        = regexp.MustCompile(`[ \t]*=[ \t]*|:[ \t]+|[ \t]*/?>|[ \t]+`)
 )
 
@@ -29,15 +31,16 @@ type scopedLine struct {
 }
 
 type templateClause struct {
-	scope    string
-	text     string
-	isInline bool
-	prefix   string
-	suffix   string
-	field    string
-	quoted   bool
-	isAffix  bool
-	regex    *regexp.Regexp
+	scope       string
+	text        string
+	isInline    bool
+	prefix      string
+	suffix      string
+	field       string
+	quoted      bool
+	jsonEncoded bool
+	isAffix     bool
+	regex       *regexp.Regexp
 }
 
 // ExtractArchiveConfigFields reverse-extracts declarative ConfigSchema values from small archive
@@ -404,7 +407,8 @@ func compileTemplateClause(scope, raw string, isInline bool) (templateClause, bo
 	if len(locs) != 1 {
 		return templateClause{}, false
 	}
-	field := parseSingleActionField(raw[locs[0][0]:locs[0][1]])
+	action := raw[locs[0][0]:locs[0][1]]
+	field := parseSingleActionField(action)
 	if field == "" {
 		return templateClause{}, false
 	}
@@ -412,16 +416,17 @@ func compileTemplateClause(scope, raw string, isInline bool) (templateClause, bo
 	if strings.TrimSpace(prefix) == "" && strings.TrimSpace(suffix) == "" {
 		return templateClause{}, false
 	}
+	jsonEncoded := toJSONExprRe.MatchString(strings.TrimSpace(action))
 	quoted := strings.HasSuffix(prefix, `"`) && strings.HasPrefix(suffix, `"`)
-	isAffix := !quoted && hasLiteralAffixes(prefix, suffix)
-	re, err := compileClauseRegex(prefix, suffix, quoted, isInline)
+	isAffix := !quoted && !jsonEncoded && hasLiteralAffixes(prefix, suffix)
+	re, err := compileClauseRegex(prefix, suffix, quoted, jsonEncoded, isInline)
 	if err != nil {
 		return templateClause{}, false
 	}
 	return templateClause{
 		scope: scope, text: raw, isInline: isInline,
 		prefix: prefix, suffix: suffix, field: field,
-		quoted: quoted, isAffix: isAffix, regex: re,
+		quoted: quoted, jsonEncoded: jsonEncoded, isAffix: isAffix, regex: re,
 	}, true
 }
 
@@ -432,9 +437,11 @@ func hasLiteralAffixes(prefix, suffix string) bool {
 	return !endsAssign || trimmedSuf != ""
 }
 
-func compileClauseRegex(prefix, suffix string, quoted, isInline bool) (*regexp.Regexp, error) {
+func compileClauseRegex(prefix, suffix string, quoted, jsonEncoded, isInline bool) (*regexp.Regexp, error) {
 	capture := `([^\r\n]*?)`
-	if quoted {
+	if jsonEncoded {
+		capture = `("(?:\\.|[^"\\\r\n])*")`
+	} else if quoted {
 		capture = `([^"\r\n]*)`
 	} else if isInline {
 		capture = `([^,|)\r\n]*?)`
@@ -483,6 +490,12 @@ func parseSingleActionField(raw string) string {
 		key = defaultExprRe.FindStringSubmatch(trimmed)[1]
 	case pipeDefaultExprRe.MatchString(trimmed):
 		key = pipeDefaultExprRe.FindStringSubmatch(trimmed)[1]
+	case toJSONExprRe.MatchString(trimmed):
+		m := toJSONExprRe.FindStringSubmatch(trimmed)
+		key = m[1]
+		if key == "" {
+			key = m[2]
+		}
 	default:
 		return ""
 	}
@@ -527,7 +540,7 @@ func matchOneClause(c templateClause, actLines []scopedLine, allowUniqueFallback
 	for _, al := range actLines {
 		if strings.EqualFold(al.scope, c.scope) {
 			if m := c.regex.FindStringSubmatch(al.text); len(m) >= 2 {
-				return strings.TrimSpace(m[1]), true
+				return decodeClauseValue(c, m[1]), true
 			}
 		}
 	}
@@ -538,13 +551,24 @@ func matchOneClause(c templateClause, actLines []scopedLine, allowUniqueFallback
 	for _, al := range actLines {
 		if m := c.regex.FindStringSubmatch(al.text); len(m) >= 2 {
 			matches++
-			val = strings.TrimSpace(m[1])
+			val = decodeClauseValue(c, m[1])
 		}
 	}
 	if matches == 1 {
 		return val, true
 	}
 	return "", false
+}
+
+func decodeClauseValue(c templateClause, raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if c.jsonEncoded {
+		var s string
+		if err := json.Unmarshal([]byte(trimmed), &s); err == nil {
+			return s
+		}
+	}
+	return trimmed
 }
 
 func extractConditionalFields(tplLines, actLines []scopedLine, schema []corev1.AppConfigField, out map[string]string) {

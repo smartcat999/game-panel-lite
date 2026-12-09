@@ -11,6 +11,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/conanworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/corekeeper"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/cs2plugin"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/cs2workshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/dst"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/ecomod"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/models/core/app/providers/factoriomod"

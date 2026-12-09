@@ -32,7 +32,7 @@ func (*Injector) Mode() string {
 // Inject validates the numeric Workshop ID and materializes every .jar file into targetDir.
 func (*Injector) Inject(ws *driver.WorkspaceContext, addon corev1.InstanceAddon, meta *driver.CachedArtifactMeta) error {
 	wid := strings.TrimSpace(addon.Package)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return fmt.Errorf("necesse_workshop addon %q requires a numeric Steam Workshop ID", addon.Package)
 	}
 	targetDir := driver.ResolveTargetDir(addon.TargetDir, defaultTargetDir)
@@ -102,16 +102,4 @@ func collectJarSources(srcDir string) ([]string, error) {
 	})
 	slices.Sort(jars)
 	return jars, err
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

@@ -64,21 +64,9 @@ func parseCSVDigits(raw string) []string {
 	var out []string
 	for _, part := range strings.Split(raw, ",") {
 		tok := strings.TrimSpace(part)
-		if isDigitsOnly(tok) {
+		if driver.IsDigitsOnly(tok) {
 			out = append(out, tok)
 		}
 	}
 	return out
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

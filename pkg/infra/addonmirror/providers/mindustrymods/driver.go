@@ -188,18 +188,21 @@ func resolveGitHubRelease(ctx context.Context, rt driver.Runtime, src driver.Sou
 	}
 	wantLatest := driver.IsLatestAlias(reqVer)
 	trimmed := strings.TrimSpace(reqVer)
+	wantSanitized := sanitizeVersion(trimmed)
 	for _, r := range rels {
 		if r.Draft {
 			continue
 		}
-		if !wantLatest && !strings.EqualFold(strings.TrimSpace(r.TagName), trimmed) {
+		rawTag := strings.TrimSpace(r.TagName)
+		cleanTag := sanitizeVersion(rawTag)
+		if !wantLatest && !strings.EqualFold(rawTag, trimmed) && (wantSanitized == "" || !strings.EqualFold(cleanTag, wantSanitized)) {
 			continue
 		}
 		asset, ok := pickModAsset(r.Assets, preferJar)
 		if !ok {
 			continue
 		}
-		ver := driver.FirstNonEmpty(strings.TrimSpace(r.TagName), trimmed, "latest")
+		ver := driver.FirstNonEmpty(cleanTag, wantSanitized, "latest")
 		return &driver.ResolvedRelease{
 			Package: canonID, Version: ver, Build: ver + "/" + asset.Name,
 			DownloadURL: asset.BrowserDownloadURL, FileName: asset.Name,
@@ -403,8 +406,8 @@ func sanitizeVersion(raw string) string {
 func firstLine(s string) string {
 	for _, ln := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 		if t := strings.TrimSpace(ln); t != "" {
-			if len(t) > 160 {
-				return t[:160]
+			if rs := []rune(t); len(rs) > 160 {
+				return string(rs[:160])
 			}
 			return t
 		}

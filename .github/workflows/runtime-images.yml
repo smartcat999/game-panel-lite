@@ -51,10 +51,16 @@ jobs:
           context: build/runtime-images
           file: build/runtime-images/Dockerfile
           push: ${{ inputs.push }}
-          load: ${{ !inputs.push }}
+          outputs: ${{ inputs.push && '' || 'type=oci,dest=/tmp/runtime-oci.tar' }}
           tags: ${{ env.RUNTIME_REGISTRY }}/runtime:${{ inputs.tag }}
           cache-from: type=gha,scope=runtime
           cache-to: type=gha,mode=max,scope=runtime
+
+      - name: Unpack local runtime OCI layout for Wine layer
+        if: ${{ inputs.target == 'both' && !inputs.push }}
+        run: |
+          mkdir -p /tmp/runtime-oci
+          tar -xf /tmp/runtime-oci.tar -C /tmp/runtime-oci
 
       - name: Build runtime-wine image
         if: ${{ inputs.target == 'both' || inputs.target == 'runtime-wine' }}
@@ -64,6 +70,9 @@ jobs:
           file: build/runtime-images/Dockerfile.wine
           push: ${{ inputs.push }}
           load: ${{ !inputs.push }}
+          build-args: |
+            BASE_IMAGE=${{ (!inputs.push && inputs.target == 'both') && 'runtime-base' || format('{0}/runtime:{1}', env.RUNTIME_REGISTRY, inputs.tag) }}
+          build-contexts: ${{ (!inputs.push && inputs.target == 'both') && 'runtime-base=oci-layout:///tmp/runtime-oci' || '' }}
           tags: ${{ env.RUNTIME_REGISTRY }}/runtime-wine:${{ inputs.tag }}
           cache-from: type=gha,scope=runtime-wine
           cache-to: type=gha,mode=max,scope=runtime-wine

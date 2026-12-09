@@ -54,7 +54,7 @@ func (*extractor) Extract(ctx *driver.ExtractContext, binding *corev1.AppAddonBi
 	seen := make(map[string]bool)
 	var out []corev1.InstanceBackupAddon
 	add := func(id, archPath string) {
-		if !isDigitsOnly(id) || seen[id] {
+		if !driver.IsDigitsOnly(id) || seen[id] {
 			return
 		}
 		seen[id] = true
@@ -90,20 +90,8 @@ func parseGModWorkshopDir(f, targetPrefix string) (string, string, bool) {
 	rest := f[len(targetPrefix):]
 	seg, _, _ := strings.Cut(rest, "/")
 	wid := strings.TrimPrefix(seg, wsDirPrefix)
-	if !isDigitsOnly(wid) {
+	if !driver.IsDigitsOnly(wid) {
 		return "", "", false
 	}
 	return wid, strings.TrimSuffix(targetPrefix, "/") + "/" + seg, true
-}
-
-func isDigitsOnly(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := range len(s) {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }

@@ -228,6 +228,7 @@ func (w *Worker) claimAndSync(ctx context.Context, candidate *registryv1.Artifac
 	defer abortSync(nil)
 
 	rep := newSyncReporter(syncCtx, w.cli, claimed, abortSync)
+	rep.SetSecrets(w.reporterSecrets()...)
 	rep.ResetLogs()
 	rep.Logf("开始同步资源 %s (Worker: %s)", claimed.Metadata.Name, w.workerID)
 	rep.Stage(registryv1.ArtifactStageResolving, 2, "正在准备上游同步")
@@ -366,8 +367,27 @@ func (w *Worker) releaseClaimOnShutdown(ctx context.Context, rep *syncReporter, 
 	}
 }
 
+func (w *Worker) reporterSecrets() []string {
+	if w == nil || w.cfg == nil {
+		return nil
+	}
+	reg := w.cfg.Registry
+	secs := []string{reg.SteamCMDPassword, reg.SteamWebAPIKey, reg.ModIOAPIKey}
+	if raw := strings.TrimSpace(reg.FactorioModsAuth); raw != "" {
+		secs = append(secs, raw)
+		if _, tok, ok := strings.Cut(raw, ":"); ok && strings.TrimSpace(tok) != "" {
+			secs = append(secs, strings.TrimSpace(tok))
+		}
+	}
+	return secs
+}
+
 func (w *Worker) markFailed(ctx context.Context, rep *syncReporter, art *registryv1.Artifact, syncErr error) {
-	log.Warn("artifact sync failed", "artifact", art.Metadata.Name, "error", syncErr)
+	errMsg := syncErr.Error()
+	if rep != nil {
+		errMsg = rep.Redact(errMsg)
+	}
+	log.Warn("artifact sync failed", "artifact", art.Metadata.Name, "error", errMsg)
 	statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
 	cur, err := w.cli.RegistryV1().Artifacts().Get(statusCtx, art.Metadata.Name)
@@ -381,16 +401,16 @@ func (w *Worker) markFailed(ctx context.Context, rep *syncReporter, art *registr
 	cur.Status.Phase = registryv1.ArtifactPhaseFailed
 	cur.Status.Stage = registryv1.ArtifactStageFailed
 	cur.Status.SpeedBytesPerSec = 0
-	cur.Status.Message = syncErr.Error()
+	cur.Status.Message = errMsg
 	cur.Status.Conditions = []metav1.Condition{{
 		Type:               metav1.ConditionTypeReady,
 		Status:             metav1.ConditionFalse,
 		Reason:             registryv1.ConditionReasonSyncFailed,
-		Message:            syncErr.Error(),
+		Message:            errMsg,
 		LastTransitionTime: time.Now().UTC(),
 	}}
 	_, _ = w.cli.RegistryV1().Artifacts().UpdateStatus(statusCtx, cur)
 	if rep != nil {
-		rep.Finish("[ERROR] " + syncErr.Error())
+		rep.Finish("[ERROR] " + errMsg)
 	}
 }

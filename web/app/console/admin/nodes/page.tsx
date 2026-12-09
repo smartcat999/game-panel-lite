@@ -1712,7 +1712,7 @@ export default function AdminNodesPage() {
                                   {instances.filter((i) => i.spec?.nodeName === n.metadata.name).length} 台服务器
                                 </span>
                                 {n.spec?.allowedApps && n.spec.allowedApps.length > 0 && (
-                                  <Badge tone="accent">限定 {n.spec.allowedApps.length} 款游戏</Badge>
+                                  <span className="text-[#2B3AE8]">· 限定 {n.spec.allowedApps.length} 款游戏</span>
                                 )}
                               </div>
                             </div>

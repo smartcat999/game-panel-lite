@@ -14,6 +14,7 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/s3"
 	"github.com/smartcat999/game-panel-cloud/pkg/models"
 	backupdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/backup"
+	quotadb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/quota"
 	"github.com/smartcat999/game-panel-cloud/pkg/repo/pgutil"
 )
 
@@ -189,11 +190,30 @@ func (o *operator) reconcileDirectUploadSetupTimeout(ctx context.Context, inst *
 	return nil
 }
 
+func (o *operator) reconcilePendingDirectUpload(ctx context.Context, inst *corev1.Instance, r backupdb.Record) error {
+	if !r.CreatedAt.IsZero() && !o.now().Before(r.CreatedAt.UTC().Add(directUploadSetupTTL)) {
+		return o.reconcileDirectUploadSetupTimeout(ctx, inst, r)
+	}
+	if err := o.projectBackup(ctx, r); err != nil {
+		return err
+	}
+	funded, err := o.fundBackup(ctx, inst, r)
+	if err != nil {
+		if errors.Is(err, quotadb.ErrPolicySyncPending) {
+			o.updateBackupProgress(ctx, inst, r.Command.OperationID, backupTaskID(r.Command.OperationID), corev1.BackupStageQuota, 5, -1, -1, 0, "正在同步工作区配额...")
+			return err
+		}
+		o.updateBackupProgress(ctx, inst, r.Command.OperationID, backupTaskID(r.Command.OperationID), corev1.BackupStageFailed, -1, -1, -1, 0, HumanizeTaskError(err))
+		return backupConflict(err)
+	}
+	return o.projectBackup(ctx, funded)
+}
+
 func (o *operator) reconcileBackupRecord(ctx context.Context, inst *corev1.Instance, r backupdb.Record) error {
 	switch r.Phase {
 	case backupdb.PendingQuota:
 		if r.Command.DirectUpload {
-			return o.reconcileDirectUploadSetupTimeout(ctx, inst, r)
+			return o.reconcilePendingDirectUpload(ctx, inst, r)
 		}
 		return o.reconcilePendingQuotaBackup(ctx, inst, r)
 	case backupdb.Ready:

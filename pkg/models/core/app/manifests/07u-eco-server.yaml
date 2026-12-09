@@ -103,9 +103,9 @@ fileTemplates:
   content: |
     {
       "PublicServer": {{publicServer}},
-      "Password": "{{serverPassword}}",
-      "Description": "{{serverDescription}}",
-      "DetailedDescription": "{{detailedDescription}}",
+      "Password": {{ index .Values "serverPassword" | toJson }},
+      "Description": {{ index .Values "serverDescription" | toJson }},
+      "DetailedDescription": {{ index .Values "detailedDescription" | toJson }},
       "GameServerPort": 3000,
       "WebServerPort": 3001,
       "MaxConnections": {{maxConnections}},

@@ -367,7 +367,7 @@ func handleGetInstanceFile(w http.ResponseWriter, r *http.Request, tenant, name 
 }
 
 func handlePutInstanceFile(w http.ResponseWriter, r *http.Request, ctx context.Context, tenant, name string, root *os.Root, claims *run.FileTicketClaims, reqPath string) {
-	if r.URL.Query().Get("extract") == "tar.gz" {
+	if r.URL.Query().Get("extract") == corev1.ArchiveFormatTarGz {
 		handleExtractArchiveInRoot(w, r, ctx, tenant, name, root, claims, reqPath)
 		return
 	}

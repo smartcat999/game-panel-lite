@@ -134,10 +134,37 @@ func TestFactorioModsSearchDetailAndResolveRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveRelease failed: %v", err)
 	}
-	if rel.ArchiveFormat != driver.ArchiveFormatZip || rel.FileName != "bobinserters_3.0.0.zip" || !strings.Contains(rel.DownloadURL, "username=engineer") || !strings.Contains(rel.DownloadURL, "token=secret-tok") {
+	if rel.ArchiveFormat != driver.ArchiveFormatZip || rel.FileName != "bobinserters_3.0.0.zip" {
 		t.Fatalf("unexpected resolved release: %+v", rel)
+	}
+	if strings.Contains(rel.DownloadURL, "secret-tok") || strings.Contains(rel.DownloadURL, "engineer") {
+		t.Fatalf("credentials must not be embedded in DownloadURL: %q", rel.DownloadURL)
 	}
 	if strings.Contains(rel.UpstreamURL, "secret-tok") {
 		t.Fatalf("token leaked into UpstreamURL: %q", rel.UpstreamURL)
+	}
+}
+
+func TestFactorioModsAuthenticateDownload(t *testing.T) {
+	d := &factorioModsDriver{}
+	src := driver.Source{Provider: driver.ProviderFactorioMods, Endpoint: "https://mods.factorio.com", Format: driver.FormatFactorioMod}
+
+	req, err := http.NewRequest(http.MethodGet, "https://mods.factorio.com/download/bobinserters/abc123", nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	if err := d.AuthenticateDownload(stubRuntime{auth: "engineer:secret-tok"}, src, req); err != nil {
+		t.Fatalf("AuthenticateDownload failed: %v", err)
+	}
+	if got := req.URL.Query(); got.Get("username") != "engineer" || got.Get("token") != "secret-tok" {
+		t.Fatalf("expected runtime credentials on request query, got %v", got)
+	}
+
+	otherReq, _ := http.NewRequest(http.MethodGet, "https://evil.example/download/mod.zip", nil)
+	if err := d.AuthenticateDownload(stubRuntime{auth: "engineer:secret-tok"}, src, otherReq); err != nil {
+		t.Fatalf("AuthenticateDownload other host error: %v", err)
+	}
+	if otherReq.URL.RawQuery != "" {
+		t.Fatalf("credentials leaked to unrelated host: %q", otherReq.URL.String())
 	}
 }

@@ -136,7 +136,7 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*iamv1
 	}
 	return &metav1.List[*iamv1.TenantRole]{
 		TypeMeta: metav1.TypeMeta{APIVersion: iamv1.GroupVersion, Kind: "TenantRoleList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(opts.Offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

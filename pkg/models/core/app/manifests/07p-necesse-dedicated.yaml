@@ -168,7 +168,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: saves
   anchorFiles:
-  - saves
+  - worlds
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

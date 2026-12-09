@@ -7,7 +7,7 @@ import time
 
 
 def main() -> int:
-    cmd = " ".join(sys.argv[1:]).strip()
+    cmd = re.sub(r"[\r\n]+", " ", " ".join(sys.argv[1:])).strip()
     if not cmd:
         return 0
     port = int(os.environ.get("SEVEN_DTD_TELNET_PORT", "8081"))

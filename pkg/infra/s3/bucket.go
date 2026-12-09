@@ -157,7 +157,11 @@ func (c *client) List(ctx context.Context, prefix string, fn func(ObjectInfo) er
 }
 
 func (c *client) CreateMultipartUpload(ctx context.Context, key, contentType string) (string, error) {
-	data, _, err := c.signedDo(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, nil)
+	var headers map[string]string
+	if ct := strings.TrimSpace(contentType); ct != "" {
+		headers = map[string]string{"Content-Type": ct}
+	}
+	data, _, err := c.signedDoWithHeaders(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, headers, nil)
 	if err != nil {
 		return "", err
 	}

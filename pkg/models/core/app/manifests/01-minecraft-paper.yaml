@@ -390,7 +390,7 @@ image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
 preStartCommand: |
   mkdir -p /data/plugins
   rm -f /data/*/session.lock 2>/dev/null || true
-startupCommand: exec java -XX:+UseContainerSupport -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=70.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -Dterminal.jline=false -Dterminal.ansi=true -jar paper-{{Version}}.jar --nogui
+startupCommand: exec java -XX:+UseContainerSupport -XX:InitialRAMPercentage=50.0 -XX:MaxRAMPercentage=70.0 -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -Dterminal.jline=false -Dterminal.ansi=true -jar {{ printf "paper-%s.jar" .Version | quote }} --nogui
 preStopCommand: |
   mc-send-to-console "save-all" || true
   mc-send-to-console "stop" || true

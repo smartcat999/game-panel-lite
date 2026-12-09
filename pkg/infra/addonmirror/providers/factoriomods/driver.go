@@ -3,6 +3,7 @@ package factoriomods
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -99,11 +100,10 @@ func (d *factorioModsDriver) ResolveRelease(ctx context.Context, rt driver.Runti
 	if !ok || strings.TrimSpace(rel.DownloadURL) == "" {
 		return nil, driver.ErrNotFound
 	}
-	user, tok, ok := parseFactorioAuth(driver.FirstNonEmpty(src.APIKey, rt.FactorioModsAuth()))
-	if !ok {
+	if _, _, ok := parseFactorioAuth(driver.FirstNonEmpty(src.APIKey, rt.FactorioModsAuth())); !ok {
 		return nil, fmt.Errorf("%w: 请在镜像设置中填写 Factorio 账号凭据（格式：username:token）", driver.ErrFactorioAuthMissing)
 	}
-	dlURL := buildDownloadURL(normalizeEndpoint(src.Endpoint), rel.DownloadURL, user, tok)
+	dlURL := buildDownloadURL(normalizeEndpoint(src.Endpoint), rel.DownloadURL)
 	item := buildFullItem(mod)
 	fname := driver.FirstNonEmpty(rel.FileName, fmt.Sprintf("%s_%s.zip", mod.Name, rel.Version))
 	return &driver.ResolvedRelease{
@@ -120,6 +120,26 @@ func (d *factorioModsDriver) ResolveRelease(ctx context.Context, rt driver.Runti
 		UpstreamURL:   fmt.Sprintf("%s/mod/%s", driver.DefaultFactorioModsBaseURL, url.PathEscape(mod.Name)),
 		Item:          &item,
 	}, nil
+}
+
+// AuthenticateDownload injects Factorio Mod Portal query credentials at download time without
+// persisting them in Artifact.Spec.SourceURL.
+func (d *factorioModsDriver) AuthenticateDownload(rt driver.Runtime, src driver.Source, req *http.Request) error {
+	if req == nil || req.URL == nil {
+		return nil
+	}
+	if !sameDownloadOrigin(req.URL, normalizeEndpoint(src.Endpoint)) {
+		return nil
+	}
+	user, tok, ok := parseFactorioAuth(driver.FirstNonEmpty(src.APIKey, rt.FactorioModsAuth()))
+	if !ok {
+		return fmt.Errorf("%w: 请在镜像设置中填写 Factorio 账号凭据（格式：username:token）", driver.ErrFactorioAuthMissing)
+	}
+	q := req.URL.Query()
+	q.Set("username", user)
+	q.Set("token", tok)
+	req.URL.RawQuery = q.Encode()
+	return nil
 }
 
 func resolveBatch(ctx context.Context, rt driver.Runtime, src driver.Source, tokens []string) []driver.Item {

@@ -131,7 +131,7 @@ func (w *Worker) DownloadHTTPPayload(ctx context.Context, rep driver.Reporter, s
 	if rep != nil {
 		rep.Stage(registryv1.ArtifactStageDownloading, 5, "正在连接上游下载")
 	}
-	resp, usedURL, err := openDownloadResponse(ctx, rep, svc.DownloadHTTPClient(), rel)
+	resp, usedURL, err := openDownloadResponse(ctx, rep, svc, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -151,22 +151,23 @@ func (w *Worker) DownloadHTTPPayload(ctx context.Context, rep driver.Reporter, s
 	return buildDownloadedPayload(art, rel, dstPath, fname, resp.Header.Get("Content-Type"), n, shaHex), nil
 }
 
-func openDownloadResponse(ctx context.Context, rep driver.Reporter, client *http.Client, rel *addonmirror.ResolvedRelease) (*http.Response, string, error) {
+func openDownloadResponse(ctx context.Context, rep driver.Reporter, svc *addonmirror.Service, rel *addonmirror.ResolvedRelease) (*http.Response, string, error) {
 	urls := driver.CollectCandidateURLs(rel.DownloadURL, rel.FallbackDownloadURLs)
 	if len(urls) == 0 {
 		return nil, "", fmt.Errorf("download: empty release URL")
 	}
+	client := svc.DownloadHTTPClient()
 	var lastErr error
 	for idx, rawURL := range urls {
 		safeURL := redactDownloadURL(rawURL)
 		if rep != nil {
 			rep.Logf("HTTP GET %s", safeURL)
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+		req, err := buildDownloadRequest(ctx, svc, rawURL, safeURL)
 		if err != nil {
-			return nil, "", fmt.Errorf("download %q: invalid request", safeURL)
+			return nil, "", err
 		}
-		req.Header.Set("User-Agent", "GamePanel-RegistryWorker/1.0")
+		authedURL := req.URL.String()
 		resp, err := client.Do(req)
 		if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			return resp, safeURL, nil
@@ -178,7 +179,7 @@ func openDownloadResponse(ctx context.Context, rep driver.Reporter, client *http
 				return nil, "", lastErr
 			}
 		} else {
-			lastErr = sanitizeDownloadError(safeURL, rawURL, err)
+			lastErr = sanitizeDownloadError(safeURL, authedURL, err)
 		}
 		if ctx.Err() != nil {
 			return nil, "", lastErr
@@ -189,6 +190,20 @@ func openDownloadResponse(ctx context.Context, rep driver.Reporter, client *http
 		}
 	}
 	return nil, "", lastErr
+}
+
+func buildDownloadRequest(ctx context.Context, svc *addonmirror.Service, rawURL, safeURL string) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("download %q: invalid request", safeURL)
+	}
+	req.Header.Set("User-Agent", "GamePanel-RegistryWorker/1.0")
+	if svc != nil {
+		if err := svc.AuthenticateDownload(addonmirror.Source{}, req); err != nil {
+			return nil, err
+		}
+	}
+	return req, nil
 }
 
 func redactDownloadURL(raw string) string {

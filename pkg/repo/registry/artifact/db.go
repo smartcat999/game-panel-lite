@@ -236,10 +236,10 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*regis
 	if err != nil {
 		return nil, err
 	}
-	return s.hydrateList(ctx, rows, total)
+	return s.hydrateList(ctx, rows, opts.Offset, total)
 }
 
-func (s *DB) hydrateList(ctx context.Context, rows []registryv1.ArtifactRecord, total int) (*metav1.List[*registryv1.Artifact], error) {
+func (s *DB) hydrateList(ctx context.Context, rows []registryv1.ArtifactRecord, offset, total int) (*metav1.List[*registryv1.Artifact], error) {
 	stateMap := make(map[string]registryv1.ArtifactStateRecord, len(rows))
 	if len(rows) > 0 {
 		uids := make([]string, len(rows))
@@ -261,7 +261,7 @@ func (s *DB) hydrateList(ctx context.Context, rows []registryv1.ArtifactRecord, 
 	}
 	return &metav1.List[*registryv1.Artifact]{
 		TypeMeta: metav1.TypeMeta{APIVersion: registryv1.GroupVersion, Kind: "ArtifactList"},
-		Metadata: metav1.ListMeta{TotalCount: total},
+		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
 	}, nil
 }

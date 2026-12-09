@@ -113,3 +113,41 @@ func TestTaskLogAppendSnapshotAndStream(t *testing.T) {
 		t.Fatalf("expected empty state after reset, got lines=%v done=%v err=%v", afterReset, doneAfter, err)
 	}
 }
+
+func TestTaskLogStreamCloseUnsubscribesAndFiltersCollidingKeys(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	bus := newMemMQ()
+	tl := New(nil, bus)
+
+	rc, err := tl.Stream(ctx, "a/b", StreamOptions{Follow: true, TailLines: 10})
+	if err != nil {
+		t.Fatalf("stream a/b: %v", err)
+	}
+	if err := tl.Append(ctx, "a_b", []string{"wrong-key-line"}); err != nil {
+		t.Fatalf("append a_b: %v", err)
+	}
+	if err := tl.Append(ctx, "a/b", []string{"right-key-line"}); err != nil {
+		t.Fatalf("append a/b: %v", err)
+	}
+	buf := make([]byte, 128)
+	n, err := rc.Read(buf)
+	if err != nil || strings.TrimSpace(string(buf[:n])) != "right-key-line" {
+		t.Fatalf("expected only right-key-line, got %q err=%v", string(buf[:n]), err)
+	}
+	if err := rc.Close(); err != nil {
+		t.Fatalf("close stream: %v", err)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		bus.mu.Lock()
+		remaining := len(bus.subs[topicForKey("a/b")])
+		bus.mu.Unlock()
+		if remaining == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("expected closing PipeReader to unsubscribe from MQ")
+}

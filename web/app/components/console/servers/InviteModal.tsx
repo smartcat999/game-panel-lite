@@ -23,6 +23,13 @@ const BODY_HEIGHT = "min-h-[220px] pb-5";
 function splitHostPort(endpoint: string | null): { host: string; port: string } | null {
   if (!endpoint) return null;
   const trimmed = endpoint.trim();
+  if (trimmed.startsWith("[")) {
+    const closeIdx = trimmed.indexOf("]:");
+    if (closeIdx <= 1) return null;
+    const host = trimmed.slice(1, closeIdx);
+    const port = trimmed.slice(closeIdx + 2);
+    return /^\d+$/.test(port) ? { host, port } : null;
+  }
   const idx = trimmed.lastIndexOf(":");
   if (idx <= 0 || idx === trimmed.length - 1) return null;
   const host = trimmed.slice(0, idx);
@@ -66,8 +73,8 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
     case "terraria-tmodloader":
       return ["在 Steam 启动 tModLoader，进入「多人模式」", "点击「通过 IP 加入」（将自动同步服务端模组）", "依次填入上方地址的 IP 与端口"];
     case "dont-starve-together": {
-      const [host, port] = (endpoint || "IP:10999").split(":");
-      return ["打开饥荒联机版主界面", "按 ~ 键打开控制台", `输入 c_connect("${host}", ${port || "10999"}) 回车`];
+      const hp = splitHostPort(endpoint);
+      return ["打开饥荒联机版主界面", "按 ~ 键打开控制台", `输入 c_connect("${hp?.host || "IP"}", ${hp?.port || "10999"}) 回车`];
     }
     case "seven-days-to-die":
       return ["打开七日杀，选择「加入游戏」", "点击底部「连接至 IP」", "粘贴上方地址并连接"];

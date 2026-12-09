@@ -87,6 +87,10 @@ func mergeBackupTelemetry(old, next *corev1.InstanceBackupRecord, phase backupdb
 			next.TotalBytes = old.TotalBytes
 			next.SpeedBytesPerSec = old.SpeedBytesPerSec
 			next.Message = old.Message
+			if old.Phase == string(backupdb.PendingQuota) && (phase == backupdb.Ready || phase == backupdb.Uploading) && old.Stage == corev1.BackupStageFailed {
+				next.Stage = corev1.BackupStageQuota
+				next.Message = ""
+			}
 		}
 	}
 	if phase == backupdb.PendingQuota && next.Stage == "" {

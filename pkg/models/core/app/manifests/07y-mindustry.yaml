@@ -221,7 +221,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: config
   anchorFiles:
-  - config/mindustry-server.conf
+  - mindustry-server.conf
   replaceOnRestore: true
   backupRequiresStop: false
   preBackupCommand: save autosave

@@ -231,10 +231,10 @@ func DeleteInstanceIfUID(ctx context.Context, d *instancedb.DB, tenant, name, ui
 	if err != nil {
 		return err
 	}
-	if i.Metadata.UID != uid || len(i.Metadata.Finalizers) != 0 || i.Metadata.DeletionTimestamp == nil || GetStage(i) != StageReleasingQuota {
-		return conflict("physical delete requires matching UID and completed finalizers")
+	if i.Metadata.UID != uid || i.Metadata.ResourceVersion == "" || len(i.Metadata.Finalizers) != 0 || i.Metadata.DeletionTimestamp == nil || GetStage(i) != StageReleasingQuota {
+		return conflict("physical delete requires matching UID, resourceVersion, and completed finalizers")
 	}
-	return d.DeleteIfUID(ctx, tenant, name, uid)
+	return d.DeleteIfUIDAndRV(ctx, tenant, name, uid, i.Metadata.ResourceVersion)
 }
 
 func validateTransition(old, next *corev1.Instance) error {

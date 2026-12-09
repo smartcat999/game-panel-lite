@@ -321,7 +321,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: ets2_data
   anchorFiles:
-  - ets2_data/server_config.sii
+  - server_config.sii
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

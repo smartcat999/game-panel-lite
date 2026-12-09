@@ -37,8 +37,12 @@ func (d *DockerDriver) RunTask(ctx context.Context, spec TaskRunSpec, onLine fun
 	if err := d.ensureClient(); err != nil {
 		return -1, err
 	}
-	if _, err := d.ensureImage(ctx, spec.Image); err != nil {
+	ready, err := d.ensureImageWait(ctx, spec.Image, dockerImagePullMaxTimeout)
+	if err != nil {
 		return -1, fmt.Errorf("pull task image %s: %w", spec.Image, err)
+	}
+	if !ready {
+		return -1, fmt.Errorf("pull task image %s: image not ready before timeout", spec.Image)
 	}
 	created, err := d.cli.ContainerCreate(ctx, &container.Config{
 		Image: spec.Image, User: spec.User, Entrypoint: spec.Entrypoint, Cmd: spec.Cmd, Env: spec.Env, Labels: spec.Labels,

@@ -247,7 +247,7 @@ export function ConsoleTab({
           aria-label="服务器日志"
           tabIndex={0}
           className={cx(
-            "h-[440px] overflow-auto [overflow-anchor:none] rounded-[16px] border border-[#E3E6F2] bg-[#F7F8FC] px-5 py-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all text-[#14161F]",
+            "h-[440px] overflow-auto [overflow-anchor:none] rounded-[16px] bg-[#F7F8FC] px-5 py-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all text-[#14161F]",
             chunks.length === 0 && "text-[#8A90A6]",
             focusRing,
           )}

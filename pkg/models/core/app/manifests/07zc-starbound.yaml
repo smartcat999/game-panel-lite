@@ -154,13 +154,13 @@ fileTemplates:
       "queryServerBind": "0.0.0.0",
       "queryServerPort": 21025,
       "rconServerBind": "127.0.0.1",
-      "rconServerPassword": "{{rconServerPassword}}",
+      "rconServerPassword": {{ index .Values "rconServerPassword" | toJson }},
       "rconServerPort": 21026,
       "rconServerTimeout": 1000,
       "runQueryServer": false,
       "runRconServer": {{runRconServer}},
       "serverFidelity": "automatic",
-      "serverName": "{{serverName}}",
+      "serverName": {{ index .Values "serverName" | toJson }},
       "serverOverrideAssetsDigest": null,
       "serverUsers": {},
       "upnpPortForwarding": false
@@ -225,8 +225,11 @@ consoleDelivery: |-
       sys.exit(1)
   else:
     sys.exit(1)
+  log_cmd=raw_cmd
+  if op=="user-add" and arg and arg2:
+    log_cmd=f"user-add {arg} [REDACTED] {arg3}".strip()
   try:
-    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {raw_cmd}\n{out}\n")
+    open("/proc/1/fd/1","a",encoding="utf-8").write(f"[Console] > {log_cmd}\n{out}\n")
   except Exception:
     pass
   print(out)
@@ -276,7 +279,7 @@ consoleActions:
 storagePolicy:
   backupSubtree: storage
   anchorFiles:
-  - storage/starbound_server.config
+  - starbound_server.config
   replaceOnRestore: true
   backupRequiresStop: true
 metrics:

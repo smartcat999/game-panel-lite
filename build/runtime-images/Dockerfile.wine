@@ -2,7 +2,8 @@
 # Layers Wine 10 + headless Xvfb + pre-initialized 64-bit WINEPREFIX onto runtime:latest
 # for Windows-only dedicated game servers (Soulmask, Enshrouded, V Rising, etc.).
 
-FROM registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+ARG BASE_IMAGE=registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+FROM ${BASE_IMAGE}
 
 USER 0:0
 
@@ -18,17 +19,16 @@ RUN apt-get update \
 RUN mkdir -p /opt/wineprefix \
     && Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/dev/null 2>&1 & \
     XVFB_PID=$!; \
-    sleep 1; \
-    WINEPREFIX=/opt/wineprefix WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=:99 wineboot --init; \
-    WINEPREFIX=/opt/wineprefix wineserver -w; \
-    kill "$XVFB_PID" 2>/dev/null || true; \
-    rm -f /tmp/.X99-lock /tmp/.X11-unix/X99; \
-    chmod -R a+rX /opt/wineprefix
+    trap 'kill "$XVFB_PID" 2>/dev/null || true; rm -f /tmp/.X99-lock /tmp/.X11-unix/X99' EXIT; \
+    sleep 1 \
+    && WINEPREFIX=/opt/wineprefix WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=:99 wineboot --init \
+    && WINEPREFIX=/opt/wineprefix wineserver -w \
+    && chmod -R a+rX /opt/wineprefix
 
 COPY --chmod=0755 wine-run.sh /usr/local/bin/gamepanel-wine-run
 
 WORKDIR /data
 HEALTHCHECK NONE
 STOPSIGNAL SIGTERM
-ENTRYPOINT ["/usr/local/bin/gamepanel-entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/gamepanel-entrypoint.sh"]
 CMD []
