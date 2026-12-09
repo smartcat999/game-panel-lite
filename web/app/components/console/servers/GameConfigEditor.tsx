@@ -358,6 +358,19 @@ export function GameConfigEditor({
     compareGameVersionsDesc(newestVersion, version) < 0;
   const basicNonBoolean = basicFields.filter((f) => f.type !== "boolean");
   const basicBooleans = basicFields.filter((f) => f.type === "boolean");
+  const activeModifiedCount = activeView === "basic" ? basicModifiedCount : currentScopeModifiedCount;
+  const restoreActiveDefaults = activeView === "basic" ? restoreBasicDefaults : restoreScopeDefaults;
+  const restoreButtonTitle =
+    activeView === "basic"
+      ? basicModifiedCount > 0
+        ? `恢复基础设置为默认值（当前已改 ${basicModifiedCount} 项）`
+        : "当前基础设置均为默认值"
+      : currentScopeModifiedCount > 0
+        ? `恢复${advancedScopes.length > 1 ? activeScope : "高级设置"}为默认值（当前已改 ${currentScopeModifiedCount} 项）`
+        : "当前范围均为默认值";
+  const showSingleWorldGenBadge =
+    visibleCategories.length === 1 &&
+    (visibleCategories[0].startsWith("生成 ·") || visibleCategories[0].includes("世界生成"));
 
   return (
     <div className="space-y-4">
@@ -445,59 +458,67 @@ export function GameConfigEditor({
         </div>
       )}
 
-      {/* Level 1 View Switcher (基础设置 | 高级设置) + Right Scope/Shard Switcher (● 地上世界 | ● 洞穴世界) */}
+      {/* Level 1 Navigation (基础设置 | 高级设置 + optional 世界维度) + Fixed Right Reset Action */}
       {advancedFields.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmented
-            size="sm"
-            label="配置模式切换"
-            value={activeView}
-            onChange={(v) => {
-              const next = v as "basic" | "advanced";
-              setActiveView(next);
-              syncEditorUrl({
-                view: next === "basic" ? null : next,
-                scope: next === "basic" ? null : activeScope,
-              });
-            }}
-            items={[
-              { value: "basic", label: "基础设置" },
-              { value: "advanced", label: "高级设置" },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Segmented
+              size="sm"
+              label="配置模式切换"
+              value={activeView}
+              onChange={(v) => {
+                const next = v as "basic" | "advanced";
+                setActiveView(next);
+                syncEditorUrl({
+                  view: next === "basic" ? null : next,
+                  scope: next === "basic" ? null : activeScope,
+                });
+              }}
+              items={[
+                { value: "basic", label: "基础设置" },
+                { value: "advanced", label: "高级设置" },
+              ]}
+            />
 
-          {activeView === "basic" && basicModifiedCount > 0 && !disabled && (
+            {activeView === "advanced" && advancedScopes.length > 1 && (
+              <>
+                <span className="hidden h-4 w-px shrink-0 bg-[#E3E6F2] sm:inline-block" aria-hidden />
+                <Segmented
+                  size="sm"
+                  label="世界或规则维度切换"
+                  value={activeScope}
+                  onChange={(scope) => {
+                    setActiveScope(scope);
+                    setQuery("");
+                    syncEditorUrl({ view: "advanced", scope });
+                  }}
+                  items={advancedScopes.map((scope) => {
+                    const scopeDisabled = isDst && scope === "洞穴世界" && !cavesEnabled;
+                    return {
+                      value: scope,
+                      label: scope,
+                      disabled: scopeDisabled,
+                      title: scopeDisabled ? "请先在「基础设置」中开启「启用洞穴世界」" : undefined,
+                    };
+                  })}
+                />
+              </>
+            )}
+          </div>
+
+          {!disabled && (
             <Button
               type="button"
               size="sm"
               variant="ghost"
+              disabled={activeModifiedCount === 0}
+              title={restoreButtonTitle}
               icon={<RotateCcw className="h-3.5 w-3.5" />}
-              onClick={restoreBasicDefaults}
+              className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#3D4258]"
+              onClick={restoreActiveDefaults}
             >
               恢复默认
             </Button>
-          )}
-
-          {activeView === "advanced" && advancedScopes.length > 1 && (
-            <Segmented
-              size="sm"
-              label="世界或规则维度切换"
-              value={activeScope}
-              onChange={(scope) => {
-                setActiveScope(scope);
-                setQuery("");
-                syncEditorUrl({ view: "advanced", scope });
-              }}
-              items={advancedScopes.map((scope) => {
-                const scopeDisabled = isDst && scope === "洞穴世界" && !cavesEnabled;
-                return {
-                  value: scope,
-                  label: scope,
-                  disabled: scopeDisabled,
-                  title: scopeDisabled ? "请先在「基础设置」中开启「启用洞穴世界」" : undefined,
-                };
-              })}
-            />
           )}
         </div>
       )}
@@ -565,10 +586,10 @@ export function GameConfigEditor({
           )}
         </div>
       ) : (
-        /* VIEW B: Advanced Game Settings (Single-Row Filter Bar + 2-Column Borderless Field Grid) */
+        /* VIEW B: Advanced Game Settings (Fixed-Slot Filter Bar + Left-Aligned Meta Strip + 2-Column Grid) */
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EEF0F7] py-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               {categories.length > 1 &&
                 (categories.length <= 4 ? (
                   <Segmented
@@ -589,7 +610,7 @@ export function GameConfigEditor({
                       setQuery("");
                       setActiveCategory(e.target.value);
                     }}
-                    className="h-9 w-auto min-w-[168px] text-xs"
+                    className="h-8 w-auto min-w-[168px] text-xs"
                   >
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
@@ -598,27 +619,16 @@ export function GameConfigEditor({
                     ))}
                   </Select>
                 ))}
-
-              {visibleCategories.length === 1 &&
-                (visibleCategories[0].startsWith("生成 ·") ||
-                  visibleCategories[0].includes("世界生成")) && (
-                  <Badge tone="warning">仅新世界生效</Badge>
-                )}
-
-              <span className="text-xs text-[#8A90A6]">
-                共 {matchedAdvancedFields.length} 项
-                {currentScopeModifiedCount > 0 ? ` · 已改 ${currentScopeModifiedCount} 项` : ""}
-              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-52">
+            <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
+              <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                 <Input
                   placeholder="搜索参数..."
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="h-9 bg-white pl-8 text-xs"
+                  className="h-8 bg-white pl-8 text-xs"
                 />
               </div>
 
@@ -629,66 +639,80 @@ export function GameConfigEditor({
                 onChange={(v) => setFilter(v as "all" | "modified")}
                 items={[
                   { value: "all", label: "全部" },
-                  { value: "modified", label: "已改" },
+                  {
+                    value: "modified",
+                    title: currentScopeModifiedCount > 0 ? `已修改 ${currentScopeModifiedCount} 项` : "暂无已修改参数",
+                    label: (
+                      <span className="relative inline-flex items-center">
+                        已改
+                        {currentScopeModifiedCount > 0 && (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute -right-1.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[#2B3AE8]"
+                          />
+                        )}
+                      </span>
+                    ),
+                  },
                 ]}
               />
-
-              {currentScopeModifiedCount > 0 && !disabled && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  icon={<RotateCcw className="h-3.5 w-3.5" />}
-                  onClick={restoreScopeDefaults}
-                >
-                  重置
-                </Button>
-              )}
             </div>
           </div>
 
-          <div className="space-y-5 pt-1">
-            {visibleCategories.map((cat) => {
-              const groupFields = matchedAdvancedFields.filter(
-                (f) => parseGroupParts(f.group).category === cat,
-              );
-              if (groupFields.length === 0) return null;
-              const isWorldGen = cat.startsWith("生成 ·") || cat.includes("世界生成");
+          <div className="space-y-3">
+            <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs text-[#8A90A6]">
+              {showSingleWorldGenBadge && <Badge tone="warning">仅新世界生效</Badge>}
+              <span className="tabular-nums">
+                共 {matchedAdvancedFields.length} 项
+                {currentScopeModifiedCount > 0 ? ` · 已改 ${currentScopeModifiedCount} 项` : ""}
+              </span>
+            </div>
 
-              return (
-                <section
-                  key={cat}
-                  className={cx(
-                    visibleCategories.length > 1 && "border-t border-[#EEF0F7] pt-4 first:border-t-0 first:pt-0",
-                  )}
-                >
-                  {visibleCategories.length > 1 && (
-                    <div className="mb-3 flex items-center gap-2">
-                      <h4 className="text-xs font-semibold text-[#5B6075]">{cat}</h4>
-                      {isWorldGen && <Badge tone="warning">仅新世界生效</Badge>}
+            <div className="space-y-5">
+              {visibleCategories.map((cat) => {
+                const groupFields = matchedAdvancedFields.filter(
+                  (f) => parseGroupParts(f.group).category === cat,
+                );
+                if (groupFields.length === 0) return null;
+                const isWorldGen = cat.startsWith("生成 ·") || cat.includes("世界生成");
+
+                return (
+                  <section
+                    key={cat}
+                    className={cx(
+                      visibleCategories.length > 1 && "border-t border-[#EEF0F7] pt-4 first:border-t-0 first:pt-0",
+                    )}
+                  >
+                    {visibleCategories.length > 1 && (
+                      <div className="mb-3 flex items-center gap-2">
+                        <h4 className="text-xs font-semibold text-[#5B6075]">{cat}</h4>
+                        {isWorldGen && <Badge tone="warning">仅新世界生效</Badge>}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                      {groupFields.map((f) => (
+                        <ConfigFieldControl
+                          key={f.name}
+                          field={f}
+                          rawVal={values[f.name] ?? f.default ?? ""}
+                          modified={isModified(f)}
+                          dynamicOptions={f.optionsSource === CONFIG_OPTIONS_SOURCE_ADDON_MAPS ? addonMapOptions : undefined}
+                          disabled={disabled}
+                          onUpdate={(val) => updateField(f.name, val)}
+                        />
+                      ))}
                     </div>
-                  )}
+                  </section>
+                );
+              })}
 
-                  <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                    {groupFields.map((f) => (
-                      <ConfigFieldControl
-                        key={f.name}
-                        field={f}
-                        rawVal={values[f.name] ?? f.default ?? ""}
-                        modified={isModified(f)}
-                        dynamicOptions={f.optionsSource === CONFIG_OPTIONS_SOURCE_ADDON_MAPS ? addonMapOptions : undefined}
-                        disabled={disabled}
-                        onUpdate={(val) => updateField(f.name, val)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-
-            {matchedAdvancedFields.length === 0 && (
-              <div className="py-10 text-center text-sm text-[#8A90A6]">未找到匹配参数</div>
-            )}
+              {matchedAdvancedFields.length === 0 && (
+                <div className="py-10 text-center text-sm text-[#8A90A6]">
+                  {filter === "modified" && !normalizedQuery ? "当前范围暂无已修改的参数" : "未找到匹配参数"}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
