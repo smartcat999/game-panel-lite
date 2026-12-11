@@ -286,9 +286,7 @@ func (o *operator) enrichServerProxyPackage(
 	vers := o.listUpstreamServerVersions(ctx, repoObj, persisted.Package)
 	if len(vers) > 0 {
 		cp.AvailableVersions = vers
-		if addonmirror.IsLatestAlias(cp.LatestVersion) {
-			cp.LatestVersion = vers[0]
-		}
+		cp.LatestVersion = vers[0]
 	}
 	return &cp
 }

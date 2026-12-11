@@ -168,6 +168,7 @@ function NewServerWizard() {
   );
   const [appVersion, setAppVersion] = useState<string>("");
   const [appConfigValues, setAppConfigValues] = useState<Record<string, string>>({});
+  const [startAfterCreate, setStartAfterCreate] = useState<boolean>(true);
 
   useEffect(() => {
     if (!selectedApp) {
@@ -310,7 +311,7 @@ function NewServerWizard() {
           },
           spec: {
             runtimeClassName: runtimeName,
-            state: "Running",
+            state: startAfterCreate ? "Running" : "Stopped",
             image: finalImage,
             ...(finalCommand ? { command: finalCommand } : {}),
             ...(selectedApp?.workingDir ? { workingDir: selectedApp.workingDir } : {}),
@@ -352,7 +353,12 @@ function NewServerWizard() {
       if (!res.ok) {
         throw new Error(localizeApiError(body?.message || "", res.status, "创建服务器失败"));
       }
-      toast("success", `服务器 ${serverName} 已创建，正在启动`);
+      toast(
+        "success",
+        startAfterCreate
+          ? `服务器 ${serverName} 已创建，正在启动`
+          : `服务器 ${serverName} 已创建（暂未启动），可先安装模组或导入存档后再启动`,
+      );
       void reloadInstances().catch(() => undefined);
       router.push(tenantServerRoute(tenant, serverName));
     } catch (err) {
@@ -721,7 +727,14 @@ function NewServerWizard() {
 
         {step === 3 && preset && plan && adv && (
           <section>
-            <StepTitle title="确认创建" subtitle="确认无误后点击创建，服务器会自动启动" />
+            <StepTitle
+              title="确认创建"
+              subtitle={
+                startAfterCreate
+                  ? "确认无误后点击创建，服务器会自动启动"
+                  : "创建后保持停止状态，方便先安装模组或上传已有世界存档"
+              }
+            />
             <Card className="mt-8">
               <dl className="divide-y divide-[#EEF0F7]">
                 <SummaryRow label="游戏">
@@ -782,6 +795,41 @@ function NewServerWizard() {
                     )}
                   </SummaryRow>
                 )}
+                <SummaryRow label="启动方式">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="inline-flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setStartAfterCreate(true)}
+                        className={cx(
+                          "rounded-full px-3 py-1 text-xs font-medium transition",
+                          startAfterCreate
+                            ? "bg-[#2B3AE8] text-white"
+                            : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
+                        )}
+                      >
+                        创建后立即启动
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStartAfterCreate(false)}
+                        className={cx(
+                          "rounded-full px-3 py-1 text-xs font-medium transition",
+                          !startAfterCreate
+                            ? "bg-[#2B3AE8] text-white"
+                            : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
+                        )}
+                      >
+                        暂不启动（先装模组/导入存档）
+                      </button>
+                    </div>
+                    {selectedApp?.capabilities?.includes("mods") && (
+                      <span className="text-xs text-[#5B6075]">
+                        若需先安装含新地形的模组（如灾厄/法狗）或上传本地存档，建议选「暂不启动」
+                      </span>
+                    )}
+                  </div>
+                </SummaryRow>
               </dl>
             </Card>
             {submitError && (

@@ -2,6 +2,16 @@
 
 All notable changes to **GamePanel Lite** are documented in this file.
 
+## [v2.2.2] - 2026-12-11
+
+**GamePanel Lite v2.2.2** 聚焦游戏版本实时检测与泰拉瑞亚（原版 / tModLoader）存档导入与开服体验优化，并包含只读游客体验模式与配置编辑器排版打磨。
+
+### New Features & UX Improvements
+- **游戏本体上游版本实时检测**：修复 `enrichServerProxyPackage` 对已持久化版本号未刷新 `latestVersion` 的缺陷，并在镜像站游戏本体版本弹窗新增一键 **「检查更新」** 与新版本提示；同步升级内置《泰拉瑞亚》原版服务端支持与推荐版本至 **`1.4.6.2`**（支持 PC 与移动端跨平台联机）。
+- **泰拉瑞亚存档零配置自动识别**：原版与 tModLoader 启动脚本新增 `/data/Worlds/*.wld` 自动探测兜底——用户将已有世界文件上传到 `Worlds/` 目录后，无需手动对齐 `worldName` 或关闭 `autoCreateWorld`，启动即自动加载上传的存档；文件管理同步将 `.wld` / `.twld` / `.bak` 加入二进制保护防止误编辑。
+- **创建向导支持「暂不启动」与 tModLoader 一键归档重开图**：创建服务器确认页新增「创建后立即启动 / 暂不启动（先装模组或导入存档）」开关；tModLoader 模组页新增带二次确认的 **「归档旧世界并重开图」**，自动停服并将旧 `.wld`/`.twld`/`.bak` 安全移至 `Worlds/archive-<时间戳>/` 后重启按已装模组生成全新地形。
+- **登录页只读演示体验与配置编辑器优化**：支持通过环境变量按需开启「游客体验」一键只读演示登录；优化 `GameConfigEditor` 工具栏与参数分组排版，消除换行变形与视觉抖动。
+
 ## [v2.2.1] - 2026-12-09
 
 **GamePanel Lite v2.2.1** 是一次面向生产环境的安全加固与稳定性维护版本，涵盖会话与凭据隔离、WebSocket 代理安全、异步备份上传闭环、游戏模板与运行时镜像修复，以及 S3 流式传输与上游 SSRF 防护。

@@ -468,8 +468,8 @@ export default function AdminRegistryPage() {
         new Set([...(pkgMeta?.availableVersions || []), ...(ownerApp?.versions || [])]),
       );
       const rawUpstreamLatest = (
-        pkgMeta?.latestVersion ||
         pkgMeta?.availableVersions?.[0] ||
+        pkgMeta?.latestVersion ||
         ""
       ).trim();
       const upstreamNewerVersion =
@@ -1419,6 +1419,10 @@ export default function AdminRegistryPage() {
         hydratingCoord={hydratingCoord}
         onClose={() => selectGroup(null)}
         onPullGameVersion={handlePullGameVersion}
+        onCheckGameUpdates={async (group) => {
+          await reloadPackages(true);
+          toast("info", `已向官方上游刷新「${group.title}」最新可用版本列表`);
+        }}
         onPullLatestAddon={handleUpdateToLatest}
         onRefreshArtifact={(art) => void handleRefreshArtifact(art)}
         onHydrateArtifact={handleHydrateArtifact}

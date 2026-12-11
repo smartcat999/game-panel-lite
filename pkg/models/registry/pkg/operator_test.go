@@ -603,6 +603,47 @@ func seedCS2HydrationPackages(t *testing.T, ctx context.Context, fix testpg.Fixt
 	}
 }
 
+func TestEnrichServerProxyPackageUpdatesPersistedLatestVersion(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/get/dedicated-servers-names", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`["terraria-server-1462.zip","terraria-server-1461.zip"]`))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	ctx := context.Background()
+	fix := testpg.New(t, nil)
+	if _, err := upstreamdb.NewDB(fix.Pool).Create(ctx, &registryv1.Upstream{
+		Metadata: metav1.ObjectMeta{Name: "terraria-test-up"},
+		Provider: registryv1.UpstreamProviderHTTP,
+		Endpoint: srv.URL,
+	}); err != nil {
+		t.Fatalf("Create upstream: %v", err)
+	}
+	op := &operator{upstreamDB: upstreamdb.NewDB(fix.Pool)}
+	repoObj := &registryv1.Repository{
+		Metadata: metav1.ObjectMeta{Name: "terraria-vanilla"},
+		Spec: registryv1.RepositorySpec{
+			Mode:         registryv1.RepositoryModeProxy,
+			Format:       registryv1.FormatServerPackage,
+			UpstreamName: "terraria-test-up",
+		},
+	}
+	persisted := &registryv1.Package{
+		Repository:    "terraria-vanilla",
+		Package:       "terraria-vanilla",
+		Title:         "Terraria",
+		LatestVersion: "1.4.6.1",
+	}
+	got := op.enrichServerProxyPackage(ctx, repoObj, persisted)
+	if got == nil || got.LatestVersion != "1.4.6.2" {
+		t.Fatalf("expected LatestVersion to update from 1.4.6.1 to 1.4.6.2, got %#v", got)
+	}
+	if len(got.AvailableVersions) < 2 || got.AvailableVersions[0] != "1.4.6.2" {
+		t.Fatalf("expected AvailableVersions starting with 1.4.6.2, got %#v", got.AvailableVersions)
+	}
+}
+
 func TestMain(m *testing.M) {
 	code := m.Run()
 	testpg.Stop()

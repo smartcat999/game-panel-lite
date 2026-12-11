@@ -275,6 +275,14 @@ preStartCommand: |
     cp -f /data/Libraries/Native/Linux/libSDL2-2.0.so.0 /data/Libraries/Native/Linux/libSDL2.so
   fi
   if [ -f /data/serverconfig.txt ]; then
+    TARGET_WLD="/data/Worlds/${WORLD_NAME:-ModdedWorld}.wld"
+    if [ ! -f "${TARGET_WLD}" ]; then
+      FOUND_WLD="$(ls -t /data/Worlds/*.wld 2>/dev/null | head -n 1 || true)"
+      if [ -n "${FOUND_WLD}" ]; then
+        echo "[GamePanel] Auto-detected uploaded world: ${FOUND_WLD}"
+        awk -v w="${FOUND_WLD}" 'BEGIN{done=0} /^world=/{print "world=" w; done=1; next} /^autocreate=/{next} {print} END{if(!done) print "world=" w}' /data/serverconfig.txt > /data/serverconfig.txt.tmp && mv /data/serverconfig.txt.tmp /data/serverconfig.txt
+      fi
+    fi
     [ "${AUTO_CREATE_WORLD:-true}" = "false" ] && sed -i '/^autocreate=/d' /data/serverconfig.txt
     NEW_SEED=""
     if [ "${WORLD_EVIL:-random}" = "corruption" ]; then

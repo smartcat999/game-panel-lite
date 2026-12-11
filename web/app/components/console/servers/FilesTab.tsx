@@ -26,7 +26,7 @@ const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean)
 const join = (dir: string, name: string) => (dir === "." ? name : `${dir}/${name}`);
 const errText = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const BINARY_EXT_RE =
-  /\.(jar|zip|tar|gz|tgz|7z|rar|png|jpe?g|gif|webp|ico|pdf|so|dll|exe|bin|dat|db|sqlite|tmod|pak|pck)$/i;
+  /\.(jar|zip|tar|gz|tgz|7z|rar|png|jpe?g|gif|webp|ico|pdf|so|dll|exe|bin|dat|db|sqlite|tmod|pak|pck|wld|twld|bak)$/i;
 const MAX_EDIT_BYTES = 2 * 1024 * 1024;
 
 interface Editing {

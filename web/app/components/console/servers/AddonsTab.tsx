@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   ArrowUpCircle,
   Check,
@@ -62,7 +63,7 @@ import {
 import { ArtifactLogModal } from "../admin/ArtifactLogModal";
 import { DownloadProxyModal } from "../admin/DownloadProxyModal";
 import { AddonRichDescription } from "./AddonMarkdown";
-import { useServerActions } from "./api";
+import { instancePath, useServerActions, useServerFiles } from "./api";
 import {
   addonBindingMeta,
   allAddonBindings,
@@ -389,9 +390,12 @@ export function AddonsTab({
   app: AppItem;
   running: boolean;
 }) {
-  const { apiFetch, toast, token, isAdmin } = useConsole();
-  const { busy, updateSpec } = useServerActions();
+  const { apiFetch, tenant, toast, token, isAdmin } = useConsole();
+  const { busy, updateSpec, setState } = useServerActions();
+  const serverFiles = useServerFiles(inst.metadata.name);
   const isUpdating = busy[inst.metadata.name] === "update";
+  const [archiveWorldOpen, setArchiveWorldOpen] = useState(false);
+  const [archivingWorld, setArchivingWorld] = useState(false);
 
   const bindings = useMemo(() => allAddonBindings(app.addonBinding), [app.addonBinding]);
   const [activeRepo, setActiveRepo] = useState("");
@@ -412,6 +416,58 @@ export function AddonsTab({
     "";
   const displayVersion =
     appVersion && appVersion.toLowerCase() !== "latest" ? appVersion : "";
+
+  const isTmodApp = binding?.installMode === "tmod_latest";
+
+  async function handleArchiveWorldsAndRecreate() {
+    setArchivingWorld(true);
+    try {
+      let entries: Array<{ name: string; isDir?: boolean }> = [];
+      try {
+        entries = await serverFiles.list("Worlds");
+      } catch {
+        entries = [];
+      }
+      const worldFiles = entries.filter(
+        (e) => !e.isDir && /\.t?wld(\.bak\d?)?$/i.test(e.name),
+      );
+      if (worldFiles.length === 0) {
+        toast("info", "当前 Worlds/ 目录暂无已有世界文件，启动服务器即可按当前模组生成新世界");
+        setArchiveWorldOpen(false);
+        return;
+      }
+      if (running || inst.spec.state === "Running") {
+        const stoppedOk = await setState(inst, "Stopped");
+        if (!stoppedOk) return;
+        for (let i = 0; i < 15; i += 1) {
+          await new Promise((r) => setTimeout(r, 1000));
+          const res = await apiFetch(instancePath(tenant, inst.metadata.name));
+          if (res.ok) {
+            const cur = (await res.json()) as InstanceItem;
+            if (phaseOf(cur) === "Stopped") break;
+          }
+        }
+      }
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const archiveDir = `Worlds/archive-${stamp}`;
+      await serverFiles.mkdir(archiveDir);
+      for (const f of worldFiles) {
+        await serverFiles.rename(`Worlds/${f.name}`, `${archiveDir}/${f.name}`);
+      }
+      setArchiveWorldOpen(false);
+      await setState(inst, "Running");
+      toast(
+        "success",
+        `已安全归档 ${worldFiles.length} 个旧世界文件至 ${archiveDir}/，正在按当前模组重新生成世界`,
+      );
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "归档旧世界失败，请先手动停止服务器后重试");
+    } finally {
+      setArchivingWorld(false);
+    }
+  }
 
   const savedAddons = useMemo<InstanceAddon[]>(
     () => (inst.spec.addons ? inst.spec.addons.map((a) => ({ ...a })) : []),
@@ -1532,6 +1588,28 @@ export function AddonsTab({
           </div>
         )}
 
+        {isTmodApp && savedAddons.length > 0 && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E6F2] bg-[#F7F8FC] px-6 py-3 text-xs text-[#3D4258]"
+          >
+            <div className="flex items-center gap-2">
+              <Archive className="h-4 w-4 shrink-0 text-[#5B6075]" aria-hidden />
+              <span>
+                新安装含地形生成的模组（如灾厄、法狗）后，需归档旧世界并重新开图才会生成新群系。
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={isUpdating || archivingWorld || dirty}
+              onClick={() => setArchiveWorldOpen(true)}
+            >
+              归档旧世界并重开图
+            </Button>
+          </div>
+        )}
+
         {activeStagedAddons.length === 0 ? (
           <EmptyState
             title={`暂未安装${noun}`}
@@ -2076,7 +2154,18 @@ export function AddonsTab({
 
                 <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E3E6F2] bg-white px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:items-center sm:justify-between">
                   <span>未配置 Steam Web API 密钥时暂不支持关键词搜索与热门榜单浏览。</span>
-                  {isAdmin && (
+                  <ConfirmDialog
+        open={archiveWorldOpen}
+        onClose={() => {
+          if (!archivingWorld) setArchiveWorldOpen(false);
+        }}
+        title="归档当前世界并重新开图？"
+        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
+        confirmLabel="确认归档并重开图"
+        loading={archivingWorld}
+        onConfirm={() => void handleArchiveWorldsAndRecreate()}
+      />
+      {isAdmin && (
                     <Button
                       type="button"
                       size="sm"
@@ -2102,7 +2191,18 @@ export function AddonsTab({
                 </div>
                 <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E3E6F2] bg-white px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:items-center sm:justify-between">
                   <span>管理员可在「镜像设置」中为 mod.io 上游填写 API 密钥。</span>
-                  {isAdmin && (
+                  <ConfirmDialog
+        open={archiveWorldOpen}
+        onClose={() => {
+          if (!archivingWorld) setArchiveWorldOpen(false);
+        }}
+        title="归档当前世界并重新开图？"
+        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
+        confirmLabel="确认归档并重开图"
+        loading={archivingWorld}
+        onConfirm={() => void handleArchiveWorldsAndRecreate()}
+      />
+      {isAdmin && (
                     <Button
                       type="button"
                       size="sm"
@@ -2371,6 +2471,17 @@ export function AddonsTab({
           await retryFailedArtifact(target);
           setConfirmRetryArt(null);
         }}
+      />
+      <ConfirmDialog
+        open={archiveWorldOpen}
+        onClose={() => {
+          if (!archivingWorld) setArchiveWorldOpen(false);
+        }}
+        title="归档当前世界并重新开图？"
+        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
+        confirmLabel="确认归档并重开图"
+        loading={archivingWorld}
+        onConfirm={() => void handleArchiveWorldsAndRecreate()}
       />
       {isAdmin && (
         <DownloadProxyModal

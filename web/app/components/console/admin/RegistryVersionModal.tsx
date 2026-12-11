@@ -216,6 +216,7 @@ export function RegistryVersionModal({
   hydratingCoord,
   onClose,
   onPullGameVersion,
+  onCheckGameUpdates,
   onPullLatestAddon,
   onRefreshArtifact,
   onHydrateArtifact,
@@ -228,6 +229,7 @@ export function RegistryVersionModal({
   hydratingCoord?: string | null;
   onClose: () => void;
   onPullGameVersion: (group: PackageGroup, version: string) => Promise<void> | void;
+  onCheckGameUpdates?: (group: PackageGroup) => Promise<void> | void;
   onPullLatestAddon?: (group: PackageGroup) => Promise<void> | void;
   onRefreshArtifact: (artifact: RegistryArtifact) => void;
   onHydrateArtifact: (artifactName: string) => Promise<void> | void;
@@ -382,7 +384,39 @@ export function RegistryVersionModal({
         onSubmit={(e) => void handleInlinePull(e)}
         className="flex flex-wrap items-center justify-between gap-3"
       >
-        <span className="text-xs font-medium text-[#5B6075]">拉取其他游戏版本</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-[#5B6075]">
+            {group.upstreamNewerVersion ? (
+              <>
+                检测到新版本{" "}
+                <span className="font-semibold text-[#2B3AE8]">
+                  {group.upstreamNewerVersion}
+                </span>
+              </>
+            ) : (
+              "拉取其他游戏版本"
+            )}
+          </span>
+          {onCheckGameUpdates && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              loading={checkingAddon}
+              onClick={async () => {
+                setCheckingAddon(true);
+                try {
+                  await onCheckGameUpdates(group);
+                } finally {
+                  setCheckingAddon(false);
+                }
+              }}
+            >
+              检查更新
+            </Button>
+          )}
+        </div>
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
           {availableVersions.length > 0 && pullVersion !== "__custom__" ? (
             <div className="w-56">

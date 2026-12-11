@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue.svg" alt="License" /></a>
-  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.2.1-indigo.svg" alt="Release v2.2.1" /></a>
+  <a href="https://github.com/smartcat999/game-panel-lite/releases"><img src="https://img.shields.io/badge/Release-v2.2.2-indigo.svg" alt="Release v2.2.2" /></a>
   <img src="https://img.shields.io/badge/Go-1.26-00ADD8.svg" alt="Go 1.26" />
   <img src="https://img.shields.io/badge/Next.js-15-black.svg" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Docker%20Compose-Ready-2496ED.svg" alt="Docker Compose Ready" />
