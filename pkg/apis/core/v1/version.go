@@ -49,9 +49,11 @@ const (
 	AppDayZ                  = "dayz"
 	AppArma3                 = "arma3"
 
-	EnvPreStartHook = "PRE_START_HOOK"
-	EnvStartupCmd   = "STARTUP_CMD"
-	EnvPreStopHook  = "PRE_STOP_HOOK"
+	EnvPreStartHook        = "PRE_START_HOOK"
+	EnvStartupCmd          = "STARTUP_CMD"
+	EnvPreStopHook         = "PRE_STOP_HOOK"
+	EnvSyncContainerPorts  = "GP_SYNC_CONTAINER_PORTS"
+	EnvPublishedPortPrefix = "GP_PORT_"
 )
 
 // IsLatestAlias reports whether v is a floating alias ("latest" / "stable") rather than a pinned version.

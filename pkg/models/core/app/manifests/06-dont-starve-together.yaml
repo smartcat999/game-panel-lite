@@ -5125,6 +5125,7 @@ coverImage: /landing/games/dont-starve-together.jpg
 displayName: 饥荒联机版 Don't Starve Together
 env:
   DST_CLUSTER_NAME: GamePanelDST
+  GP_SYNC_CONTAINER_PORTS: 'true'
 fileTemplates:
 - path: DoNotStarveTogether/Cluster_1/cluster.ini
   content: |
@@ -5166,6 +5167,9 @@ fileTemplates:
     [STEAM]
     master_server_port = 27018
     authentication_port = 8768
+
+    [ACCOUNT]
+    encode_user_path = true
 - path: DoNotStarveTogether/Cluster_1/Caves/server.ini
   content: |
     [NETWORK]
@@ -5179,6 +5183,9 @@ fileTemplates:
     [STEAM]
     master_server_port = 27019
     authentication_port = 8769
+
+    [ACCOUNT]
+    encode_user_path = true
 - path: DoNotStarveTogether/Cluster_1/Master/worldgenoverride.lua
   content: |
     KLEI     1
@@ -5478,8 +5485,35 @@ preStartCommand: |
       sed -i 's/^offline_cluster = .*/offline_cluster = true/' /data/DoNotStarveTogether/Cluster_1/cluster.ini
     fi
   fi
+  if [ -n "${GP_PORT_MASTER:-}" ] && [ -f /data/DoNotStarveTogether/Cluster_1/Master/server.ini ]; then
+    sed -i "s/^server_port[[:space:]]*=.*/server_port = ${GP_PORT_MASTER}/" /data/DoNotStarveTogether/Cluster_1/Master/server.ini
+  fi
+  if [ -n "${GP_PORT_CAVES:-}" ] && [ -f /data/DoNotStarveTogether/Cluster_1/Caves/server.ini ]; then
+    sed -i "s/^server_port[[:space:]]*=.*/server_port = ${GP_PORT_CAVES}/" /data/DoNotStarveTogether/Cluster_1/Caves/server.ini
+  fi
   mkdir -p /data/mods
   [ -f /data/mods/dedicated_server_mods_setup.lua ] || : > /data/mods/dedicated_server_mods_setup.lua
+  touch /tmp/dst-boot.mark
+  (
+    set +e
+    log=/data/DoNotStarveTogether/Cluster_1/Master/server_log.txt
+    i=0
+    while [ "$i" -lt 60 ]; do
+      sleep 3
+      i=$((i+1))
+      [ -f "$log" ] && [ "$log" -nt /tmp/dst-boot.mark ] || continue
+      if grep -Eq 'Online Server Started|Sim paused|Server registered via geo DNS' "$log" 2>/dev/null; then
+        exit 0
+      fi
+      if grep -Fq 'Your Server Will Not Start' "$log" 2>/dev/null; then
+        echo "[GamePanel] DST Master failed Klei authentication (Your Server Will Not Start) — exiting for retry."
+        pkill -TERM -f '[d]ontstarve_dedicated_server_nullrenderer' 2>/dev/null || true
+        sleep 2
+        pkill -KILL -f '[d]ontstarve_dedicated_server_nullrenderer' 2>/dev/null || true
+        exit 1
+      fi
+    done
+  ) &
   if [ "${ENABLE_CAVES:-true}" = "true" ]; then
     rm -f /tmp/dst-caves.in
     mkfifo /tmp/dst-caves.in

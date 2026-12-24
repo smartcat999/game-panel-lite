@@ -11,6 +11,7 @@ import (
 	"io"
 	"path"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -471,7 +472,7 @@ func (d *DockerDriver) verifyAndPopulateAppliedObservation(ctx context.Context, 
 	if err := verifyDockerVolumeMount(inspected, in, vol); err != nil {
 		return nil, err
 	}
-	ports, err := verifiedDockerPorts(inspected, in.Spec.Ports, obs.Phase == corev1.InstancePhaseRunning)
+	ports, err := verifiedDockerPorts(inspected, in.Spec.Ports, obs.Phase == corev1.InstancePhaseRunning, syncContainerPorts(in))
 	if err != nil {
 		return nil, err
 	}
@@ -523,18 +524,18 @@ func verifyDockerVolumeMount(inspected types.ContainerJSON, in *corev1.Instance,
 	return nil
 }
 
-func verifiedDockerPorts(inspected types.ContainerJSON, expected []corev1.InstancePort, running bool) ([]corev1.InstancePort, error) {
+func verifiedDockerPorts(inspected types.ContainerJSON, expected []corev1.InstancePort, running, syncPorts bool) ([]corev1.InstancePort, error) {
 	if inspected.HostConfig == nil {
 		return nil, errors.New("docker did not report the configured host port bindings")
 	}
-	if err := verifyDockerPortMap(inspected.HostConfig.PortBindings, expected); err != nil {
+	if err := verifyDockerPortMap(inspected.HostConfig.PortBindings, expected, syncPorts); err != nil {
 		return nil, fmt.Errorf("configured Docker ports: %w", err)
 	}
 	if running {
 		if inspected.NetworkSettings == nil {
 			return nil, errors.New("docker did not report active host port bindings")
 		}
-		if err := verifyDockerPortMap(inspected.NetworkSettings.Ports, expected); err != nil {
+		if err := verifyDockerPortMap(inspected.NetworkSettings.Ports, expected, syncPorts); err != nil {
 			return nil, fmt.Errorf("active Docker ports: %w", err)
 		}
 	}
@@ -546,10 +547,11 @@ func verifiedDockerPorts(inspected types.ContainerJSON, expected []corev1.Instan
 	return ports, nil
 }
 
-func verifyDockerPortMap(actual nat.PortMap, expected []corev1.InstancePort) error {
+func verifyDockerPortMap(actual nat.PortMap, expected []corev1.InstancePort, syncPorts bool) error {
 	wanted := make(map[nat.Port]map[int]bool)
 	for _, port := range expected {
-		natPort, err := nat.NewPort(strings.ToLower(network.NormalizedProtocol(port.Protocol)), strconv.Itoa(port.TargetPort))
+		containerPort := effectiveContainerPort(port, syncPorts)
+		natPort, err := nat.NewPort(strings.ToLower(network.NormalizedProtocol(port.Protocol)), strconv.Itoa(containerPort))
 		if err != nil {
 			return err
 		}
@@ -641,11 +643,8 @@ func (d *DockerDriver) isContainerImageStale(ctx context.Context, imageRef, cont
 }
 
 func (d *DockerDriver) createContainer(ctx context.Context, name, hostDir string, in *corev1.Instance, rc *corev1.RuntimeClass) (string, error) {
-	var envList []string
-	for k, v := range in.Spec.Env {
-		envList = append(envList, fmt.Sprintf("%s=%s", k, v))
-	}
-	exposedPorts, portBindings, err := buildDockerPortBindings(in.Spec.Ports)
+	envList := buildDockerContainerEnv(in)
+	exposedPorts, portBindings, err := buildDockerPortBindings(in.Spec.Ports, syncContainerPorts(in))
 	if err != nil {
 		return "", err
 	}
@@ -676,7 +675,67 @@ func (d *DockerDriver) createContainer(ctx context.Context, name, hostDir string
 	return created.ID, nil
 }
 
-func buildDockerPortBindings(ports []corev1.InstancePort) (nat.PortSet, nat.PortMap, error) {
+func syncContainerPorts(in *corev1.Instance) bool {
+	if in == nil || len(in.Spec.Env) == 0 {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(in.Spec.Env[corev1.EnvSyncContainerPorts]), "true")
+}
+
+func effectiveContainerPort(p corev1.InstancePort, syncPorts bool) int {
+	if syncPorts && p.PublishedPort > 0 {
+		return p.PublishedPort
+	}
+	return p.TargetPort
+}
+
+func buildDockerContainerEnv(in *corev1.Instance) []string {
+	merged := make(map[string]string, len(in.Spec.Env)+len(in.Spec.Ports))
+	for k, v := range in.Spec.Env {
+		merged[k] = v
+	}
+	if syncContainerPorts(in) {
+		for _, p := range in.Spec.Ports {
+			if p.PublishedPort <= 0 {
+				continue
+			}
+			key := publishedPortEnvKey(p.Name)
+			if key != "" {
+				if _, exists := merged[key]; !exists {
+					merged[key] = strconv.Itoa(p.PublishedPort)
+				}
+			}
+		}
+	}
+	keys := make([]string, 0, len(merged))
+	for k := range merged {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	envList := make([]string, 0, len(keys))
+	for _, k := range keys {
+		envList = append(envList, fmt.Sprintf("%s=%s", k, merged[k]))
+	}
+	return envList
+}
+
+func publishedPortEnvKey(portName string) string {
+	var b strings.Builder
+	for _, r := range strings.ToUpper(strings.TrimSpace(portName)) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	norm := strings.Trim(b.String(), "_")
+	if norm == "" {
+		return ""
+	}
+	return corev1.EnvPublishedPortPrefix + norm
+}
+
+func buildDockerPortBindings(ports []corev1.InstancePort, syncPorts bool) (nat.PortSet, nat.PortMap, error) {
 	exposedPorts := nat.PortSet{}
 	portBindings := nat.PortMap{}
 	for _, p := range ports {
@@ -687,9 +746,10 @@ func buildDockerPortBindings(ports []corev1.InstancePort) (nat.PortSet, nat.Port
 		if p.PublishedPort <= 0 {
 			return nil, nil, fmt.Errorf("port %d/%s must have a positive publishedPort assigned before runtime execution", p.TargetPort, proto)
 		}
-		natPort, err := nat.NewPort(proto, strconv.Itoa(p.TargetPort))
+		containerPort := effectiveContainerPort(p, syncPorts)
+		natPort, err := nat.NewPort(proto, strconv.Itoa(containerPort))
 		if err != nil {
-			return nil, nil, fmt.Errorf("invalid port %d/%s: %w", p.TargetPort, proto, err)
+			return nil, nil, fmt.Errorf("invalid port %d/%s: %w", containerPort, proto, err)
 		}
 		exposedPorts[natPort] = struct{}{}
 		portBindings[natPort] = append(portBindings[natPort], nat.PortBinding{HostIP: "0.0.0.0", HostPort: strconv.Itoa(p.PublishedPort)})

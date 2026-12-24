@@ -418,11 +418,16 @@ func assertDSTFilesValid(t *testing.T, byPath map[string]string) {
 	t.Helper()
 	master := byPath["DoNotStarveTogether/Cluster_1/Master/worldgenoverride.lua"]
 	caves := byPath["DoNotStarveTogether/Cluster_1/Caves/worldgenoverride.lua"]
+	masterINI := byPath["DoNotStarveTogether/Cluster_1/Master/server.ini"]
+	cavesINI := byPath["DoNotStarveTogether/Cluster_1/Caves/server.ini"]
 	if !strings.HasPrefix(master, "KLEI     1\n") || !strings.Contains(master, `preset = "SURVIVAL_TOGETHER"`) {
 		t.Fatalf("dont-starve-together Master worldgenoverride.lua invalid:\n%s", master)
 	}
 	if !strings.HasPrefix(caves, "KLEI     1\n") || !strings.Contains(caves, `preset = "DST_CAVE"`) {
 		t.Fatalf("dont-starve-together Caves worldgenoverride.lua invalid:\n%s", caves)
+	}
+	if !strings.Contains(masterINI, "encode_user_path = true") || !strings.Contains(cavesINI, "encode_user_path = true") {
+		t.Fatalf("dont-starve-together server.ini missing encode_user_path = true")
 	}
 }
 
