@@ -61,8 +61,8 @@ func (b *CloudBinding) GetTypeMeta() *metav1.TypeMeta     { return &b.TypeMeta }
 func (b *CloudBinding) GetObjectMeta() *metav1.ObjectMeta { return &b.Metadata }
 
 func (b *CloudBinding) DefaultMeta() {
-	b.TypeMeta.APIVersion = GroupVersion
-	b.TypeMeta.Kind = KindCloudBinding
+	b.APIVersion = GroupVersion
+	b.Kind = KindCloudBinding
 	if strings.TrimSpace(b.Metadata.Name) == "" {
 		b.Metadata.Name = DefaultCloudBindingName
 	}

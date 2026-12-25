@@ -43,6 +43,9 @@ func (d *relayDriver) Open(ctx context.Context, spec driver.Spec) (driver.Sessio
 	}
 	hdr := http.Header{"Authorization": []string{"Bearer " + spec.TunnelToken}}
 	ws, resp, err := dialer.DialContext(dialCtx, spec.Endpoint, hdr)
+	if resp != nil && resp.Body != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
 	if err != nil {
 		return nil, enrichDialError(err, resp)
 	}

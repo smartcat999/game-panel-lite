@@ -13,13 +13,13 @@ type Release struct {
 	metav1.TypeMeta `json:",inline"`
 	Metadata        metav1.ObjectMeta `json:"metadata"`
 	CurrentVersion  string            `json:"currentVersion"`
-	LatestVersion     string   `json:"latestVersion"`
-	HasUpdate         bool     `json:"hasUpdate"`
-	Title             string   `json:"title,omitempty"`
-	Summary           string   `json:"summary,omitempty"`
-	Highlights        []string `json:"highlights,omitempty"`
-	ReleaseNotes      string   `json:"releaseNotes,omitempty"`
-	UpgradeCommand    string   `json:"upgradeCommand,omitempty"`
-	ChangelogURL      string   `json:"changelogUrl"`
-	PublishedAt       string   `json:"publishedAt,omitempty"`
+	LatestVersion   string            `json:"latestVersion"`
+	HasUpdate       bool              `json:"hasUpdate"`
+	Title           string            `json:"title,omitempty"`
+	Summary         string            `json:"summary,omitempty"`
+	Highlights      []string          `json:"highlights,omitempty"`
+	ReleaseNotes    string            `json:"releaseNotes,omitempty"`
+	UpgradeCommand  string            `json:"upgradeCommand,omitempty"`
+	ChangelogURL    string            `json:"changelogUrl"`
+	PublishedAt     string            `json:"publishedAt,omitempty"`
 }

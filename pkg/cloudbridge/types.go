@@ -29,8 +29,6 @@ const (
 	ProtocolTCP = "TCP"
 	ProtocolUDP = "UDP"
 
-	labelInstanceApp = "gamepanel.io" + "/app"
-
 	DeviceAuthScopeUser     = "user"
 	DeviceAuthScopeEdgeNode = "edgenode"
 
@@ -135,20 +133,20 @@ type DeviceAuthorization struct {
 	Metadata struct {
 		Name string `json:"name"`
 	} `json:"metadata"`
-	Scope           string         `json:"scope"`
-	DeviceName      string         `json:"deviceName,omitempty"`
-	Platform        string         `json:"platform,omitempty"`
+	Scope                   string         `json:"scope"`
+	DeviceName              string         `json:"deviceName,omitempty"`
+	Platform                string         `json:"platform,omitempty"`
 	UserCode                string         `json:"userCode"`
 	VerificationURI         string         `json:"verificationUri"`
 	VerificationURIComplete string         `json:"verificationUriComplete,omitempty"`
 	IntervalSeconds         int            `json:"intervalSeconds"`
-	ExpiresAt       time.Time      `json:"expiresAt"`
-	Status          string         `json:"status"`
-	ApprovedBy      string         `json:"approvedBy,omitempty"`
-	Tenant          string         `json:"tenant,omitempty"`
-	EdgeNodeName    string         `json:"edgeNodeName,omitempty"`
-	EdgeNodeUID     string         `json:"edgeNodeUid,omitempty"`
-	Session         *IssuedSession `json:"session,omitempty"`
+	ExpiresAt               time.Time      `json:"expiresAt"`
+	Status                  string         `json:"status"`
+	ApprovedBy              string         `json:"approvedBy,omitempty"`
+	Tenant                  string         `json:"tenant,omitempty"`
+	EdgeNodeName            string         `json:"edgeNodeName,omitempty"`
+	EdgeNodeUID             string         `json:"edgeNodeUid,omitempty"`
+	Session                 *IssuedSession `json:"session,omitempty"`
 }
 
 // EdgeNodeStatusPayload is sent to PUT /apis/core.gamepanel.io/v1/tenants/{tenant}/edgenodes/{name}/status.

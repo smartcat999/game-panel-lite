@@ -198,13 +198,16 @@ func (c *Client) runSingleTunnel(ctx context.Context, cfg EdgeAgentConfig, rt Ed
 	}
 	hdr := http.Header{"Authorization": []string{"Bearer " + cfg.EdgeToken}}
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, hdr)
+	if resp != nil && resp.Body != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
 	if err != nil {
 		if resp != nil {
 			return &APIError{StatusCode: resp.StatusCode, Message: err.Error()}
 		}
 		return err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	go func() {
 		<-ctx.Done()
 		_ = conn.Close()
