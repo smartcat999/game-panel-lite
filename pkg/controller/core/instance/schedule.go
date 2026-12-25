@@ -20,6 +20,7 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/repo"
 	appdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/app"
 	instancedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/instance"
+	taskdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/task"
 )
 
 const (
@@ -263,6 +264,28 @@ func recoverScheduleClaims(ctx context.Context, instDB *instancedb.DB, input *co
 	return nil, nil, fmt.Errorf("%w: schedule recovery changed repeatedly", db.ErrConflict)
 }
 
+func recordRecoveredScheduleFailures(ctx context.Context, reg *repo.Registry, inst *corev1.Instance, recovered []corev1.InstanceScheduleStatus) {
+	if inst == nil || len(recovered) == 0 {
+		return
+	}
+	byID := make(map[string]corev1.InstanceSchedule, len(inst.Spec.Schedules))
+	for _, s := range inst.Spec.Schedules {
+		byID[s.ID] = s
+	}
+	for _, st := range recovered {
+		sched := byID[st.ID]
+		dedup := st.RunID
+		if dedup == "" {
+			dedup = inst.Metadata.UID + ":" + st.ID
+		}
+		instancemodel.RecordTaskFailure(ctx, reg, instancemodel.TaskFailureNotice{
+			DedupKey: "sched:" + dedup, Tenant: inst.Metadata.Tenant, InstanceName: inst.Metadata.Name,
+			InstanceUID: inst.Metadata.UID, TaskKind: corev1.TaskKindSchedule, TaskName: sched.Name,
+			RunID: st.RunID, ScheduleID: st.ID, ScheduleAction: sched.Action, Message: st.LastOutput,
+		})
+	}
+}
+
 func (c *Controller) reconcileDueSchedules(ctx context.Context, reg *repo.Registry, bus mq.Interface, inst *corev1.Instance) error {
 	instDB := instancedb.NewDB(reg.Pool())
 	inst, recovered, err := recoverScheduleClaims(ctx, instDB, inst, time.Now())
@@ -271,6 +294,7 @@ func (c *Controller) reconcileDueSchedules(ctx context.Context, reg *repo.Regist
 	}
 	if len(recovered) > 0 {
 		publishScheduleStatus(ctx, bus, inst)
+		recordRecoveredScheduleFailures(ctx, reg, inst, recovered)
 	}
 	if !hasDueSchedules(inst, time.Now()) {
 		return nil
@@ -300,19 +324,62 @@ func runSingleDueSchedule(ctx context.Context, reg *repo.Registry, bus mq.Interf
 	publishScheduleStatus(ctx, bus, claimed)
 	runID := scheduleStatus(claimed, sched.ID).RunID
 	taskID := scheduleTaskID(runID)
+	tdb := createScheduleTaskRecord(ctx, reg, bus, claimed, sched, taskID)
 	instancemodel.AppendInstanceTaskLog(ctx, tl, claimed.Metadata.UID, taskID, fmt.Sprintf("开始执行定时任务「%s」", sched.Name))
 
-	runCtx, cancel := context.WithTimeout(ctx, scheduleActionTimeout(sched.Action))
+	timeoutCtx, timeoutCancel := context.WithTimeout(ctx, scheduleActionTimeout(sched.Action))
+	runCtx, cancelRun := context.WithCancelCause(timeoutCtx)
+	instancemodel.StartTaskCancelWatcher(runCtx, tdb, claimed.Metadata.Tenant, taskID, cancelRun)
 	result, output, runErr := executeSchedule(runCtx, reg, instDB, bus, tl, op, claimed, sched, runID, taskID)
-	cancel()
+	cause := context.Cause(runCtx)
+	cancelRun(nil)
+	timeoutCancel()
+
+	return finalizeScheduleExecution(ctx, reg, bus, instDB, tdb, tl, claimed, sched, runID, taskID, result, output, runErr, cause)
+}
+
+func createScheduleTaskRecord(ctx context.Context, reg *repo.Registry, bus mq.Interface, inst *corev1.Instance, sched corev1.InstanceSchedule, taskID string) *taskdb.DB {
+	if reg == nil {
+		return nil
+	}
+	tdb := taskdb.NewDB(reg.Pool())
+	now := time.Now().UTC()
+	t := &corev1.Task{
+		Metadata: metav1.ObjectMeta{
+			Tenant: inst.Metadata.Tenant, Name: taskID,
+			Labels: map[string]string{corev1.LabelTaskInstanceUID: inst.Metadata.UID},
+		},
+		Spec: corev1.TaskSpec{
+			Kind: corev1.TaskTypeScheduleRun, State: corev1.TaskStateActive,
+			TargetRef: corev1.TaskTargetRef{Kind: "Instance", Tenant: inst.Metadata.Tenant, Name: inst.Metadata.Name, SubTarget: sched.ID},
+		},
+		Status: corev1.TaskStatus{Phase: corev1.TaskPhaseRunning, Stage: corev1.ScheduleStageQueued, StartedAt: &now, Message: "正在执行定时任务「" + sched.Name + "」"},
+	}
+	if created, err := tdb.Create(ctx, t); err == nil && created != nil && bus != nil {
+		ev := mq.NewEvent(mq.EventCreated, corev1.GroupVersion, corev1.KindTask, created.Metadata.Tenant, created.Metadata.Name, created.Metadata.Generation, created.Metadata.ResourceVersion)
+		ev.Topic = mq.TopicTask
+		_ = bus.Publish(ctx, mq.TopicTask, ev)
+	}
+	return tdb
+}
+
+func finalizeScheduleExecution(ctx context.Context, reg *repo.Registry, bus mq.Interface, instDB *instancedb.DB, tdb *taskdb.DB, tl tasklog.Interface, claimed *corev1.Instance, sched corev1.InstanceSchedule, runID, taskID, result, output string, runErr, cause error) error {
 	stage := corev1.ScheduleStageCompleted
-	if runErr != nil {
+	taskPhase, errCode, errDetail := corev1.TaskPhaseSucceeded, "", ""
+	isCancelled := errors.Is(cause, instancemodel.ErrTaskCancelled)
+	if isCancelled {
+		result, stage, output = corev1.ScheduleResultCancelled, corev1.ScheduleStageCancelled, "定时任务已取消"
+		taskPhase, errCode = corev1.TaskPhaseCancelled, corev1.TaskErrorCancelled
+		instancemodel.AppendInstanceTaskLog(ctx, tl, claimed.Metadata.UID, taskID, "[CANCELLED] 定时任务已取消")
+	} else if runErr != nil {
 		result, stage = corev1.ScheduleResultFailed, corev1.ScheduleStageFailed
 		if errors.Is(runErr, context.DeadlineExceeded) {
-			result = corev1.ScheduleResultUnknown
+			result, errCode = corev1.ScheduleResultUnknown, corev1.TaskErrorTimeout
+		} else {
+			errCode = corev1.TaskErrorInternal
 		}
-		output = instancemodel.HumanizeTaskError(runErr)
-		instancemodel.AppendInstanceTaskLog(ctx, tl, claimed.Metadata.UID, taskID, "任务执行失败: "+output)
+		output, errDetail, taskPhase = instancemodel.HumanizeTaskError(runErr), runErr.Error(), corev1.TaskPhaseFailed
+		instancemodel.AppendInstanceTaskLog(ctx, tl, claimed.Metadata.UID, taskID, "[ERROR] 任务执行失败: "+runErr.Error())
 	} else {
 		if result == "" {
 			result = corev1.ScheduleResultSucceeded
@@ -321,13 +388,24 @@ func runSingleDueSchedule(ctx context.Context, reg *repo.Registry, bus mq.Interf
 	}
 	finishCtx, finishCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	instancemodel.FinishInstanceTaskLog(finishCtx, tl, claimed.Metadata.UID, taskID)
+	instancemodel.FinishCoreTask(finishCtx, tdb, bus, claimed.Metadata.Tenant, taskID, taskPhase, stage, errCode, output, errDetail)
 	completed, statusErr := completeSchedule(finishCtx, instDB, claimed.Metadata.UID, claimed.Metadata.Tenant, claimed.Metadata.Name, sched.ID, runID, result, stage, output)
 	if statusErr == nil {
 		publishScheduleStatus(finishCtx, bus, completed)
 	}
 	finishCancel()
+	if runErr != nil && !isCancelled {
+		instancemodel.RecordTaskFailure(ctx, reg, instancemodel.TaskFailureNotice{
+			DedupKey: "sched:" + runID, Tenant: claimed.Metadata.Tenant, InstanceName: claimed.Metadata.Name,
+			InstanceUID: claimed.Metadata.UID, TaskKind: corev1.TaskKindSchedule, TaskName: sched.Name,
+			RunID: runID, ScheduleID: sched.ID, ScheduleAction: sched.Action, Message: output, Err: runErr,
+		})
+	}
 	if statusErr != nil {
 		return statusErr
+	}
+	if isCancelled {
+		return nil
 	}
 	return runErr
 }

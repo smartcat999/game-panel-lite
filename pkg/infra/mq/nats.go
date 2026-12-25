@@ -53,9 +53,18 @@ func init() {
 }
 
 type natsQueue struct {
-	nc        *nats.Conn
-	js        nats.JetStreamContext
-	jsEnabled bool
+	nc             *nats.Conn
+	js             nats.JetStreamContext
+	jsEnabled      bool
+	maxStreamBytes int64
+}
+
+func (n *natsQueue) streamConfig(storage nats.StorageType) *nats.StreamConfig {
+	cfg := defaultJetStreamConfig(storage)
+	if n.maxStreamBytes > 0 && n.maxStreamBytes < cfg.MaxBytes {
+		cfg.MaxBytes = n.maxStreamBytes
+	}
+	return cfg
 }
 
 func defaultJetStreamConfig(storage nats.StorageType) *nats.StreamConfig {
@@ -83,14 +92,14 @@ func (n *natsQueue) initJetStream() {
 	}
 	info, err := js.StreamInfo(natsJetStreamName)
 	if err != nil {
-		if _, addErr := js.AddStream(defaultJetStreamConfig(nats.FileStorage)); addErr != nil {
+		if _, addErr := js.AddStream(n.streamConfig(nats.FileStorage)); addErr != nil {
 			// Try memory storage if file storage is disallowed on the server
-			if _, memErr := js.AddStream(defaultJetStreamConfig(nats.MemoryStorage)); memErr != nil {
+			if _, memErr := js.AddStream(n.streamConfig(nats.MemoryStorage)); memErr != nil {
 				log.Warn("nats: JetStream not available on server; falling back to Core NATS + Resync", "error", addErr)
 				return
 			}
 		}
-	} else if _, upErr := js.UpdateStream(defaultJetStreamConfig(info.Config.Storage)); upErr != nil {
+	} else if _, upErr := js.UpdateStream(n.streamConfig(info.Config.Storage)); upErr != nil {
 		log.Warn("nats: failed to update JetStream stream config", "stream", natsJetStreamName, "error", upErr)
 	}
 	n.js = js

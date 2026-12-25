@@ -31,7 +31,8 @@ type vintageStoryModsDriver struct {
 func (d *vintageStoryModsDriver) Name() string { return driver.ProviderVintageStoryMods }
 
 func (d *vintageStoryModsDriver) Capabilities(src driver.Source) driver.Capabilities {
-	return driver.Capabilities{Catalog: src.Format != driver.FormatServerPackage}
+	isCatalog := src.Format != driver.FormatServerPackage
+	return driver.Capabilities{Catalog: isCatalog, LiveDetailOverlay: isCatalog}
 }
 
 func (d *vintageStoryModsDriver) ParseTokens(raw string) []string {

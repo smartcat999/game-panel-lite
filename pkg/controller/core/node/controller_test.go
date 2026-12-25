@@ -47,23 +47,35 @@ func TestSyncNodeExternalIPWithoutRedundantWrite(t *testing.T) {
 			Addresses: []corev1.NodeAddress{{Type: corev1.NodeAddressInternalIP, Address: "192.168.2.4"}},
 		},
 	}
-	if externalIPOutOfSync(n) || syncNodeExternalIP(n, false) {
+	if nodeAddressOutOfSync(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP) ||
+		syncNodeAddress(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP, false) {
 		t.Fatal("expected node without externalIP not to require status update even when Reserved is nil")
 	}
 
 	n.Spec.ExternalIP = "100.88.0.2"
-	if !externalIPOutOfSync(n) || !syncNodeExternalIP(n, false) {
+	if !nodeAddressOutOfSync(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP) ||
+		!syncNodeAddress(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP, false) {
 		t.Fatal("expected spec.externalIP update to sync ExternalIP address")
 	}
-	if externalIPOutOfSync(n) || syncNodeExternalIP(n, false) {
+	if nodeAddressOutOfSync(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP) ||
+		syncNodeAddress(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP, false) {
 		t.Fatal("expected synced ExternalIP to be idempotent on subsequent heartbeats")
 	}
 
+	n.Spec.InternalIP = "100.88.0.3"
+	if !nodeAddressOutOfSync(n, corev1.NodeAddressInternalIP, n.Spec.InternalIP) ||
+		!syncNodeAddress(n, corev1.NodeAddressInternalIP, n.Spec.InternalIP, false) {
+		t.Fatal("expected spec.internalIP override to sync InternalIP address")
+	}
+	if syncNodeAddress(n, corev1.NodeAddressInternalIP, "", false) {
+		t.Fatal("expected clearing spec.internalIP not to erase reported InternalIP")
+	}
+
 	n.Spec.ExternalIP = ""
-	if !syncNodeExternalIP(n, true) {
+	if !syncNodeAddress(n, corev1.NodeAddressExternalIP, "", true) {
 		t.Fatal("expected clearing spec.externalIP with clearWhenEmpty=true to remove ExternalIP address")
 	}
-	if len(n.Status.Addresses) != 1 || n.Status.Addresses[0].Type != corev1.NodeAddressInternalIP {
+	if len(n.Status.Addresses) != 1 || n.Status.Addresses[0].Type != corev1.NodeAddressInternalIP || n.Status.Addresses[0].Address != "100.88.0.3" {
 		t.Fatalf("unexpected addresses after clear: %+v", n.Status.Addresses)
 	}
 }

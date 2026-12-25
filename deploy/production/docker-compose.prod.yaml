@@ -45,6 +45,12 @@ services:
   prometheus:
     ports: !reset []
 
+  victorialogs:
+    ports: !reset []
+
+  vector:
+    ports: !reset []
+
   apiserver:
     build: !reset null
     image: ${GP_IMAGE_REGISTRY:-ghcr.io/smartcat999}/gamepanel-apiserver:${GP_IMAGE_TAG:?GP_IMAGE_TAG must be pinned to an immutable release tag or digest}

@@ -84,7 +84,7 @@ configSchema:
 - name: identity.description
   label: 服务器描述
   type: text
-  default: 由 GamePanel Lite 驱动的饥荒联机服
+  default: 由 GamePanel Cloud 驱动的饥荒联机服
   group: 基础设置
   help: 大厅房间详情页显示的欢迎说明
   fileTarget: DoNotStarveTogether/Cluster_1/cluster.ini

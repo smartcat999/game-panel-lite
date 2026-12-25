@@ -141,11 +141,7 @@ func resolveProxyURL(up *registryv1.Upstream) string {
 	if up != nil && strings.TrimSpace(up.ProxyURL) != "" {
 		return strings.TrimSpace(up.ProxyURL)
 	}
-	cfg := config.Get()
-	if p := strings.TrimSpace(cfg.Registry.UpstreamProxyURL); p != "" {
-		return p
-	}
-	return strings.TrimSpace(cfg.AddonMirror.UpstreamProxyURL)
+	return strings.TrimSpace(config.Get().Registry.UpstreamProxyURL)
 }
 
 func buildJVMProxyArgs(rawProxy string) []string {

@@ -7,11 +7,12 @@ import (
 )
 
 var (
-	ErrNotFound      = db.ErrNotFound
-	ErrAlreadyExists = db.ErrAlreadyExists
-	ErrConflict      = db.ErrConflict
-	ErrUnauthorized  = errors.New("invalid credentials")
-	ErrForbidden     = errors.New("forbidden")
-	ErrBadRequest    = errors.New("bad request")
-	ErrBadGateway    = errors.New("bad gateway")
+	ErrNotFound        = db.ErrNotFound
+	ErrAlreadyExists   = db.ErrAlreadyExists
+	ErrConflict        = db.ErrConflict
+	ErrUnauthorized    = errors.New("invalid credentials")
+	ErrForbidden       = errors.New("forbidden")
+	ErrBadRequest      = errors.New("bad request")
+	ErrBadGateway      = errors.New("bad gateway")
+	ErrTooManyRequests = errors.New("too many requests")
 )

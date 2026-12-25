@@ -3,44 +3,42 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
-  ArrowUpRight,
+  Bell,
   Box,
+  Building2,
   Check,
+  ChevronsUpDown,
   Cloud,
-  Copy,
   Cpu,
+  Gauge,
   Globe,
-  Info,
+  Laptop,
   LayoutGrid,
   LogOut,
+  Network,
   Plus,
-  RefreshCw,
   Search,
+  Send,
   Server,
   Settings,
   Shield,
+  SlidersHorizontal,
+  User,
   Users,
-  X,
 } from "lucide-react";
 import LogoMark from "../landing/LogoMark";
+import { useAppearance } from "./AppearanceProvider";
+import { isSameDisplayIdentifier } from "../../console/lib/format";
 import { useConsole } from "../../console/ConsoleProvider";
-import { phaseLabel, phaseOf } from "../../console/lib/format";
+import { phaseLabel, phaseOf, relativeTime as relTime } from "../../console/lib/format";
 import { parseTenantSubpath, tenantRoute, tenantServerRoute } from "../../console/lib/routes";
-import { readToken } from "../../console/lib/session";
-import type { Tenant } from "../../console/lib/types";
-import { Badge, IconButton, Input, Mono, buttonClass, focusRing } from "./ui";
+import type { PlatformFeatureFlags, Tenant, UserMessageItem } from "../../console/lib/types";
+import { TaskActivityMenu } from "./TaskActivityMenu";
+import { Input, Segmented, focusRing } from "./ui";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
-const GITHUB_REPO_URL = "https://github.com/smartcat999/game-panel-lite";
-
-function GitHubIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-    </svg>
-  );
-}
 
 function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOutside: () => void, active: boolean) {
   useEffect(() => {
@@ -89,17 +87,263 @@ function cleanWorkspaceName(t?: Tenant, fallback?: string): string {
   return raw;
 }
 
+const ADMIN_OBSERVABILITY_PATHS = [
+  "/console/admin/observability",
+  "/console/admin/alerts",
+  "/console/admin/audits",
+  "/console/admin/logs",
+];
+
 const ADMIN_SECTIONS: Array<{
   href: string;
   label: string;
+  liteLabel?: string;
+  feature?: keyof PlatformFeatureFlags;
   match?: (pathname: string) => boolean;
 }> = [
-  { href: "/console/admin/nodes", label: "计算节点" },
-  { href: "/console/admin/registry", label: "镜像站" },
+  {
+    href: "/console/admin/nodes",
+    label: "节点网络",
+    liteLabel: "计算节点",
+    match: (p) =>
+      p === "/console/admin/nodes" ||
+      p.startsWith("/console/admin/nodes/") ||
+      p === "/console/admin/gateways" ||
+      p.startsWith("/console/admin/gateways/"),
+  },
+  { href: "/console/admin/registry", label: "镜像站", feature: "registry" },
   { href: "/console/admin/runtimes", label: "应用市场" },
-  { href: "/console/admin/users", label: "用户权限" },
-  { href: "/console/admin/cloud", label: "云端连接" },
+  {
+    href: "/console/admin/users",
+    label: "用户与组织",
+    liteLabel: "用户权限",
+    match: (p) =>
+      p === "/console/admin/users" ||
+      p.startsWith("/console/admin/users/") ||
+      p === "/console/admin/tenants" ||
+      p.startsWith("/console/admin/tenants/"),
+  },
+  {
+    href: "/console/admin/observability",
+    label: "观测中心",
+    feature: "alerts",
+    match: (p) => ADMIN_OBSERVABILITY_PATHS.some((base) => p === base || p.startsWith(`${base}/`)),
+  },
 ];
+
+// ------------------------------------------------------- unified scope / workspace switcher
+function WorkspaceSwitcher() {
+  const { tenants, tenant, tenantObj, setTenant, isAdmin, capabilities, toast } = useConsole();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useClickOutside(ref, close, open);
+
+  const inAdmin = pathname?.startsWith("/console/admin");
+
+  const list = tenants.filter((t) => {
+    const s = q.trim().toLowerCase();
+    return !s || t.metadata.name.toLowerCase().includes(s) || (t.spec.displayName || "").toLowerCase().includes(s);
+  });
+
+  const pickWorkspace = (name: string) => {
+    setOpen(false);
+    setQ("");
+    const target = tenants.find((x) => x.metadata.name === name);
+    const changed = name !== tenant;
+    if (changed) {
+      setTenant(name);
+      toast("info", `已切换到工作区「${cleanWorkspaceName(target, name)}」`);
+    }
+    const sub = parseTenantSubpath(pathname);
+    const targetIsOrg = target?.spec.type === "Organization";
+    if (sub === null || sub.startsWith("/servers/") || (sub === "/members" && !targetIsOrg)) {
+      router.push(tenantRoute(name));
+    } else if (changed) {
+      router.push(tenantRoute(name, sub));
+    }
+  };
+
+  const enterAdmin = () => {
+    setOpen(false);
+    setQ("");
+    if (!inAdmin) {
+      router.push("/console/admin/nodes");
+    }
+  };
+
+  const label = cleanWorkspaceName(tenantObj, tenant);
+  const isOrg = tenantObj?.spec.type === "Organization";
+  const workspaceInitial = (label || tenant || "?").trim().slice(0, 1).toUpperCase();
+
+  return (
+    <div className="relative shrink-0 lg:w-[168px]" ref={ref}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={inAdmin ? "平台管理（全局）" : `${label} (${isOrg ? "团队" : "个人"} · ${tenant})`}
+        onClick={() => setOpen((v) => !v)}
+        className={cx(
+          "inline-flex h-8 w-full max-w-[168px] items-center justify-between gap-2 rounded-lg px-2 text-[13px] transition-colors",
+          open
+            ? "bg-[#EEF1FA] text-[#14161F]"
+            : "bg-transparent text-[#14161F] hover:bg-[#F1F3FB]",
+          focusRing,
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          {inAdmin ? (
+            <Shield className="h-3.5 w-3.5 shrink-0 text-[#2B3AE8]" />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[#EEF1FF] text-[11px] font-semibold text-[#2B3AE8]"
+            >
+              {isOrg ? <Building2 className="h-3 w-3" /> : workspaceInitial}
+            </span>
+          )}
+          <span className="truncate font-semibold">{inAdmin ? "平台管理" : label}</span>
+        </span>
+        <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" />
+      </button>
+
+      {open && (
+        <div className="gp-popover-in absolute left-0 top-10 z-50 w-[min(18rem,calc(100dvw-1.5rem))] overflow-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]">
+          {isAdmin && (
+            <div className="border-b border-[#EEF0F7] p-1.5">
+              <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold tracking-wider text-[#8A90A6]">
+                全局控制面
+              </div>
+              <button
+                type="button"
+                onClick={enterAdmin}
+                className={cx(
+                  "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#F5F7FD]",
+                  inAdmin && "bg-[#EEF1FF]",
+                  focusRing,
+                )}
+              >
+                <span
+                  className={cx(
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                    inAdmin ? "bg-[#2B3AE8] text-white" : "bg-[#EEF1FF] text-[#2B3AE8]",
+                  )}
+                >
+                  <Shield className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-[#14161F]">平台管理</span>
+                  <span className="block truncate text-xs text-[#8A90A6]">计算节点、镜像站与应用市场治理</span>
+                </span>
+                {inAdmin && <Check className="h-4 w-4 shrink-0 text-[#2B3AE8]" />}
+              </button>
+            </div>
+          )}
+
+          <div className="px-3.5 pb-1.5 pt-2.5 text-[11px] font-semibold tracking-wider text-[#8A90A6]">
+            工作区
+          </div>
+          {tenants.length > 5 && (
+            <div className="border-b border-[#EEF0F7] px-2.5 pb-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" aria-hidden />
+                <Input
+                  autoFocus
+                  type="search"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="搜索工作区"
+                  aria-label="搜索工作区"
+                  className="h-8 bg-[#F5F7FD] pl-8 text-xs focus:bg-white [&::-webkit-search-cancel-button]:hidden"
+                />
+              </div>
+            </div>
+          )}
+          <div role="listbox" aria-label="工作区" className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
+            {list.map((t) => {
+              const active = !inAdmin && t.metadata.name === tenant;
+              const name = cleanWorkspaceName(t, t.metadata.name);
+              const org = t.spec.type === "Organization";
+              return (
+                <button
+                  key={t.metadata.name}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => pickWorkspace(t.metadata.name)}
+                  className={cx(
+                    "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#F5F7FD]",
+                    active && "bg-[#EEF1FF]",
+                    focusRing,
+                  )}
+                >
+                  <span
+                    className={cx(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                      active ? "bg-[#2B3AE8] text-white" : "bg-[#F1F3FB] text-[#5B6075]",
+                    )}
+                  >
+                    {org ? <Building2 className="h-4 w-4" /> : <User className="h-4 w-4" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-[#14161F]">{name}</span>
+                    <span className="block truncate text-xs text-[#8A90A6]">
+                      {org ? "团队工作区" : "个人工作区"}
+                      {!isSameDisplayIdentifier(name, t.metadata.name) && ` · ${t.metadata.name}`}
+                    </span>
+                  </span>
+                  {active && <Check className="h-4 w-4 shrink-0 text-[#2B3AE8]" />}
+                </button>
+              );
+            })}
+            {!list.length && <p className="px-3 py-6 text-center text-sm text-[#8A90A6]">没有匹配的工作区</p>}
+          </div>
+          {isOrg && !inAdmin && (
+            <div className="border-t border-[#EEF0F7] p-1.5">
+              <Link
+                href={tenantRoute(tenant, "/members")}
+                onClick={() => setOpen(false)}
+                className={cx(
+                  "flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-[#3D4258] hover:bg-[#F5F7FD]",
+                  focusRing,
+                )}
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F3FB] text-[#5B6075]">
+                  <Users className="h-4 w-4" />
+                </span>
+                管理成员
+              </Link>
+            </div>
+          )}
+          {isAdmin && capabilities.features.multiTenant && (
+            <div className="border-t border-[#EEF0F7] p-1.5">
+              <Link
+                href="/console/admin/tenants?new=1"
+                onClick={() => setOpen(false)}
+                className={cx(
+                  "flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm text-[#3D4258] hover:bg-[#F5F7FD]",
+                  focusRing,
+                )}
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-[#B8C0E6] text-[#2B3AE8]">
+                  <Plus className="h-4 w-4" />
+                </span>
+                新建工作区
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ------------------------------------------------------------ command menu
 interface Command {
@@ -112,17 +356,9 @@ interface Command {
   run?: () => void;
 }
 
-function CommandMenu({
-  open,
-  onClose,
-  onOpenAbout,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onOpenAbout: () => void;
-}) {
+function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
-  const { instances, isAdmin, canManageTenant, tenantObj, tenant } = useConsole();
+  const { instances, isAdmin, canManageTenant, tenantObj, tenant, capabilities } = useConsole();
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -137,21 +373,37 @@ function CommandMenu({
 
   const commands = useMemo<Command[]>(() => {
     const ws = cleanWorkspaceName(tenantObj, tenant);
+    const { features } = capabilities;
     const list: Command[] = [
       { id: "servers", group: `工作区 ${ws}`, label: "我的服务器", icon: <Server className="h-4 w-4" />, href: tenantRoute(tenant) },
-      { id: "members", group: `工作区 ${ws}`, label: "成员", icon: <Users className="h-4 w-4" />, href: tenantRoute(tenant, "/members") },
+      { id: "saves", group: `工作区 ${ws}`, label: "云存档", icon: <Cloud className="h-4 w-4" />, href: tenantRoute(tenant, "/saves") },
+      ...(features.edgeNodes
+        ? [{ id: "devices", group: `工作区 ${ws}`, label: "我的设备", icon: <Laptop className="h-4 w-4" />, href: tenantRoute(tenant, "/devices") }]
+        : []),
+      ...(features.billing
+        ? [{ id: "usage", group: `工作区 ${ws}`, label: "用量配额", icon: <Gauge className="h-4 w-4" />, href: tenantRoute(tenant, "/usage") }]
+        : []),
+      ...(features.alerts
+        ? [{ id: "events", group: `工作区 ${ws}`, label: "审计告警", icon: <Bell className="h-4 w-4" />, href: tenantRoute(tenant, "/events") }]
+        : []),
+      ...(features.multiTenant && tenantObj?.spec.type === "Organization"
+        ? [{ id: "members", group: `工作区 ${ws}`, label: "成员", icon: <Users className="h-4 w-4" />, href: tenantRoute(tenant, "/members") }]
+        : []),
       ...(canManageTenant
         ? [{ id: "new", group: "快捷操作", label: "新建服务器", icon: <Plus className="h-4 w-4" />, href: tenantRoute(tenant, "/new") }]
         : []),
+      ...(isAdmin && features.multiTenant
+        ? [
+            {
+              id: "new-ws",
+              group: "快捷操作",
+              label: "新建工作区",
+              icon: <Building2 className="h-4 w-4" />,
+              href: "/console/admin/tenants?new=1",
+            },
+          ]
+        : []),
       { id: "settings", group: "快捷操作", label: "个人设置", icon: <Settings className="h-4 w-4" />, href: "/console/settings" },
-      {
-        id: "about",
-        group: "快捷操作",
-        label: "关于 GamePanel",
-        hint: "v2.2.2",
-        icon: <Info className="h-4 w-4" />,
-        run: onOpenAbout,
-      },
       ...instances.map((i) => ({
         id: `srv-${i.metadata.name}`,
         group: "跳转到服务器",
@@ -164,14 +416,29 @@ function CommandMenu({
     if (isAdmin) {
       list.push(
         { id: "a-nodes", group: "平台管理", label: "计算节点", icon: <Cpu className="h-4 w-4" />, href: "/console/admin/nodes" },
+        ...(features.gateways
+          ? [{ id: "a-gateways", group: "平台管理", label: "网络接入", icon: <Network className="h-4 w-4" />, href: "/console/admin/gateways" }]
+          : []),
         { id: "a-registry", group: "平台管理", label: "镜像站", icon: <Globe className="h-4 w-4" />, href: "/console/admin/registry" },
         { id: "a-rt", group: "平台管理", label: "应用市场", icon: <LayoutGrid className="h-4 w-4" />, href: "/console/admin/runtimes" },
+        ...(features.multiTenant
+          ? [{ id: "a-ws", group: "平台管理", label: "工作区管理", icon: <Building2 className="h-4 w-4" />, href: "/console/admin/tenants" }]
+          : []),
         { id: "a-users", group: "平台管理", label: "用户权限", icon: <Users className="h-4 w-4" />, href: "/console/admin/users" },
-        { id: "a-cloud", group: "平台管理", label: "云端连接", icon: <Cloud className="h-4 w-4" />, href: "/console/admin/cloud" },
+        ...(features.alerts
+          ? [
+              { id: "a-obs-alerts", group: "平台管理", label: "观测中心 · 监控告警", icon: <Bell className="h-4 w-4" />, href: "/console/admin/observability?tab=alerts" },
+              { id: "a-obs-channels", group: "平台管理", label: "观测中心 · 通知渠道", icon: <Send className="h-4 w-4" />, href: "/console/admin/observability?tab=channels" },
+            ]
+          : []),
+        { id: "a-settings", group: "平台管理", label: "系统设置", icon: <Settings className="h-4 w-4" />, href: "/console/admin/settings" },
+        ...(features.cloudBinding
+          ? [{ id: "a-cloud", group: "平台管理", label: "系统设置 · 云端连接", icon: <Cloud className="h-4 w-4" />, href: "/console/admin/settings?tab=cloud" }]
+          : []),
       );
     }
     return list;
-  }, [instances, isAdmin, canManageTenant, tenantObj, tenant, onOpenAbout]);
+  }, [instances, isAdmin, canManageTenant, tenantObj, tenant, capabilities]);
 
   const filtered = commands.filter((c) => {
     const s = q.trim().toLowerCase();
@@ -193,7 +460,7 @@ function CommandMenu({
         role="dialog"
         aria-modal="true"
         aria-label="搜索"
-        className="relative w-full max-w-[560px] overflow-hidden rounded-[24px] bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]"
+        className="gp-modal-in relative w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]"
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
           if (e.key === "ArrowDown") {
@@ -257,209 +524,393 @@ function CommandMenu({
   );
 }
 
-// -------------------------------------------------------------- about modal
-interface LiteVersionInfo {
-  currentVersion: string;
-  latestVersion: string;
-  hasUpdate: boolean;
-  title?: string;
-  summary?: string;
-  highlights?: string[];
-  upgradeCommand?: string;
-  changelogUrl?: string;
-  publishedAt?: string;
+// --------------------------------------------------------- in-app message center (站内信)
+function isResolvedAlertTitle(title?: string): boolean {
+  if (!title) return false;
+  return title.startsWith("[告警恢复]") || title.startsWith("[已恢复]");
 }
 
-function AboutModal({
-  open,
-  onClose,
-  versionInfo,
-  checking,
-  onRefreshVersion,
-}: {
-  open: boolean;
-  onClose: () => void;
-  versionInfo: LiteVersionInfo | null;
-  checking: boolean;
-  onRefreshVersion: () => void;
-}) {
-  const [copiedCmd, setCopiedCmd] = useState(false);
+function isTaskFailureTitle(title?: string): boolean {
+  if (!title) return false;
+  return (
+    title.startsWith("[备份异常]") ||
+    title.startsWith("[备份受阻]") ||
+    title.startsWith("[定时任务异常]") ||
+    title.includes("异常中断") ||
+    title.includes("恢复失败")
+  );
+}
+
+function isUrgentMessage(m: UserMessageItem): boolean {
+  if (m.category === "alert") return !isResolvedAlertTitle(m.title);
+  if (m.category === "backup") return isTaskFailureTitle(m.title);
+  return false;
+}
+
+function messageCategoryMeta(category: string, title?: string) {
+  switch (category) {
+    case "alert":
+      if (isResolvedAlertTitle(title)) {
+        return { label: "告警恢复", pill: "bg-[#ECFDF3] text-[#15803D]" };
+      }
+      return { label: "监控告警", pill: "bg-[#FEF2F2] text-[#B42318]" };
+    case "member":
+      return { label: "成员权限", pill: "bg-[#EEF1FF] text-[#2B3AE8]" };
+    case "quota":
+      return { label: "配额通知", pill: "bg-[#ECFDF3] text-[#15803D]" };
+    case "backup":
+      if (title?.startsWith("[定时任务异常]")) {
+        return { label: "定时任务异常", pill: "bg-[#FEF2F2] text-[#B42318]" };
+      }
+      if (isTaskFailureTitle(title)) {
+        return { label: "备份异常", pill: "bg-[#FEF2F2] text-[#B42318]" };
+      }
+      return { label: "备份任务", pill: "bg-[#FFF7ED] text-[#C2410C]" };
+    default:
+      return { label: "系统通知", pill: "bg-[#F1F3FB] text-[#5B6075]" };
+  }
+}
+
+function NotificationMenu() {
+  const { userName, tenant, setTenant, apiFetch } = useConsole();
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<UserMessageItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unread" | "alert" | "member" | "task">("all");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setActiveId(null);
+  }, []);
+  useClickOutside(ref, close, open);
+
+  const loadMessages = useCallback(async () => {
+    if (!userName) return;
+    setLoading(true);
+    try {
+      const resp = await apiFetch(
+        `/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(userName)}/messages`,
+      );
+      if (resp.ok) {
+        const res = (await resp.json()) as { items?: UserMessageItem[] };
+        setMessages(res.items || []);
+      }
+    } catch {
+      /* ignore transient fetch errors */
+    } finally {
+      setLoading(false);
+    }
+  }, [userName, apiFetch]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    void loadMessages();
+  }, [loadMessages, tenant]);
+
+  useEffect(() => {
+    if (open) void loadMessages();
+  }, [open, loadMessages]);
+
+  useEffect(() => {
+    if (!userName || typeof window === "undefined") return;
+    const onRefresh = () => void loadMessages();
+    const timer = window.setInterval(onRefresh, 15000);
+    window.addEventListener("focus", onRefresh);
+    window.addEventListener("gp:messages-updated", onRefresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onRefresh);
+      window.removeEventListener("gp:messages-updated", onRefresh);
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [userName, loadMessages]);
 
-  if (!open) return null;
+  const markRead = useCallback(
+    async (ids: string[]) => {
+      if (!userName || !ids.length) return;
+      setMessages((prev) => prev.map((m) => (ids.includes(m.metadata.name) ? { ...m, read: true } : m)));
+      try {
+        const resp = await apiFetch(
+          `/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(userName)}/messages`,
+          { method: "POST", body: JSON.stringify({ action: "mark_read", ids }) },
+        );
+        if (resp.ok) {
+          const res = (await resp.json()) as { items?: UserMessageItem[] };
+          if (res.items) setMessages(res.items);
+        }
+      } catch {
+        /* keep optimistic read state */
+      }
+    },
+    [userName, apiFetch],
+  );
 
-  const currentVer = versionInfo?.currentVersion || "2.2.2";
-  const latestVer = versionInfo?.latestVersion || currentVer;
-  const hasUpdate = Boolean(versionInfo?.hasUpdate);
-  const changelogUrl = versionInfo?.changelogUrl || "https://gamepanel.site/changelog";
-  const upgradeCmd =
-    versionInfo?.upgradeCommand || `GP_IMAGE_TAG=v${latestVer} docker compose pull && docker compose up -d`;
-
-  const copyUpgrade = async () => {
+  const markAllRead = useCallback(async () => {
+    if (!userName) return;
+    setMessages((prev) => prev.map((m) => ({ ...m, read: true })));
     try {
-      await navigator.clipboard.writeText(upgradeCmd);
-      setCopiedCmd(true);
-      window.setTimeout(() => setCopiedCmd(false), 1800);
+      const resp = await apiFetch(
+        `/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(userName)}/messages`,
+        { method: "POST", body: JSON.stringify({ action: "mark_all_read" }) },
+      );
+      if (resp.ok) {
+        const res = (await resp.json()) as { items?: UserMessageItem[] };
+        if (res.items) setMessages(res.items);
+      }
     } catch {
-      /* ignore */
+      /* keep optimistic read state */
     }
+  }, [userName, apiFetch]);
+
+  const unreadCount = useMemo(() => messages.filter((m) => !m.read).length, [messages]);
+  const hasUnread = unreadCount > 0;
+  const hasUnreadFiringAlert = useMemo(
+    () => messages.some((m) => !m.read && isUrgentMessage(m)),
+    [messages],
+  );
+
+  const filteredMessages = useMemo(() => {
+    return messages.filter((m) => {
+      if (filter === "unread") return !m.read;
+      if (filter === "alert") return m.category === "alert";
+      if (filter === "member") return m.category === "member" || m.category === "system";
+      if (filter === "task") return m.category === "quota" || m.category === "backup";
+      return true;
+    });
+  }, [messages, filter]);
+
+  const activeMessage = useMemo(
+    () => (activeId ? messages.find((m) => m.metadata.name === activeId) || null : null),
+    [messages, activeId],
+  );
+
+  const openMessage = (m: UserMessageItem) => {
+    setActiveId(m.metadata.name);
+    if (!m.read) void markRead([m.metadata.name]);
+  };
+
+  const handleActionNavigate = (m: UserMessageItem) => {
+    if (m.workspace && m.workspace !== tenant) {
+      setTenant(m.workspace);
+    }
+    close();
   };
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[#14161F]/35 backdrop-blur-[3px]" onClick={onClose} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="about-gamepanel-title"
-        className="relative w-full max-w-[490px] rounded-[24px] border border-[#E3E6F2] bg-white p-6 shadow-[0_40px_80px_-30px_rgba(20,22,31,0.45)] sm:p-7"
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label="消息通知"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={cx(
+          "relative inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-transparent text-[#5B6075] transition-colors hover:border-[#E3E6F2] hover:bg-[#F5F7FD] hover:text-[#14161F]",
+          open && "border-[#C7D0FE] bg-[#EEF1FF] text-[#2B3AE8]",
+          focusRing,
+        )}
       >
-        <IconButton
-          label="关闭"
-          onClick={onClose}
-          className="absolute right-5 top-5 bg-[#F5F7FD] text-[#5B6075] hover:bg-[#EEF1FF] hover:text-[#14161F]"
-        >
-          <X className="h-4 w-4" />
-        </IconButton>
-
-        <div className="flex items-start gap-3.5 pr-10">
-          <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[#EEF1FF]">
-            <LogoMark className="h-8 w-8" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="about-gamepanel-title" className="text-xl font-bold tracking-tight text-[#14161F]">
-                GamePanel Lite
-              </h2>
-              <Badge tone="accent">
-                <Mono>v{currentVer}</Mono>
-              </Badge>
-              <Badge tone="neutral">开源版</Badge>
-            </div>
-            <p className="mt-1 text-[13px] leading-relaxed text-[#5B6075]">
-              轻量、声明式的自托管多人联机游戏服务器管理面板
-            </p>
-          </div>
-        </div>
-
-        <div className="my-5 divide-y divide-[#EEF0F7] overflow-hidden rounded-2xl border border-[#EEF0F7] bg-[#F7F8FC]">
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">版本状态</span>
-            <div className="flex items-center gap-2">
-              {hasUpdate ? (
-                <Badge tone="accent">发现新版本 v{latestVer}</Badge>
-              ) : (
-                <Mono className="text-[12.5px] font-medium text-[#059669]">已是最新版本</Mono>
+        <Bell className="h-4 w-4" />
+        {hasUnread && (
+          <span aria-hidden className="absolute right-1.5 top-1.5 inline-flex h-2 w-2">
+            {hasUnreadFiringAlert && (
+              <span className="gp-dot-halo absolute inset-0 rounded-full bg-[#D92D20]" />
+            )}
+            <span
+              className={cx(
+                "relative h-2 w-2 rounded-full ring-2 ring-white",
+                hasUnreadFiringAlert ? "bg-[#D92D20]" : "bg-[#2B3AE8]",
               )}
-              <button
-                type="button"
-                disabled={checking}
-                onClick={onRefreshVersion}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[#5B6075] hover:bg-[#EAEEFA] hover:text-[#14161F] disabled:opacity-50"
-              >
-                <RefreshCw className={cx("h-3 w-3", checking && "animate-spin")} />
-                <span>检查</span>
-              </button>
-            </div>
-          </div>
+            />
+          </span>
+        )}
+      </button>
 
-          {hasUpdate && versionInfo?.highlights && versionInfo.highlights.length > 0 && (
-            <div className="space-y-1.5 px-4 py-3 text-[12.5px] text-[#3D4258]">
-              <div className="font-semibold text-[#14161F]">
-                v{latestVer} 更新要点{versionInfo.title ? ` · ${versionInfo.title}` : ""}
-              </div>
-              <ul className="list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-[#5B6075]">
-                {versionInfo.highlights.slice(0, 4).map((h, i) => (
-                  <li key={i}>{h}</li>
-                ))}
-              </ul>
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-[#14161F] px-3 py-2 text-[11.5px] text-[#EEF1FA]">
-                <code className="truncate font-mono">{upgradeCmd}</code>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="消息通知"
+          className="gp-popover-in absolute right-0 top-10 z-50 w-[min(24rem,calc(100dvw-1.5rem))] overflow-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]"
+        >
+          {activeMessage ? (
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-2 border-b border-[#EEF0F7] px-4 py-3">
                 <button
                   type="button"
-                  onClick={() => void copyUpgrade()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/20"
+                  onClick={() => setActiveId(null)}
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#5B6075] hover:text-[#14161F]"
                 >
-                  {copiedCmd ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                  <span>{copiedCmd ? "已复制" : "复制升级命令"}</span>
+                  ← 返回消息列表
                 </button>
+                <span
+                  className={cx(
+                    "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                    messageCategoryMeta(activeMessage.category, activeMessage.title).pill,
+                  )}
+                >
+                  {messageCategoryMeta(activeMessage.category, activeMessage.title).label}
+                </span>
+              </div>
+              <div className="min-w-0 space-y-3 px-4 py-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold leading-snug text-[#14161F] [overflow-wrap:anywhere]">
+                    {activeMessage.title}
+                  </div>
+                  <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8A90A6]">
+                    <span className="shrink-0">{relTime(activeMessage.timestamp)}</span>
+                    {activeMessage.workspace && (
+                      <>
+                        <span>·</span>
+                        <span className="min-w-0 truncate">工作区 {activeMessage.workspace}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <p className="max-h-60 overflow-y-auto overscroll-contain rounded-xl bg-[#F7F8FC] p-3 text-xs leading-relaxed whitespace-pre-wrap text-[#464B5E] [overflow-wrap:anywhere]">
+                  {activeMessage.content}
+                </p>
+                {activeMessage.actionUrl && (
+                  <Link
+                    href={
+                      activeMessage.actionUrl === "/console" && activeMessage.workspace
+                        ? tenantRoute(activeMessage.workspace)
+                        : activeMessage.actionUrl
+                    }
+                    onClick={() => handleActionNavigate(activeMessage)}
+                    className={cx(
+                      "flex w-full items-center justify-center rounded-xl bg-[#2B3AE8] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#2330C4]",
+                      focusRing,
+                    )}
+                  >
+                    {activeMessage.actionLabel || "前往查看"}
+                  </Link>
+                )}
               </div>
             </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-[#14161F]">消息通知</span>
+                  {hasUnread && (
+                    <span
+                      className={cx(
+                        "rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                        hasUnreadFiringAlert ? "bg-[#FEF2F2] text-[#B42318]" : "bg-[#EEF1FF] text-[#2B3AE8]",
+                      )}
+                    >
+                      {unreadCount} 未读
+                    </span>
+                  )}
+                </div>
+                {hasUnread && (
+                  <button
+                    type="button"
+                    onClick={() => void markAllRead()}
+                    className="text-xs font-medium text-[#2B3AE8] hover:underline"
+                  >
+                    全部标为已读
+                  </button>
+                )}
+              </div>
+
+              <div className="border-b border-[#EEF0F7] bg-[#FAFBFD] px-3 py-2">
+                <Segmented
+                  size="sm"
+                  label="消息分类筛选"
+                  value={filter}
+                  onChange={setFilter}
+                  className="w-full"
+                  items={[
+                    { value: "all", label: "全部" },
+                    { value: "unread", label: "未读" },
+                    { value: "alert", label: "监控告警" },
+                    { value: "member", label: "成员系统" },
+                    { value: "task", label: "任务配额" },
+                  ]}
+                />
+              </div>
+
+              <div className="max-h-80 divide-y divide-[#F1F3FB] overflow-y-auto overscroll-contain p-1.5">
+                {filteredMessages.length > 0 ? (
+                  filteredMessages.map((n) => {
+                    const cat = messageCategoryMeta(n.category, n.title);
+                    const isUrgent = isUrgentMessage(n);
+                    return (
+                      <button
+                        key={n.metadata.name}
+                        type="button"
+                        onClick={() => openMessage(n)}
+                        className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#F5F7FD]"
+                      >
+                        <span
+                          className={cx(
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            n.read ? "bg-[#CBD0E6]" : isUrgent ? "bg-[#D92D20]" : "bg-[#2B3AE8]",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cx(
+                                "truncate text-[13px]",
+                                n.read ? "font-normal text-[#5B6075]" : "font-semibold text-[#14161F]",
+                              )}
+                            >
+                              {n.title}
+                            </span>
+                            <span className="shrink-0 text-[11px] text-[#8A90A6]">{relTime(n.timestamp)}</span>
+                          </div>
+                          <div className="mt-0.5 truncate text-xs text-[#8A90A6]">{n.content}</div>
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <span className={cx("rounded px-1.5 py-0.5 text-[10px] font-medium", cat.pill)}>
+                              {cat.label}
+                            </span>
+                            {n.workspace && (
+                              <span className="truncate text-[11px] text-[#8A90A6]">工作区 {n.workspace}</span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
+                    {loading
+                      ? "正在加载消息..."
+                      : filter === "unread"
+                        ? "暂无未读消息"
+                        : filter === "alert"
+                          ? "暂无监控告警通知"
+                          : "暂无消息通知"}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2 text-[11px] text-[#8A90A6]">
+                <span>共 {messages.length} 条消息</span>
+                <button
+                  type="button"
+                  onClick={() => void loadMessages()}
+                  className="font-medium text-[#5B6075] hover:text-[#14161F]"
+                >
+                  {loading ? "刷新中..." : "刷新"}
+                </button>
+              </div>
+            </>
           )}
-
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">更新日志</span>
-            <a
-              href={changelogUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#2B3AE8] hover:underline"
-            >
-              查看完整版本记录
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </a>
-          </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">接口规范</span>
-            <a
-              href="/openapi/v3"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[#2B3AE8] hover:underline"
-            >
-              OpenAPI 3.0.3 (/openapi/v3)
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            </a>
-          </div>
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">开源协议</span>
-            <Mono className="truncate font-medium text-[#14161F]">Apache License 2.0</Mono>
-          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClass("primary", "md", "flex-1")}
-          >
-            <GitHubIcon className="h-4 w-4 shrink-0" />
-            <span>访问 GitHub 仓库</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </a>
-          <a
-            href={`${GITHUB_REPO_URL}/issues`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClass("secondary", "md")}
-          >
-            <span>问题反馈</span>
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </a>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
 
 // --------------------------------------------------------------- user menu
-function UserMenu({ onOpenAbout, hasUpdate }: { onOpenAbout: () => void; hasUpdate?: boolean }) {
-  const { userName, me, isAdmin, tenant, logout } = useConsole();
-  const pathname = usePathname();
+function UserMenu() {
+  const { userName, me, isAdmin, logout } = useConsole();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(ref, close, open);
-  const inAdmin = pathname?.startsWith("/console/admin");
 
   const item = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[#14161F] hover:bg-[#F5F7FD]";
   return (
@@ -472,12 +923,12 @@ function UserMenu({ onOpenAbout, hasUpdate }: { onOpenAbout: () => void; hasUpda
         onClick={() => setOpen((v) => !v)}
         className={cx("rounded-full", focusRing)}
       >
-        <Avatar name={userName} size={36} round />
+        <Avatar name={userName} size={32} round />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-11 z-50 w-[min(16.25rem,calc(100dvw-1.5rem))] overflow-clip rounded-[20px] border border-[#E3E6F2] bg-white p-1.5 whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]"
+          className="gp-popover-in absolute right-0 top-10 z-50 w-[min(16.25rem,calc(100dvw-1.5rem))] overflow-clip rounded-2xl border border-[#E3E6F2] bg-white p-1.5 whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]"
         >
           <div className="flex items-center gap-3 px-3 py-3">
             <Avatar name={userName} size={36} round />
@@ -492,32 +943,11 @@ function UserMenu({ onOpenAbout, hasUpdate }: { onOpenAbout: () => void; hasUpda
             个人设置
           </Link>
           {isAdmin && (
-            <Link role="menuitem" href={inAdmin ? tenantRoute(tenant) : "/console/admin/nodes"} onClick={close} className={item}>
-              <Shield className="h-4 w-4 text-[#5B6075]" />
-              {inAdmin ? "返回工作区" : "平台管理"}
+            <Link role="menuitem" href="/console/admin/settings" onClick={close} className={item}>
+              <SlidersHorizontal className="h-4 w-4 text-[#5B6075]" />
+              系统设置
             </Link>
           )}
-          <Link role="menuitem" href="/" onClick={close} className={item}>
-            <Globe className="h-4 w-4 text-[#5B6075]" />
-            返回官网
-          </Link>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => {
-              close();
-              onOpenAbout();
-            }}
-            className={item}
-          >
-            <Info className="h-4 w-4 text-[#5B6075]" />
-            <span className="flex-1">关于 GamePanel</span>
-            {hasUpdate && (
-              <span className="rounded bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-semibold text-[#2B3AE8]">
-                新版本
-              </span>
-            )}
-          </button>
           <div className="my-1 h-px bg-[#EEF0F7]" />
           <button role="menuitem" type="button" onClick={() => void logout()} className={cx(item, "text-[#B42318]")}>
             <LogOut className="h-4 w-4" />
@@ -532,32 +962,16 @@ function UserMenu({ onOpenAbout, hasUpdate }: { onOpenAbout: () => void; hasUpda
 // ------------------------------------------------------------------ topbar
 export default function TopBar() {
   const pathname = usePathname() || "";
-  const { tenant, isAdmin } = useConsole();
+  const { tenant, tenantObj, toast, capabilities, isLite } = useConsole();
+  const { showWinterHat, triggerConfetti } = useAppearance();
+  const logoClicksRef = useRef(0);
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [versionInfo, setVersionInfo] = useState<LiteVersionInfo | null>(null);
-  const [checkingVersion, setCheckingVersion] = useState(false);
   const inAdmin = pathname.startsWith("/console/admin");
-
-  const fetchVersion = useCallback((refresh = false) => {
-    setCheckingVersion(true);
-    const token = readToken();
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-    const url = refresh
-      ? "/apis/core.gamepanel.io/v1/releases/latest?refresh=true"
-      : "/apis/core.gamepanel.io/v1/releases/latest";
-    fetch(url, { headers })
-      .then((res) => (res.ok ? (res.json() as Promise<LiteVersionInfo>) : null))
-      .then((data) => {
-        if (data) setVersionInfo(data);
-      })
-      .catch(() => {})
-      .finally(() => setCheckingVersion(false));
-  }, []);
-
-  useEffect(() => {
-    fetchVersion(false);
-  }, [fetchVersion]);
+  const isOrg = tenantObj?.spec.type === "Organization";
+  const adminSections = useMemo(
+    () => ADMIN_SECTIONS.filter((s) => !s.feature || capabilities.features[s.feature]),
+    [capabilities.features],
+  );
 
   const workspaceSections = useMemo(
     () => [
@@ -571,13 +985,53 @@ export default function TopBar() {
         },
       },
       {
-        id: "members",
-        href: tenantRoute(tenant, "/members"),
-        label: "成员",
-        match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/members")),
+        id: "saves",
+        href: tenantRoute(tenant, "/saves"),
+        label: "云存档",
+        match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/saves")),
       },
+      ...(capabilities.features.edgeNodes
+        ? [
+            {
+              id: "devices",
+              href: tenantRoute(tenant, "/devices"),
+              label: "本地设备",
+              match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/devices")),
+            },
+          ]
+        : []),
+      ...(capabilities.features.billing
+        ? [
+            {
+              id: "usage",
+              href: tenantRoute(tenant, "/usage"),
+              label: "用量配额",
+              match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/usage")),
+            },
+          ]
+        : []),
+      ...(capabilities.features.alerts
+        ? [
+            {
+              id: "events",
+              href: tenantRoute(tenant, "/events"),
+              label: "审计告警",
+              match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/events")),
+            },
+          ]
+        : []),
+      ...(capabilities.features.multiTenant && isOrg
+        ? [
+            {
+              id: "members",
+              href: tenantRoute(tenant, "/members"),
+              label: "成员",
+              match: (p: string) => Boolean(parseTenantSubpath(p)?.startsWith("/members")),
+            },
+          ]
+        : []),
     ],
-    [tenant],
+    [capabilities.features, isOrg, tenant],
   );
 
   useEffect(() => {
@@ -593,47 +1047,66 @@ export default function TopBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#E3E6F2] bg-white/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-1.5 px-3 sm:gap-2 sm:px-6">
-          {/* Left: Brand + Admin Pill */}
-          <Link href={tenantRoute(tenant)} className={cx("flex shrink-0 items-center gap-2.5 rounded-full pr-1", focusRing)}>
-            <LogoMark />
-            <span className="hidden text-[15px] font-semibold tracking-tight text-[#14161F] sm:inline">
-              GamePanel Lite
+      <header className="gp-console-topbar sticky top-0 z-40 border-b border-[#E3E6F2] bg-white/90 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-1.5 px-3 sm:gap-2 sm:px-6">
+          {/* Left: Brand + Breadcrumb Slash + Borderless Scope/Workspace Switcher */}
+          <Link
+            href={tenantRoute(tenant)}
+            onClick={() => {
+              logoClicksRef.current += 1;
+              if (logoClicksRef.current >= 5) {
+                logoClicksRef.current = 0;
+                triggerConfetti(52);
+                toast("success", "彩蛋触发！祝开服大吉");
+              }
+            }}
+            className={cx("flex shrink-0 items-center gap-2 rounded-lg pr-0.5 transition-transform active:scale-[0.98]", focusRing)}
+          >
+            <LogoMark seasonalHat={showWinterHat} />
+            <span className="hidden text-[14px] font-semibold tracking-tight text-[#14161F] sm:inline">
+              {isLite ? "GamePanel Lite" : "GamePanel Cloud"}
             </span>
           </Link>
 
-          {inAdmin && (
-            <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-[#C7D0FE] bg-[#EEF1FF] px-3 text-xs font-semibold text-[#2B3AE8]">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              平台管理
-            </span>
-          )}
+          <span className="text-[15px] font-light text-[#D5D9EA] select-none" aria-hidden>
+            /
+          </span>
+
+          <WorkspaceSwitcher />
 
           {/* Center: Inline Primary Navigation (Admin sections or Workspace sections) */}
-          <span className="mx-1.5 hidden h-4 w-px shrink-0 bg-[#E3E6F2] lg:inline-block" aria-hidden />
+          <span className="mx-1 hidden h-4 w-px shrink-0 bg-[#E3E6F2] lg:inline-block" aria-hidden />
 
           <nav
             aria-label={inAdmin ? "平台管理导航" : "工作区导航"}
-            className="hidden shrink-0 items-center gap-1 lg:flex"
+            className="hidden shrink-0 items-center gap-0.5 lg:flex"
           >
             {inAdmin
-              ? ADMIN_SECTIONS.map((s) => {
+              ? adminSections.map((s) => {
                   const active = s.match ? s.match(pathname) : pathname === s.href || pathname.startsWith(`${s.href}/`);
+                  const label = isLite && s.liteLabel ? s.liteLabel : s.label;
                   return (
                     <Link
                       key={s.href}
                       href={s.href}
                       aria-current={active ? "page" : undefined}
                       className={cx(
-                        "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors",
-                        active
-                          ? "bg-[#14161F] text-white shadow-xs"
-                          : "text-[#5B6075] hover:bg-[#EEF1FA] hover:text-[#14161F]",
+                        "relative inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-[13px] transition-colors",
+                        active ? "font-semibold text-[#14161F]" : "font-medium text-[#5B6075] hover:text-[#14161F]",
                         focusRing,
                       )}
                     >
-                      {s.label}
+                      <span className={cx("rounded-md px-1.5 py-1 transition-colors", !active && "hover:bg-[#F1F3FB]")}>
+                        {label}
+                      </span>
+                      {active && (
+                        <motion.span
+                          layoutId="gp-topbar-admin-nav"
+                          transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                          aria-hidden
+                          className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-t-full bg-[var(--gp-accent)]"
+                        />
+                      )}
                     </Link>
                   );
                 })
@@ -645,48 +1118,53 @@ export default function TopBar() {
                       href={s.href}
                       aria-current={active ? "page" : undefined}
                       className={cx(
-                        "inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors",
-                        active
-                          ? "bg-[#14161F] text-white shadow-xs"
-                          : "text-[#5B6075] hover:bg-[#EEF1FA] hover:text-[#14161F]",
+                        "relative inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-[13px] transition-colors",
+                        active ? "font-semibold text-[#14161F]" : "font-medium text-[#5B6075] hover:text-[#14161F]",
                         focusRing,
                       )}
                     >
-                      {s.label}
+                      <span className={cx("rounded-md px-1.5 py-1 transition-colors", !active && "hover:bg-[#F1F3FB]")}>
+                        {s.label}
+                      </span>
+                      {active && (
+                        <motion.span
+                          layoutId="gp-topbar-ws-nav"
+                          transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                          aria-hidden
+                          className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-t-full bg-[var(--gp-accent)]"
+                        />
+                      )}
                     </Link>
                   );
                 })}
           </nav>
 
-          {/* Right: Search (⌘K) + User Avatar */}
+          {/* Right: Search (⌘K) + Notifications (Bell) + User Avatar */}
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
               className={cx(
-                "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#E3E6F2] bg-white px-3.5 text-sm font-medium text-[#14161F] transition-colors hover:border-[#B8C0E6] hover:bg-[#F7F8FC]",
+                "inline-flex h-8.5 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] px-3 text-[13px] font-medium text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F]",
                 focusRing,
               )}
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-[#5B6075]" aria-hidden="true" />
               <span className="hidden sm:inline">搜索</span>
-              <kbd className="hidden rounded bg-[#F1F3FB] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#8A90A6] md:inline">
+              <kbd className="hidden rounded border border-[#E3E6F2] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#8A90A6] md:inline">
                 ⌘K
               </kbd>
             </button>
 
-            <UserMenu onOpenAbout={() => setAboutOpen(true)} hasUpdate={isAdmin && Boolean(versionInfo?.hasUpdate)} />
+            <TaskActivityMenu />
+
+            {capabilities.features.alerts && <NotificationMenu />}
+
+            <UserMenu />
           </div>
         </div>
       </header>
-      <CommandMenu open={cmdOpen} onClose={() => setCmdOpen(false)} onOpenAbout={() => setAboutOpen(true)} />
-      <AboutModal
-        open={aboutOpen}
-        onClose={() => setAboutOpen(false)}
-        versionInfo={versionInfo}
-        checking={checkingVersion}
-        onRefreshVersion={() => fetchVersion(true)}
-      />
+      <CommandMenu open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </>
   );
 }

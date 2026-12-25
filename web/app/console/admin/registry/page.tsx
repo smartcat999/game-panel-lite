@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpCircle,
@@ -8,10 +9,10 @@ import {
   Package as PackageIcon,
   Plus,
   RefreshCw,
-  RotateCcw,
+  FileText as LogIcon,
   Search,
   Settings,
-  Terminal,
+  Square,
   Trash2,
 } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
@@ -27,6 +28,7 @@ import {
   isFloatingVersionAlias,
 } from "../../../components/console/admin/RegistryVersionModal";
 import { gameCover } from "../../../console/lib/presets";
+import { patchUrlParams, readUrlEnum, readUrlParam } from "../../../console/lib/urlState";
 import {
   Badge,
   Button,
@@ -50,9 +52,11 @@ import { errorMessage } from "../../../console/lib/session";
 import type {
   AppItem,
   KubeList,
+  PlatformSettingItem,
   RegistryArtifact,
   RegistryPackage,
   RegistryRepository,
+  RegistrySettingSpec,
   RegistryUpstream,
 } from "../../../console/lib/types";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
@@ -120,12 +124,28 @@ function isStaleArtifactVersion(existing: RegistryArtifact, incoming: RegistryAr
 }
 
 export default function AdminRegistryPage() {
-  const { apps, tenants, token, apiFetch, toast } = useConsole();
+  const { apps, tenants, token, apiFetch, toast, capabilities } = useConsole();
+  const hasPrewarm = Boolean(capabilities.features.prewarm);
   const [repos, setRepos] = useState<RegistryRepository[]>([]);
   const [artifacts, setArtifacts] = useState<RegistryArtifact[]>([]);
   const [packages, setPackages] = useState<RegistryPackage[]>([]);
   const [upstreams, setUpstreams] = useState<RegistryUpstream[]>([]);
+  const [registrySetting, setRegistrySetting] = useState<RegistrySettingSpec | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const isExternalRegistry =
+    (registrySetting?.mode || capabilities.registryMode) === "external";
+  const externalSourceLabel = useMemo(() => {
+    const authMode = registrySetting?.authMode;
+    const ep = (registrySetting?.endpoint || "").trim();
+    if (authMode === "cloudBinding") return "云端镜像站";
+    if (!ep) return "外部镜像站";
+    try {
+      return new URL(ep).host || ep;
+    } catch {
+      return ep;
+    }
+  }, [registrySetting]);
 
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -165,6 +185,15 @@ export default function AdminRegistryPage() {
           "/apis/registry.gamepanel.io/v1/packages?fieldSelector=cached=true&limit=500",
         );
         const upPromise = apiFetch("/apis/registry.gamepanel.io/v1/upstreams?limit=200");
+        const regSetPromise = apiFetch("/apis/core.gamepanel.io/v1/settings/registry");
+
+        void regSetPromise
+          .then(async (res) => {
+            if (!res.ok) return;
+            const json = (await res.json()) as PlatformSettingItem;
+            if (json.registry) setRegistrySetting(json.registry);
+          })
+          .catch(() => {});
 
         void pkgPromise
           .then(async (res) => {
@@ -232,18 +261,24 @@ export default function AdminRegistryPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const syncFromUrl = () => {
-      const sp = new URLSearchParams(window.location.search);
-      const itemParam = sp.get("item")?.trim() || "";
-      setSelectedGroupKey(itemParam || null);
+      setSelectedGroupKey(readUrlParam("item"));
+      setCategory(readUrlEnum<CategoryFilter>("category", ["all", "game", "mod"], "all"));
+      setStatusFilter(
+        readUrlEnum<StatusFilter>("status", ["all", "syncing", "failed", "ready"], "all"),
+      );
+      const appParam = readUrlParam("app");
+      const repoParam = readUrlParam("repo");
+      if (appParam) {
+        setAppFilter(appParam);
+        setInitialRepoFilter("");
+      } else if (repoParam) {
+        setAppFilter("all");
+        setInitialRepoFilter(repoParam);
+      } else {
+        setAppFilter("all");
+        setInitialRepoFilter("");
+      }
     };
-    const sp = new URLSearchParams(window.location.search);
-    const repoParam = sp.get("repo")?.trim() || "";
-    const appParam = sp.get("app")?.trim() || "";
-    if (appParam) {
-      setAppFilter(appParam);
-    } else if (repoParam) {
-      setInitialRepoFilter(repoParam);
-    }
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
     return () => {
@@ -251,16 +286,25 @@ export default function AdminRegistryPage() {
     };
   }, []);
 
+  const changeCategory = useCallback((next: CategoryFilter) => {
+    setCategory(next);
+    patchUrlParams({ category: next === "all" ? null : next });
+  }, []);
+
+  const changeStatusFilter = useCallback((next: StatusFilter) => {
+    setStatusFilter(next);
+    patchUrlParams({ status: next === "all" ? null : next });
+  }, []);
+
+  const changeAppFilter = useCallback((next: string) => {
+    setAppFilter(next);
+    setInitialRepoFilter("");
+    patchUrlParams({ app: next === "all" ? null : next, repo: null });
+  }, []);
+
   const selectGroup = useCallback((key: string | null) => {
     setSelectedGroupKey(key);
-    if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (key) {
-      url.searchParams.set("item", key);
-    } else {
-      url.searchParams.delete("item");
-    }
-    window.history.pushState(null, "", url.pathname + url.search);
+    patchUrlParams({ item: key }, { mode: "push" });
   }, []);
 
   const repoByName = useMemo(() => {
@@ -822,20 +866,19 @@ export default function AdminRegistryPage() {
       repo?.spec.format === "server_package" ||
       (ownerApp?.serverBinding?.repository === art.spec.repository &&
         !appHasAddonRepo(ownerApp, art.spec.repository));
-    const isFailed = art.status?.phase === "Failed";
+    const isRetryable = art.status?.phase === "Failed" || art.status?.phase === "Cancelled";
+    const latestTaskID = (art.status?.latestTaskID || "").trim();
 
     setBusyCoord(coord);
     try {
       const retryAt = new Date().toISOString();
-      const res = isFailed
-        ? await apiFetch(`/apis/registry.gamepanel.io/v1/artifacts/${encodeURIComponent(coord)}`, {
-            method: "PATCH",
+      const res = isRetryable
+        ? await apiFetch(`/apis/registry.gamepanel.io/v1/tasks`, {
+            method: "POST",
             body: JSON.stringify({
-              metadata: {
-                annotations: {
-                  "registry.gamepanel.io/retry-requested-at": retryAt,
-                },
-              },
+              spec: latestTaskID
+                ? { kind: "ArtifactSync", retryOf: latestTaskID }
+                : { kind: "ArtifactSync", targetRef: { kind: "Artifact", name: coord } },
             }),
           })
         : await apiFetch(`/apis/registry.gamepanel.io/v1/artifacts`, {
@@ -854,9 +897,35 @@ export default function AdminRegistryPage() {
             }),
           });
       if (!res.ok) throw new Error(await errorMessage(res, "同步上游失败"));
-      toast("success", isFailed ? "已重新加入拉取队列" : "已触发上游版本校验与更新");
+      toast("success", isRetryable ? "已创建新的拉取任务并加入队列" : "已触发上游版本校验与更新");
+      void loadData(true);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "操作失败");
+    } finally {
+      setBusyCoord(null);
+    }
+  }
+
+  async function handleCancelArtifact(art: RegistryArtifact) {
+    const taskID = (art.status?.activeTaskID || "").trim();
+    if (!taskID) return;
+    setBusyCoord(art.metadata.name);
+    try {
+      const res = await apiFetch(
+        `/apis/registry.gamepanel.io/v1/tasks/${encodeURIComponent(taskID)}/state`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            state: "Cancelled",
+            reason: "用户手动取消",
+          }),
+        },
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "取消任务失败"));
+      toast("success", "已发送取消请求");
+      void loadData(true);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "取消任务失败");
     } finally {
       setBusyCoord(null);
     }
@@ -970,13 +1039,26 @@ export default function AdminRegistryPage() {
       return "正在加载镜像资源...";
     }
     const sizeText = totalSizeBytes > 0 ? formatBytes(totalSizeBytes) : "0 B";
+    if (isExternalRegistry) {
+      return `外部镜像站 · ${externalSourceLabel} · 共 ${packageGroups.length} 项（${sizeText}）`;
+    }
     const parts = [
       `共 ${packageGroups.length} 项（${sizeText}）`,
       hasProxy ? "代理已开启" : "直连上游",
-      autoPrewarmEnabled ? "自动预热已开启" : "自动预热已关闭",
+      ...(hasPrewarm ? [autoPrewarmEnabled ? "自动预热已开启" : "自动预热已关闭"] : []),
     ];
     return parts.join(" · ");
-  }, [loading, artifacts.length, packageGroups.length, totalSizeBytes, hasProxy, autoPrewarmEnabled]);
+  }, [
+    loading,
+    artifacts.length,
+    packageGroups.length,
+    totalSizeBytes,
+    isExternalRegistry,
+    externalSourceLabel,
+    hasProxy,
+    hasPrewarm,
+    autoPrewarmEnabled,
+  ]);
 
   const activeLogArtifact = useMemo(
     () =>
@@ -999,25 +1081,43 @@ export default function AdminRegistryPage() {
         title="镜像站"
         description={headerSubtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              icon={<Settings className="h-4 w-4" />}
-              onClick={() => setProxyModalOpen(true)}
-            >
-              镜像设置
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => openPrePullModal()}
-              disabled={prePullApps.length === 0}
-            >
-              添加资源
-            </Button>
-          </div>
+          isExternalRegistry ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link href="/console/admin/settings?tab=registry">
+                <Button type="button" variant="secondary" icon={<Settings className="h-4 w-4" />}>
+                  镜像源设置
+                </Button>
+              </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                icon={<RefreshCw className="h-4 w-4" />}
+                onClick={() => void loadData(false)}
+              >
+                刷新
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                variant="secondary"
+                icon={<Settings className="h-4 w-4" />}
+                onClick={() => setProxyModalOpen(true)}
+              >
+                镜像设置
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                icon={<Plus className="h-4 w-4" />}
+                onClick={() => openPrePullModal()}
+                disabled={prePullApps.length === 0}
+              >
+                添加资源
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -1025,7 +1125,7 @@ export default function AdminRegistryPage() {
           <Segmented
             label="缓存资源类型"
             value={category}
-            onChange={(v) => setCategory(v as CategoryFilter)}
+            onChange={(v) => changeCategory(v as CategoryFilter)}
             items={[
               { value: "all", label: "全部" },
               { value: "game", label: "游戏" },
@@ -1037,7 +1137,7 @@ export default function AdminRegistryPage() {
               <Select
                 aria-label="状态筛选"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                onChange={(e) => changeStatusFilter(e.target.value as StatusFilter)}
               >
                 <option value="all">全部状态</option>
                 <option value="syncing">同步中</option>
@@ -1049,7 +1149,7 @@ export default function AdminRegistryPage() {
               <Select
                 aria-label="所属游戏筛选"
                 value={appFilter}
-                onChange={(e) => setAppFilter(e.target.value)}
+                onChange={(e) => changeAppFilter(e.target.value)}
               >
                 <option value="all">全部游戏</option>
                 {gameFilterOptions.map((g) => (
@@ -1170,19 +1270,16 @@ export default function AdminRegistryPage() {
                           ? `${singleArt.spec.version} (Build ${singleArt.status.build.slice(0, 12)})`
                           : group.latestVersion
                         : formatAddonVersion(group.latestVersion);
-                      const sizeSummaryText = formatByteValue(group.totalSizeBytes);
-                      const idleVersionAndSize =
+                      const versionPrimaryText =
                         group.artifacts.length > 1
-                          ? `${versionSummaryText} 等 ${group.artifacts.length} 个版本 · ${sizeSummaryText}`
-                          : `${versionSummaryText} · ${sizeSummaryText}`;
+                          ? `${versionSummaryText} 等 ${group.artifacts.length} 个版本`
+                          : versionSummaryText;
+                      const sizeSummaryText = formatByteValue(group.totalSizeBytes);
                       const newerLabel = group.upstreamNewerVersion
                         ? group.isGamePkg
                           ? group.upstreamNewerVersion
                           : formatAddonVersion(group.upstreamNewerVersion)
                         : "";
-                      const fullVersionTitle = newerLabel
-                        ? `${idleVersionAndSize} · 可更新至 ${newerLabel}`
-                        : idleVersionAndSize;
                       const isRowBusy = Boolean(
                         (failedArt && busyCoord === failedArt.metadata.name) ||
                           (singleArt && busyCoord === singleArt.metadata.name) ||
@@ -1201,44 +1298,69 @@ export default function AdminRegistryPage() {
                             )
                           : undefined;
                       const overflowItems: MenuItem[] = [];
-                      if (floatingArt) {
-                        overflowItems.push({
-                          label: "检查更新",
-                          icon: <RefreshCw className="h-4 w-4" />,
-                          disabled: busyCoord === floatingArt.metadata.name,
-                          onSelect: () => void handleRefreshArtifact(floatingArt),
-                        });
-                      } else if (
-                        !group.isGamePkg &&
-                        !group.isLocalUpload &&
-                        !activeArt &&
-                        !failedArt
-                      ) {
-                        overflowItems.push({
-                          label: "检查更新",
-                          icon: <RefreshCw className="h-4 w-4" />,
-                          disabled: isRowBusy,
-                          onSelect: () => void handleUpdateToLatest(group),
-                        });
-                      }
-                      if (logTarget && !group.isLocalUpload) {
-                        overflowItems.push({
-                          label: "查看日志",
-                          icon: <Terminal className="h-4 w-4" />,
-                          onSelect: () => setLogArtifactName(logTarget.metadata.name),
-                        });
-                      }
-                      if (!group.isLocalUpload) {
-                        overflowItems.push({
-                          label: "清理缓存",
-                          icon: <Trash2 className="h-4 w-4" />,
-                          danger: true,
-                          onSelect: () =>
-                            setCleaningTarget({
-                              artifactNames: group.artifactNames,
-                              label: group.title,
-                            }),
-                        });
+                      if (!isExternalRegistry) {
+                        if (!group.isLocalUpload && activeArt?.status?.activeTaskID) {
+                          overflowItems.push({
+                            label: "取消拉取",
+                            icon: <Square className="h-3.5 w-3.5" />,
+                            danger: true,
+                            disabled: isRowBusy,
+                            onSelect: () => void handleCancelArtifact(activeArt),
+                          });
+                        }
+                        if (!group.isLocalUpload && !activeArt && failedArt) {
+                          overflowItems.push({
+                            label: "重新拉取",
+                            icon: <RefreshCw className="h-4 w-4" />,
+                            disabled: isRowBusy,
+                            onSelect: () => void handleRefreshArtifact(failedArt),
+                          });
+                        } else if (!group.isLocalUpload && !activeArt && !failedArt && newerLabel) {
+                          overflowItems.push({
+                            label: `更新至 ${newerLabel}`,
+                            icon: <ArrowUpCircle className="h-4 w-4" />,
+                            disabled: isRowBusy,
+                            onSelect: () => void handleUpdateToLatest(group),
+                          });
+                        } else if (floatingArt) {
+                          overflowItems.push({
+                            label: "检查更新",
+                            icon: <RefreshCw className="h-4 w-4" />,
+                            disabled: busyCoord === floatingArt.metadata.name,
+                            onSelect: () => void handleRefreshArtifact(floatingArt),
+                          });
+                        } else if (
+                          !group.isGamePkg &&
+                          !group.isLocalUpload &&
+                          !activeArt &&
+                          !failedArt
+                        ) {
+                          overflowItems.push({
+                            label: "检查更新",
+                            icon: <RefreshCw className="h-4 w-4" />,
+                            disabled: isRowBusy,
+                            onSelect: () => void handleUpdateToLatest(group),
+                          });
+                        }
+                        if (logTarget && !group.isLocalUpload) {
+                          overflowItems.push({
+                            label: "查看日志",
+                            icon: <LogIcon className="h-4 w-4" />,
+                            onSelect: () => setLogArtifactName(logTarget.metadata.name),
+                          });
+                        }
+                        if (!group.isLocalUpload) {
+                          overflowItems.push({
+                            label: "清理缓存",
+                            icon: <Trash2 className="h-4 w-4" />,
+                            danger: true,
+                            onSelect: () =>
+                              setCleaningTarget({
+                                artifactNames: group.artifactNames,
+                                label: group.title,
+                              }),
+                          });
+                        }
                       }
 
                       return (
@@ -1310,15 +1432,33 @@ export default function AdminRegistryPage() {
                                 )}
                               </div>
                             ) : (
-                              <span className="block truncate" title={fullVersionTitle}>
-                                {idleVersionAndSize}
-                                {newerLabel && (
-                                  <span className="font-medium text-[#2B3AE8]">
-                                    {" "}
-                                    · 可更新至 {newerLabel}
-                                  </span>
-                                )}
-                              </span>
+                              <div className="min-w-0 space-y-0.5">
+                                <div
+                                  className="truncate text-[13px] font-medium text-[#14161F]"
+                                  title={versionPrimaryText}
+                                >
+                                  {versionPrimaryText}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <span className="shrink-0 text-[#8A90A6]">{sizeSummaryText}</span>
+                                  {newerLabel && (
+                                    <>
+                                      <span className="text-[#D0D5E4]" aria-hidden="true">
+                                        ·
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={isRowBusy}
+                                        title={`点击更新至 ${newerLabel}`}
+                                        onClick={() => void handleUpdateToLatest(group)}
+                                        className="truncate font-medium text-[#2B3AE8] hover:underline disabled:opacity-50"
+                                      >
+                                        新版 {newerLabel}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
                             )}
                           </td>
                           <td className="px-4 py-4">
@@ -1339,26 +1479,6 @@ export default function AdminRegistryPage() {
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
-                              {!group.isLocalUpload && !activeArt && failedArt && (
-                                <IconButton
-                                  label={`重试拉取 ${failedArt.spec.version}`}
-                                  disabled={isRowBusy}
-                                  className="h-8 w-8 bg-transparent"
-                                  onClick={() => void handleRefreshArtifact(failedArt)}
-                                >
-                                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                                </IconButton>
-                              )}
-                              {!group.isLocalUpload && !activeArt && !failedArt && newerLabel && (
-                                <IconButton
-                                  label={`更新至新版本 ${newerLabel}`}
-                                  disabled={isRowBusy}
-                                  className="h-8 w-8 bg-transparent text-[#2B3AE8] hover:bg-[#EFF1FF] hover:text-[#2B3AE8]"
-                                  onClick={() => void handleUpdateToLatest(group)}
-                                >
-                                  <ArrowUpCircle className="h-4 w-4" aria-hidden="true" />
-                                </IconButton>
-                              )}
                               <IconButton
                                 label="版本管理"
                                 className="h-8 w-8 bg-transparent"
@@ -1425,6 +1545,7 @@ export default function AdminRegistryPage() {
         }}
         onPullLatestAddon={handleUpdateToLatest}
         onRefreshArtifact={(art) => void handleRefreshArtifact(art)}
+        onCancelArtifact={(art) => void handleCancelArtifact(art)}
         onHydrateArtifact={handleHydrateArtifact}
         onOpenLogs={(coord) => setLogArtifactName(coord)}
         onRequestClean={(artifactNames, label) =>
@@ -1444,6 +1565,10 @@ export default function AdminRegistryPage() {
         artifact={activeLogArtifact}
         title={activeLogTitle}
         token={token}
+        cancelling={Boolean(activeLogArtifact && busyCoord === activeLogArtifact.metadata.name)}
+        onCancel={(art) => void handleCancelArtifact(art)}
+        retrying={Boolean(activeLogArtifact && busyCoord === activeLogArtifact.metadata.name)}
+        onRetry={(art) => void handleRefreshArtifact(art)}
         backLabel={selectedGroup ? "返回版本列表" : "关闭"}
       />
 

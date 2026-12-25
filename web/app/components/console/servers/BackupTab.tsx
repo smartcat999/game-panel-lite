@@ -4,13 +4,14 @@ import { DragEvent, FormEvent, useEffect, useMemo, useRef, useState } from "reac
 import {
   AlertTriangle,
   Clock,
-  DatabaseBackup,
+  CloudUpload,
   Download,
   Loader2,
-  Terminal,
+  FileText as LogIcon,
   Trash2,
   Upload,
 } from "lucide-react";
+import { BackupIcon } from "../icons";
 import { useConsole } from "../../../console/ConsoleProvider";
 import {
   Badge,
@@ -21,6 +22,7 @@ import {
   EmptyState,
   Field,
   Input,
+  ListSurface,
   Modal,
   Mono,
   MoreMenu,
@@ -30,7 +32,7 @@ import {
   focusRing,
   type MenuItem,
 } from "../ui";
-import { TaskLogModal, formatTaskByteValue } from "../shared/TaskLogModal";
+import { TaskLogModal, type TaskStepItem, formatTaskByteValue } from "../shared/TaskLogModal";
 import { addonBindingMeta } from "./shared";
 import { formatBytes, relativeTime } from "../../../console/lib/format";
 import type { AppItem, InstanceBackupRecord, InstanceItem } from "../../../console/lib/types";
@@ -40,9 +42,11 @@ import { BackupRestoreModal } from "./BackupRestoreModal";
 import {
   buildArchivePath,
   buildBackupRowMeta,
+  buildCloudSaveDisplayName,
   formatBackupDisplayName,
   formatBackupSaveConfirmationSummary,
   formatBackupStageLabel,
+  isDesktopSyncedBackup,
   isTerminalBackupPhase,
   splitSubtreeDirs,
 } from "./backupUtils";
@@ -101,11 +105,11 @@ export function BackupTab({
 }) {
   const name = inst.metadata.name;
   const isRunning = running ?? inst.status?.phase === "Running";
-  const { toast, reloadInstances, quota, token, tenant } = useConsole();
+  const { apiFetch, toast, reloadInstances, quota, token, tenant } = useConsole();
   const { archive, deleteBackup, downloadBackup, uploadArchive } = useServerFiles(name);
   const { updateSpec } = useServerActions();
 
-  const [busy, setBusy] = useState<"backup" | "restore" | "delete" | "download" | "policy" | "import" | null>(null);
+  const [busy, setBusy] = useState<"backup" | "restore" | "delete" | "download" | "policy" | "import" | "cancel" | "promote" | null>(null);
   const [actionModalOpen, setActionModalOpen] = useState(false);
   const [actionMode, setActionMode] = useState<"create" | "import">("create");
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -265,6 +269,30 @@ export function BackupTab({
     }
   }
 
+  async function runCancelTask(taskId: string) {
+    if (!tenant || !taskId) return;
+    setBusy("cancel");
+    try {
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/tasks/${encodeURIComponent(taskId)}/state`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ state: "Cancelled", reason: "用户手动取消" }),
+        },
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || "取消任务失败");
+      }
+      toast("success", "已发送取消请求");
+      await reloadInstances();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "取消任务失败");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function runDownload(targetPath: string, displayName: string) {
     setBusy("download");
     try {
@@ -272,6 +300,35 @@ export function BackupTab({
       toast("success", `正在下载「${displayName}」`);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "下载备份失败");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runPromoteToCloudSave(targetPath: string, displayName: string) {
+    setBusy("promote");
+    const cloudSaveTitle = buildCloudSaveDisplayName(name, displayName);
+    try {
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/saves`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            displayName: cloudSaveTitle,
+            appName: app?.metadata.name || inst.metadata.labels?.["gamepanel.io/app"] || "",
+            appDisplayName: app?.displayName || "",
+            sourceInstanceName: name,
+            sourceBackupPath: targetPath,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message || `存入云存档失败 (HTTP ${res.status})`);
+      }
+      toast("success", `已存入云存档「${cloudSaveTitle}」`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "存入云存档失败");
     } finally {
       setBusy(null);
     }
@@ -285,7 +342,7 @@ export function BackupTab({
     }
     if (!/\.(tar\.gz|tgz|zip)$/i.test(file.name)) {
       if (importFileInputRef.current) importFileInputRef.current.value = "";
-      toast("error", "请选择 .tar.gz / .tgz / .zip 格式的备份归档");
+      toast("error", "请选择 .tar.gz / .tgz / .zip 格式的备份文件");
       return;
     }
     setImportFile(file);
@@ -359,7 +416,13 @@ export function BackupTab({
   const restoreRecord = restoreTargetPath ? backups.find((b) => b.path === restoreTargetPath) ?? null : null;
 
   const nextHint = formatNextBackupHint(inst);
-  const quotaSummary = `备份 ${quota.backups.used}/${quota.backups.max} 份 · 已用 ${quota.backupStorage.used}/${quota.backupStorage.max} GB`;
+  const backupsLabel = quota.backups.unlimited
+    ? `备份 ${quota.backups.used} 份`
+    : `备份 ${quota.backups.used}/${quota.backups.max} 份`;
+  const backupStorageLabel = quota.backupStorage.unlimited
+    ? `已用 ${quota.backupStorage.used} GB`
+    : `已用 ${quota.backupStorage.used}/${quota.backupStorage.max} GB`;
+  const quotaSummary = `${backupsLabel} · ${backupStorageLabel}`;
   const cardDescription = curPolicy?.enabled
     ? `${quotaSummary} · 每 ${curPolicy.intervalHours || 24} 小时自动备份（保留 ${curPolicy.retentionCount || 5} 份）${nextHint ? ` · ${nextHint}` : ""}`
     : quotaSummary;
@@ -396,6 +459,45 @@ export function BackupTab({
     return finalBytes && finalBytes > 0 ? formatTaskByteValue(finalBytes) : undefined;
   })();
 
+  const logSteps = useMemo<TaskStepItem[] | undefined>(() => {
+    if (!liveLogTarget) return undefined;
+    const isCancelled =
+      liveLogTarget.lastRestoreResult === "Cancelled" || liveLogTarget.phase === "Cancelled";
+    const defs = logIsRestoring
+      ? [
+          { id: "Downloading", label: "下载云端存档" },
+          { id: "Extracting", label: "校验并恢复文件" },
+          { id: "Completed", label: "完成存档恢复" },
+        ]
+      : [
+          { id: "Quota", label: "配额校验与调度" },
+          { id: "Archiving", label: "打包实例存档" },
+          { id: "Uploading", label: "上传至对象存储" },
+          { id: "Settling", label: "结算空间配额" },
+        ];
+    if (!logIsActive && !logIsFailed && !isCancelled) {
+      return defs.map((d) => ({ ...d, status: "done" }));
+    }
+    const stageMap: Record<string, number> = logIsRestoring
+      ? { Stopping: 0, Downloading: 0, Extracting: 1, Restarting: 2, Completed: 2 }
+      : { Quota: 0, PreHook: 1, Archiving: 1, Uploading: 2, Inspecting: 2, Settling: 3, Completed: 3 };
+    const idx = stageMap[liveLogTarget.stage || ""] ?? (logIsRestoring ? 1 : 2);
+    return defs.map((d, i) => ({
+      ...d,
+      status:
+        i < idx
+          ? "done"
+          : i === idx
+            ? logIsFailed
+              ? "failed"
+              : isCancelled
+                ? "cancelled"
+                : "running"
+            : "pending",
+      detail: i === idx ? (logIsFailed ? liveLogTarget.lastRestoreMessage || liveLogTarget.message : liveLogTarget.message) : undefined,
+    }));
+  }, [liveLogTarget, logIsRestoring, logIsActive, logIsFailed]);
+
   return (
     <>
       <Card>
@@ -431,7 +533,7 @@ export function BackupTab({
               <Button
                 size="sm"
                 variant="primary"
-                icon={<DatabaseBackup className="h-3.5 w-3.5" />}
+                icon={<BackupIcon className="h-3.5 w-3.5" />}
                 disabled={busy !== null || hasActiveBackupWork}
                 onClick={() => {
                   setActionMode("create");
@@ -444,12 +546,13 @@ export function BackupTab({
           }
         />
 
-        {backups.length === 0 ? (
-          <EmptyState image={null} title="还没有备份" body="支持云端即时快照，或上传本地 .tar.gz / .zip 归档。" />
-        ) : (
-          <ul className="divide-y divide-[#EEF0F7]">
+        <ListSurface>
+          {backups.length === 0 ? (
+            <EmptyState image={null} title="还没有备份" body="支持云端即时快照，或上传本地 .tar.gz / .zip 备份文件。" />
+          ) : (
+            <ul className="divide-y divide-[#EEF0F7]">
             {backups.map((b) => {
-              const displayName = formatBackupDisplayName(b.path, name);
+              const displayName = formatBackupDisplayName(b.path, name, b.completedAt);
               const isRestoring = b.phase === "Restoring" || b.lastRestoreResult === "Running";
               const isRestoreFailed = !isRestoring && b.lastRestoreResult === "Failed";
               const isDeleting = b.phase === "Deleting";
@@ -521,9 +624,9 @@ export function BackupTab({
                 : isFailed || isInspectFailed
                   ? b.message
                   : undefined;
-              const rowMeta = buildBackupRowMeta(b, addonNoun);
-              const mobileFallbackMeta = [
+              const rowMeta = [
                 b.sizeBytes ? formatBytes(b.sizeBytes) : "",
+                buildBackupRowMeta(b, addonNoun),
                 relativeTime(b.completedAt),
               ]
                 .filter(Boolean)
@@ -532,7 +635,13 @@ export function BackupTab({
               const overflowItems: MenuItem[] = [];
               if (isReady || isInspectFailed) {
                 overflowItems.push({
-                  label: "下载归档",
+                  label: "存入云存档",
+                  icon: <CloudUpload className="h-4 w-4" />,
+                  disabled: busy !== null,
+                  onSelect: () => void runPromoteToCloudSave(b.path, displayName),
+                });
+                overflowItems.push({
+                  label: "下载备份",
                   icon: <Download className="h-4 w-4" />,
                   disabled: busy !== null,
                   onSelect: () => void runDownload(b.path, displayName),
@@ -541,7 +650,7 @@ export function BackupTab({
               if (activeTaskId) {
                 overflowItems.push({
                   label: "查看日志",
-                  icon: <Terminal className="h-4 w-4" />,
+                  icon: <LogIcon className="h-4 w-4" />,
                   onSelect: () => setLogTarget(b),
                 });
               }
@@ -558,7 +667,7 @@ export function BackupTab({
                   {isActive ? (
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#2B3AE8]" aria-hidden />
                   ) : (
-                    <DatabaseBackup className="h-4 w-4 shrink-0 text-[#2B3AE8]" aria-hidden />
+                    <BackupIcon className="h-4 w-4 shrink-0 text-[#2B3AE8]" aria-hidden />
                   )}
 
                   <div className="min-w-0 flex-1">
@@ -580,7 +689,9 @@ export function BackupTab({
                         </span>
                       ) : b.imported ? (
                         <span className="shrink-0">
-                          <Badge tone="neutral">导入</Badge>
+                          <Badge tone={isDesktopSyncedBackup(b.path) ? "accent" : "neutral"}>
+                            {isDesktopSyncedBackup(b.path) ? "桌面端" : "导入"}
+                          </Badge>
                         </span>
                       ) : null}
                     </div>
@@ -614,30 +725,14 @@ export function BackupTab({
                             {saveConfirmSummary.warning}
                           </p>
                         )}
-                        {(rowMeta || mobileFallbackMeta) && (
-                          <p className="mt-0.5 truncate text-xs text-[#8A90A6] tabular-nums">
+                        {rowMeta && (
+                          <p className="mt-0.5 truncate text-xs text-[#8A90A6] tabular-nums" title={rowMeta}>
                             {rowMeta}
-                            {mobileFallbackMeta && (
-                              <span className="sm:hidden">
-                                {rowMeta ? ` · ${mobileFallbackMeta}` : mobileFallbackMeta}
-                              </span>
-                            )}
                           </p>
                         )}
                       </>
                     )}
                   </div>
-
-                  {!isActive && (
-                    <>
-                      <span className="hidden w-20 shrink-0 text-right text-[13px] tabular-nums text-[#8A90A6] sm:block">
-                        {b.sizeBytes ? formatBytes(b.sizeBytes) : "-"}
-                      </span>
-                      <span className="hidden w-24 shrink-0 text-right text-[13px] text-[#8A90A6] md:block">
-                        {relativeTime(b.completedAt)}
-                      </span>
-                    </>
-                  )}
 
                   <div className="flex shrink-0 items-center gap-1">
                     {isReady && (
@@ -671,8 +766,9 @@ export function BackupTab({
                 </li>
               );
             })}
-          </ul>
-        )}
+            </ul>
+          )}
+        </ListSurface>
       </Card>
 
       <Modal
@@ -980,36 +1076,54 @@ export function BackupTab({
         }
         token={token}
         title={liveLogTarget ? formatBackupDisplayName(liveLogTarget.path, name) : "备份任务"}
-        badgeTone={logIsFailed ? "danger" : logIsActive ? "accent" : "success"}
+        taskId={logTaskId || undefined}
+        badgeTone={
+          logIsFailed
+            ? "danger"
+            : liveLogTarget?.lastRestoreResult === "Cancelled" || liveLogTarget?.phase === "Cancelled"
+              ? "neutral"
+              : logIsActive
+                ? "accent"
+                : "success"
+        }
         badgeLabel={
           logIsFailed
             ? "失败"
-            : logIsRestoring
-              ? "恢复中"
-              : logIsActive
-                ? liveLogTarget?.stage === "Inspecting"
-                  ? "解析中"
-                  : liveLogTarget?.stage === "Uploading"
-                    ? "上传中"
-                    : liveLogTarget?.stage === "Archiving" || liveLogTarget?.stage === "PreHook"
-                      ? "打包中"
-                      : "进行中"
-                : "已完成"
+            : liveLogTarget?.lastRestoreResult === "Cancelled" || liveLogTarget?.phase === "Cancelled"
+              ? "已取消"
+              : logIsRestoring
+                ? "恢复中"
+                : logIsActive
+                  ? liveLogTarget?.stage === "Inspecting"
+                    ? "解析中"
+                    : liveLogTarget?.stage === "Uploading"
+                      ? "上传中"
+                      : liveLogTarget?.stage === "Archiving" || liveLogTarget?.stage === "PreHook"
+                        ? "打包中"
+                        : "进行中"
+                  : "已完成"
         }
         message={
           logIsFailed
             ? liveLogTarget?.lastRestoreMessage || liveLogTarget?.message
-            : logIsActive
-              ? liveLogTarget?.message || formatBackupStageLabel(liveLogTarget?.stage, logIsRestoring)
-              : liveLogTarget?.completedAt
-                ? `完成于 ${relativeTime(liveLogTarget.completedAt)}`
-                : undefined
+            : liveLogTarget?.lastRestoreResult === "Cancelled"
+              ? liveLogTarget?.lastRestoreMessage || "存档恢复已取消"
+              : logIsActive
+                ? liveLogTarget?.message || formatBackupStageLabel(liveLogTarget?.stage, logIsRestoring)
+                : liveLogTarget?.completedAt
+                  ? `完成于 ${relativeTime(liveLogTarget.completedAt)}`
+                  : undefined
         }
+        errorDetail={logIsFailed ? liveLogTarget?.lastRestoreMessage || liveLogTarget?.message : undefined}
+        steps={logSteps}
         progress={logProgress}
         isIndeterminate={logIsActive && !(typeof logProgress === "number" && logProgress > 0)}
         isActive={logIsActive}
         byteSummary={logByteSummary}
         speedBytesPerSec={logSpeed}
+        canCancel={Boolean(logIsActive && logTaskId && tenant)}
+        cancelling={busy === "cancel"}
+        onCancel={logTaskId ? () => void runCancelTask(logTaskId) : undefined}
       />
     </>
   );

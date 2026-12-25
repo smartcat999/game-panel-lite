@@ -365,10 +365,23 @@ func (r *RBACAuthorizer) authorizeNodeAndSelf(ctx context.Context, a AttributesR
 			return labels, DecisionDeny, reason
 		}
 	}
+	if a.User.Kind == iamv1.SubjectKindEdgeNode {
+		decision, reason := edgeNodeRestriction(a)
+		return labels, decision, reason
+	}
+	if a.User.Kind == iamv1.SubjectKindGateway {
+		decision, reason := gatewayRestriction(a)
+		return labels, decision, reason
+	}
+	if a.User.Kind == iamv1.SubjectKindRegistryToken {
+		decision, reason := registryTokenRestriction(a)
+		return labels, decision, reason
+	}
 	qualifiedRes := a.QualifiedResource()
 	if a.User.Kind == iamv1.SubjectKindUser && a.User.Name != "" &&
 		a.APIGroup == iamv1.GroupName && a.Name == a.User.Name &&
-		qualifiedRes == "users" && (a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbUpdate || a.Verb == iamv1.VerbPatch) {
+		((qualifiedRes == "users" && (a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbUpdate || a.Verb == iamv1.VerbPatch)) ||
+			(qualifiedRes == "users/messages" && (a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbList || a.Verb == iamv1.VerbCreate || a.Verb == iamv1.VerbUpdate || a.Verb == iamv1.VerbPatch))) {
 		return labels, DecisionAllow, "allowed by built-in self-user access rule"
 	}
 	return labels, DecisionNoOpinion, ""

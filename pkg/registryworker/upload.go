@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
@@ -74,7 +76,30 @@ func uploadRetryBackoff(ctx context.Context, base time.Duration, attempt int) er
 	}
 }
 
+func resolveUploadURL(baseURL, rawURL string) (string, error) {
+	raw := strings.TrimSpace(rawURL)
+	if raw == "" {
+		return "", fmt.Errorf("empty presigned upload url")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("parse presigned upload url: %w", err)
+	}
+	if u.IsAbs() {
+		return raw, nil
+	}
+	base, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || !base.IsAbs() {
+		return "", fmt.Errorf("cannot resolve relative upload url %q against base %q", raw, baseURL)
+	}
+	return base.ResolveReference(u).String(), nil
+}
+
 func (w *Worker) uploadSingleFile(ctx context.Context, rep *syncReporter, path string, size int64, mediaType, putURL string) error {
+	resolvedURL, err := resolveUploadURL(w.cli.BaseURL(), putURL)
+	if err != nil {
+		return err
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -82,7 +107,7 @@ func (w *Worker) uploadSingleFile(ctx context.Context, rep *syncReporter, path s
 	defer func() { _ = f.Close() }()
 	rep.Transfer(registryv1.ArtifactStageUploading, 75, 0, size, 0, "正在上传至对象存储")
 	for attempt := 1; attempt <= maxUploadPartAttempts; attempt++ {
-		retryable, uErr := w.doSingleUploadAttempt(ctx, rep, f, size, mediaType, putURL)
+		retryable, uErr := w.doSingleUploadAttempt(ctx, rep, f, size, mediaType, resolvedURL)
 		if uErr == nil {
 			return nil
 		}
@@ -138,9 +163,13 @@ func (w *Worker) uploadMultipartFile(ctx context.Context, rep *syncReporter, pat
 	speed := &byteSpeedTracker{}
 	completed := make([]registryv1.BlobUploadPart, 0, len(session.Parts))
 	for i, part := range session.Parts {
+		resolvedURL, rErr := resolveUploadURL(w.cli.BaseURL(), part.URL)
+		if rErr != nil {
+			return nil, fmt.Errorf("upload part %d: %w", part.PartNumber, rErr)
+		}
 		offset := int64(part.PartNumber-1) * session.PartSize
 		partLen := min(session.PartSize, session.SizeBytes-offset)
-		etag, uErr := w.uploadMultipartPartWithRetry(ctx, rep, f, speed, i, len(session.Parts), session.SizeBytes, offset, partLen, part.URL)
+		etag, uErr := w.uploadMultipartPartWithRetry(ctx, rep, f, speed, i, len(session.Parts), session.SizeBytes, offset, partLen, resolvedURL)
 		if uErr != nil {
 			return nil, fmt.Errorf("upload part %d: %w", part.PartNumber, uErr)
 		}

@@ -14,12 +14,10 @@ import (
 	ctrlruntime "github.com/smartcat999/game-panel-cloud/pkg/controller/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
-	prewarmjobmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/prewarmjob"
+	alertmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/alert"
 	"github.com/smartcat999/game-panel-cloud/pkg/repo"
-	appdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/app"
 	instancedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/instance"
 	nodedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/node"
-	prewarmjobdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/prewarmjob"
 )
 
 const nodeResyncBatchSize = 200
@@ -66,7 +64,8 @@ func (c *Controller) Resync(ctx context.Context, reg *repo.Registry, cfg *ctrlru
 	}
 	var events []mq.Event
 	for _, n := range nodes.Items {
-		if heartbeatExpired(n, now, grace) || externalIPOutOfSync(n) || accountOutOfSync(ctx, reg, n) {
+		if heartbeatExpired(n, now, grace) || nodeAddressOutOfSync(n, corev1.NodeAddressExternalIP, n.Spec.ExternalIP) ||
+			nodeAddressOutOfSync(n, corev1.NodeAddressInternalIP, n.Spec.InternalIP) || accountOutOfSync(ctx, reg, n) {
 			ev := mq.NewEvent(mq.EventReconcile, corev1.GroupVersion, "Node", "", n.Metadata.Name, n.Metadata.Generation, n.Metadata.ResourceVersion)
 			ev.Topic = mq.TopicNode
 			events = append(events, ev)
@@ -83,22 +82,33 @@ func (c *Controller) Reconcile(ctx context.Context, reg *repo.Registry, bus mq.I
 		enqueueHostedInstancesReconcile(ctx, reg, bus, event.Name)
 		return nil
 	}
-	if _, err := nodedb.NewDB(reg.Pool()).Get(ctx, event.Name); err != nil {
+	n, err := nodedb.NewDB(reg.Pool()).Get(ctx, event.Name)
+	if err != nil {
 		if errors.Is(err, db.ErrNotFound) {
 			enqueueHostedInstancesReconcile(ctx, reg, bus, event.Name)
 			return nil
 		}
 		return err
 	}
-	n, err := reconcileNodeAccountAndExternalIP(ctx, reg, event.Name, event.Type == mq.EventUpdated && event.Attributes == nil)
+	var prevPhase corev1.NodePhase
+	if event.Attributes != nil {
+		prevPhase = corev1.NodePhase(event.Attributes["prevPhase"])
+	}
+	alertmodel.EvaluateNodeAlerts(ctx, reg, bus, prevPhase, n)
+	alertmodel.RefreshAlertSnapshotAsync(reg)
+	n, err = reconcileNodeAccountAndExternalIP(ctx, reg, event.Name, event.Type == mq.EventUpdated && event.Attributes == nil)
 	if err != nil || n == nil {
 		return err
+	}
+	if event.Type == mq.EventUpdated && event.Attributes == nil {
+		// Spec updates (e.g. spec.gatewayName) change how hosted instances are exposed.
+		enqueueHostedInstancesReconcile(ctx, reg, bus, n.Metadata.Name)
 	}
 	if event.Type == mq.EventUpdated && event.Attributes != nil && event.Attributes["phaseChanged"] == "false" {
 		return nil
 	}
 	if cfg != nil && heartbeatExpired(n, time.Now().UTC(), cfg.NodeGraceDuration) {
-		n, err = markNodeHeartbeatExpired(ctx, reg, event.Name, cfg.NodeGraceDuration)
+		n, err = markNodeHeartbeatExpired(ctx, reg, bus, event.Name, cfg.NodeGraceDuration)
 		if err != nil || n == nil {
 			return err
 		}
@@ -111,6 +121,7 @@ func (c *Controller) Reconcile(ctx context.Context, reg *repo.Registry, bus mq.I
 		if !n.Spec.Unschedulable {
 			wakeUnscheduledInstances(ctx, reg, bus)
 		}
+		wakeWaitingHostedInstances(ctx, reg, bus, n.Metadata.Name)
 		wakeMatchingPrewarmJobs(ctx, reg, bus, n)
 	}
 	return nil
@@ -128,7 +139,9 @@ func reconcileNodeAccountAndExternalIP(ctx context.Context, reg *repo.Registry, 
 	if err := syncNodeAccount(ctx, reg, cur); err != nil {
 		return nil, err
 	}
-	if !syncNodeExternalIP(cur, specUpdated) {
+	extChanged := syncNodeAddress(cur, corev1.NodeAddressExternalIP, cur.Spec.ExternalIP, specUpdated)
+	intChanged := syncNodeAddress(cur, corev1.NodeAddressInternalIP, cur.Spec.InternalIP, false)
+	if !extChanged && !intChanged {
 		return cur, nil
 	}
 	updated, uErr := nodeDB.UpdateStatus(ctx, cur)
@@ -141,7 +154,7 @@ func reconcileNodeAccountAndExternalIP(ctx context.Context, reg *repo.Registry, 
 	return updated, nil
 }
 
-func markNodeHeartbeatExpired(ctx context.Context, reg *repo.Registry, nodeName string, grace time.Duration) (*corev1.Node, error) {
+func markNodeHeartbeatExpired(ctx context.Context, reg *repo.Registry, bus mq.Interface, nodeName string, grace time.Duration) (*corev1.Node, error) {
 	nodeDB := nodedb.NewDB(reg.Pool())
 	cur, gErr := nodeDB.Get(ctx, nodeName)
 	if gErr != nil {
@@ -165,6 +178,8 @@ func markNodeHeartbeatExpired(ctx context.Context, reg *repo.Registry, nodeName 
 	if err := syncNodeAccount(ctx, reg, updated); err != nil {
 		return nil, err
 	}
+	alertmodel.NotifyNodeHeartbeatExpired(ctx, reg, bus, updated)
+	alertmodel.RefreshAlertSnapshotAsync(reg)
 	return updated, nil
 }
 
@@ -183,30 +198,25 @@ func wakeUnscheduledInstances(ctx context.Context, reg *repo.Registry, bus mq.In
 	}
 }
 
-func wakeMatchingPrewarmJobs(ctx context.Context, reg *repo.Registry, bus mq.Interface, n *corev1.Node) {
-	jobs, err := prewarmjobdb.NewDB(reg.Pool()).List(ctx, db.ListOptions{SkipTotalCount: true})
-	if err != nil || jobs == nil || n == nil {
+func wakeWaitingHostedInstances(ctx context.Context, reg *repo.Registry, bus mq.Interface, nodeName string) {
+	if bus == nil || nodeName == "" {
 		return
 	}
-	var repoToApp map[string]string
-	if apps, aErr := appdb.NewDB(reg.Pool()).List(ctx, db.ListOptions{SkipTotalCount: true}); aErr == nil && apps != nil {
-		repoToApp = prewarmjobmodel.BuildRepoToAppMap(apps.Items)
+	list, err := instancedb.NewDB(reg.Pool()).List(ctx, db.ListOptions{
+		FieldSelector:  map[string]string{"spec.nodeName": nodeName},
+		Limit:          nodeResyncBatchSize,
+		SkipTotalCount: true,
+	})
+	if err != nil || list == nil {
+		return
 	}
-	for _, job := range jobs.Items {
-		if job == nil {
+	for _, inst := range list.Items {
+		if inst == nil || inst.Metadata.DeletionTimestamp != nil || inst.Status.ResourceControl == nil {
 			continue
 		}
-		tracked := false
-		for _, ns := range job.Status.Nodes {
-			if ns.NodeName == n.Metadata.Name {
-				tracked = true
-				break
-			}
-		}
-		if prewarmjobmodel.NodeMatchesJob(n, job, repoToApp) != tracked {
-			ev := mq.NewEvent(mq.EventReconcile, corev1.GroupVersion, corev1.KindPrewarmJob, "", job.Metadata.Name, job.Metadata.Generation, job.Metadata.ResourceVersion)
-			ev.Topic = mq.TopicPrewarmJob
-			_ = bus.Publish(ctx, mq.TopicPrewarmJob, ev)
+		c := inst.Status.ResourceControl
+		if c.Stage == corev1.InstanceStageActive && c.Change != nil && c.Change.Phase == corev1.ResourceChangePhaseBudgeting {
+			_ = bus.Publish(ctx, mq.TopicInstance, mq.NewEvent(mq.EventReconcile, corev1.GroupVersion, "Instance", inst.Metadata.Tenant, inst.Metadata.Name, inst.Metadata.Generation, inst.Metadata.ResourceVersion))
 		}
 	}
 }
@@ -228,18 +238,18 @@ func enqueueHostedInstancesReconcile(ctx context.Context, reg *repo.Registry, bu
 	}
 }
 
-func externalIPOutOfSync(n *corev1.Node) bool {
+func nodeAddressOutOfSync(n *corev1.Node, addrType, rawDesired string) bool {
 	if n == nil {
 		return false
 	}
-	desired := strings.TrimSpace(n.Spec.ExternalIP)
+	desired := strings.TrimSpace(rawDesired)
 	if desired == "" {
 		return false
 	}
 	var current string
 	var count int
 	for _, a := range n.Status.Addresses {
-		if a.Type == corev1.NodeAddressExternalIP {
+		if a.Type == addrType {
 			current = strings.TrimSpace(a.Address)
 			count++
 		}
@@ -247,42 +257,37 @@ func externalIPOutOfSync(n *corev1.Node) bool {
 	return count != 1 || current != desired
 }
 
-func syncNodeExternalIP(n *corev1.Node, clearWhenEmpty bool) bool {
+func syncNodeAddress(n *corev1.Node, addrType, rawDesired string, clearWhenEmpty bool) bool {
 	if n == nil {
 		return false
 	}
-	desired := strings.TrimSpace(n.Spec.ExternalIP)
+	desired := strings.TrimSpace(rawDesired)
 	var current string
 	var count int
 	for _, a := range n.Status.Addresses {
-		if a.Type == corev1.NodeAddressExternalIP {
+		if a.Type == addrType {
 			current = strings.TrimSpace(a.Address)
 			count++
 		}
 	}
-	if desired == "" {
-		if !clearWhenEmpty || count == 0 {
-			return false
-		}
-		var next []corev1.NodeAddress
-		for _, a := range n.Status.Addresses {
-			if a.Type != corev1.NodeAddressExternalIP {
-				next = append(next, a)
-			}
-		}
-		n.Status.Addresses = next
-		return true
+	if desired == "" && !clearWhenEmpty {
+		return false
 	}
-	if count == 1 && current == desired {
+	if desired == "" && count == 0 {
+		return false
+	}
+	if desired != "" && count == 1 && current == desired {
 		return false
 	}
 	var next []corev1.NodeAddress
 	for _, a := range n.Status.Addresses {
-		if a.Type != corev1.NodeAddressExternalIP {
+		if a.Type != addrType {
 			next = append(next, a)
 		}
 	}
-	next = append(next, corev1.NodeAddress{Type: corev1.NodeAddressExternalIP, Address: desired})
+	if desired != "" {
+		next = append(next, corev1.NodeAddress{Type: addrType, Address: desired})
+	}
 	n.Status.Addresses = next
 	return true
 }
@@ -295,7 +300,8 @@ func heartbeatExpired(n *corev1.Node, now time.Time, grace time.Duration) bool {
 }
 
 func nodeLimits(n *corev1.Node) (corev1.Limits, error) {
-	return corev1.NormalizeNodeLimits(n.Status.Capacity, n.Status.Allocatable)
+	alloc := corev1.EffectiveNodeAllocatable(n.Status.Capacity, n.Status.Allocatable, n.Spec.Reserved)
+	return corev1.NormalizeNodeLimits(n.Status.Capacity, alloc)
 }
 
 func nodePolicyVersion(n *corev1.Node) (int64, error) {

@@ -57,12 +57,14 @@ func (s *DB) commitNodeSpecUpdate(ctx context.Context, cp *corev1.Node, oldRV, n
 	lblJSON, _ := pgutil.MarshalJSONCol(rec.Labels)
 	annJSON, _ := pgutil.MarshalJSONCol(rec.Annotations)
 	appsJSON, _ := pgutil.MarshalJSONCol(rec.AllowedApps)
+	reservedJSON, _ := pgutil.MarshalJSONCol(rec.Reserved)
 	tx := s.orm.WithContext(ctx).Model(&corev1.NodeRecord{}).Where("name = ? AND uid = ?", rec.Name, rec.UID)
 	if checkRV {
 		tx = tx.Where("resource_version = ?", oldRV)
 	}
 	res := tx.Updates(map[string]any{
-		"unschedulable": rec.Unschedulable, "external_ip": rec.ExternalIP, "allowed_apps": appsJSON,
+		"unschedulable": rec.Unschedulable, "internal_ip": rec.InternalIP, "external_ip": rec.ExternalIP,
+		"allowed_apps": appsJSON, "gateway_name": rec.GatewayName, "reserved": reservedJSON,
 		"resource_version": newRV, "generation": rec.Generation, "deleted_at": rec.DeletedAt,
 		"finalizers": finJSON, "labels": lblJSON, "annotations": annJSON,
 	})

@@ -225,3 +225,28 @@ func TestCloudBindingDeniedTransitionsDisconnected(t *testing.T) {
 		t.Fatalf("expected cleared userCode and reason message, got %+v", disc.Status)
 	}
 }
+
+func TestCloudBindingUnreachableTransitionsDisconnected(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	closedURL := srv.URL
+	srv.Close()
+
+	ctrl := newController()
+	defer ctrl.shutdown()
+
+	store := newMemBindingStore(&corev1.CloudBinding{
+		Metadata: metav1.ObjectMeta{Name: corev1.DefaultCloudBindingName, UID: "uid-3", Generation: 1},
+		Spec:     corev1.CloudBindingSpec{CloudURL: closedURL, DeviceName: "nas-bad"},
+		Status:   corev1.CloudBindingStatus{Phase: corev1.CloudBindingPhasePending},
+	})
+	ev := mq.NewEvent(mq.EventCreated, corev1.GroupVersion, corev1.KindCloudBinding, "", corev1.DefaultCloudBindingName, 1, "1")
+	if err := ctrl.reconcileWithStore(t.Context(), store, nil, nil, ev); err != nil {
+		t.Fatalf("expected fail-fast transition without retry error, got %v", err)
+	}
+	disc, err := store.Get(t.Context(), corev1.DefaultCloudBindingName)
+	if err != nil || disc.Status.Phase != corev1.CloudBindingPhaseDisconnected || disc.Status.Message == "" {
+		t.Fatalf("expected Disconnected with error message, got %+v (err=%v)", disc, err)
+	}
+}

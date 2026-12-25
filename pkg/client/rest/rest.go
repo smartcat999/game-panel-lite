@@ -38,10 +38,12 @@ type Interface interface {
 	Watch(ctx context.Context, resource, tenant string, opts ListOptions, handler func(metav1.WatchEvent[map[string]any]) error) error
 	Create(ctx context.Context, obj metav1.Object, out metav1.Object) error
 	Update(ctx context.Context, obj metav1.Object, out metav1.Object) error
+	UpdateLong(ctx context.Context, obj metav1.Object, out metav1.Object) error
 	UpdateStatus(ctx context.Context, obj metav1.Object, out metav1.Object) error
 	Patch(ctx context.Context, resource, tenant, name string, patchData []byte, out metav1.Object) error
 	Delete(ctx context.Context, resource, tenant, name string) error
 	PostSubresource(ctx context.Context, resource, tenant, name, subresource string, body any, out any) error
+	PutSubresource(ctx context.Context, resource, tenant, name, subresource string, body any, out any) error
 	UpdateInstanceState(ctx context.Context, tenant, name string, state corev1.InstanceStateValue, out *corev1.Instance) error
 	StreamLogs(ctx context.Context, tenant, name string, opts LogOptions) (io.ReadCloser, error)
 	Exec(ctx context.Context, tenant, name string, cmd []string) (*corev1.InstanceExec, error)

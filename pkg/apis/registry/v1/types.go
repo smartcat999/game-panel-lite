@@ -23,6 +23,27 @@ type Upstream struct {
 func (u *Upstream) GetTypeMeta() *metav1.TypeMeta     { return &u.TypeMeta }
 func (u *Upstream) GetObjectMeta() *metav1.ObjectMeta { return &u.Metadata }
 
+// UpstreamProbeCheck records the connectivity test outcome for one target endpoint.
+type UpstreamProbeCheck struct {
+	Name       string `json:"name"`
+	URL        string `json:"url"`
+	OK         bool   `json:"ok"`
+	StatusCode int    `json:"statusCode,omitempty"`
+	LatencyMs  int64  `json:"latencyMs,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+// UpstreamProbe tests outbound connectivity (optionally via a candidate ProxyURL) against representative upstreams.
+type UpstreamProbe struct {
+	metav1.TypeMeta `json:",inline"`
+	ProxyURL        string               `json:"proxyURL,omitempty"`
+	OK              bool                 `json:"ok"`
+	LatencyMs       int64                `json:"latencyMs,omitempty"`
+	Message         string               `json:"message,omitempty"`
+	Hint            string               `json:"hint,omitempty"`
+	Targets         []UpstreamProbeCheck `json:"targets,omitempty"`
+}
+
 // RepositoryRetentionPolicy governs automatic cleanup of unpinned cached versions in a Repository.
 type RepositoryRetentionPolicy struct {
 	MaxVersionsPerPackage int32 `json:"maxVersionsPerPackage,omitempty"`
@@ -157,7 +178,10 @@ type ArtifactStatus struct {
 	Changelog          string              `json:"changelog,omitempty"`
 	UpstreamURL        string              `json:"upstreamURL,omitempty"`
 	SyncedAt           *time.Time          `json:"syncedAt,omitempty"`
+	ActiveTaskID       string              `json:"activeTaskID,omitempty"`
+	LatestTaskID       string              `json:"latestTaskID,omitempty"`
 	Message            string              `json:"message,omitempty"`
+	ErrorDetail        string              `json:"errorDetail,omitempty"`
 	Conditions         []metav1.Condition  `json:"conditions,omitempty"`
 }
 

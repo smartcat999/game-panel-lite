@@ -8,7 +8,6 @@ import { Button, Field, Input, Modal, Select, focusRing } from "../ui";
 import { useServerFiles, type BackupInspectResult, type RestoreArchiveOptions } from "./api";
 import {
   filterManagedFilesForTarget,
-  formatArchiveFormatLabel,
   formatBackupDisplayName,
   getLatestBackupInspect,
   parseRestoreTargetInput,
@@ -229,17 +228,14 @@ export function BackupRestoreModal({
     [inst.spec.files, activeTarget, inspectData?.managedFiles],
   );
 
-  const displayName = backup ? formatBackupDisplayName(backup.path, instanceName) : "";
-  const formatLabel = backup
-    ? formatArchiveFormatLabel(backup.path, inspectData?.archiveFormat || backup.inspection?.archiveFormat)
-    : "";
+  const displayName = backup ? formatBackupDisplayName(backup.path, instanceName, backup.completedAt) : "";
   const sizeBytes = backup?.sizeBytes || inspectData?.sizeBytes || 0;
   const fileCount = inspectData?.fileCount ?? backup?.inspection?.fileCount ?? 0;
   const completedRel = relativeTime(backup?.completedAt);
   const sourceMetaLine = [
-    formatLabel,
     sizeBytes > 0 ? formatBytes(sizeBytes) : "",
-    fileCount > 0 ? `${fileCount} 个文件` : completedRel,
+    fileCount > 0 ? `${fileCount} 个文件` : "",
+    completedRel,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -331,7 +327,7 @@ export function BackupRestoreModal({
           {isImported && inspectLoading ? (
             <div className="flex items-center justify-center gap-2.5 py-6 text-xs text-[#5B6075]">
               <Loader2 className="h-4 w-4 animate-spin text-[#2B3AE8]" aria-hidden />
-              <span>正在读取归档目录结构...</span>
+              <span>正在读取备份目录结构...</span>
             </div>
           ) : isImported && inspectError ? (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-xs text-[#B42318]">
@@ -347,26 +343,26 @@ export function BackupRestoreModal({
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B76E00]" aria-hidden />
                   <span>
                     {(inspectData?.candidateSources?.length || 0) > 1
-                      ? "检测到多个候选目录 · 请确认归档源目录"
-                      : "未匹配特征目录 · 请手动选择归档源目录"}
+                      ? "检测到多个候选目录 · 请确认备份源目录"
+                      : "未匹配特征目录 · 请手动选择备份源目录"}
                   </span>
                 </div>
               )}
 
               {isImported && (
-                <Field label="归档源目录" htmlFor="restore-source-path">
+                <Field label="备份源目录" htmlFor="restore-source-path">
                   <Select
                     id="restore-source-path"
                     className="h-10 text-[13px]"
                     value={restoreSource}
                     onChange={(e) => setRestoreSource(e.target.value)}
                   >
-                    {!restoreSource && <option value="">请选择归档源目录...</option>}
+                    {!restoreSource && <option value="">请选择备份源目录...</option>}
                     {restoreSourceOptions.map((dir) => {
                       const isRec = Boolean(inspectData?.recommendedSource && dir === inspectData.recommendedSource);
                       const isCand = Boolean(inspectData?.candidateSources?.includes(dir));
                       const suffix = isRec ? "（推荐）" : isCand ? "（候选）" : "";
-                      const label = dir === "." ? `归档根目录 (.)${suffix}` : `${dir}${suffix}`;
+                      const label = dir === "." ? `根目录 (.)${suffix}` : `${dir}${suffix}`;
                       return (
                         <option key={dir} value={dir}>
                           {label}
@@ -386,7 +382,7 @@ export function BackupRestoreModal({
                     <button
                       type="button"
                       onClick={() => setRestoreDest(defaultRestoreTarget)}
-                      className={`rounded-full px-1 text-xs font-medium text-[#2B3AE8] hover:underline ${focusRing}`}
+                      className={`rounded-md px-1 text-xs font-medium text-[#2B3AE8] hover:underline ${focusRing}`}
                     >
                       恢复默认
                     </button>
@@ -426,7 +422,7 @@ export function BackupRestoreModal({
                         setRestoreDest("");
                         destInputRef.current?.focus();
                       }}
-                      className={`absolute right-2.5 top-1/2 inline-flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full bg-[#EEF0F5] text-[#5B6075] transition-colors hover:bg-[#E3E6F2] hover:text-[#14161F] ${focusRing}`}
+                      className={`absolute right-2.5 top-1/2 inline-flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-md bg-[#EEF0F5] text-[#5B6075] transition-colors hover:bg-[#E3E6F2] hover:text-[#14161F] ${focusRing}`}
                     >
                       <X className="h-3 w-3" aria-hidden />
                     </button>

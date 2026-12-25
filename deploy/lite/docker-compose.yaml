@@ -1,0 +1,76 @@
+x-no-proxy-env: &no-proxy-env
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  http_proxy: ""
+  https_proxy: ""
+  ALL_PROXY: ""
+  all_proxy: ""
+  NO_PROXY: "localhost,127.0.0.1,postgres,gamepanel-lite"
+  no_proxy: "localhost,127.0.0.1,postgres,gamepanel-lite"
+
+services:
+  postgres:
+    image: ${GP_POSTGRES_IMAGE:-${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/postgres:16-alpine}
+    container_name: gamepanel-lite-postgres
+    restart: unless-stopped
+    environment:
+      <<: *no-proxy-env
+      POSTGRES_USER: ${POSTGRES_USER:-gamepanel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gamepanel}
+      POSTGRES_DB: ${POSTGRES_DB:-gamepanel}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gamepanel} -d ${POSTGRES_DB:-gamepanel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  gamepanel-lite:
+    image: ${GAMEPANEL_LITE_IMAGE:-${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite:${GP_IMAGE_TAG:-latest}}
+    container_name: gamepanel-lite
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *no-proxy-env
+      GP_EDITION: lite
+      GP_LOG_LEVEL: ${GP_LOG_LEVEL:-info}
+      GP_LOG_FORMAT: console
+      GP_SERVER_ADDR: 0.0.0.0:8080
+      GP_AUTH_JWT_SECRET: ${GP_AUTH_JWT_SECRET:-change-me-gamepanel-lite-secret}
+      GP_DB_DSN: ${GP_DB_DSN:-postgres://${POSTGRES_USER:-gamepanel}:${POSTGRES_PASSWORD:-gamepanel}@postgres:5432/${POSTGRES_DB:-gamepanel}?sslmode=disable}
+      GP_BOOTSTRAP_ADMIN: ${GP_BOOTSTRAP_ADMIN:-admin}
+      GP_BOOTSTRAP_EMAIL: ${GP_BOOTSTRAP_EMAIL:-admin@example.com}
+      GP_BOOTSTRAP_PASSWORD: ${GP_BOOTSTRAP_PASSWORD:-P@88w0rd}
+      GP_LITE_DATA_DIR: /var/lib/gamepanel/lite-data
+      GP_AGENT_NODE_NAME: ${GP_AGENT_NODE_NAME:-local}
+      GP_AGENT_WORK_DIR: ${GP_AGENT_WORK_DIR:-/var/lib/gamepanel/instances}
+      GP_AGENT_EXTERNAL_IP: ${GP_AGENT_EXTERNAL_IP:-}
+      GP_NETWORK_PORT_RANGE_MIN: ${GP_NETWORK_PORT_RANGE_MIN:-20000}
+      GP_NETWORK_PORT_RANGE_MAX: ${GP_NETWORK_PORT_RANGE_MAX:-29999}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/lite-data:/var/lib/gamepanel/lite-data
+      - ${GP_AGENT_WORK_DIR:-/var/lib/gamepanel/instances}:${GP_AGENT_WORK_DIR:-/var/lib/gamepanel/instances}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  web:
+    image: ${GAMEPANEL_WEB_IMAGE:-${GP_IMAGE_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite}/gamepanel-lite-web:${GP_IMAGE_TAG:-latest}}
+    container_name: gamepanel-lite-web
+    restart: unless-stopped
+    depends_on:
+      gamepanel-lite:
+        condition: service_healthy
+    environment:
+      <<: *no-proxy-env
+      NODE_ENV: production
+      GAMEPANEL_APISERVER_URL: http://gamepanel-lite:8080
+    ports:
+      - "${GP_WEB_BIND_IP:-0.0.0.0}:${GP_WEB_PORT:-3000}:3000"

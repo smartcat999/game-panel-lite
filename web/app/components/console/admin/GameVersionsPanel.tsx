@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Box, Plus, RefreshCw, Star, Terminal, Trash2, Upload } from "lucide-react";
+import { Box, FileText as LogIcon, Plus, RefreshCw, Star, Trash2, Upload } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatBytes } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
@@ -735,6 +735,14 @@ export function GameVersionsPanel({
                     <td className="px-6 py-4 text-right">
                       {(() => {
                         const overflowItems: MenuItem[] = [];
+                        if (hasOfficialSource && !isLocalUpload) {
+                          overflowItems.push({
+                            label: art?.status?.phase === "Failed" ? "重新拉取" : "同步版本缓存",
+                            icon: <RefreshCw className="h-4 w-4" aria-hidden="true" />,
+                            disabled: rowBusy || syncing,
+                            onSelect: () => void triggerSyncVersion(ver),
+                          });
+                        }
                         if (!isDefault) {
                           overflowItems.push({
                             label: "设为默认版本",
@@ -746,7 +754,7 @@ export function GameVersionsPanel({
                         if (art) {
                           overflowItems.push({
                             label: "查看日志",
-                            icon: <Terminal className="h-4 w-4" aria-hidden="true" />,
+                            icon: <LogIcon className="h-4 w-4" aria-hidden="true" />,
                             onSelect: () => setLogArtifact(art),
                           });
                         }
@@ -759,18 +767,6 @@ export function GameVersionsPanel({
                         });
                         return (
                           <div className="inline-flex items-center justify-end gap-1">
-                            {hasOfficialSource && !isLocalUpload && (
-                              <IconButton
-                                label={`同步版本缓存 ${ver}`}
-                                disabled={rowBusy || syncing}
-                                onClick={() => void triggerSyncVersion(ver)}
-                              >
-                                <RefreshCw
-                                  className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`}
-                                  aria-hidden
-                                />
-                              </IconButton>
-                            )}
                             {isLocalUpload && (
                               <IconButton
                                 label={`重新上传版本包 ${ver}`}

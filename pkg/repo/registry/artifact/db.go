@@ -78,9 +78,10 @@ func toRecords(in *registryv1.Artifact, rv, sv int64) (registryv1.ArtifactRecord
 		Dependencies: nonNilDeps(in.Status.Dependencies),
 		ConfigSchema: nonNilConfigSchema(in.Status.ConfigSchema),
 		PublishedAt:  in.Status.PublishedAt, Changelog: in.Status.Changelog, UpstreamURL: in.Status.UpstreamURL,
-		SyncedAt: in.Status.SyncedAt,
-		Message:  in.Status.Message, Conditions: pgutil.NonNilConditions(in.Status.Conditions),
-		UpdatedAt: time.Now().UTC(),
+		SyncedAt: in.Status.SyncedAt, ActiveTaskID: in.Status.ActiveTaskID, LatestTaskID: in.Status.LatestTaskID,
+		Message: in.Status.Message, ErrorDetail: in.Status.ErrorDetail,
+		Conditions: pgutil.NonNilConditions(in.Status.Conditions),
+		UpdatedAt:  time.Now().UTC(),
 	}
 	return rec, st
 }
@@ -127,7 +128,10 @@ func hydrateArtifactSlices(out *registryv1.Artifact, rec registryv1.ArtifactReco
 			Changelog:          st.Changelog,
 			UpstreamURL:        st.UpstreamURL,
 			SyncedAt:           st.SyncedAt,
+			ActiveTaskID:       st.ActiveTaskID,
+			LatestTaskID:       st.LatestTaskID,
 			Message:            st.Message,
+			ErrorDetail:        st.ErrorDetail,
 			Conditions:         append([]metav1.Condition(nil), st.Conditions...),
 		}
 		if len(st.ModIDs) > 0 {
@@ -227,6 +231,9 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*regis
 		case "status.phase":
 			tx = tx.Joins("JOIN registry_artifact_states ON registry_artifact_states.artifact_uid = registry_artifacts.uid").
 				Where("registry_artifact_states.phase = ?", val)
+		case "status.blobDigest":
+			tx = tx.Joins("JOIN registry_artifact_states AS ras_digest ON ras_digest.artifact_uid = registry_artifacts.uid").
+				Where("ras_digest.blob_digest = ?", val)
 		default:
 			return nil, fmt.Errorf("unsupported artifact fieldSelector %q", field)
 		}

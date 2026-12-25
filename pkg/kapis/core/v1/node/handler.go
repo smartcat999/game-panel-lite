@@ -82,6 +82,7 @@ func (h *handler) CreateNode(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
@@ -130,6 +131,7 @@ func (h *handler) PatchNode(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	beforeJSON, _ := json.Marshal(map[string]any{"spec": current.Spec})
 	patched, err := apiruntime.ApplyMergePatch(r, current)
 	if err != nil {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
@@ -140,6 +142,11 @@ func (h *handler) PatchNode(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	afterJSON, _ := json.Marshal(map[string]any{"spec": updated.Spec})
+	request.SetAuditTarget(r.Context(), "", name, map[string]string{
+		"diffBefore": string(beforeJSON),
+		"diffAfter":  string(afterJSON),
+	})
 	apiruntime.WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -191,6 +198,11 @@ func (h *handler) ExecNode(w http.ResponseWriter, r *http.Request) {
 		rows = 0
 	}
 	c, rws := drvruntime.NormalizeTerminalSize(uint(cols), uint(rows))
+	attrs := map[string]string{"tty": "true", "cols": strconv.Itoa(int(c)), "rows": strconv.Itoa(int(rws))}
+	if len(q["command"]) > 0 {
+		attrs["command"] = strings.Join(q["command"], " ")
+	}
+	request.SetAuditTarget(r.Context(), "exec", name, attrs)
 	session, err := h.op.OpenExecTTY(r.Context(), name, drvruntime.InteractiveExecRequest{
 		Command: q["command"],
 		Cols:    c,

@@ -12,20 +12,22 @@ import {
   ExternalLink,
   Link2,
   Loader2,
-  Package,
+  Download,
   Plus,
-  RotateCcw,
+  RefreshCw,
   Search,
   Settings2,
+  Undo2,
   SlidersHorizontal,
-  Terminal,
   Trash2,
   X,
 } from "lucide-react";
+import { LogIcon, ModIcon } from "../icons";
 import { AddonConfigModal } from "./AddonConfigModal";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatBytes, phaseOf, relativeTime } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
+import { patchUrlParams, readUrlParam } from "../../../console/lib/urlState";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
 import type {
   AppAddonBinding,
@@ -193,7 +195,7 @@ function AddonThumb({
         className={`flex ${size} shrink-0 items-center justify-center rounded-xl border border-[#E3E6F2] bg-[#F5F7FD] text-[#5B6075]`}
         aria-hidden
       >
-        <Package className="h-5 w-5" />
+        <ModIcon className="h-5 w-5" />
       </div>
     );
   }
@@ -288,7 +290,7 @@ function AddonDetailBody({
               {item.tags.slice(0, 6).map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-full bg-[#F1F3FB] px-2.5 py-0.5 text-[11px] text-[#3D4258]"
+                  className="rounded-md bg-[#F1F3FB] px-2 py-0.5 text-[11px] text-[#3D4258]"
                 >
                   {tag}
                 </span>
@@ -365,7 +367,7 @@ function AddonDetailBody({
               return (
                 <span
                   key={dep.package}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[#14161F]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E3E6F2] bg-white px-2.5 py-1 text-[#14161F]"
                 >
                   <span>{dep.title || dep.package}</span>
                   {isInstalled && <span className="font-medium text-[#1F7A45]">✓ 已安装</span>}
@@ -399,6 +401,19 @@ export function AddonsTab({
 
   const bindings = useMemo(() => allAddonBindings(app.addonBinding), [app.addonBinding]);
   const [activeRepo, setActiveRepo] = useState("");
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const urlRepo = readUrlParam("repo");
+      if (urlRepo && bindings.some((b) => b.repository === urlRepo)) {
+        setActiveRepo(urlRepo);
+      } else {
+        setActiveRepo("");
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [bindings]);
   const binding: AppAddonBinding | undefined = useMemo(
     () => bindings.find((b) => b.repository === activeRepo) || bindings[0],
     [bindings, activeRepo],
@@ -1456,6 +1471,9 @@ export function AddonsTab({
                   setActiveRepo(nextRepo);
                   setFilterQuery("");
                   setConfigTargetPkg(null);
+                  patchUrlParams({
+                    repo: nextRepo === bindings[0]?.repository ? null : nextRepo,
+                  });
                 }}
                 items={bindings.map((b) => ({
                   value: b.repository,
@@ -1504,7 +1522,7 @@ export function AddonsTab({
                     spellCheck={false}
                     enterKeyHint="search"
                     placeholder={`搜索已安装${noun}…`}
-                    className="h-8 rounded-full border-[#DDE2F2] bg-[#F7F8FC] pl-8 pr-7 text-xs focus:bg-white [&::-webkit-search-cancel-button]:hidden"
+                    className="h-8 rounded-lg border-[#DDE2F2] bg-[#F7F8FC] pl-8 pr-7 text-xs focus:bg-white [&::-webkit-search-cancel-button]:hidden"
                   />
                   {filterQuery && (
                     <button
@@ -1512,7 +1530,7 @@ export function AddonsTab({
                       aria-label="清空搜索"
                       title="清空搜索"
                       onClick={() => setFilterQuery("")}
-                      className={`absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full text-[#8A90A6] transition-colors hover:bg-[#E7EAF5] hover:text-[#14161F] ${focusRing}`}
+                      className={`absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[#E7EAF5] hover:text-[#14161F] ${focusRing}`}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1529,7 +1547,7 @@ export function AddonsTab({
                 <Button
                   variant="ghost"
                   size="sm"
-                  icon={<RotateCcw className="h-3.5 w-3.5" />}
+                  icon={<Undo2 className="h-3.5 w-3.5" />}
                   disabled={isUpdating}
                   onClick={() => setStagedAddons(savedAddons)}
                 >
@@ -1733,8 +1751,8 @@ export function AddonsTab({
                     overflowItems.push({
                       label: "重新下载",
                       icon: (
-                        <RotateCcw
-                          className={`h-4 w-4 ${retryingCoord === art.metadata.name ? "animate-spin" : ""}`}
+                        <Download
+                          className={`h-4 w-4 ${retryingCoord === art.metadata.name ? "animate-pulse" : ""}`}
                         />
                       ),
                       disabled: retryingCoord === art.metadata.name,
@@ -1754,7 +1772,7 @@ export function AddonsTab({
                   if (art) {
                     overflowItems.push({
                       label: "查看日志",
-                      icon: <Terminal className="h-4 w-4" />,
+                      icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogArtifactId(art.metadata.name),
                     });
                   }
@@ -1797,7 +1815,7 @@ export function AddonsTab({
                                 type="button"
                                 onClick={() => updateAddonVersion(addon.package, compat.fixVersion!)}
                                 title={`切换至适配 ${displayVersion} 的版本 ${formatAddonVersion(compat.fixVersion)}`}
-                                className={`inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-medium text-[#92400E] transition-colors hover:bg-[#FDE68A] ${focusRing}`}
+                                className={`inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-xs font-medium text-[#92400E] transition-colors hover:bg-[#FDE68A] ${focusRing}`}
                               >
                                 <ArrowUpCircle className="h-3.5 w-3.5" />
                                 切换适配版本
@@ -1812,7 +1830,7 @@ export function AddonsTab({
                                 type="button"
                                 onClick={() => updateAddonVersion(addon.package, meta.latestVersion!)}
                                 title={`更新至新版本 ${formatAddonVersion(meta.latestVersion)}`}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF] ${focusRing}`}
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF] ${focusRing}`}
                               >
                                 <ArrowUpCircle className="h-3.5 w-3.5" />
                                 更新
@@ -1869,7 +1887,7 @@ export function AddonsTab({
               <button
                 type="button"
                 onClick={() => setDetailTargetId(null)}
-                className={`inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
+                className={`inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
               >
                 <ArrowLeft className="h-4 w-4" />
                 返回列表
@@ -1900,7 +1918,7 @@ export function AddonsTab({
                     setSubmittedQuery(browseQuery.trim());
                     setBrowsePage(1);
                   }}
-                  className="flex h-10 w-full items-center gap-1.5 rounded-full border border-[#DDE2F2] bg-[#F7F8FC] pl-3.5 pr-1 transition-[border-color,background-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[#2B3AE8] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#2B3AE8]/15"
+                  className="flex h-9 w-full items-center gap-1.5 rounded-lg border border-[#DDE2F2] bg-[#F7F8FC] pl-3 pr-1 transition-[border-color,background-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[#2B3AE8] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#2B3AE8]/15"
                 >
                   <label htmlFor={browseSearchId} className="sr-only">
                     {isSteam ? `搜索${noun}名称，或粘贴工坊单品与合集链接` : `搜索${noun}名称，或粘贴${noun}链接`}
@@ -1945,7 +1963,7 @@ export function AddonsTab({
                           setBrowsePage(1);
                         }
                       }}
-                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#8A90A6] transition-colors hover:bg-[#E7EAF5] hover:text-[#14161F] ${focusRing}`}
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[#E7EAF5] hover:text-[#14161F] ${focusRing}`}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1953,7 +1971,7 @@ export function AddonsTab({
                   <button
                     type="submit"
                     disabled={catalogLoading && catalogItems !== null}
-                    className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-medium shadow-[0_2px_6px_-2px_rgba(20,22,31,0.14)] transition-[color,transform] hover:text-[#2B3AE8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
+                    className={`inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md bg-white px-3 text-[13px] font-medium shadow-[0_1px_4px_rgba(20,22,31,0.12)] transition-[color,transform] hover:text-[#2B3AE8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
                       isResolveDraft ? "text-[#2B3AE8]" : "text-[#14161F]"
                     } ${focusRing}`}
                   >
@@ -2099,7 +2117,7 @@ export function AddonsTab({
                 variant="secondary"
                 size="sm"
                 loading={catalogLoading}
-                icon={<RotateCcw className="h-3.5 w-3.5" />}
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
                 onClick={() => setCatalogReloadSeq((n) => n + 1)}
               >
                 重新加载

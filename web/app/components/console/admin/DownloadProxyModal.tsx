@@ -8,6 +8,24 @@ import { Button, Field, Input, Modal, Switch } from "../ui";
 
 const AUTO_PREWARM_ANNOTATION = "core.gamepanel.io/auto-prewarm-defaults";
 
+interface UpstreamProbeCheck {
+  name: string;
+  url: string;
+  ok: boolean;
+  statusCode?: number;
+  latencyMs?: number;
+  error?: string;
+}
+
+interface UpstreamProbeResult {
+  proxyURL?: string;
+  ok: boolean;
+  latencyMs?: number;
+  message?: string;
+  hint?: string;
+  targets?: UpstreamProbeCheck[];
+}
+
 export function DownloadProxyModal({
   open,
   onClose,
@@ -17,7 +35,8 @@ export function DownloadProxyModal({
   onClose: () => void;
   onSaved?: () => void;
 }) {
-  const { apiFetch, toast, reload } = useConsole();
+  const { apiFetch, toast, reload, capabilities } = useConsole();
+  const hasPrewarm = Boolean(capabilities.features.prewarm);
   const [upstreams, setUpstreams] = useState<RegistryUpstream[]>([]);
   const [proxyURL, setProxyURL] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -26,6 +45,7 @@ export function DownloadProxyModal({
   const [autoPrewarm, setAutoPrewarm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [probing, setProbing] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +85,47 @@ export function DownloadProxyModal({
       cancelled = true;
     };
   }, [open, apiFetch, toast]);
+
+  async function handleProbeProxy() {
+    const trimmedProxy = proxyURL.trim();
+    if (trimmedProxy && !/^(https?|socks5h?):\/\//i.test(trimmedProxy)) {
+      toast("error", "代理地址需以 http://、https:// 或 socks5:// 开头");
+      return;
+    }
+    setProbing(true);
+    try {
+      const targetName = upstreams[0]?.metadata.name || "_default";
+      const res = await apiFetch(
+        `/apis/registry.gamepanel.io/v1/upstreams/${encodeURIComponent(targetName)}/probe`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ proxyURL: trimmedProxy }),
+        },
+      );
+      if (!res.ok) {
+        throw new Error(await errorMessage(res, "代理连通性测试失败"));
+      }
+      const data = (await res.json()) as UpstreamProbeResult;
+      if (data.ok) {
+        const latencyPart = data.latencyMs ? ` · ${data.latencyMs}ms` : "";
+        toast("success", `${data.message || "连接正常"}${latencyPart}`);
+      } else {
+        const failedNames = (data.targets || [])
+          .filter((t) => !t.ok)
+          .map((t) => t.name)
+          .join("、");
+        const base = failedNames
+          ? `${data.message || "连接异常"}（${failedNames} 不可达）`
+          : data.message || "代理连通性测试失败";
+        toast("error", data.hint ? `${base}：${data.hint}` : base);
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "代理连通性测试失败");
+    } finally {
+      setProbing(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -129,7 +190,11 @@ export function DownloadProxyModal({
       open={open}
       onClose={onClose}
       title="镜像设置"
-      description="配置上游网络代理、Steam 密钥与节点自动预热"
+      description={
+        hasPrewarm
+          ? "配置上游网络代理、Steam 密钥与节点自动预热"
+          : "配置上游网络代理与游戏模组源密钥"
+      }
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>
@@ -143,18 +208,31 @@ export function DownloadProxyModal({
     >
       <form id="download-proxy-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <Field label="网络代理（选填）" htmlFor="dl-proxy-url">
-          <Input
-            id="dl-proxy-url"
-            name="proxyURL"
-            value={proxyURL}
-            onChange={(e) => setProxyURL(e.target.value)}
-            disabled={loading}
-            placeholder="例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              id="dl-proxy-url"
+              name="proxyURL"
+              value={proxyURL}
+              onChange={(e) => setProxyURL(e.target.value)}
+              disabled={loading || probing}
+              placeholder="http://host:port 或 socks5://host:port"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="min-w-0 flex-1"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              loading={probing}
+              disabled={loading || saving}
+              onClick={() => void handleProbeProxy()}
+              className="shrink-0"
+            >
+              测试连接
+            </Button>
+          </div>
         </Field>
         <Field label="Steam API 密钥（选填）" htmlFor="dl-steam-key">
           <Input
@@ -201,22 +279,24 @@ export function DownloadProxyModal({
             spellCheck={false}
           />
         </Field>
-        <div className="flex items-center justify-between gap-4 border-t border-[#EEF0F7] pt-4">
-          <div className="min-w-0">
-            <div className="text-[14px] font-medium text-[#14161F]">
-              节点自动预热
+        {hasPrewarm && (
+          <div className="flex items-center justify-between gap-4 border-t border-[#EEF0F7] pt-4">
+            <div className="min-w-0">
+              <div className="text-[14px] font-medium text-[#14161F]">
+                节点自动预热
+              </div>
+              <p className="mt-0.5 text-xs text-[#5B6075]">
+                新节点接入或默认版本更新时，自动向节点同步默认游戏包与运行环境
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-[#5B6075]">
-              新节点接入或默认版本更新时，自动向节点同步默认游戏包与运行环境
-            </p>
+            <Switch
+              checked={autoPrewarm}
+              onChange={setAutoPrewarm}
+              disabled={loading}
+              label="节点自动预热"
+            />
           </div>
-          <Switch
-            checked={autoPrewarm}
-            onChange={setAutoPrewarm}
-            disabled={loading}
-            label="节点自动预热"
-          />
-        </div>
+        )}
       </form>
     </Modal>
   );

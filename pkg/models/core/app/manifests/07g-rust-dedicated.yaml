@@ -42,7 +42,7 @@ addonBinding:
   targetDir: oxide
 env:
   HOSTNAME: GamePanel 腐蚀生存服
-  DESCRIPTION: 由 GamePanel Lite 驱动的多人腐蚀专用服务器
+  DESCRIPTION: 由 GamePanel Cloud 驱动的多人腐蚀专用服务器
   MAX_PLAYERS: '50'
   RCON_PASSWORD: rustadmin123
   LEVEL: Procedural Map
@@ -69,7 +69,7 @@ configSchema:
 - name: description
   label: 服务器简介
   type: text
-  default: 由 GamePanel Lite 驱动的多人腐蚀专用服务器
+  default: 由 GamePanel Cloud 驱动的多人腐蚀专用服务器
   envKey: DESCRIPTION
   group: 基础设置
   help: 服务器详情页面展示的公告与介绍文字
@@ -297,7 +297,7 @@ startupCommand: |
     [ -f /data/server/rust/cfg/server.cfg ] && sed -n "s|^$1 ||p" /data/server/rust/cfg/server.cfg | head -n1 | sed 's/^"//;s/"$//' || true
   }
   HNAME="$(cfg_val server.hostname)"; [ -n "$HNAME" ] || HNAME="${HOSTNAME:-GamePanel 腐蚀生存服}"
-  HDESC="$(cfg_val server.description)"; [ -n "$HDESC" ] || HDESC="${DESCRIPTION:-GamePanel Lite Rust}"
+  HDESC="$(cfg_val server.description)"; [ -n "$HDESC" ] || HDESC="${DESCRIPTION:-GamePanel Cloud Rust}"
   MAXP="$(cfg_val server.maxplayers)"; [ -n "$MAXP" ] || MAXP="${MAX_PLAYERS:-50}"
   LVL="$(cfg_val server.level)"; [ -n "$LVL" ] || LVL="${LEVEL:-Procedural Map}"
   WSIZE="$(cfg_val server.worldsize)"; [ -n "$WSIZE" ] || WSIZE="${WORLD_SIZE:-3500}"

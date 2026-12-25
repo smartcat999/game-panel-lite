@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"time"
 
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
@@ -11,6 +12,7 @@ import (
 // ArtifactInterface has methods to work with cluster-scoped Artifact resources (<repository>.<package>.<version>).
 type ArtifactInterface interface {
 	Get(ctx context.Context, name string) (*registryv1.Artifact, error)
+	GetWithRetryAfter(ctx context.Context, name string, retryAfter time.Time) (*registryv1.Artifact, error)
 	List(ctx context.Context, opts rest.ListOptions) (*metav1.List[registryv1.Artifact], error)
 	Create(ctx context.Context, obj *registryv1.Artifact) (*registryv1.Artifact, error)
 	Update(ctx context.Context, obj *registryv1.Artifact) (*registryv1.Artifact, error)
@@ -31,6 +33,18 @@ func newArtifacts(r rest.Interface) *artifacts {
 func (c *artifacts) Get(ctx context.Context, name string) (*registryv1.Artifact, error) {
 	var out registryv1.Artifact
 	if err := c.rest.Get(ctx, "artifacts", "", name, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *artifacts) GetWithRetryAfter(ctx context.Context, name string, retryAfter time.Time) (*registryv1.Artifact, error) {
+	if retryAfter.IsZero() {
+		return c.Get(ctx, name)
+	}
+	var out registryv1.Artifact
+	q := map[string]string{"retryAfter": retryAfter.UTC().Format(time.RFC3339Nano)}
+	if err := c.rest.GetWithQuery(ctx, "artifacts", "", name, q, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

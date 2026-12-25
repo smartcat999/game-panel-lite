@@ -6,12 +6,18 @@ import (
 	"strconv"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/kapis/registry/v1/access"
+	artifactmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/artifact"
 	blobmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/blob"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 type handler struct {
-	op blobmodel.Operator
+	op        blobmodel.Operator
+	artifacts artifactmodel.Operator
+	repos     repositorymodel.Operator
 }
 
 func (h *handler) ListBlobs(w http.ResponseWriter, r *http.Request) {
@@ -39,11 +45,16 @@ func (h *handler) RegisterBlob(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
 func (h *handler) GetBlob(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
+	if u, _ := request.UserFrom(r.Context()); !access.CanReadBlob(r.Context(), u, h.artifacts, h.repos, name) {
+		apiruntime.WriteError(w, http.StatusNotFound, "blob not found")
+		return
+	}
 	if r.URL.Query().Get("metadata") == "true" {
 		b, err := h.op.Get(r.Context(), name)
 		if err != nil {

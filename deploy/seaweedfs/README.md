@@ -1,6 +1,6 @@
 # SeaweedFS Object Storage
 
-GamePanel Lite only depends on the standard AWS S3 V4 API (`GET`/`PUT`/`HEAD`/`DELETE`/`ListObjectsV2`).
+GamePanel Cloud only depends on the standard AWS S3 V4 API (`GET`/`PUT`/`HEAD`/`DELETE`/`ListObjectsV2`).
 SeaweedFS (Apache-2.0) is the default backend; any S3-compatible store (Ceph RGW, OSS, COS, R2) can be swapped in
 by changing `GP_S3_ENDPOINT` / `GP_S3_PUBLIC_ENDPOINT`.
 

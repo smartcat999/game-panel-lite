@@ -58,10 +58,22 @@ type s3ErrorBody struct {
 
 // signedDo executes a header-signed (SigV4) request against the internal endpoint.
 func (c *client) signedDo(ctx context.Context, method, key string, query url.Values, body []byte) ([]byte, int, error) {
-	return c.signedDoWithHeaders(ctx, method, key, query, nil, body)
+	return c.signedDoWithClient(ctx, c.restyClient.GetClient(), method, key, query, nil, body)
+}
+
+func (c *client) signedDoLong(ctx context.Context, method, key string, query url.Values, body []byte) ([]byte, int, error) {
+	hc := c.longOpClient
+	if hc == nil {
+		hc = c.restyClient.GetClient()
+	}
+	return c.signedDoWithClient(ctx, hc, method, key, query, nil, body)
 }
 
 func (c *client) signedDoWithHeaders(ctx context.Context, method, key string, query url.Values, headers map[string]string, body []byte) ([]byte, int, error) {
+	return c.signedDoWithClient(ctx, c.restyClient.GetClient(), method, key, query, headers, body)
+}
+
+func (c *client) signedDoWithClient(ctx context.Context, hc *http.Client, method, key string, query url.Values, headers map[string]string, body []byte) ([]byte, int, error) {
 	if !c.cfg.IsConfigured() {
 		return nil, 0, ErrNotConfigured
 	}
@@ -82,7 +94,7 @@ func (c *client) signedDoWithHeaders(ctx context.Context, method, key string, qu
 	req.Header.Set("X-Amz-Content-Sha256", hex.EncodeToString(sum[:]))
 	req.ContentLength = int64(len(body))
 	signed := signer.SignV4(*req, c.cfg.AccessKey, c.cfg.SecretKey, "", c.cfg.Region)
-	resp, err := c.restyClient.GetClient().Do(signed)
+	resp, err := hc.Do(signed)
 	if err != nil {
 		return nil, 0, fmt.Errorf("s3 %s %s: %w", method, key, err)
 	}
@@ -188,7 +200,7 @@ func (c *client) CompleteMultipartUpload(ctx context.Context, key, uploadID stri
 	if err != nil {
 		return err
 	}
-	_, _, err = c.signedDo(ctx, http.MethodPost, key, url.Values{"uploadId": {uploadID}}, body)
+	_, _, err = c.signedDoLong(ctx, http.MethodPost, key, url.Values{"uploadId": {uploadID}}, body)
 	return err
 }
 

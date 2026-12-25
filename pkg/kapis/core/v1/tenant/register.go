@@ -70,4 +70,14 @@ func addTenantSubresourceRoutes(ws *apiruntime.WebService, h *handler) {
 	ws.Route(ws.POST("/tenants/{tenant}/invites/{token}").To(h.AcceptTenantInvite).Doc("Accept a signed workspace invitation token").
 		Param(ws.PathParameter("tenant", "Tenant name")).Param(ws.PathParameter("token", "Signed invite token")).
 		Reads(corev1.TenantInvite{}).Writes(corev1.TenantInvite{}).Returns(http.StatusOK, "OK", corev1.TenantInvite{}))
+
+	ws.Route(ws.GET("/tenants/{tenant}/quotachanges").To(h.ListTenantQuotaChanges).
+		Doc("List effective quota policy changes for a Tenant (use ?verify=true as platform admin to verify invariants)").
+		Param(ws.PathParameter("tenant", "Tenant name")).
+		Param(ws.QueryParameter("verify", "Verify ledger chain invariants I1-I4 (true/false)").DataType("boolean")).
+		WithListOptions().
+		Writes(metav1.List[*corev1.QuotaPolicyChange]{}).
+		Returns(http.StatusOK, "OK", metav1.List[*corev1.QuotaPolicyChange]{}))
+
+	addTenantBillingRoutes(ws, h)
 }

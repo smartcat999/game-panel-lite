@@ -29,6 +29,8 @@ const (
 	ProtocolTCP = "TCP"
 	ProtocolUDP = "UDP"
 
+	labelInstanceApp = "gamepanel.io" + "/app"
+
 	DeviceAuthScopeUser     = "user"
 	DeviceAuthScopeEdgeNode = "edgenode"
 

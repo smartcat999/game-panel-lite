@@ -48,6 +48,69 @@ func (o *operator) RetryProxy(ctx context.Context, name string) (*registryv1.Art
 	return o.requeueFailedProxy(ctx, art)
 }
 
+// RetryProxyAfter fetches name (pull-through on miss) and re-queues a Failed/Cancelled proxy
+// artifact at most once when retryAfter is strictly newer than both its last failure and any
+// previously recorded retry timestamp.
+func (o *operator) RetryProxyAfter(ctx context.Context, name string, retryAfter time.Time) (*registryv1.Artifact, error) {
+	return o.RetryProxyAfterWithOptions(ctx, name, retryAfter, GetOptions{AllowPullThrough: true})
+}
+
+func (o *operator) RetryProxyAfterWithOptions(ctx context.Context, name string, retryAfter time.Time, opts GetOptions) (*registryv1.Artifact, error) {
+	art, err := o.GetWithOptions(ctx, name, opts)
+	if err != nil || art == nil || !opts.AllowPullThrough {
+		return art, err
+	}
+	if !shouldAutoRetryProxy(art, retryAfter, time.Now().UTC()) {
+		return art, nil
+	}
+	repoObj, rErr := o.repoDB.Get(ctx, art.Spec.Repository)
+	if rErr != nil || repoObj == nil || repoObj.Spec.Mode != registryv1.RepositoryModeProxy {
+		return art, nil
+	}
+	if art.Metadata.Annotations == nil {
+		art.Metadata.Annotations = make(map[string]string)
+	}
+	art.Metadata.Annotations[registryv1.AnnotationRetryRequestedAt] = retryAfter.UTC().Format(time.RFC3339Nano)
+	return o.requeueFailedProxy(ctx, art)
+}
+
+func shouldAutoRetryProxy(art *registryv1.Artifact, retryAfter, now time.Time) bool {
+	if art == nil || retryAfter.IsZero() || retryAfter.After(now.Add(time.Minute)) {
+		return false
+	}
+	if art.Metadata.DeletionTimestamp != nil || art.Spec.Descriptor != nil {
+		return false
+	}
+	if art.Status.Phase != registryv1.ArtifactPhaseFailed && art.Status.Phase != registryv1.ArtifactPhaseCancelled {
+		return false
+	}
+	if rawPrev := strings.TrimSpace(art.Metadata.Annotations[registryv1.AnnotationRetryRequestedAt]); rawPrev != "" {
+		if prev, err := time.Parse(time.RFC3339Nano, rawPrev); err == nil && !retryAfter.After(prev) {
+			return false
+		}
+	}
+	if lastFail := artifactFailureTime(art); !lastFail.IsZero() && !retryAfter.After(lastFail) {
+		return false
+	}
+	return true
+}
+
+func artifactFailureTime(art *registryv1.Artifact) time.Time {
+	var latest time.Time
+	for _, c := range art.Status.Conditions {
+		if c.LastTransitionTime.After(latest) {
+			latest = c.LastTransitionTime
+		}
+	}
+	if !latest.IsZero() {
+		return latest
+	}
+	if art.Status.StartedAt != nil && !art.Status.StartedAt.IsZero() {
+		return *art.Status.StartedAt
+	}
+	return art.Metadata.CreationTimestamp
+}
+
 func (o *operator) requeueFailedProxy(ctx context.Context, art *registryv1.Artifact) (*registryv1.Artifact, error) {
 	nextAnn := maps.Clone(art.Metadata.Annotations)
 	delete(nextAnn, registryv1.AnnotationSyncClaimedBy)
@@ -57,6 +120,7 @@ func (o *operator) requeueFailedProxy(ctx context.Context, art *registryv1.Artif
 	if err != nil {
 		return nil, err
 	}
+	prevTaskID := art.Status.LatestTaskID
 	updated.Status.Phase = registryv1.ArtifactPhasePending
 	updated.Status.Stage = registryv1.ArtifactStageQueued
 	updated.Status.Progress = 0
@@ -64,15 +128,15 @@ func (o *operator) requeueFailedProxy(ctx context.Context, art *registryv1.Artif
 	updated.Status.TotalBytes = 0
 	updated.Status.SpeedBytesPerSec = 0
 	updated.Status.StartedAt = nil
+	updated.Status.ActiveTaskID = ""
 	updated.Status.Message = "排队等待拉取"
+	updated.Status.ErrorDetail = ""
 	updated.Status.Conditions = nil
 	res, err := o.db.UpdateStatus(ctx, updated)
 	if err != nil {
 		return nil, err
 	}
-	if o.logs != nil {
-		_ = o.logs.Reset(ctx, artifactLogKey(res.Metadata.Name))
-	}
+	res = o.attachSyncTask(ctx, res, prevTaskID)
 	o.publish(ctx, mq.EventStateChanged, res)
 	o.wakeRepository(ctx, res.Spec.Repository)
 	return res, nil
@@ -97,7 +161,7 @@ func (o *operator) pullThroughProxy(ctx context.Context, name string, bypassCach
 			return existing, nil
 		}
 		o.upsertProxyPackage(ctx, repoObj.Metadata.Name, rel)
-		if existing.Status.Phase == registryv1.ArtifactPhaseFailed {
+		if existing.Status.Phase == registryv1.ArtifactPhaseFailed || existing.Status.Phase == registryv1.ArtifactPhaseCancelled {
 			return o.requeueFailedProxy(ctx, existing)
 		}
 		return existing, nil
@@ -111,9 +175,7 @@ func (o *operator) pullThroughProxy(ctx context.Context, name string, bypassCach
 		}
 		return nil, cErr
 	}
-	if o.logs != nil {
-		_ = o.logs.Reset(ctx, artifactLogKey(created.Metadata.Name))
-	}
+	created = o.attachSyncTask(ctx, created, "")
 	o.publish(ctx, mq.EventCreated, created)
 	o.wakeRepository(ctx, repoObj.Metadata.Name)
 	return created, nil

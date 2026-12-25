@@ -15,6 +15,7 @@ import {
   focusRing,
   IconButton,
   Input,
+  ListSurface,
   Modal,
   Mono,
   Skeleton,
@@ -323,14 +324,16 @@ export function FilesTab({ name }: { name: string }) {
             <p className="mt-1 text-xs text-[#5B6075]">支持拖拽单个或多个文件快速上传</p>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
-          <nav aria-label="当前路径" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-4">
+          <nav aria-label="当前路径" className="flex min-w-0 flex-wrap items-center gap-1 text-base">
             <button
               type="button"
               onClick={() => void load(".")}
               className={cx(
-                "rounded-full px-2 py-0.5 font-medium",
-                segments.length ? "text-[#2B3AE8] hover:bg-[#EEF1FF]" : "text-[#14161F]",
+                "rounded-md font-semibold",
+                segments.length
+                  ? "-ml-1.5 px-1.5 py-0.5 text-[#2B3AE8] hover:bg-[#EEF1FF]"
+                  : "text-[#14161F]",
                 focusRing,
               )}
             >
@@ -341,13 +344,13 @@ export function FilesTab({ name }: { name: string }) {
               const last = i === segments.length - 1;
               return (
                 <span key={target} className="inline-flex items-center gap-1">
-                  <ChevronRight className="h-3.5 w-3.5 text-[#8A90A6]" aria-hidden />
+                  <ChevronRight className="h-4 w-4 text-[#8A90A6]" aria-hidden />
                   <button
                     type="button"
                     disabled={last}
                     onClick={() => void load(target)}
                     className={cx(
-                      "rounded-full px-2 py-0.5 font-mono text-[13px]",
+                      "rounded-md px-1.5 py-0.5 font-mono text-sm font-medium",
                       last ? "text-[#14161F]" : "text-[#2B3AE8] hover:bg-[#EEF1FF]",
                       focusRing,
                     )}
@@ -407,25 +410,26 @@ export function FilesTab({ name }: { name: string }) {
           </div>
         )}
 
-        {loading && entries.length === 0 ? (
-          <div className="space-y-2.5 px-6 py-5">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        ) : loadError ? (
-          <EmptyState
-            image={null}
-            title="无法读取目录"
-            body={loadError}
-            action={<Button onClick={() => void load(dir)}>重试</Button>}
-          />
-        ) : entries.length === 0 ? (
-          <EmptyState image={null} title="当前目录为空" body="支持将本地文件直接拖拽到此区域上传，或点击上方按钮新建文件与文件夹。" />
-        ) : filteredEntries.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">没有匹配的文件或文件夹</div>
-        ) : (
-          <div>
+        <ListSurface>
+          {loading && entries.length === 0 ? (
+            <div className="space-y-2.5 px-6 py-5">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
+            </div>
+          ) : loadError ? (
+            <EmptyState
+              image={null}
+              title="无法读取目录"
+              body={loadError}
+              action={<Button onClick={() => void load(dir)}>重试</Button>}
+            />
+          ) : entries.length === 0 ? (
+            <EmptyState image={null} title="当前目录为空" body="支持将本地文件直接拖拽到此区域上传，或点击上方按钮新建文件与文件夹。" />
+          ) : filteredEntries.length === 0 ? (
+            <EmptyState image={null} title="没有匹配的文件或文件夹" />
+          ) : (
+            <div>
             <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD] px-6 py-2.5 text-[12px] font-medium text-[#8A90A6] sm:flex sm:items-center sm:gap-3">
               <span className="min-w-0 flex-1">名称</span>
               <span className="w-24 shrink-0 text-right">大小</span>
@@ -497,9 +501,10 @@ export function FilesTab({ name }: { name: string }) {
                   </li>
                 );
               })}
-            </ul>
-          </div>
-        )}
+              </ul>
+            </div>
+          )}
+        </ListSurface>
         </div>
       </Card>
 

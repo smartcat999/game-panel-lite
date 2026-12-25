@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { RotateCw, Terminal } from "lucide-react";
-import { Button, Card, CardHeader, Switch, focusRing } from "../ui";
+import { RotateCw } from "lucide-react";
+import { Card, CardHeader, Switch, focusRing } from "../ui";
 import { useServerShell } from "./api";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
@@ -56,7 +56,15 @@ function trimChunksToMaxLines(chunks: LogChunk[], maxLines: number, nextId: () =
 
 type StreamState = "connecting" | "live" | "offline";
 
-function LiveDot({ state }: { state: StreamState }) {
+function LiveDot({ state, running }: { state: StreamState; running: boolean }) {
+  if (!running && state !== "live") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#8A90A6]" aria-live="polite">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#8A90A6]" aria-hidden />
+        已停止
+      </span>
+    );
+  }
   const map: Record<StreamState, { dot: string; text: string; label: string }> = {
     live: { dot: "bg-[#1F9D55] animate-pulse", text: "text-[#1F7A45]", label: "实时" },
     connecting: { dot: "bg-[#B54708]", text: "text-[#B54708]", label: "连接中" },
@@ -74,11 +82,9 @@ function LiveDot({ state }: { state: StreamState }) {
 export function ConsoleTab({
   name,
   running = true,
-  onOpenTerminal,
 }: {
   name: string;
   running?: boolean;
-  onOpenTerminal?: () => void;
 }) {
   const { streamLogs } = useServerShell(name);
   const autoScrollId = useId();
@@ -204,41 +210,37 @@ export function ConsoleTab({
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="服务器日志"
-        actions={
-          <>
-            <LiveDot state={state} />
-            <div className="inline-flex items-center gap-2">
-              <Switch id={autoScrollId} checked={autoScroll} onChange={handleAutoScrollChange} />
-              <label htmlFor={autoScrollId} className="cursor-pointer select-none text-[13px] text-[#5B6075]">
-                自动滚动
-              </label>
-            </div>
-            {onOpenTerminal && (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Terminal className="h-3.5 w-3.5" />}
-                onClick={onOpenTerminal}
-              >
-                打开终端
-              </Button>
-            )}
-            {state === "offline" && (
-              <Button
-                size="sm"
-                icon={<RotateCw className="h-3.5 w-3.5" />}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            <span>服务器日志</span>
+            <LiveDot state={state} running={running} />
+            {running && state === "offline" && (
+              <button
+                type="button"
                 onClick={() => {
                   hasChunksRef.current = false;
                   pausedResetRef.current = false;
                   pausedTailRef.current = "";
                   setSession((s) => s + 1);
                 }}
+                className={cx(
+                  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF]",
+                  focusRing,
+                )}
               >
-                重新连接
-              </Button>
+                <RotateCw className="h-3.5 w-3.5" aria-hidden />
+                重连
+              </button>
             )}
-          </>
+          </span>
+        }
+        actions={
+          <div className="inline-flex items-center gap-2.5">
+            <label htmlFor={autoScrollId} className="cursor-pointer select-none text-[13px] text-[#5B6075]">
+              自动滚动
+            </label>
+            <Switch id={autoScrollId} checked={autoScroll} onChange={handleAutoScrollChange} />
+          </div>
         }
       />
       <div className="p-5">

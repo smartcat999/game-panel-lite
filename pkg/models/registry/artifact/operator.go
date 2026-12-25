@@ -23,15 +23,24 @@ import (
 	blobdb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/blob"
 	pkgdb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/pkg"
 	repositorydb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/repository"
+	taskdb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/task"
 	upstreamdb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/upstream"
 )
+
+// GetOptions controls read-time proxy pull-through and visibility behavior.
+type GetOptions struct {
+	AllowPullThrough bool
+}
 
 type Operator interface {
 	List(ctx context.Context, opts db.ListOptions) (*metav1.List[*registryv1.Artifact], error)
 	Get(ctx context.Context, name string) (*registryv1.Artifact, error)
+	GetWithOptions(ctx context.Context, name string, opts GetOptions) (*registryv1.Artifact, error)
 	GetExisting(ctx context.Context, name string) (*registryv1.Artifact, error)
 	HydrateMetadata(ctx context.Context, name string) (*registryv1.Artifact, error)
 	RetryProxy(ctx context.Context, name string) (*registryv1.Artifact, error)
+	RetryProxyAfter(ctx context.Context, name string, retryAfter time.Time) (*registryv1.Artifact, error)
+	RetryProxyAfterWithOptions(ctx context.Context, name string, retryAfter time.Time, opts GetOptions) (*registryv1.Artifact, error)
 	Create(ctx context.Context, in *registryv1.Artifact) (*registryv1.Artifact, error)
 	Update(ctx context.Context, name string, in *registryv1.Artifact) (*registryv1.Artifact, error)
 	UpdateStatus(ctx context.Context, name string, in *registryv1.Artifact) (*registryv1.Artifact, error)
@@ -47,6 +56,7 @@ type operator struct {
 	upstreamDB *upstreamdb.DB
 	pkgDB      *pkgdb.DB
 	blobDB     *blobdb.DB
+	taskDB     *taskdb.DB
 	cache      cache.Interface
 	bus        mq.Interface
 	logs       tasklog.Interface
@@ -66,6 +76,7 @@ func NewOperator(reg *repo.Registry, bus mq.Interface, caches ...cache.Interface
 		op.upstreamDB = upstreamdb.NewDB(reg.Pool())
 		op.pkgDB = pkgdb.NewDB(reg.Pool())
 		op.blobDB = blobdb.NewDB(reg.Pool())
+		op.taskDB = taskdb.NewDB(reg.Pool())
 	}
 	return op
 }
@@ -113,6 +124,10 @@ func (o *operator) GetExisting(ctx context.Context, name string) (*registryv1.Ar
 }
 
 func (o *operator) Get(ctx context.Context, name string) (*registryv1.Artifact, error) {
+	return o.GetWithOptions(ctx, name, GetOptions{AllowPullThrough: true})
+}
+
+func (o *operator) GetWithOptions(ctx context.Context, name string, opts GetOptions) (*registryv1.Artifact, error) {
 	art, err := o.db.Get(ctx, name)
 	if err == nil {
 		normalizeArtifactURLs(art)
@@ -120,6 +135,9 @@ func (o *operator) Get(ctx context.Context, name string) (*registryv1.Artifact, 
 	}
 	if !errors.Is(err, db.ErrNotFound) {
 		return art, err
+	}
+	if !opts.AllowPullThrough {
+		return nil, fmt.Errorf("%w: artifact %s is not cached (pull-through is disabled by registry policy)", models.ErrNotFound, name)
 	}
 	pulled, pErr := o.pullThroughProxyArtifact(ctx, name)
 	normalizeArtifactURLs(pulled)
@@ -155,12 +173,55 @@ func (o *operator) Create(ctx context.Context, in *registryv1.Artifact) (*regist
 		}
 		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
 	}
-	if created.Status.Phase == registryv1.ArtifactPhasePending && o.logs != nil {
-		_ = o.logs.Reset(ctx, artifactLogKey(created.Metadata.Name))
+	if created.Status.Phase == registryv1.ArtifactPhasePending {
+		created = o.attachSyncTask(ctx, created, "")
 	}
 	o.publish(ctx, mq.EventCreated, created)
 	o.wakeRepository(ctx, created.Spec.Repository)
 	return created, nil
+}
+
+func (o *operator) attachSyncTask(ctx context.Context, art *registryv1.Artifact, retryOf string) *registryv1.Artifact {
+	if o.taskDB == nil || art == nil {
+		if o.logs != nil && art != nil {
+			_ = o.logs.Reset(ctx, artifactLogKey(art.Metadata.Name))
+		}
+		return art
+	}
+	taskObj := &registryv1.Task{
+		Spec: registryv1.TaskSpec{
+			Kind:    registryv1.TaskKindArtifactSync,
+			State:   registryv1.TaskStateActive,
+			RetryOf: retryOf,
+			TargetRef: registryv1.TaskTargetRef{
+				Kind:       registryv1.KindArtifact,
+				Name:       art.Metadata.Name,
+				Repository: art.Spec.Repository,
+				Package:    art.Spec.Package,
+				Version:    art.Spec.Version,
+			},
+		},
+		Status: registryv1.TaskStatus{
+			Phase:   registryv1.TaskPhasePending,
+			Stage:   registryv1.ArtifactStageQueued,
+			Message: "排队等待拉取",
+		},
+	}
+	createdTask, err := o.taskDB.Create(ctx, taskObj)
+	if err != nil || createdTask == nil {
+		return art
+	}
+	art.Status.ActiveTaskID = createdTask.Metadata.Name
+	art.Status.LatestTaskID = createdTask.Metadata.Name
+	if updated, uErr := o.db.UpdateStatus(ctx, art); uErr == nil && updated != nil {
+		art = updated
+	}
+	if o.bus != nil {
+		ev := mq.NewEvent(mq.EventCreated, registryv1.GroupVersion, registryv1.KindTask, "", createdTask.Metadata.Name, createdTask.Metadata.Generation, createdTask.Metadata.ResourceVersion)
+		ev.Topic = registryv1.TopicTasks
+		_ = o.bus.Publish(ctx, registryv1.TopicTasks, ev)
+	}
+	return art
 }
 
 func (o *operator) prepareInitialDescriptor(ctx context.Context, cp *registryv1.Artifact) error {

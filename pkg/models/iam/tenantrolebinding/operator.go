@@ -33,6 +33,13 @@ func (o *operator) validateReferences(ctx context.Context, parent *corev1.Tenant
 	if err := access.ValidateActiveUsers(ctx, o.reg, binding.Subjects); err != nil {
 		return err
 	}
+	if parent.Spec.Type == corev1.TenantTypePersonal {
+		for _, s := range binding.Subjects {
+			if s.Kind == iamv1.SubjectKindUser && s.Name != "" && s.Name != parent.Spec.Owner {
+				return fmt.Errorf("%w: personal workspace %q does not support inviting members; use an Organization workspace instead", models.ErrConflict, tenant)
+			}
+		}
+	}
 	return nil
 }
 
@@ -92,6 +99,7 @@ func (o *operator) Create(ctx context.Context, tenant string, binding *iamv1.Ten
 		return nil, err
 	}
 	o.publish(ctx, mq.EventCreated, created.Metadata.Tenant, created.Metadata.Name, created.Metadata.Generation, created.Metadata.ResourceVersion)
+	access.NotifyTenantBindingChanged(ctx, o.reg, created.Metadata.Tenant, created.RoleRef.Name, created.Subjects, "created")
 	return created, nil
 }
 
@@ -121,6 +129,7 @@ func (o *operator) Update(ctx context.Context, tenant, name string, binding *iam
 		return nil, err
 	}
 	o.publish(ctx, mq.EventUpdated, updated.Metadata.Tenant, updated.Metadata.Name, updated.Metadata.Generation, updated.Metadata.ResourceVersion)
+	access.NotifyTenantBindingChanged(ctx, o.reg, updated.Metadata.Tenant, updated.RoleRef.Name, updated.Subjects, "updated")
 	return updated, nil
 }
 
@@ -128,9 +137,13 @@ func (o *operator) Delete(ctx context.Context, tenant, name string) error {
 	if name == "owner-tenant-admin" {
 		return fmt.Errorf("%w: cannot delete built-in owner binding %q", models.ErrConflict, name)
 	}
+	current, _ := o.db.Get(ctx, tenant, name)
 	if err := o.db.Delete(ctx, tenant, name); err != nil {
 		return err
 	}
 	o.publish(ctx, mq.EventDeleted, tenant, name, 0, "")
+	if current != nil {
+		access.NotifyTenantBindingChanged(ctx, o.reg, tenant, current.RoleRef.Name, current.Subjects, "deleted")
+	}
 	return nil
 }

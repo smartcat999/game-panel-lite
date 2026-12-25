@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { Pencil, Play, Plus, Terminal, Trash2 } from "lucide-react";
+import { FileText as LogIcon, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
 import {
   Badge,
@@ -12,6 +12,7 @@ import {
   EmptyState,
   Field,
   Input,
+  ListSurface,
   Modal,
   Mono,
   MoreMenu,
@@ -21,7 +22,7 @@ import {
   Textarea,
   type MenuItem,
 } from "../ui";
-import { TaskLogModal } from "../shared/TaskLogModal";
+import { TaskLogModal, type TaskStepItem } from "../shared/TaskLogModal";
 import { relativeTime } from "../../../console/lib/format";
 import { resolveRichApp } from "../../../console/lib/presets";
 import type { InstanceItem, InstanceSchedule } from "../../../console/lib/types";
@@ -71,6 +72,8 @@ function formatScheduleStageLabel(stage?: string): string {
       return "正在重启服务器";
     case "Completed":
       return "";
+    case "Cancelled":
+      return "任务已取消";
     case "Failed":
       return "执行失败";
     default:
@@ -81,7 +84,7 @@ function formatScheduleStageLabel(stage?: string): string {
 
 export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: boolean }) {
   const name = inst.metadata.name;
-  const { apps, toast, token, tenant } = useConsole();
+  const { apiFetch, apps, toast, reloadInstances, token, tenant } = useConsole();
   const { updateSpec } = useServerActions();
 
   const presetId =
@@ -299,13 +302,73 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
     }
   }
 
+  async function handleCancelScheduleTask(taskId: string) {
+    if (!tenant || !taskId) return;
+    setBusyId(`cancel-${taskId}`);
+    try {
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/tasks/${encodeURIComponent(taskId)}/state`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ state: "Cancelled", reason: "用户手动取消" }),
+        },
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || "取消任务失败");
+      }
+      toast("success", "已发送取消请求");
+      await reloadInstances();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "取消任务失败");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const logSchedule = logScheduleId ? schedules.find((s) => s.id === logScheduleId) ?? null : null;
   const logStatus = logScheduleId ? statuses.find((x) => x.id === logScheduleId) ?? null : null;
   const logTaskId = logStatus?.runID ? `sched-${logStatus.runID}` : null;
   const logIsRunning = logStatus?.lastResult === "Running";
   const logIsFailed = logStatus?.lastResult === "Failed";
+  const logIsCancelled = logStatus?.lastResult === "Cancelled";
   const logIsUnknown = logStatus?.lastResult === "Unknown";
   const logProgress = logStatus?.progress;
+
+  const logSteps = useMemo<TaskStepItem[] | undefined>(() => {
+    if (!logSchedule) return undefined;
+    const defs = [
+      { id: "Queued", label: "领取定时计划" },
+      { id: "ExecutingCommand", label: "执行前置指令" },
+      ...(logSchedule.action === "backup"
+        ? [{ id: "ArchivingBackup", label: "归档并上传备份" }]
+        : logSchedule.action === "restart"
+          ? [{ id: "RestartingInstance", label: "平滑重启服务器" }]
+          : []),
+    ];
+    if (!logIsRunning && !logIsFailed && !logIsCancelled && !logIsUnknown) {
+      return defs.map((d) => ({ ...d, status: "done" }));
+    }
+    const stageIdx = Math.max(
+      0,
+      defs.findIndex((d) => d.id === logStatus?.stage),
+    );
+    const activeIdx = logStatus?.stage && defs.some((d) => d.id === logStatus.stage) ? stageIdx : defs.length - 1;
+    return defs.map((d, i) => ({
+      ...d,
+      status:
+        i < activeIdx
+          ? "done"
+          : i === activeIdx
+            ? logIsFailed || logIsUnknown
+              ? "failed"
+              : logIsCancelled
+                ? "cancelled"
+                : "running"
+            : "pending",
+      detail: i === activeIdx ? logStatus?.lastOutput : undefined,
+    }));
+  }, [logSchedule, logStatus, logIsRunning, logIsFailed, logIsCancelled, logIsUnknown]);
 
   return (
     <>
@@ -333,13 +396,14 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
           }
         />
 
-        {schedules.length === 0 ? (
-          <EmptyState
-            title="暂无定时任务"
-            body="点击右上角「新建任务」配置自动保存、游戏内广播或定时重启。"
-          />
-        ) : (
-          <div className="overflow-x-auto">
+        <ListSurface>
+          {schedules.length === 0 ? (
+            <EmptyState
+              title="暂无定时任务"
+              body="点击右上角「新建任务」配置自动保存、游戏内广播或定时重启。"
+            />
+          ) : (
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
@@ -370,17 +434,19 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                       ? "执行中"
                       : st?.lastResult === "Failed"
                         ? "执行失败"
-                        : st?.lastResult === "Unknown"
-                          ? "结果未知"
-                          : st?.lastResult === "Warning"
-                            ? sched.action === "backup"
-                              ? "已归档，存档未确认"
-                              : "执行有警告"
-                            : st?.lastResult === "Succeeded"
-                              ? "上次成功"
-                              : sched.enabled
-                                ? "等待执行"
-                                : "已停用";
+                        : st?.lastResult === "Cancelled"
+                          ? "已取消"
+                          : st?.lastResult === "Unknown"
+                            ? "结果未知"
+                            : st?.lastResult === "Warning"
+                              ? sched.action === "backup"
+                                ? "已归档，存档未确认"
+                                : "执行有警告"
+                              : st?.lastResult === "Succeeded"
+                                ? "上次成功"
+                                : sched.enabled
+                                  ? "等待执行"
+                                  : "已停用";
                   const pct = typeof st?.progress === "number" && st.progress > 0 ? Math.min(100, st.progress) : null;
                   const overflowItems: MenuItem[] = [
                     {
@@ -393,7 +459,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                   if (st?.runID) {
                     overflowItems.push({
                       label: "查看日志",
-                      icon: <Terminal className="h-4 w-4" />,
+                      icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogScheduleId(sched.id),
                     });
                   }
@@ -489,9 +555,10 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                   );
                 })}
               </tbody>
-            </table>
-          </div>
-        )}
+              </table>
+            </div>
+          )}
+        </ListSurface>
       </Card>
 
       <Modal
@@ -698,36 +765,46 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         description={
           logSchedule ? `${formatActionLabel(logSchedule)} · ${formatScheduleTrigger(logSchedule)}` : undefined
         }
+        taskId={logTaskId || undefined}
         badgeTone={
           logIsRunning
             ? "accent"
             : logIsFailed
               ? "danger"
-              : logIsUnknown
-                ? "warning"
-                : "success"
+              : logIsCancelled
+                ? "neutral"
+                : logIsUnknown
+                  ? "warning"
+                  : "success"
         }
         badgeLabel={
           logIsRunning
             ? "执行中"
             : logIsFailed
               ? "执行失败"
-              : logIsUnknown
-                ? "结果未知"
-                : "执行成功"
+              : logIsCancelled
+                ? "已取消"
+                : logIsUnknown
+                  ? "结果未知"
+                  : "执行成功"
         }
         message={
           logIsRunning
             ? logStatus?.lastOutput || formatScheduleStageLabel(logStatus?.stage)
-            : logIsFailed
+            : logIsFailed || logIsCancelled
               ? logStatus?.lastOutput
               : logStatus?.lastRunAt
                 ? `完成于 ${relativeTime(logStatus.lastRunAt)}`
                 : undefined
         }
+        errorDetail={logIsFailed ? logStatus?.lastOutput : undefined}
+        steps={logSteps}
         progress={logProgress}
         isIndeterminate={logIsRunning && !(typeof logProgress === "number" && logProgress > 0)}
         isActive={logIsRunning}
+        canCancel={Boolean(logIsRunning && logTaskId && tenant)}
+        cancelling={Boolean(logTaskId && busyId === `cancel-${logTaskId}`)}
+        onCancel={logTaskId ? () => void handleCancelScheduleTask(logTaskId) : undefined}
       />
     </>
   );

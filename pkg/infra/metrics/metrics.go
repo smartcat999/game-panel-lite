@@ -17,12 +17,25 @@ const (
 	SubsystemController = "controller"
 	SubsystemNode       = "node"
 	SubsystemInstance   = "instance"
+	SubsystemGateway    = "gateway"
+	SubsystemMetering   = "metering"
+	SubsystemAlert      = "alert"
 
 	MetricNameNodeCPUPercent           = Namespace + "_" + SubsystemNode + "_cpu_usage_percent"
 	MetricNameNodeMemoryBytes          = Namespace + "_" + SubsystemNode + "_memory_usage_bytes"
 	MetricNameNodeDiskBytes            = Namespace + "_" + SubsystemNode + "_disk_usage_bytes"
 	MetricNameNodeNetworkRxBytesPerSec = Namespace + "_" + SubsystemNode + "_network_rx_bytes_per_sec"
 	MetricNameNodeNetworkTxBytesPerSec = Namespace + "_" + SubsystemNode + "_network_tx_bytes_per_sec"
+
+	MetricNameGatewayConnectedReplicas       = Namespace + "_" + SubsystemGateway + "_connected_replicas"
+	MetricNameGatewayRelayConnected          = Namespace + "_" + SubsystemGateway + "_relay_connected"
+	MetricNameGatewayRelayActiveLeases       = Namespace + "_" + SubsystemGateway + "_relay_active_leases"
+	MetricNameGatewayNetworkRxBytesPerSec    = Namespace + "_" + SubsystemGateway + "_network_rx_bytes_per_sec"
+	MetricNameGatewayNetworkTxBytesPerSec    = Namespace + "_" + SubsystemGateway + "_network_tx_bytes_per_sec"
+	MetricNameGatewayActiveTCPConnections    = Namespace + "_" + SubsystemGateway + "_active_tcp_connections"
+	MetricNameGatewayActiveUDPSessions       = Namespace + "_" + SubsystemGateway + "_active_udp_sessions"
+	MetricNameGatewayUDPDroppedDatagrams     = Namespace + "_" + SubsystemGateway + "_udp_dropped_datagrams_total"
+	MetricNameGatewayUpstreamConnectFailures = Namespace + "_" + SubsystemGateway + "_upstream_connect_failures_total"
 
 	MetricNameInstanceCPUPercent           = Namespace + "_" + SubsystemInstance + "_cpu_usage_percent"
 	MetricNameInstanceMemoryBytes          = Namespace + "_" + SubsystemInstance + "_memory_usage_bytes"
@@ -40,6 +53,7 @@ const (
 	LabelController       = "controller"
 	LabelResult           = "result"
 	LabelNode             = "node"
+	LabelGateway          = "gateway"
 	LabelTenant           = "tenant"
 	LabelInstance         = "instance"
 	LabelExportedInstance = "exported_instance"
@@ -49,9 +63,8 @@ const (
 	LabelMetricUnit       = "unit"
 	LabelMetricItem       = "item"
 	LabelWindow           = "window"
+	LabelSeverity         = "severity"
 	LabelName             = "__name__"
-
-	DefaultControlPlaneNodeLabel = "control-plane"
 
 	PromAPIQueryPath      = "/api/v1/query"
 	PromAPIQueryRangePath = "/api/v1/query_range"
@@ -59,12 +72,9 @@ const (
 	DefaultPromDockerURL = "http://prometheus:9090"
 	DefaultPromLocalURL  = "http://127.0.0.1:9090"
 
-	CachePrefixQueryInstant   = "metrics:qinst"
-	CachePrefixQueryRange     = "metrics:qrange"
-	CachePrefixLatestInstance = "metrics:latest"
-	CachePrefixInstanceWindow = "metrics:inst"
-	CachePrefixLatestNode     = "metrics:latest_node"
-	CachePrefixNodeWindow     = "metrics:node"
+	CachePrefixQueryRange    = "metrics:qrange"
+	CachePrefixLatestGateway = "metrics:latest_gateway"
+	CachePrefixGatewayWindow = "metrics:gateway"
 
 	DefaultQueryTimeout      = 2500 * time.Millisecond
 	DefaultSingleFlightStep  = 2 * time.Second
@@ -205,6 +215,105 @@ var (
 		[]string{LabelNode},
 	)
 
+	// GatewayConnectedReplicas reports the active xDS stream count for an edge Gateway.
+	GatewayConnectedReplicas = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "connected_replicas",
+			Help:      "Current number of connected Envoy xDS replicas for the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayRelayConnected reports whether the Gateway's co-hosted relay-server is actively reporting heartbeats (1/0).
+	GatewayRelayConnected = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "relay_connected",
+			Help:      "Whether the gateway's co-hosted Desktop relay-server is online (1) or offline (0).",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayRelayActiveLeases reports the number of live Desktop reverse-tunnel leases on the gateway's relay-server.
+	GatewayRelayActiveLeases = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "relay_active_leases",
+			Help:      "Current number of active Desktop relay tunnels on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayNetworkRxBytesPerSec reports live inbound client-to-gateway throughput in bytes/sec.
+	GatewayNetworkRxBytesPerSec = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "network_rx_bytes_per_sec",
+			Help:      "Current inbound network throughput in bytes per second on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayNetworkTxBytesPerSec reports live outbound gateway-to-client throughput in bytes/sec.
+	GatewayNetworkTxBytesPerSec = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "network_tx_bytes_per_sec",
+			Help:      "Current outbound network throughput in bytes per second on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayActiveTCPConnections reports active proxied TCP connections on the gateway.
+	GatewayActiveTCPConnections = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "active_tcp_connections",
+			Help:      "Current number of active proxied TCP connections on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayActiveUDPSessions reports active proxied UDP game sessions on the gateway.
+	GatewayActiveUDPSessions = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "active_udp_sessions",
+			Help:      "Current number of active proxied UDP sessions on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayUDPDroppedDatagrams reports cumulative UDP datagrams/errors dropped by the gateway.
+	GatewayUDPDroppedDatagrams = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "udp_dropped_datagrams_total",
+			Help:      "Cumulative UDP datagrams or socket errors observed on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
+	// GatewayUpstreamConnectFailures reports cumulative upstream connect or bind failures on the gateway.
+	GatewayUpstreamConnectFailures = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemGateway,
+			Name:      "upstream_connect_failures_total",
+			Help:      "Cumulative upstream connect or bind failures observed on the gateway.",
+		},
+		[]string{LabelGateway},
+	)
+
 	// InstanceRunning tracks whether a scheduled Instance is currently Running (1) or not (0) on a Node.
 	InstanceRunning = promauto.NewGaugeVec(
 		prometheus.GaugeOpts{
@@ -324,6 +433,50 @@ var (
 			Help:      "Active entity item belonging to a declarative list-bearing custom metric (1 for present).",
 		},
 		[]string{LabelTenant, LabelInstance, LabelNode, LabelMetricID, LabelMetricItem},
+	)
+
+	// TenantMeteringCPUCoreHours reports asynchronously aggregated CPU core-hours per tenant and billing window.
+	TenantMeteringCPUCoreHours = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemMetering,
+			Name:      "cpu_core_hours",
+			Help:      "Asynchronously aggregated CPU core-hours consumed by a tenant workspace.",
+		},
+		[]string{LabelTenant, LabelWindow},
+	)
+
+	// TenantMeteringMemoryGiBHours reports asynchronously aggregated memory GiB-hours per tenant and billing window.
+	TenantMeteringMemoryGiBHours = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemMetering,
+			Name:      "memory_gib_hours",
+			Help:      "Asynchronously aggregated memory GiB-hours consumed by a tenant workspace.",
+		},
+		[]string{LabelTenant, LabelWindow},
+	)
+
+	// TenantMeteringStorageGiBHours reports asynchronously aggregated storage GiB-hours per tenant and billing window.
+	TenantMeteringStorageGiBHours = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemMetering,
+			Name:      "storage_gib_hours",
+			Help:      "Asynchronously aggregated storage GiB-hours consumed by a tenant workspace.",
+		},
+		[]string{LabelTenant, LabelWindow},
+	)
+
+	// ActiveAlertsGauge reports the number of active firing alerts collected asynchronously per tenant, severity, and resource.
+	ActiveAlertsGauge = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Namespace: Namespace,
+			Subsystem: SubsystemAlert,
+			Name:      "active_total",
+			Help:      "Number of active alerts collected asynchronously partitioned by tenant, severity, and resource.",
+		},
+		[]string{LabelTenant, LabelSeverity, LabelResource},
 	)
 )
 

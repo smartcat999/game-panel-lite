@@ -15,33 +15,6 @@ export interface KubeList<T> {
   items?: T[];
 }
 
-export type CloudBindingPhase = "Pending" | "Authorizing" | "Connected" | "Degraded" | "Disconnected";
-
-export interface CloudBinding {
-  metadata: ObjectMeta;
-  spec: {
-    cloudUrl: string;
-    deviceName?: string;
-    allowRemoteControl?: boolean;
-    allowRelay?: boolean;
-    allowLobby?: boolean;
-  };
-  status?: {
-    observedGeneration?: number;
-    phase?: CloudBindingPhase;
-    edgeNodeUid?: string;
-    edgeNodeName?: string;
-    tenant?: string;
-    username?: string;
-    verificationUri?: string;
-    verificationUriComplete?: string;
-    userCode?: string;
-    expiresAt?: string;
-    lastHeartbeatAt?: string;
-    message?: string;
-  };
-}
-
 export interface TenantQuota {
   cpu?: string;
   memory?: string;
@@ -51,21 +24,173 @@ export interface TenantQuota {
   backupStorage?: string;
 }
 
+export interface TenantAlertRuleSpec {
+  id: string;
+  title: string;
+  description: string;
+  metric: string;
+  threshold: number;
+  forSeconds?: number;
+  severity: "warning" | "critical";
+  scope: string;
+  enabled: boolean;
+}
+
+export interface TenantAlertChannelSpec {
+  id: string;
+  name: string;
+  type: "feishu" | "dingtalk" | "wecom" | "slack" | "shoutrrr" | "webhook";
+  url: string;
+  secret?: string;
+  consoleURL?: string;
+  severity?: "all" | "critical";
+  enabled: boolean;
+  state?: "healthy" | "retrying" | "failed";
+  retryCount?: number;
+  lastDeliveryAt?: string;
+  lastError?: string;
+  nextRetryAt?: string;
+}
+
+export interface TenantAlertSilenceSpec {
+  id: string;
+  scope?: string;
+  targetKind: "instances" | "nodes" | "gateways" | "*";
+  targetName: string;
+  ruleID?: string;
+  reason?: string;
+  createdBy?: string;
+  startsAt?: string;
+  expiresAt: string;
+}
+
+export type TenantBillingMode = "Manual" | "Subscription";
+
+export interface TenantSubscriptionStatus {
+  planName?: string;
+  planDisplayName?: string;
+  state?: "Trialing" | "Active" | "Grace" | "Suspended" | "None" | string;
+  expiresAt?: string;
+  graceUntil?: string;
+  baseQuota?: TenantQuota;
+  addonQuota?: TenantQuota;
+  effectiveQuota?: TenantQuota;
+  activeOrderIDs?: string[];
+}
+
 export interface Tenant {
   metadata: ObjectMeta;
   spec: {
     displayName?: string;
     type?: "Personal" | "Organization";
+    billingMode?: TenantBillingMode;
     owner?: string;
     quota?: TenantQuota;
     unlimitedQuota?: string[];
+    alertRules?: TenantAlertRuleSpec[];
+    alertChannels?: TenantAlertChannelSpec[];
+    platformAlertChannels?: TenantAlertChannelSpec[];
+    alertSilences?: TenantAlertSilenceSpec[];
+    platformAlertSilences?: TenantAlertSilenceSpec[];
   };
   status?: {
     observedGeneration?: number;
     phase?: string;
     usage?: TenantQuota;
     reserved?: TenantQuota;
+    subscription?: TenantSubscriptionStatus;
   };
+}
+
+export interface ResourcePlanPrice {
+  currency: string;
+  amountCents: number;
+  durationDays: number;
+}
+
+export interface ResourcePlanItem {
+  metadata: ObjectMeta;
+  displayName: string;
+  description?: string;
+  planKind: "Base" | "Addon" | string;
+  quota: TenantQuota;
+  sortOrder?: number;
+  published: boolean;
+  prices?: ResourcePlanPrice[];
+}
+
+export interface QuotaOrderItem {
+  metadata: ObjectMeta;
+  id: string;
+  tenantUID: string;
+  tenantName?: string;
+  orderKind: "BasePlan" | "AddonPack" | string;
+  planName: string;
+  source: "Trial" | "Redeem" | "AdminGrant" | "Checkout" | string;
+  sourceRef?: string;
+  reason?: string;
+  quotaDelta: TenantQuota;
+  durationDays: number;
+  amountCents: number;
+  currency?: string;
+  state: "Pending" | "Paid" | "Cancelled" | string;
+  paidAt?: string;
+  expiresAt?: string;
+  appliedAt?: string;
+  policyVersion?: number;
+  createdBy?: string;
+  createdAt?: string;
+}
+
+export interface RedeemCodeItem {
+  metadata: ObjectMeta;
+  id: string;
+  codeHint: string;
+  batchName?: string;
+  orderKind: string;
+  planName: string;
+  durationDays: number;
+  maxRedemptions: number;
+  redeemedCount: number;
+  redeemedByTenantUID?: string;
+  redeemedOrderID?: string;
+  redeemedAt?: string;
+  disabled: boolean;
+  expiresAt?: string;
+  createdBy?: string;
+  createdAt?: string;
+}
+
+export interface RedeemCodeBatchResponse {
+  batchName?: string;
+  orderKind: string;
+  planName: string;
+  durationDays: number;
+  count: number;
+  codes: Array<{ id: string; code: string; codeHint: string }>;
+}
+
+export interface QuotaPolicySnapshot {
+  quota?: TenantQuota;
+  unlimitedQuota?: string[];
+  expiresAt?: string;
+}
+
+export interface QuotaPolicyChangeItem {
+  metadata: ObjectMeta;
+  changeKind: "Bootstrap" | "Subscription" | "AdminAdjust" | "Expiry" | string;
+  fromVersion: number;
+  toVersion: number;
+  tenantResourceVersion: number;
+  orderIDs?: string[];
+  old: QuotaPolicySnapshot;
+  target: QuotaPolicySnapshot;
+}
+
+export interface ReclaimTenantResponse {
+  tenant: string;
+  reclaimedCount: number;
+  reclaimedInstances?: string[];
 }
 
 export interface RuntimeClass {
@@ -87,8 +212,11 @@ export interface NodeItem {
   metadata: ObjectMeta;
   spec?: {
     unschedulable?: boolean;
+    internalIP?: string;
     externalIP?: string;
+    gatewayName?: string;
     allowedApps?: string[];
+    reserved?: Record<string, string>;
   };
   status?: {
     observedGeneration?: number;
@@ -345,7 +473,10 @@ export interface InstanceItem {
     backups?: InstanceBackupRecord[];
     scheduleStatuses?: InstanceScheduleStatus[];
     resourceControl?: {
+      stage?: string;
       suspended?: boolean;
+      approvedResources?: Record<string, string>;
+      initialResources?: Record<string, string>;
     };
     conditions?: Array<{
       type: string;
@@ -364,6 +495,18 @@ export interface UserItem {
     displayName?: string;
     state?: string;
   };
+}
+
+export interface UserMessageItem {
+  metadata: ObjectMeta;
+  category: "system" | "alert" | "member" | "backup" | "quota" | string;
+  title: string;
+  content: string;
+  workspace?: string;
+  actionUrl?: string;
+  actionLabel?: string;
+  read: boolean;
+  timestamp: string;
 }
 
 export interface PolicyRule {
@@ -391,6 +534,49 @@ export interface FileEntry {
   isDir?: boolean;
   size?: number;
   modTime?: string;
+}
+
+export interface AuditEventItem {
+  metadata: ObjectMeta;
+  actor: string;
+  verb: string;
+  apiGroup?: string;
+  resource: string;
+  subresource?: string;
+  resourceName?: string;
+  action?: string;
+  targetName?: string;
+  attributes?: Record<string, string>;
+  statusCode: number;
+  clientIP?: string;
+  requestID?: string;
+  timestamp: string;
+}
+
+export interface AlertItem {
+  metadata: ObjectMeta;
+  title: string;
+  summary: string;
+  severity: "critical" | "warning";
+  state: "firing" | "resolved";
+  scope: "platform" | "tenant";
+  resource: string;
+  targetName: string;
+  value?: string;
+  condition?: string;
+  startsAt: string;
+  silenced?: boolean;
+  silencedUntil?: string;
+  silenceID?: string;
+}
+
+export interface PlatformLogEntry {
+  metadata: ObjectMeta;
+  timestamp: string;
+  level: string;
+  service: string;
+  message: string;
+  fields?: Record<string, string>;
 }
 
 export interface AppConfigOption {
@@ -615,6 +801,38 @@ export interface PrewarmJobItem {
   };
 }
 
+export interface CoreTask {
+  metadata: ObjectMeta;
+  spec: {
+    kind: "Backup" | "Restore" | "Schedule" | "Prewarm" | string;
+    state: "Active" | "Cancelled" | string;
+    cancelReason?: string;
+    targetRef: {
+      kind: string;
+      name: string;
+      subTarget?: string;
+    };
+    retryOf?: string;
+  };
+  status?: {
+    observedGeneration?: number;
+    phase?: "Pending" | "Running" | "Cancelling" | "Cancelled" | "Succeeded" | "Failed" | string;
+    stage?: string;
+    progress?: number;
+    processedBytes?: number;
+    totalBytes?: number;
+    speedBytesPerSec?: number;
+    workerID?: string;
+    leaseUntil?: string;
+    startedAt?: string;
+    cancelRequestedAt?: string;
+    finishedAt?: string;
+    errorCode?: string;
+    message?: string;
+    errorDetail?: string;
+  };
+}
+
 // -------------------------------------------- registry.gamepanel.io/v1 types
 
 export interface RegistryUpstream {
@@ -762,7 +980,7 @@ export interface RegistryArtifact {
   };
   status?: {
     observedGeneration?: number;
-    phase?: "Pending" | "Syncing" | "Ready" | "Failed" | "Deleting" | string;
+    phase?: "Pending" | "Syncing" | "Ready" | "Failed" | "Cancelled" | "Deleting" | string;
     stage?:
       | "Queued"
       | "Resolving"
@@ -771,6 +989,7 @@ export interface RegistryArtifact {
       | "Uploading"
       | "Completed"
       | "Failed"
+      | "Cancelled"
       | string;
     progress?: number;
     processedBytes?: number;
@@ -787,7 +1006,44 @@ export interface RegistryArtifact {
     changelog?: string;
     upstreamURL?: string;
     syncedAt?: string;
+    activeTaskID?: string;
+    latestTaskID?: string;
     message?: string;
+    errorDetail?: string;
+  };
+}
+
+export interface RegistryTask {
+  metadata: ObjectMeta;
+  spec: {
+    kind: "ArtifactSync" | string;
+    state: "Active" | "Cancelled" | string;
+    cancelReason?: string;
+    targetRef: {
+      kind: string;
+      name: string;
+      repository?: string;
+      package?: string;
+      version?: string;
+    };
+    retryOf?: string;
+  };
+  status?: {
+    observedGeneration?: number;
+    phase?: "Pending" | "Running" | "Cancelling" | "Cancelled" | "Succeeded" | "Failed" | string;
+    stage?: string;
+    progress?: number;
+    processedBytes?: number;
+    totalBytes?: number;
+    speedBytesPerSec?: number;
+    workerID?: string;
+    leaseUntil?: string;
+    startedAt?: string;
+    cancelRequestedAt?: string;
+    finishedAt?: string;
+    errorCode?: string;
+    message?: string;
+    errorDetail?: string;
   };
 }
 
@@ -834,4 +1090,523 @@ export interface RegistryReplicationPolicy {
   lastMessage?: string;
 }
 
+export interface InstanceMeteringItem {
+  name: string;
+  game?: string;
+  runtimeClassName?: string;
+  nodeName?: string;
+  phase: string;
+  cpu: string;
+  memory: string;
+  storage: string;
+  runningHours: number;
+  cpuCoreHours: number;
+  memoryGiBHours: number;
+  storageGiBHours: number;
+  backupCount: number;
+  backupBytes: number;
+  startedAt?: string;
+}
 
+export interface MeteringCloudEventRecord {
+  id: string;
+  type: string;
+  subject: string;
+  timestamp: string;
+  phase?: string;
+  cpu?: string;
+  memory?: string;
+  storage?: string;
+}
+
+export interface TenantMeteringItem {
+  metadata: ObjectMeta;
+  displayName: string;
+  type?: "Personal" | "Organization";
+  owner?: string;
+  window: string;
+  phase?: string;
+  activeInstances: number;
+  totalInstances: number;
+  allocatedCPU: string;
+  allocatedMemory: string;
+  allocatedStorage: string;
+  quotaCPU: string;
+  quotaMemory: string;
+  quotaStorage: string;
+  cpuCoreHours: number;
+  memoryGiBHours: number;
+  storageGiBHours: number;
+  backupCount: number;
+  backupStorageBytes: number;
+  cloudEventsCount: number;
+  instances?: InstanceMeteringItem[];
+  recentCloudEvents?: MeteringCloudEventRecord[];
+}
+
+export type GatewayProvider = "direct" | "envoy" | "tencent-clb" | "aliyun-nlb" | string;
+
+export interface GatewayPortRange {
+  min: number;
+  max: number;
+}
+
+export interface GatewayRelayRuntimeSummary {
+  state?: "Connected" | "Disconnected" | string;
+  peer?: string;
+  activeLeases?: number;
+  activeTcpConnections?: number;
+  activeUdpSessions?: number;
+  networkRxBytesPerSec?: number;
+  networkTxBytesPerSec?: number;
+  lastSeenTime?: string;
+}
+
+export interface GatewayRuntimeSummary {
+  state?: "Connected" | "Disconnected" | "Degraded" | "Ready" | "Disabled" | string;
+  connectedReplicas?: number;
+  connectedPeers?: string[];
+  snapshotVersion?: string;
+  ackedVersion?: string;
+  lastSyncError?: string;
+  lastSeenTime?: string;
+  networkRxBytesPerSec?: number;
+  networkTxBytesPerSec?: number;
+  activeTcpConnections?: number;
+  activeUdpSessions?: number;
+  udpDroppedDatagrams?: number;
+  upstreamConnectFailures?: number;
+  relay?: GatewayRelayRuntimeSummary;
+}
+
+export interface GatewayMetricSample {
+  timestamp: string;
+  networkRxBytesPerSec: number;
+  networkTxBytesPerSec: number;
+  activeTcpConnections: number;
+  activeUdpSessions: number;
+  udpDroppedDatagrams: number;
+  upstreamConnectFailures: number;
+}
+
+export interface GatewayMetricsResponse {
+  metadata: ObjectMeta;
+  runtime?: GatewayRuntimeSummary;
+  samples: GatewayMetricSample[];
+}
+
+export interface GatewayRelayConfig {
+  enabled: boolean;
+  endpoint?: string;
+  portRange?: GatewayPortRange;
+}
+
+export interface GatewayItem {
+  metadata: ObjectMeta;
+  provider: GatewayProvider;
+  address: string;
+  region?: string;
+  portRange?: GatewayPortRange;
+  maxPorts?: number;
+  parameters?: Record<string, string>;
+  relay?: GatewayRelayConfig;
+  disabled?: boolean;
+  runtime?: GatewayRuntimeSummary;
+}
+
+export type ExposurePhase = "Pending" | "Programmed" | "Releasing" | "Failed" | string;
+
+export interface ExposurePort {
+  name: string;
+  protocol: string;
+  targetPort: number;
+  nodePort: number;
+  publishedPort: number;
+}
+
+export interface ExposureItem {
+  metadata: ObjectMeta;
+  spec: {
+    instanceName: string;
+    instanceUID: string;
+    attemptID: string;
+    nodeName: string;
+    nodeUID: string;
+    backendAddress: string;
+    gatewayName: string;
+    gatewayUID: string;
+    provider: GatewayProvider;
+    hostname?: string;
+    ports: ExposurePort[];
+  };
+  status?: {
+    observedGeneration?: number;
+    phase?: ExposurePhase;
+    host?: string;
+    providerRefs?: Record<string, string>;
+    dnsRecordRefs?: Record<string, string>;
+    conditions?: Array<{
+      type: string;
+      status: string;
+      reason?: string;
+      message?: string;
+      lastTransitionTime?: string;
+    }>;
+  };
+}
+
+
+
+export interface EdgeCapabilities {
+  allowLobby: boolean;
+  allowRelay: boolean;
+  allowRemoteControl: boolean;
+}
+
+export interface EdgeInstancePort {
+  name: string;
+  port: number;
+  protocol: string;
+}
+
+export interface EdgeInstanceStatus {
+  name: string;
+  displayName: string;
+  appName: string;
+  appDisplayName?: string;
+  phase: "Running" | "Stopped" | "Starting" | "Stopping" | "Failed" | string;
+  playersOnline: number;
+  maxPlayers: number;
+  ports?: EdgeInstancePort[];
+  relayEnabled?: boolean;
+  lobbyPublished?: boolean;
+  lobbyTitle?: string;
+}
+
+export interface EdgeNodeItem {
+  metadata: ObjectMeta;
+  spec: {
+    displayName?: string;
+    platform?: "desktop" | "lite" | string;
+    allowLobby?: boolean;
+    allowRelay?: boolean;
+    allowRemoteControl?: boolean;
+  };
+  status?: {
+    phase?: "Online" | "Offline" | string;
+    connected?: boolean;
+    connectionEpoch?: number;
+    serverId?: string;
+    os?: string;
+    arch?: string;
+    lastHeartbeatTime?: string;
+    capabilities?: EdgeCapabilities;
+    instances?: EdgeInstanceStatus[];
+  };
+}
+
+export interface EdgeNodeLogResult {
+  runId: number;
+  nextCursor: number;
+  lines: string[];
+}
+
+export interface EdgeNodeBackupResult {
+  backupId: string;
+  sizeBytes?: number;
+}
+
+export interface RelayLeaseItem {
+  metadata: ObjectMeta;
+  edgeNodeName: string;
+  edgeNodeUid?: string;
+  instanceName: string;
+  protocol: string;
+  localPort: number;
+  gatewayName?: string;
+  relayHost?: string;
+  relayEndpoint?: string;
+  publicPort?: number;
+  publicAddress?: string;
+  maxBandwidthBps?: number;
+  maxConnections?: number;
+  expiresAt?: string;
+}
+
+export interface LobbyRoomItem {
+  metadata: ObjectMeta;
+  title: string;
+  appName: string;
+  appDisplayName?: string;
+  ownerUser?: string;
+  hostDisplayName?: string;
+  region?: string;
+  protocol?: string;
+  playersOnline: number;
+  maxPlayers: number;
+  hasAccessCode: boolean;
+  publicAddress?: string;
+  expiresAt?: string;
+}
+
+export interface LobbyJoinResult {
+  publicAddress: string;
+  protocol: string;
+  title: string;
+  appName: string;
+  notice?: string;
+}
+
+export interface DeviceAuthorizationItem {
+  metadata: ObjectMeta;
+  scope?: "user" | "edgenode" | string;
+  deviceName?: string;
+  platform?: string;
+  userCode?: string;
+  verificationUri?: string;
+  intervalSeconds?: number;
+  expiresAt?: string;
+  status?: "Pending" | "Approved" | "Denied" | "Consumed" | "Expired" | string;
+  approvedBy?: string;
+  tenant?: string;
+  edgeNodeName?: string;
+  edgeNodeUid?: string;
+}
+
+export interface FriendshipItem {
+  metadata: ObjectMeta;
+  userA?: string;
+  userB?: string;
+  friendUser?: string;
+}
+
+export interface FriendRequestItem {
+  metadata: ObjectMeta;
+  fromUser?: string;
+  toUser: string;
+  note?: string;
+  status?: "Pending" | "Accepted" | "Ignored" | string;
+}
+
+export interface SaveArchiveSummary {
+  archiveFormat?: string;
+  fileCount?: number;
+  uncompressedBytes?: number;
+  modCount?: number;
+  configCount?: number;
+  inspectPhase?: "Pending" | "Completed" | "Failed" | "Skipped" | string;
+}
+
+export interface SaveArchiveConfigItem {
+  key: string;
+  label?: string;
+  group?: string;
+  value?: string;
+  secret?: boolean;
+  hasValue?: boolean;
+}
+
+export interface SaveArchiveAddonItem {
+  id?: string;
+  name: string;
+  version?: string;
+  scope?: string;
+}
+
+export interface SaveArchiveInspection {
+  phase?: "Pending" | "Completed" | "Failed" | "Skipped" | string;
+  message?: string;
+  inspectedAt?: string;
+  archiveFormat?: string;
+  fileCount?: number;
+  uncompressedBytes?: number;
+  archiveDirectories?: string[];
+  configItems?: SaveArchiveConfigItem[];
+  addons?: SaveArchiveAddonItem[];
+}
+
+export interface SaveArchiveItem {
+  metadata: ObjectMeta;
+  displayName: string;
+  tenantDisplayName?: string;
+  appName: string;
+  appDisplayName?: string;
+  sourceKind: "DesktopRoom" | "CloudInstance" | "Upload" | string;
+  sourceName?: string;
+  sourceNode?: string;
+  fileName?: string;
+  objectKey?: string;
+  sizeBytes: number;
+  reservedBytes?: number;
+  sha256?: string;
+  phase: "Uploading" | "Ready" | "Failed" | string;
+  notes?: string;
+  completedAt?: string;
+  summary?: SaveArchiveSummary;
+  inspection?: SaveArchiveInspection;
+  uploadURL?: string;
+  downloadURL?: string;
+  expiresAt?: string;
+}
+
+export interface StorageSettingSpec {
+  mode?: "embedded" | "external" | "disabled" | string;
+  endpoint?: string;
+  publicEndpoint?: string;
+  region?: string;
+  bucket?: string;
+  accessKey?: string;
+  secretKey?: string;
+  secretKeyConfigured?: boolean;
+  secretKeyHint?: string;
+  usePathStyle?: boolean;
+  presignTTLSeconds?: number;
+  embeddedAvailable?: boolean;
+}
+
+export interface ObservabilitySettingSpec {
+  prometheusURL?: string;
+  alertmanagerURL?: string;
+  victoriaLogsURL?: string;
+  auditLevel?: "Metadata" | "Request" | "RequestResponse" | string;
+  localMetricsEnabled?: boolean;
+}
+
+export interface RegistrySettingSpec {
+  mode?: "embedded" | "external" | string;
+  endpoint?: string;
+  authMode?: "none" | "token" | "cloudBinding" | string;
+  token?: string;
+  tokenConfigured?: boolean;
+  tokenHint?: string;
+  anonymousAccess?: "disabled" | "cacheOnly" | "pullThrough" | string;
+  authenticatedPullThrough?: "enabled" | "cacheOnly" | string;
+}
+
+export type RegistryTokenScope = "pull" | "push" | "admin";
+
+export interface RegistryTokenItem {
+  metadata: ObjectMeta;
+  displayName?: string;
+  tokenPrefix?: string;
+  token?: string;
+  scopes: RegistryTokenScope[];
+  repositories?: string[];
+  allowPullThrough?: boolean | null;
+  disabled?: boolean;
+  expiresAt?: string;
+  lastUsedAt?: string;
+  createdBy?: string;
+}
+
+export interface MailSettingSpec {
+  provider?: "disabled" | "resend" | "smtp" | string;
+  fromEmail?: string;
+  fromName?: string;
+  resendEndpoint?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUsername?: string;
+  smtpTLSMode?: "ssl" | "starttls" | "none" | string;
+  secret?: string;
+  secretConfigured?: boolean;
+  secretHint?: string;
+  testTo?: string;
+  allowSelfRegister?: boolean;
+}
+
+export interface PlatformSettingItem {
+  metadata: ObjectMeta;
+  source?: "default" | "env" | "database" | string;
+  locked?: boolean;
+  storage?: StorageSettingSpec;
+  observability?: ObservabilitySettingSpec;
+  registry?: RegistrySettingSpec;
+  mail?: MailSettingSpec;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface SettingProbeCheck {
+  name: string;
+  ok: boolean;
+  message?: string;
+  latencyMs?: number;
+}
+
+export interface PlatformSettingTestResult {
+  ok: boolean;
+  message?: string;
+  latencyMs?: number;
+  checks?: SettingProbeCheck[];
+}
+
+export type CloudBindingPhase = "Pending" | "Authorizing" | "Connected" | "Degraded" | "Disconnected";
+
+export interface CloudBinding {
+  metadata: ObjectMeta;
+  spec: {
+    cloudUrl: string;
+    deviceName?: string;
+    allowRemoteControl?: boolean;
+    allowRelay?: boolean;
+    allowLobby?: boolean;
+  };
+  status?: {
+    observedGeneration?: number;
+    phase?: CloudBindingPhase;
+    edgeNodeUid?: string;
+    edgeNodeName?: string;
+    tenant?: string;
+    username?: string;
+    verificationUri?: string;
+    verificationUriComplete?: string;
+    userCode?: string;
+    expiresAt?: string;
+    lastHeartbeatAt?: string;
+    message?: string;
+  };
+}
+
+export interface PlatformFeatureFlags {
+  multiTenant: boolean;
+  billing: boolean;
+  gateways: boolean;
+  prewarm: boolean;
+  edgeNodes: boolean;
+  lobby: boolean;
+  observabilityStack: boolean;
+  registry: boolean;
+  saveArchives: boolean;
+  alerts: boolean;
+  cloudBinding?: boolean;
+  releaseCheck?: boolean;
+  emailAuth?: boolean;
+  selfRegister?: boolean;
+}
+
+export interface PlatformCapabilities {
+  edition: "cloud" | "lite" | string;
+  registryMode?: "embedded" | "external" | string;
+  features: PlatformFeatureFlags;
+}
+
+export const DEFAULT_PLATFORM_CAPABILITIES: PlatformCapabilities = {
+  edition: "cloud",
+  features: {
+    multiTenant: true,
+    billing: true,
+    gateways: true,
+    prewarm: true,
+    edgeNodes: true,
+    lobby: true,
+    observabilityStack: true,
+    registry: true,
+    saveArchives: true,
+    alerts: true,
+    cloudBinding: false,
+    releaseCheck: false,
+    emailAuth: false,
+    selfRegister: false,
+  },
+};

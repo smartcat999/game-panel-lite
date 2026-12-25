@@ -57,8 +57,8 @@ func defaultBuiltInGlobalRoles() []*iamv1.GlobalRole {
 			Description: "Node agent access to report node status, execute prewarm jobs, and reconcile scheduled instances",
 			Rules: []iamv1.PolicyRule{
 				{APIGroups: []string{corev1.GroupName}, Resources: []string{"nodes", "nodes/status"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbCreate, iamv1.VerbUpdate, iamv1.VerbPatch}},
-				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "apps"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
-				{APIGroups: []string{corev1.GroupName}, Resources: []string{"prewarmjobs", "prewarmjobs/status", "instances", "instances/status"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch, iamv1.VerbUpdate, iamv1.VerbPatch}},
+				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "apps", "resourceplans"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
+				{APIGroups: []string{corev1.GroupName}, Resources: []string{"prewarmjobs", "prewarmjobs/status", "tasks", "tasks/status", "tasks/log", "instances", "instances/status"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch, iamv1.VerbCreate, iamv1.VerbUpdate, iamv1.VerbPatch}},
 				{APIGroups: []string{registryv1.GroupName}, Resources: []string{"repositories", "packages", "artifacts", "blobs"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
 			},
 		},
@@ -67,8 +67,8 @@ func defaultBuiltInGlobalRoles() []*iamv1.GlobalRole {
 			Description: "Baseline access for authenticated users to list accessible workspaces, runtime classes, marketplace apps, and registry catalogs",
 			Rules: []iamv1.PolicyRule{
 				{APIGroups: []string{corev1.GroupName}, Resources: []string{"tenants"}, Verbs: []string{iamv1.VerbList, iamv1.VerbCreate}},
-				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "apps"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
-				{APIGroups: []string{registryv1.GroupName}, Resources: []string{"repositories", "packages", "packages/icon", "artifacts", "artifacts/log"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
+				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "apps", "resourceplans"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
+				{APIGroups: []string{registryv1.GroupName}, Resources: []string{"repositories", "packages", "packages/icon", "artifacts", "artifacts/log", "tasks", "tasks/log"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList, iamv1.VerbWatch}},
 			},
 		},
 		{
@@ -159,7 +159,7 @@ func seedBuiltInRuntimeClassesAndApps(ctx context.Context, reg *repo.Registry) e
 	if err := appmodel.EnsureBuiltInApps(ctx, reg); err != nil {
 		return fmt.Errorf("seed built-in apps: %w", err)
 	}
-	return nil
+	return seedBuiltInResourcePlans(ctx, reg)
 }
 
 func seedBootstrapAdminUserAndTenants(ctx context.Context, reg *repo.Registry, adminName, adminEmail, adminPassword string) error {

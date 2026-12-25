@@ -66,6 +66,16 @@ var Registry = []*ResourceInfo{
 		NewList:      func() any { return &metav1.List[corev1.RuntimeClass]{} },
 	},
 	{
+		Kind:         corev1.KindResourcePlan,
+		GroupVersion: corev1.GroupVersion,
+		Plural:       "resourceplans",
+		Singular:     "resourceplan",
+		Aliases:      []string{"rp", "plans"},
+		TenantScoped: false,
+		NewObject:    func() metav1.Object { return &corev1.ResourcePlan{} },
+		NewList:      func() any { return &metav1.List[corev1.ResourcePlan]{} },
+	},
+	{
 		Kind:         "App",
 		GroupVersion: corev1.GroupVersion,
 		Plural:       "apps",
@@ -84,6 +94,26 @@ var Registry = []*ResourceInfo{
 		TenantScoped: false,
 		NewObject:    func() metav1.Object { return &corev1.PrewarmJob{} },
 		NewList:      func() any { return &metav1.List[corev1.PrewarmJob]{} },
+	},
+	{
+		Kind:         corev1.KindTask,
+		GroupVersion: corev1.GroupVersion,
+		Plural:       corev1.ResourceTasks,
+		Singular:     "task",
+		Aliases:      []string{"coretask"},
+		TenantScoped: true,
+		NewObject:    func() metav1.Object { return &corev1.Task{} },
+		NewList:      func() any { return &metav1.List[corev1.Task]{} },
+	},
+	{
+		Kind:         "TenantMetering",
+		GroupVersion: corev1.GroupVersion,
+		Plural:       "metering",
+		Singular:     "metering",
+		Aliases:      []string{"tm", "tenantmetering"},
+		TenantScoped: true,
+		NewObject:    func() metav1.Object { return &corev1.TenantMetering{} },
+		NewList:      func() any { return &metav1.List[corev1.TenantMetering]{} },
 	},
 	{
 		Kind:         "User",
@@ -213,6 +243,16 @@ var Registry = []*ResourceInfo{
 		NewObject:    func() metav1.Object { return &registryv1.ReplicationPolicy{} },
 		NewList:      func() any { return &metav1.List[registryv1.ReplicationPolicy]{} },
 	},
+	{
+		Kind:         registryv1.KindTask,
+		GroupVersion: registryv1.GroupVersion,
+		Plural:       registryv1.ResourceTasks,
+		Singular:     "task",
+		Aliases:      []string{"regtask"},
+		TenantScoped: false,
+		NewObject:    func() metav1.Object { return &registryv1.Task{} },
+		NewList:      func() any { return &metav1.List[registryv1.Task]{} },
+	},
 }
 
 // ResolveResource finds a ResourceInfo by kind, plural, singular, or alias (case-insensitive).
@@ -222,12 +262,17 @@ func ResolveResource(nameOrAlias string) (*ResourceInfo, error) {
 		return nil, fmt.Errorf("empty resource type specified")
 	}
 
-	// Support <plural>.<group> syntax, e.g. "instances.core.gamepanel.io"
+	// Support <plural>.<group> syntax, e.g. "tasks.core.gamepanel.io" or "tasks.registry.gamepanel.io"
+	groupFilter := ""
 	if idx := strings.Index(target, "."); idx != -1 {
+		groupFilter = target[idx+1:]
 		target = target[:idx]
 	}
 
 	for _, r := range Registry {
+		if groupFilter != "" && !strings.HasPrefix(strings.ToLower(r.GroupVersion), groupFilter+"/") && !strings.EqualFold(r.GroupVersion, groupFilter) {
+			continue
+		}
 		if strings.EqualFold(r.Kind, target) || strings.EqualFold(r.Plural, target) || strings.EqualFold(r.Singular, target) {
 			return r, nil
 		}
@@ -286,6 +331,9 @@ func ResolveObject(obj metav1.Object) (*ResourceInfo, error) {
 		return nil, fmt.Errorf("the server doesn't have a resource type for %T", obj)
 	}
 	obj.DefaultMeta()
+	if tm := obj.GetTypeMeta(); tm != nil && tm.APIVersion != "" {
+		return ResolveGVK(tm.APIVersion, kind)
+	}
 	return ResolveKind(kind)
 }
 
@@ -299,10 +347,16 @@ func kindForConcreteObject(obj metav1.Object) (string, bool) {
 		return "Node", true
 	case *corev1.RuntimeClass:
 		return "RuntimeClass", true
+	case *corev1.ResourcePlan:
+		return corev1.KindResourcePlan, true
 	case *corev1.App:
 		return "App", true
 	case *corev1.PrewarmJob:
 		return corev1.KindPrewarmJob, true
+	case *corev1.Task:
+		return corev1.KindTask, true
+	case *corev1.TenantMetering:
+		return "TenantMetering", true
 	case *iamv1.User:
 		return "User", true
 	case *iamv1.GlobalRole:
@@ -336,6 +390,8 @@ func kindForRegistryObject(obj metav1.Object) (string, bool) {
 		return registryv1.KindBlobUpload, true
 	case *registryv1.ReplicationPolicy:
 		return registryv1.KindReplicationPolicy, true
+	case *registryv1.Task:
+		return registryv1.KindTask, true
 	default:
 		return "", false
 	}
@@ -344,6 +400,9 @@ func kindForRegistryObject(obj metav1.Object) (string, bool) {
 // ItemPath builds the REST path for a single resource item.
 func ItemPath(info *ResourceInfo, tenant, name string) string {
 	if info.TenantScoped {
+		if info.Kind == corev1.KindTask && tenant == "" {
+			return fmt.Sprintf("/apis/%s/%s/%s", info.GroupVersion, info.Plural, name)
+		}
 		if tenant == "" {
 			tenant = "default"
 		}
@@ -360,7 +419,7 @@ func SubresourcePath(info *ResourceInfo, tenant, name, subresource string) strin
 // CollectionPath builds the REST path for a collection or list request.
 func CollectionPath(info *ResourceInfo, tenant string) string {
 	if info.TenantScoped {
-		if info.Kind == "Instance" && tenant == "" {
+		if (info.Kind == "Instance" || info.Kind == "TenantMetering" || info.Kind == corev1.KindTask) && tenant == "" {
 			// Cluster-wide list
 			return fmt.Sprintf("/apis/%s/%s", info.GroupVersion, info.Plural)
 		}

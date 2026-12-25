@@ -6,16 +6,21 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
+	"github.com/smartcat999/game-panel-cloud/pkg/kapis/registry/v1/access"
 	artifactmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/artifact"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 type handler struct {
-	op artifactmodel.Operator
-	mq mq.Interface
+	op    artifactmodel.Operator
+	repos repositorymodel.Operator
+	mq    mq.Interface
 }
 
 func (h *handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
@@ -31,10 +36,25 @@ func (h *handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 		}, apiruntime.WithWatchSource(h.op))
 		return
 	}
-	list, err := h.op.List(r.Context(), opts)
+	u, _ := request.UserFrom(r.Context())
+	repoFilter := strings.TrimSpace(opts.FieldSelector["spec.repository"])
+	if repoFilter != "" && !access.CanReadRepo(r.Context(), u, h.repos, repoFilter) {
+		apiruntime.WriteError(w, http.StatusNotFound, "repository not found")
+		return
+	}
+	postFilter := access.NeedsVisibilityFilter(u) && repoFilter == ""
+	queryOpts := opts
+	if postFilter {
+		queryOpts = access.UnpaginatedOpts(opts)
+	}
+	list, err := h.op.List(r.Context(), queryOpts)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
+	}
+	if postFilter {
+		filtered := access.FilterArtifacts(r.Context(), u, h.repos, list.Items)
+		list.Items, list.Metadata.TotalCount, list.Metadata.Continue = access.PaginateSlice(filtered, opts)
 	}
 	for i := range list.Items {
 		list.Items[i] = sanitizeArtifact(list.Items[i])
@@ -48,16 +68,53 @@ func (h *handler) CreateArtifact(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if u, _ := request.UserFrom(r.Context()); !access.CanWriteRepo(u, artifactTargetRepo(&in)) {
+		apiruntime.WriteError(w, http.StatusForbidden, "repository is outside token allowlist")
+		return
+	}
 	created, err := h.op.Create(r.Context(), &in)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, sanitizeArtifact(created))
 }
 
+func artifactTargetRepo(in *registryv1.Artifact) string {
+	if in == nil {
+		return ""
+	}
+	if repo := strings.TrimSpace(in.Spec.Repository); repo != "" {
+		return repo
+	}
+	repo, _, _, _ := registryv1.ParseArtifactName(in.Metadata.Name)
+	return repo
+}
+
 func (h *handler) GetArtifact(w http.ResponseWriter, r *http.Request) {
-	obj, err := h.op.Get(r.Context(), r.PathValue("name"))
+	name := r.PathValue("name")
+	u, _ := request.UserFrom(r.Context())
+	if !access.CanReadArtifactCoord(r.Context(), u, h.repos, name) {
+		apiruntime.WriteError(w, http.StatusNotFound, "artifact not found")
+		return
+	}
+	getOpts := artifactmodel.GetOptions{AllowPullThrough: access.CallerAllowsPullThrough(u)}
+	if rawRetry := strings.TrimSpace(r.URL.Query().Get("retryAfter")); rawRetry != "" {
+		retryAfter, err := time.Parse(time.RFC3339Nano, rawRetry)
+		if err != nil {
+			apiruntime.WriteError(w, http.StatusBadRequest, "invalid retryAfter timestamp")
+			return
+		}
+		obj, err := h.op.RetryProxyAfterWithOptions(r.Context(), name, retryAfter, getOpts)
+		if err != nil {
+			apiruntime.WriteModelError(w, err)
+			return
+		}
+		apiruntime.WriteJSON(w, http.StatusOK, sanitizeArtifact(obj))
+		return
+	}
+	obj, err := h.op.GetWithOptions(r.Context(), name, getOpts)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
@@ -66,7 +123,12 @@ func (h *handler) GetArtifact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) GetArtifactStatus(w http.ResponseWriter, r *http.Request) {
-	obj, err := h.op.GetExisting(r.Context(), r.PathValue("name"))
+	name := r.PathValue("name")
+	if u, _ := request.UserFrom(r.Context()); !access.CanReadArtifactCoord(r.Context(), u, h.repos, name) {
+		apiruntime.WriteError(w, http.StatusNotFound, "artifact not found")
+		return
+	}
+	obj, err := h.op.GetExisting(r.Context(), name)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return

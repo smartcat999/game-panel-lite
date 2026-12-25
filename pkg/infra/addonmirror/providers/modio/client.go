@@ -14,7 +14,7 @@ import (
 
 const (
 	maxAvailableVersions = 25
-	unconfiguredMessage  = "未配置 mod.io API 密钥，请在管理后台配置 GP_ADDON_MIRROR_MODIO_API_KEY 或上游凭证后浏览 mod.io 官方模组。"
+	unconfiguredMessage  = "未配置 mod.io API 密钥，请在管理后台配置 GP_REGISTRY_MODIO_API_KEY 或上游凭证后浏览 mod.io 官方模组。"
 )
 
 type modsResponse struct {

@@ -94,8 +94,10 @@ func (a *Agent) installWorkspaceMaterializer() {
 	if drv, ok := a.drivers.Get(runtime.HandlerDocker); ok {
 		if setter, ok := drv.(runtime.WorkspaceMaterializerSetter); ok {
 			setter.SetWorkspaceMaterializer(&BlobWorkspaceMaterializer{
-				WorkDir:  a.cfg.WorkDir,
-				ClientFn: a.apiClient,
+				WorkDir:            a.cfg.WorkDir,
+				ClientFn:           a.apiClient,
+				AsyncDownload:      true,
+				OnDownloadComplete: a.triggerReconcile,
 			})
 		}
 	}
@@ -537,12 +539,15 @@ func (a *Agent) collectHostTelemetry(ctx context.Context) (corev1.ResourceList, 
 			nodeUsage = u
 		}
 	}
-	metrics.ExportNodeUsage(ctx, a.cfg.NodeName, nodeUsage)
+	metrics.ExportNodePrometheus(a.cfg.NodeName, nodeUsage)
 	return capacity, allocatable, nodeUsage, nil
 }
 
 func (a *Agent) resolveNodeAddresses(node *corev1.Node) []corev1.NodeAddress {
-	internalIP := strings.TrimSpace(a.cfg.InternalIP)
+	internalIP := strings.TrimSpace(node.Spec.InternalIP)
+	if internalIP == "" {
+		internalIP = strings.TrimSpace(a.cfg.InternalIP)
+	}
 	if internalIP == "" {
 		internalIP = DetectInternalIP()
 	}

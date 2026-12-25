@@ -205,3 +205,23 @@ func (s *DB) DeleteIfUID(ctx context.Context, name, expectedUID string) error {
 	}
 	return pgutil.DeleteByCondition(ctx, s.orm, "users", "name = ?", []any{name}, expectedUID)
 }
+
+// GetDisplayNames batch-loads display names for the given usernames in a single query.
+func (s *DB) GetDisplayNames(ctx context.Context, names []string) (map[string]string, error) {
+	if s == nil || s.orm == nil || len(names) == 0 {
+		return map[string]string{}, nil
+	}
+	var rows []struct {
+		Name        string `gorm:"column:name"`
+		DisplayName string `gorm:"column:display_name"`
+	}
+	if err := s.orm.WithContext(ctx).Model(&iamv1.UserRecord{}).
+		Select("name, display_name").Where("name IN ?", names).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Name] = r.DisplayName
+	}
+	return out, nil
+}

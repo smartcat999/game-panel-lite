@@ -131,7 +131,7 @@ export function IconLink({ href, label, children }: { href: string; label: strin
       aria-label={label}
       title={label}
       className={cx(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F3FB] text-[#3D4258] transition-colors hover:bg-[#E3E7FA] hover:text-[#2B3AE8]",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F1F3FB] text-[#3D4258] transition-colors hover:bg-[#E3E7FA] hover:text-[#2B3AE8]",
         focusRing,
       )}
     >

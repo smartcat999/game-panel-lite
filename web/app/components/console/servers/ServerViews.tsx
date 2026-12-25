@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Cpu, MemoryStick, Play, Plus, Square, SquareTerminal, Trash2 } from "lucide-react";
 import { Card, CopyButton, IconButton, Meter, Mono, Skeleton, StatusPill, focusRing } from "../ui";
 import { useConsole } from "../../../console/ConsoleProvider";
-import { endpointOf, formatCpu, formatGB, parseNumericQuantity, phaseOf, resourceOf } from "../../../console/lib/format";
+import { phaseOf, resourceOf, endpointOf, endpointPendingHint, formatCpu, formatGB, parseNumericQuantity } from "../../../console/lib/format";
 import { DEFAULT_GAME_COVER } from "../../../console/lib/presets";
 import { tenantRoute, tenantServerRoute } from "../../../console/lib/routes";
 import type { InstanceItem, NodeItem } from "../../../console/lib/types";
@@ -25,11 +25,10 @@ export interface ServerRowProps {
 export const serverHref = (tenant: string, name: string) => tenantServerRoute(tenant, name);
 
 function Address({ inst, nodes }: { inst: InstanceItem; nodes: NodeItem[] }) {
-  const { apps } = useConsole();
-  const ep = endpointOf(inst, nodes, apps);
-  const stopped = inst.spec.state === "Stopped" || phaseOf(inst) === "Stopped";
+  const { apps, exposures } = useConsole();
+  const ep = endpointOf(inst, nodes, apps, exposures);
   if (!ep) {
-    return <span className="text-sm text-[#8A90A6]">{stopped ? "启动后分配连接地址" : "地址分配中"}</span>;
+    return <span className="text-sm text-[#8A90A6]">{endpointPendingHint(inst, nodes, exposures)}</span>;
   }
   return (
     <span className="inline-flex min-w-0 items-center gap-0.5">
@@ -140,8 +139,8 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
   const name = inst.metadata.name;
   const href = serverHref(inst.metadata.tenant || tenant, name);
   return (
-    <Card className="flex flex-col transition-shadow hover:shadow-[0_20px_40px_-24px_rgba(43,58,232,0.45)]">
-      <Link href={href} className={cx("relative block rounded-t-[19px]", focusRing)} tabIndex={-1}>
+    <Card className="group flex flex-col transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[#D5DAEE] hover:shadow-[0_20px_40px_-24px_rgba(43,58,232,0.45)]">
+      <Link href={href} className={cx("relative block overflow-hidden rounded-t-[15px]", focusRing)} tabIndex={-1}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={game.cover}
@@ -151,10 +150,10 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
             }
           }}
           alt=""
-          className="aspect-[16/9] w-full rounded-t-[19px] object-cover"
+          className="aspect-[16/9] w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.025]"
           loading="lazy"
         />
-        <span className="absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-[#14161F] backdrop-blur">
+        <span className="absolute bottom-3 left-3 rounded-md bg-white/92 px-2 py-0.5 text-xs font-medium text-[#14161F] backdrop-blur">
           {game.title}
         </span>
       </Link>
@@ -203,11 +202,11 @@ export function NewServerCard() {
     <Link
       href={tenantRoute(tenant, "/new")}
       className={cx(
-        "flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-[20px] border-2 border-dashed border-[#D5DAEE] bg-white/50 text-[#5B6075] transition-colors hover:border-[#2B3AE8] hover:bg-white hover:text-[#2B3AE8]",
+        "flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#D5DAEE] bg-white/50 text-[#5B6075] transition-colors hover:border-[#2B3AE8] hover:bg-white hover:text-[#2B3AE8]",
         focusRing,
       )}
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF1FF] text-[#2B3AE8]">
         <Plus className="h-5 w-5" />
       </span>
       <span className="text-[15px] font-medium">新建服务器</span>
@@ -218,14 +217,14 @@ export function NewServerCard() {
 export function ServerCardSkeleton() {
   return (
     <Card>
-      <Skeleton className="aspect-[16/9] w-full rounded-b-none rounded-t-[19px]" />
+      <Skeleton className="aspect-[16/9] w-full rounded-b-none rounded-t-[15px]" />
       <div className="space-y-3 p-5">
         <Skeleton className="h-5 w-2/3" />
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-4 w-1/3" />
         <div className="flex gap-2 pt-2">
-          <Skeleton className="h-9 w-9 rounded-full" />
-          <Skeleton className="h-9 w-9 rounded-full" />
+          <Skeleton className="h-9 w-9 rounded-lg" />
+          <Skeleton className="h-9 w-9 rounded-lg" />
         </div>
       </div>
     </Card>

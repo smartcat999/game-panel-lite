@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -9,20 +10,25 @@ import {
   Check,
   Cpu,
   HardDriveDownload,
+  KeyRound,
   LayoutGrid,
   List,
   MemoryStick,
   PauseCircle,
   Pencil,
   PlayCircle,
+  Plus,
   RefreshCw,
   Search,
   Server,
   SlidersHorizontal,
   Terminal,
+  Trash2,
 } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
+import { ResourceAlertBellButton } from "../../../components/console/AlertSnoozePopover";
 import { ArtifactLogModal } from "../../../components/console/admin/ArtifactLogModal";
+import { NodePrewarmSection, type NodePrewarmRow } from "../../../components/console/admin/NodePrewarmSection";
 import { openFloatingToolbox } from "../../../components/console/FloatingToolbox";
 import {
   endpointOf,
@@ -36,9 +42,14 @@ import {
 } from "../../lib/format";
 import { tenantServerRoute } from "../../lib/routes";
 import { errorMessage } from "../../lib/session";
+import { patchUrlParams, readUrlParam } from "../../lib/urlState";
 import { subscribeResourceWatch } from "../../lib/ws";
 import type {
+  AlertItem,
   AppItem,
+  CoreTask,
+  ExposureItem,
+  GatewayItem,
   InstanceItem,
   KubeList,
   NodeItem,
@@ -47,6 +58,11 @@ import type {
   PrewarmNodeStatus,
   RegistryArtifact,
 } from "../../lib/types";
+import {
+  type AlertSilenceItem,
+  parsePlatformAlertSilences,
+} from "../../lib/observability";
+import { validateName } from "../../../components/console/admin/validation";
 import { formatBytesCompact } from "../../../components/console/servers/InfoTabs";
 import { gameOf } from "../../../components/console/servers/shared";
 import {
@@ -67,6 +83,7 @@ import {
   Mono,
   MoreMenu,
   PageHeader,
+  PageTabs,
   Segmented,
   Select,
   Skeleton,
@@ -78,6 +95,21 @@ import {
 const NODE_VIEW_KEY = "gp_console_node_view";
 type ViewMode = "cards" | "table";
 type StatusFilter = "all" | "ready" | "paused";
+
+function gatewayProviderLabel(provider?: string): string {
+  switch (provider) {
+    case "direct":
+      return "节点直连";
+    case "envoy":
+      return "Envoy 边缘转发";
+    case "tencent-clb":
+      return "腾讯云负载均衡";
+    case "aliyun-nlb":
+      return "阿里云负载均衡";
+    default:
+      return provider || "网络接入";
+  }
+}
 
 function humanizePrewarmError(raw?: string): string {
   const s = (raw || "").toLowerCase();
@@ -101,23 +133,6 @@ function humanizePrewarmError(raw?: string): string {
 }
 type NodeDetailTab = "overview" | "cache" | "instances" | "settings";
 type NodeCacheSubTab = "jobs" | "artifacts" | "images";
-
-function resolveCachedRepoInfo(
-  apps: AppItem[],
-  repo: string,
-): { appName: string; kindLabel: "游戏" | "模组" } | null {
-  const cleanRepo = repo.trim();
-  if (!cleanRepo) return null;
-  for (const app of apps) {
-    if (app.serverBinding?.repository === cleanRepo) {
-      return { appName: app.displayName || app.metadata.name, kindLabel: "游戏" };
-    }
-    if (app.addonBinding?.repository === cleanRepo || (app.addonBinding?.additional || []).some((sub) => sub.repository === cleanRepo)) {
-      return { appName: app.displayName || app.metadata.name, kindLabel: "模组" };
-    }
-  }
-  return null;
-}
 
 function buildFallbackPrewarmArtifact(
   coord: string,
@@ -413,7 +428,7 @@ function NodeScopePopoverButton({
           type="button"
           aria-expanded={open}
           onClick={handleToggleOpen}
-          className={`inline-flex h-8 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+          className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
             open
               ? "border-[#2B3AE8] bg-[#EEF1FE] text-[#1F2BD8]"
               : "border-[#E3E6F2] bg-white text-[#14161F] hover:border-[#CBD0E0] hover:bg-[#FAFBFD]"
@@ -1027,11 +1042,29 @@ function NodeLiveMeters({ node }: { node: NodeItem }) {
 }
 
 export default function AdminNodesPage() {
-  const { nodes: ctxNodes, instances: ctxInstances, apps, token, loading, setTenant, apiFetch, toast, reload } =
-    useConsole();
+  const {
+    nodes: ctxNodes,
+    gateways: ctxGateways,
+    tenants,
+    instances: ctxInstances,
+    apps,
+    userName,
+    token,
+    loading,
+    setTenant,
+    apiFetch,
+    toast,
+    reload,
+    capabilities,
+  } = useConsole();
+  const hasPrewarm = Boolean(capabilities.features.prewarm);
+  const hasGateways = Boolean(capabilities.features.gateways);
+  const router = useRouter();
 
   const [liveNodes, setLiveNodes] = useState<NodeItem[]>([]);
+  const [liveGateways, setLiveGateways] = useState<GatewayItem[]>([]);
   const [clusterInstances, setClusterInstances] = useState<InstanceItem[]>([]);
+  const [clusterExposures, setClusterExposures] = useState<ExposureItem[]>([]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [view, setView] = useState<ViewMode>("cards");
@@ -1042,6 +1075,7 @@ export default function AdminNodesPage() {
   const cacheSubTabTouchedRef = useRef(false);
   const [urlHydrated, setUrlHydrated] = useState(false);
   const [prewarmJobs, setPrewarmJobs] = useState<PrewarmJobItem[]>([]);
+  const [clusterTasks, setClusterTasks] = useState<CoreTask[]>([]);
   const [registryArtifacts, setRegistryArtifacts] = useState<RegistryArtifact[]>([]);
   const [prewarmLogTarget, setPrewarmLogTarget] = useState<{
     coord: string;
@@ -1050,6 +1084,7 @@ export default function AdminNodesPage() {
     nodeEntry?: PrewarmNodeStatus;
   } | null>(null);
   const [retryingPrewarm, setRetryingPrewarm] = useState(false);
+  const [prewarmActionJob, setPrewarmActionJob] = useState<string | null>(null);
 
   const [prewarmOpen, setPrewarmOpen] = useState(false);
   const [prewarmNodeName, setPrewarmNodeName] = useState<string | null>(null);
@@ -1060,36 +1095,56 @@ export default function AdminNodesPage() {
   const [prewarmBusy, setPrewarmBusy] = useState(false);
 
   const nodes = liveNodes.length > 0 ? liveNodes : ctxNodes;
+  const gateways = liveGateways.length > 0 ? liveGateways : ctxGateways;
   const instances = clusterInstances.length > 0 ? clusterInstances : ctxInstances;
 
   const loadClusterSnapshots = useCallback(async () => {
     try {
-      const [nRes, pRes, iRes, aRes] = await Promise.all([
+      const [nRes, gwRes, pRes, tRes, iRes, expRes, aRes] = await Promise.all([
         apiFetch("/apis/core.gamepanel.io/v1/nodes?limit=200"),
-        apiFetch("/apis/core.gamepanel.io/v1/prewarmjobs?limit=200"),
+        hasGateways ? apiFetch("/apis/core.gamepanel.io/v1/gateways?limit=200") : Promise.resolve(null),
+        hasPrewarm ? apiFetch("/apis/core.gamepanel.io/v1/prewarmjobs?limit=200") : Promise.resolve(null),
+        hasPrewarm ? apiFetch("/apis/core.gamepanel.io/v1/tasks?limit=200") : Promise.resolve(null),
         apiFetch("/apis/core.gamepanel.io/v1/instances?limit=500"),
-        apiFetch("/apis/registry.gamepanel.io/v1/artifacts?limit=500"),
+        hasGateways ? apiFetch("/apis/core.gamepanel.io/v1/exposures?limit=500") : Promise.resolve(null),
+        hasPrewarm ? apiFetch("/apis/registry.gamepanel.io/v1/artifacts?limit=500") : Promise.resolve(null),
       ]);
       if (nRes.ok) {
         const list = (await nRes.json()) as KubeList<NodeItem>;
         setLiveNodes((list.items || []).filter((x) => !x.metadata.deletionTimestamp));
       }
-      if (pRes.ok) {
+      if (gwRes?.ok) {
+        const list = (await gwRes.json()) as KubeList<GatewayItem>;
+        setLiveGateways((list.items || []).filter((x) => !x.metadata.deletionTimestamp));
+      }
+      if (pRes?.ok) {
         const list = (await pRes.json()) as KubeList<PrewarmJobItem>;
         setPrewarmJobs((list.items || []).filter((j) => !j.metadata.deletionTimestamp));
+      }
+      if (tRes?.ok) {
+        const list = (await tRes.json()) as KubeList<CoreTask>;
+        setClusterTasks(
+          (list.items || []).filter(
+            (t) => !t.metadata.deletionTimestamp && t.spec?.kind === "Prewarm",
+          ),
+        );
       }
       if (iRes.ok) {
         const list = (await iRes.json()) as KubeList<InstanceItem>;
         setClusterInstances((list.items || []).filter((x) => !x.metadata.deletionTimestamp));
       }
-      if (aRes.ok) {
+      if (expRes?.ok) {
+        const list = (await expRes.json()) as KubeList<ExposureItem>;
+        setClusterExposures((list.items || []).filter((x) => !x.metadata.deletionTimestamp));
+      }
+      if (aRes?.ok) {
         const list = (await aRes.json()) as KubeList<RegistryArtifact>;
         setRegistryArtifacts((list.items || []).filter((x) => !x.metadata.deletionTimestamp));
       }
     } catch {
       // Best-effort node live state hydration
     }
-  }, [apiFetch]);
+  }, [apiFetch, hasGateways, hasPrewarm]);
 
   useEffect(() => {
     void loadClusterSnapshots();
@@ -1115,14 +1170,33 @@ export default function AdminNodesPage() {
         });
       },
     });
-    const stopPrewarm = subscribeResourceWatch<PrewarmJobItem>({
-      path: "/apis/core.gamepanel.io/v1/prewarmjobs",
+    const stopPrewarm = hasPrewarm
+      ? subscribeResourceWatch<PrewarmJobItem>({
+          path: "/apis/core.gamepanel.io/v1/prewarmjobs",
+          token,
+          onEvent: (ev) => {
+            const obj = ev.object;
+            const name = obj?.metadata?.name;
+            if (!name) return;
+            setPrewarmJobs((prev) => {
+              if (ev.type === "DELETED") return prev.filter((x) => x.metadata.name !== name);
+              const idx = prev.findIndex((x) => x.metadata.name === name);
+              if (idx === -1) return [obj, ...prev];
+              const next = [...prev];
+              next[idx] = obj;
+              return next;
+            });
+          },
+        })
+      : () => {};
+    const stopTasks = subscribeResourceWatch<CoreTask>({
+      path: "/apis/core.gamepanel.io/v1/tasks",
       token,
       onEvent: (ev) => {
         const obj = ev.object;
         const name = obj?.metadata?.name;
-        if (!name) return;
-        setPrewarmJobs((prev) => {
+        if (!name || obj?.spec?.kind !== "Prewarm") return;
+        setClusterTasks((prev) => {
           if (ev.type === "DELETED") return prev.filter((x) => x.metadata.name !== name);
           const idx = prev.findIndex((x) => x.metadata.name === name);
           if (idx === -1) return [obj, ...prev];
@@ -1171,32 +1245,52 @@ export default function AdminNodesPage() {
     return () => {
       stopNodes();
       stopPrewarm();
+      stopTasks();
       stopInstances();
       stopArtifacts();
     };
-  }, [token, loadClusterSnapshots]);
+  }, [token, hasPrewarm, loadClusterSnapshots]);
 
-  function syncNodeUrl(nodeName: string | null, tab?: NodeDetailTab | null) {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
+  function syncNodeUrl(
+    nodeName: string | null,
+    tab?: NodeDetailTab | null,
+    section?: NodeCacheSubTab | null,
+  ) {
     if (!nodeName) {
-      sp.delete("node");
-      sp.delete("tab");
-    } else {
-      sp.set("node", nodeName);
-      if (tab && tab !== "overview") sp.set("tab", tab);
-      else sp.delete("tab");
+      patchUrlParams({ node: null, tab: null, section: null });
+      return;
     }
-    const qs = sp.toString();
-    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.replaceState(window.history.state, "", nextUrl);
+    const nextTab = tab && tab !== "overview" ? tab : null;
+    patchUrlParams({
+      node: nodeName,
+      tab: nextTab,
+      section: nextTab === "cache" && section && section !== "jobs" ? section : null,
+    });
   }
 
+  const [tokenBusy, setTokenBusy] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ node: string; token: string } | null>(null);
+  const [rotateTarget, setRotateTarget] = useState<NodeItem | null>(null);
   const [toggleTarget, setToggleTarget] = useState<NodeItem | null>(null);
   const [toggleBusy, setToggleBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<NodeItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newNodeName, setNewNodeName] = useState("");
+  const [newInternalIP, setNewInternalIP] = useState("");
+  const [newExternalIP, setNewExternalIP] = useState("");
+  const [newGatewayName, setNewGatewayName] = useState("");
+  const [createTouched, setCreateTouched] = useState(false);
+  const [creatingNode, setCreatingNode] = useState(false);
 
   const [editTarget, setEditTarget] = useState<NodeItem | null>(null);
+  const [editInternalIP, setEditInternalIP] = useState("");
   const [editExternalIP, setEditExternalIP] = useState("");
+  const [editGatewayName, setEditGatewayName] = useState("");
+  const [editReservedCPU, setEditReservedCPU] = useState("");
+  const [editReservedMemory, setEditReservedMemory] = useState("");
+  const [editReservedStorage, setEditReservedStorage] = useState("");
   const [editLabelsText, setEditLabelsText] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -1204,6 +1298,95 @@ export default function AdminNodesPage() {
   const [metricsWindow, setMetricsWindow] = useState<"15m" | "1h" | "6h">("15m");
   const [metricsSamples, setMetricsSamples] = useState<NodeMetricSample[]>([]);
   const [metricsLoading, setMetricsLoading] = useState(false);
+  const [clusterAlerts, setClusterAlerts] = useState<AlertItem[]>([]);
+  const [savingNodeSnooze, setSavingNodeSnooze] = useState(false);
+
+  const platformCarrier = useMemo(
+    () => tenants.find((t) => t.metadata.name === "admin") || tenants[0] || null,
+    [tenants],
+  );
+
+  const platformSilences = useMemo<AlertSilenceItem[]>(
+    () =>
+      parsePlatformAlertSilences(
+        platformCarrier?.metadata.annotations,
+        platformCarrier?.spec.platformAlertSilences,
+      ),
+    [platformCarrier],
+  );
+
+  const loadNodeAlerts = useCallback(async () => {
+    if (!selectedNodeName) return;
+    try {
+      const res = await apiFetch("/apis/core.gamepanel.io/v1/alerts?limit=200");
+      if (res.ok) {
+        const data = (await res.json()) as { items?: AlertItem[] };
+        setClusterAlerts(data.items || []);
+      }
+    } catch {
+      // Non-blocking background alert check
+    }
+  }, [apiFetch, selectedNodeName]);
+
+  useEffect(() => {
+    void loadNodeAlerts();
+  }, [loadNodeAlerts, platformCarrier?.metadata.resourceVersion]);
+
+  const toggleNodeSilence = async (nodeName: string, hours: 1 | 4 | 24 | 0) => {
+    if (!platformCarrier) return;
+    setSavingNodeSnooze(true);
+    try {
+      let next: AlertSilenceItem[];
+      if (hours === 0) {
+        next = platformSilences.filter(
+          (s) => !(s.targetKind === "nodes" && s.targetName === nodeName),
+        );
+      } else {
+        const now = new Date();
+        const entry: AlertSilenceItem = {
+          id: `psil-${Date.now().toString(36)}`,
+          scope: "platform",
+          targetKind: "nodes",
+          targetName: nodeName,
+          reason: "计算节点详情页暂停通知",
+          createdBy: userName || undefined,
+          startsAt: now.toISOString(),
+          expiresAt: new Date(now.getTime() + hours * 3600 * 1000).toISOString(),
+        };
+        const rest = platformSilences.filter(
+          (s) => !(s.targetKind === "nodes" && s.targetName === nodeName && !s.ruleID),
+        );
+        next = [entry, ...rest];
+      }
+      const annotations: Record<string, string> = {
+        ...(platformCarrier.metadata.annotations || {}),
+        "core.gamepanel.io/platform-alert-silences": JSON.stringify(next),
+      };
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(platformCarrier.metadata.name)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            metadata: { annotations },
+            spec: { platformAlertSilences: next },
+          }),
+        },
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "更新节点通知免打扰失败"));
+      await reload();
+      await loadNodeAlerts();
+      toast(
+        "success",
+        hours === 0
+          ? "已恢复当前节点的告警通知"
+          : `已暂停通知 ${hours} 小时，到期或恢复正常后自动解除`,
+      );
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "操作失败");
+    } finally {
+      setSavingNodeSnooze(false);
+    }
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem(NODE_VIEW_KEY);
@@ -1304,9 +1487,39 @@ export default function AdminNodesPage() {
     return () => window.clearInterval(id);
   }, [activeMetricsNodeName, metricsWindow, loadNodeMetrics]);
 
+  const nodeNameError = validateName(newNodeName, "节点名称");
+
+  function openCreateModal() {
+    setNewNodeName("");
+    setNewInternalIP("");
+    setNewExternalIP("");
+    setNewGatewayName("");
+    setCreateTouched(false);
+    setCreateOpen(true);
+  }
+
+  function normalizeReservedByteQuantity(raw: string): string {
+    const clean = raw.trim();
+    if (!clean || clean === "0") return clean;
+    const match = clean.match(/^(\d+(?:\.\d+)?)\s*([a-zA-Z]*)$/);
+    if (!match) return clean;
+    const [, num, rawUnit] = match;
+    const unit = rawUnit.toLowerCase();
+    if (unit === "" || unit === "g" || unit === "gb") return `${num}Gi`;
+    if (unit === "m" || unit === "mb") return `${num}Mi`;
+    if (unit === "t" || unit === "tb") return `${num}Ti`;
+    if (unit === "k" || unit === "kb") return `${num}Ki`;
+    return clean;
+  }
+
   function populateEditFields(node: NodeItem) {
+    setEditInternalIP(node.spec?.internalIP || "");
     const ext = node.spec?.externalIP || addressOf(node, "ExternalIP") || "";
     setEditExternalIP(ext);
+    setEditGatewayName(node.spec?.gatewayName || "");
+    setEditReservedCPU(node.spec?.reserved?.cpu || "");
+    setEditReservedMemory(node.spec?.reserved?.memory || "");
+    setEditReservedStorage(node.spec?.reserved?.storage || "");
     const labels = node.metadata.labels || {};
     const lines = Object.entries(labels)
       .map(([k, v]) => `${k}=${v}`)
@@ -1316,8 +1529,15 @@ export default function AdminNodesPage() {
 
   function isNodeSettingsDirty(node: NodeItem | null): boolean {
     if (!node) return false;
+    const origInt = (node.spec?.internalIP || "").trim();
+    if (editInternalIP.trim() !== origInt) return true;
     const origExt = (node.spec?.externalIP || addressOf(node, "ExternalIP") || "").trim();
     if (editExternalIP.trim() !== origExt) return true;
+    const origGw = (node.spec?.gatewayName || "").trim();
+    if (editGatewayName.trim() !== origGw) return true;
+    if (editReservedCPU.trim() !== (node.spec?.reserved?.cpu || "").trim()) return true;
+    if (editReservedMemory.trim() !== (node.spec?.reserved?.memory || "").trim()) return true;
+    if (editReservedStorage.trim() !== (node.spec?.reserved?.storage || "").trim()) return true;
     const origLabels = node.metadata.labels || {};
     const origLines = Object.entries(origLabels)
       .map(([k, v]) => `${k.trim()}=${v.trim()}`)
@@ -1389,19 +1609,28 @@ export default function AdminNodesPage() {
 
   useEffect(() => {
     if (urlHydrated || nodes.length === 0 || typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const urlNode = sp.get("node");
-    const urlTab = sp.get("tab") as NodeDetailTab | null;
+    const urlNode = readUrlParam("node");
+    const urlTab = readUrlParam("tab") as NodeDetailTab | null;
+    const urlSection = readUrlParam("section");
     setUrlHydrated(true);
     if (!urlNode) return;
     const matched = nodes.find((n) => n.metadata.name === urlNode);
     if (matched) {
       const validTab: NodeDetailTab =
         urlTab === "cache" || urlTab === "instances" || urlTab === "settings" ? urlTab : "overview";
-      cacheSubTabTouchedRef.current = false;
+      const validSection: NodeCacheSubTab | null =
+        urlSection === "jobs" || urlSection === "artifacts" || urlSection === "images"
+          ? urlSection
+          : null;
       setSelectedNodeName(matched.metadata.name);
       setDetailTab(validTab);
-      setCacheSubTab(defaultNodeCacheSubTab(matched, prewarmJobs));
+      if (validTab === "cache" && validSection) {
+        cacheSubTabTouchedRef.current = true;
+        setCacheSubTab(validSection);
+      } else {
+        cacheSubTabTouchedRef.current = false;
+        setCacheSubTab(defaultNodeCacheSubTab(matched, prewarmJobs));
+      }
       populateEditFields(matched);
     }
   }, [nodes, prewarmJobs, urlHydrated]);
@@ -1494,7 +1723,16 @@ export default function AdminNodesPage() {
     const latest = nodes.find((n) => n.metadata.name === target.metadata.name) || target;
     setSavingEdit(true);
     try {
+      const intIP = editInternalIP.trim();
       const extIP = editExternalIP.trim();
+      const gwName = editGatewayName.trim();
+      const nextReserved: Record<string, string> = {};
+      const resCPU = editReservedCPU.trim();
+      const resMem = normalizeReservedByteQuantity(editReservedMemory);
+      const resStorage = normalizeReservedByteQuantity(editReservedStorage);
+      if (resCPU) nextReserved.cpu = resCPU;
+      if (resMem) nextReserved.memory = resMem;
+      if (resStorage) nextReserved.storage = resStorage;
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/nodes/${encodeURIComponent(latest.metadata.name)}`, {
         method: "PUT",
         body: JSON.stringify({
@@ -1505,7 +1743,10 @@ export default function AdminNodesPage() {
           },
           spec: {
             ...latest.spec,
+            internalIP: intIP || undefined,
             externalIP: extIP || undefined,
+            gatewayName: gwName || undefined,
+            reserved: Object.keys(nextReserved).length > 0 ? nextReserved : undefined,
           },
         }),
       });
@@ -1532,6 +1773,108 @@ export default function AdminNodesPage() {
     await saveNodeConfiguration(selectedNode, false);
   }
 
+  async function handleCreateNode(e: FormEvent) {
+    e.preventDefault();
+    setCreateTouched(true);
+    if (nodeNameError) return;
+    const nodeName = newNodeName.trim();
+    const intIP = newInternalIP.trim();
+    const extIP = newExternalIP.trim();
+    const gwName = newGatewayName.trim();
+    setCreatingNode(true);
+    try {
+      const exists = nodes.some((n) => n.metadata.name === nodeName);
+      if (!exists) {
+        const createRes = await apiFetch("/apis/core.gamepanel.io/v1/nodes", {
+          method: "POST",
+          body: JSON.stringify({
+            apiVersion: "core.gamepanel.io/v1",
+            kind: "Node",
+            metadata: { name: nodeName },
+            spec: {
+              unschedulable: false,
+              ...(intIP ? { internalIP: intIP } : {}),
+              ...(extIP ? { externalIP: extIP } : {}),
+              ...(gwName ? { gatewayName: gwName } : {}),
+            },
+            status: {
+              phase: "NotReady",
+              ...(intIP || extIP
+                ? {
+                    addresses: [
+                      ...(intIP ? [{ type: "InternalIP", address: intIP }] : []),
+                      ...(extIP ? [{ type: "ExternalIP", address: extIP }] : []),
+                    ],
+                  }
+                : {}),
+            },
+          }),
+        });
+        if (!createRes.ok && createRes.status !== 409) {
+          throw new Error(await errorMessage(createRes, "添加节点失败，请稍后重试"));
+        }
+      }
+      const tokenRes = await apiFetch("/apis/iam.gamepanel.io/v1/sessions", {
+        method: "POST",
+        body: JSON.stringify({
+          apiVersion: "iam.gamepanel.io/v1",
+          kind: "Node",
+          identifier: nodeName,
+        }),
+      });
+      if (!tokenRes.ok) {
+        throw new Error(await errorMessage(tokenRes, "签发节点接入凭证失败，请稍后重试"));
+      }
+      const body = await tokenRes.json().catch(() => ({}));
+      const token: string = body?.token || "";
+      if (!token) throw new Error("服务端未返回节点接入凭证");
+      setCreateOpen(false);
+      await reload();
+      setIssued({ node: nodeName, token });
+      toast("success", `节点 ${nodeName} 已添加并签发接入凭证`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "添加节点失败");
+    } finally {
+      setCreatingNode(false);
+    }
+  }
+
+  function isNodeConnected(n: NodeItem): boolean {
+    return Boolean(n.status?.lastHeartbeatTime);
+  }
+
+  function requestNodeToken(n: NodeItem) {
+    if (isNodeConnected(n)) {
+      setRotateTarget(n);
+      return;
+    }
+    void issueToken(n.metadata.name);
+  }
+
+  async function issueToken(nodeName: string) {
+    setTokenBusy(nodeName);
+    try {
+      const res = await apiFetch("/apis/iam.gamepanel.io/v1/sessions", {
+        method: "POST",
+        body: JSON.stringify({
+          apiVersion: "iam.gamepanel.io/v1",
+          kind: "Node",
+          identifier: nodeName,
+        }),
+      });
+      if (!res.ok) throw new Error(await errorMessage(res, "签发接入凭证失败，请稍后重试"));
+      const body = await res.json().catch(() => ({}));
+      const token: string = body?.token || "";
+      if (!token) throw new Error("服务端未返回凭证，请稍后重试");
+      setIssued({ node: nodeName, token });
+      toast("success", "已生成新的节点接入凭证");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "签发接入凭证失败");
+    } finally {
+      setTokenBusy(null);
+    }
+  }
+
   async function toggleSchedulable() {
     const node = toggleTarget;
     if (!node) return;
@@ -1553,7 +1896,31 @@ export default function AdminNodesPage() {
     }
   }
 
+  async function confirmDeleteNode() {
+    if (!deleteTarget) return;
+    const nodeName = deleteTarget.metadata.name;
+    setDeleting(true);
+    try {
+      const res = await apiFetch(`/apis/core.gamepanel.io/v1/nodes/${encodeURIComponent(nodeName)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error(await errorMessage(res, "移除节点失败"));
+      toast("success", `节点 ${nodeName} 已移除`);
+      setDeleteTarget(null);
+      if (selectedNodeName === nodeName) setSelectedNodeName(null);
+      await reload();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "移除节点失败");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const pausing = !toggleTarget?.spec?.unschedulable;
+  const apiserverHost = typeof window !== "undefined" ? window.location.hostname || "127.0.0.1" : "127.0.0.1";
+  const agentStartupCmd = issued
+    ? `timedatectl set-ntp true && GP_AGENT_NODE_NAME="${issued.node}" GP_AGENT_APISERVER_URL="http://${apiserverHost}:28080" GP_AGENT_TOKEN="${issued.token}" ./node-agent`
+    : "";
 
   const readyCount = nodes.filter((n) => (n.status?.phase || "") === "Ready" && !n.spec?.unschedulable).length;
 
@@ -1562,13 +1929,33 @@ export default function AdminNodesPage() {
       {!selectedNode ? (
         <>
           <PageHeader
-            title="计算节点"
+            title={hasGateways ? "节点网络" : "计算节点"}
             description={
               nodes.length > 0
                 ? `${readyCount} 台可调度 · 共 ${nodes.length} 台计算节点`
                 : undefined
             }
+            actions={
+              <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
+                添加节点
+              </Button>
+            }
           />
+
+          {hasGateways && (
+            <PageTabs<"nodes" | "gateways">
+              className="mb-5"
+              label="节点网络模块"
+              value="nodes"
+              onChange={(next) => {
+                if (next === "gateways") router.push("/console/admin/gateways");
+              }}
+              items={[
+                { value: "nodes", label: "计算节点" },
+                { value: "gateways", label: "网络接入" },
+              ]}
+            />
+          )}
 
           {/* Top Single-Row Filter Bar */}
           {nodes.length > 0 && (
@@ -1638,7 +2025,12 @@ export default function AdminNodesPage() {
               <EmptyState
                 image="/landing/features/connect.jpg"
                 title="还没有计算节点"
-                body="等待本地计算节点服务启动并上报心跳后，将自动显示在此处。"
+                body="点击右上角「添加节点」签发接入凭证，在物理机启动节点服务后即可自动上线。"
+                action={
+                  <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
+                    添加节点
+                  </Button>
+                }
               />
             </Card>
           ) : (
@@ -1769,7 +2161,14 @@ export default function AdminNodesPage() {
                           <Stat label="最近心跳">{hb ? `${hb}上报` : "等待首次上报"}</Stat>
                         </div>
 
-                        <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-[#EEF0F7] px-6 py-3.5">
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF0F7] px-6 py-3.5">
+                          <IconButton
+                            label={`移除节点 ${n.metadata.name}`}
+                            onClick={() => setDeleteTarget(n)}
+                            className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </IconButton>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <IconButton
                               label={`编辑节点配置 ${n.metadata.name}`}
@@ -1798,6 +2197,13 @@ export default function AdminNodesPage() {
                               ) : (
                                 <PauseCircle className="h-4 w-4" aria-hidden />
                               )}
+                            </IconButton>
+                            <IconButton
+                              label={`${isNodeConnected(n) ? "重置接入凭证" : "签发接入凭证"} ${n.metadata.name}`}
+                              disabled={tokenBusy === n.metadata.name}
+                              onClick={() => requestNodeToken(n)}
+                            >
+                              <KeyRound className="h-4 w-4" aria-hidden />
                             </IconButton>
                           </div>
                         </div>
@@ -1872,6 +2278,15 @@ export default function AdminNodesPage() {
                               </td>
                               <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="inline-flex items-center justify-end gap-1.5">
+                                  {!isNodeConnected(n) && (
+                                    <IconButton
+                                      label={`签发接入凭证 ${n.metadata.name}`}
+                                      disabled={tokenBusy === n.metadata.name}
+                                      onClick={() => void issueToken(n.metadata.name)}
+                                    >
+                                      <KeyRound className="h-4 w-4" aria-hidden />
+                                    </IconButton>
+                                  )}
                                   <MoreMenu
                                     label={`更多操作 (${n.metadata.name})`}
                                     items={[
@@ -1887,6 +2302,11 @@ export default function AdminNodesPage() {
                                         onSelect: () => setMetricsNode(n),
                                       },
                                       {
+                                        label: "编辑配置",
+                                        icon: <Pencil className="h-4 w-4" aria-hidden />,
+                                        onSelect: () => openEditModal(n),
+                                      },
+                                      {
                                         label: paused ? "恢复调度" : "暂停调度",
                                         icon: paused ? (
                                           <PlayCircle className="h-4 w-4 text-[#2B3AE8]" aria-hidden />
@@ -1895,10 +2315,20 @@ export default function AdminNodesPage() {
                                         ),
                                         onSelect: () => setToggleTarget(n),
                                       },
+                                      ...(isNodeConnected(n)
+                                        ? [
+                                            {
+                                              label: "重置接入凭证",
+                                              icon: <KeyRound className="h-4 w-4" aria-hidden />,
+                                              onSelect: () => setRotateTarget(n),
+                                            },
+                                          ]
+                                        : []),
                                       {
-                                        label: "编辑配置",
-                                        icon: <Pencil className="h-4 w-4" aria-hidden />,
-                                        onSelect: () => openEditModal(n),
+                                        label: "移除节点",
+                                        icon: <Trash2 className="h-4 w-4" aria-hidden />,
+                                        danger: true,
+                                        onSelect: () => setDeleteTarget(n),
                                       },
                                     ]}
                                   />
@@ -1930,33 +2360,193 @@ export default function AdminNodesPage() {
           const warmImages = selectedNode.status?.warmImages || [];
           const cachedCount = (cachedArtifacts.length || cachedBlobs.length) + warmImages.length;
 
-          const nodePrewarmEntries = prewarmJobs
-            .map((job) => {
+          const taskByName = new Map<string, CoreTask>();
+          for (const t of clusterTasks) {
+            if (t.metadata?.name) taskByName.set(t.metadata.name, t);
+          }
+
+          const nodePrewarmEntries: NodePrewarmRow[] = prewarmJobs
+            .map<NodePrewarmRow | null>((job) => {
               const entry = job.status?.nodes?.find((ns) => ns.nodeName === nodeName);
-              return entry ? { job, entry } : null;
+              if (!entry) return null;
+              const expectedTaskId = `pw-${job.metadata.name}-${nodeName}`.slice(0, 120);
+              const task =
+                taskByName.get(expectedTaskId) ||
+                clusterTasks.find(
+                  (t) =>
+                    t.spec.targetRef?.name === job.metadata.name &&
+                    t.spec.targetRef?.subTarget === nodeName,
+                );
+              return { job, entry, task };
             })
-            .filter(
-              (
-                x,
-              ): x is {
-                job: PrewarmJobItem;
-                entry: PrewarmNodeStatus;
-              } => Boolean(x),
-            );
+            .filter((x): x is NodePrewarmRow => Boolean(x));
 
           const runningPrewarmCount = nodePrewarmEntries.filter(
-            ({ entry }) => entry.phase === "Pending" || entry.phase === "Running",
+            ({ entry, task }) =>
+              (entry.phase === "Pending" || entry.phase === "Running") &&
+              task?.spec.state !== "Cancelled",
           ).length;
           const failedPrewarmEntries = nodePrewarmEntries.filter(
-            ({ entry }) => entry.phase === "Failed",
+            ({ entry, task }) =>
+              entry.phase === "Failed" &&
+              task?.spec.state !== "Cancelled" &&
+              !/取消|cancel/i.test(entry.message || ""),
           );
+
+          async function cancelPrewarmJob(row: NodePrewarmRow) {
+            const { job, task } = row;
+            setPrewarmActionJob(job.metadata.name);
+            try {
+              const hasActiveTask =
+                Boolean(task?.metadata.name) &&
+                task?.status?.phase !== "Succeeded" &&
+                task?.status?.phase !== "Failed" &&
+                task?.status?.phase !== "Cancelled";
+              if (hasActiveTask && task) {
+                const res = await apiFetch(
+                  `/apis/core.gamepanel.io/v1/tasks/${encodeURIComponent(task.metadata.name)}/state`,
+                  {
+                    method: "PUT",
+                    body: JSON.stringify({
+                      state: "Cancelled",
+                      cancelReason: "管理员取消节点预热任务",
+                    }),
+                  },
+                );
+                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
+                toast("success", "已发送取消指令，节点将立即停止预热");
+              } else if ((job.status?.nodes?.length ?? 0) <= 1) {
+                const res = await apiFetch(
+                  `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}`,
+                  { method: "DELETE" },
+                );
+                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
+                toast("success", "已取消并移除排队中的预热任务");
+              } else {
+                const nextNodes = (job.status?.nodes || []).map((ns) =>
+                  ns.nodeName === nodeName
+                    ? { ...ns, phase: "Failed", message: "任务已取消" }
+                    : ns,
+                );
+                const res = await apiFetch(
+                  `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}/status`,
+                  {
+                    method: "PUT",
+                    body: JSON.stringify({
+                      apiVersion: "core.gamepanel.io/v1",
+                      kind: "PrewarmJob",
+                      metadata: {
+                        name: job.metadata.name,
+                        uid: job.metadata.uid,
+                        statusVersion: job.metadata.statusVersion,
+                      },
+                      status: { ...(job.status || {}), nodes: nextNodes },
+                    }),
+                  },
+                );
+                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
+                toast("success", "已取消当前节点的预热任务");
+              }
+              await loadClusterSnapshots();
+            } catch (err) {
+              toast("error", err instanceof Error ? err.message : "取消预热任务失败");
+            } finally {
+              setPrewarmActionJob(null);
+            }
+          }
+
+          async function retrySinglePrewarmJob(row: NodePrewarmRow) {
+            const { job, task } = row;
+            setPrewarmActionJob(job.metadata.name);
+            try {
+              if (task?.metadata.name) {
+                await apiFetch(
+                  `/apis/core.gamepanel.io/v1/tasks/${encodeURIComponent(task.metadata.name)}`,
+                  { method: "DELETE" },
+                ).catch(() => {});
+              }
+              const nextNodes = (job.status?.nodes || []).map((ns) =>
+                ns.nodeName === nodeName
+                  ? { nodeName: ns.nodeName, phase: "Pending", message: "" }
+                  : ns,
+              );
+              const res = await apiFetch(
+                `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}/status`,
+                {
+                  method: "PUT",
+                  body: JSON.stringify({
+                    apiVersion: "core.gamepanel.io/v1",
+                    kind: "PrewarmJob",
+                    metadata: {
+                      name: job.metadata.name,
+                      uid: job.metadata.uid,
+                      statusVersion: job.metadata.statusVersion,
+                    },
+                    status: { ...(job.status || {}), nodes: nextNodes },
+                  }),
+                },
+              );
+              if (!res.ok) throw new Error(await errorMessage(res, "重新触发节点预热失败"));
+              toast("success", "已重新下发节点预热任务");
+              await loadClusterSnapshots();
+            } catch (err) {
+              toast("error", err instanceof Error ? err.message : "重新预热失败");
+            } finally {
+              setPrewarmActionJob(null);
+            }
+          }
+
+          async function deletePrewarmJob(job: PrewarmJobItem) {
+            setPrewarmActionJob(job.metadata.name);
+            try {
+              const res = await apiFetch(
+                `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}`,
+                { method: "DELETE" },
+              );
+              if (!res.ok) throw new Error(await errorMessage(res, "删除预热任务失败"));
+              toast("success", "预热任务记录已删除");
+              await loadClusterSnapshots();
+            } catch (err) {
+              toast("error", err instanceof Error ? err.message : "删除预热任务失败");
+            } finally {
+              setPrewarmActionJob(null);
+            }
+          }
+
+          async function pullWarmImageAgain(img: string) {
+            try {
+              const jobName = `prewarm-${nodeName}-${Date.now().toString(36)}`.slice(0, 63);
+              const res = await apiFetch("/apis/core.gamepanel.io/v1/prewarmjobs", {
+                method: "POST",
+                body: JSON.stringify({
+                  apiVersion: "core.gamepanel.io/v1",
+                  kind: "PrewarmJob",
+                  metadata: { name: jobName },
+                  spec: { nodeNames: [nodeName], images: [img] },
+                }),
+              });
+              if (!res.ok) throw new Error(await errorMessage(res, "下发镜像预热任务失败"));
+              toast("success", `已向节点 ${nodeName} 下发运行环境镜像预热任务`);
+              setCacheSubTab("jobs");
+              syncNodeUrl(nodeName, "cache", "jobs");
+              await loadClusterSnapshots();
+            } catch (err) {
+              toast("error", err instanceof Error ? err.message : "下发镜像预热任务失败");
+            }
+          }
 
           async function retryFailedPrewarmJobs() {
             if (failedPrewarmEntries.length === 0) return;
             setRetryingPrewarm(true);
             try {
               await Promise.all(
-                failedPrewarmEntries.map(async ({ job }) => {
+                failedPrewarmEntries.map(async ({ job, task }) => {
+                  if (task?.metadata.name) {
+                    await apiFetch(
+                      `/apis/core.gamepanel.io/v1/tasks/${encodeURIComponent(task.metadata.name)}`,
+                      { method: "DELETE" },
+                    ).catch(() => {});
+                  }
                   const nextNodes = (job.status?.nodes || []).map((ns) =>
                     ns.nodeName === nodeName
                       ? { nodeName: ns.nodeName, phase: "Pending", message: "" }
@@ -1994,6 +2584,28 @@ export default function AdminNodesPage() {
               setRetryingPrewarm(false);
             }
           }
+
+          const activeNodeAlerts = clusterAlerts.filter(
+            (a) =>
+              a.resource === "nodes" &&
+              a.targetName === selectedNode.metadata.name &&
+              a.state !== "resolved",
+          );
+          const activeNodeSilence =
+            platformSilences.find(
+              (s) =>
+                (s.targetKind === "nodes" &&
+                  (s.targetName === selectedNode.metadata.name || s.targetName === "*")) ||
+                s.targetKind === "*",
+            ) || null;
+          const nodeMuted =
+            Boolean(activeNodeSilence) ||
+            (activeNodeAlerts.length > 0 && activeNodeAlerts.every((a) => Boolean(a.silenced)));
+          const isGlobalWildcardMuted =
+            Boolean(activeNodeSilence && activeNodeSilence.targetName === "*");
+          const nodeSilencedUntil =
+            activeNodeSilence?.expiresAt ||
+            activeNodeAlerts.find((a) => a.silencedUntil)?.silencedUntil;
 
           return (
             <div>
@@ -2052,26 +2664,56 @@ export default function AdminNodesPage() {
                     >
                       {paused ? "恢复调度" : "暂停调度"}
                     </Button>
+                    {isNodeConnected(selectedNode) ? (
+                      <Button
+                        variant="secondary"
+                        icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                        loading={tokenBusy === selectedNode.metadata.name}
+                        onClick={() => setRotateTarget(selectedNode)}
+                      >
+                        重置接入凭证
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                        loading={tokenBusy === selectedNode.metadata.name}
+                        onClick={() => void issueToken(selectedNode.metadata.name)}
+                      >
+                        签发接入凭证
+                      </Button>
+                    )}
+                    {activeNodeAlerts.length > 0 && (
+                      <ResourceAlertBellButton
+                        alerts={activeNodeAlerts}
+                        muted={nodeMuted}
+                        silencedUntil={nodeSilencedUntil}
+                        surface="light"
+                        readOnly={isGlobalWildcardMuted}
+                        disabled={savingNodeSnooze}
+                        onSnooze={(hrs) => void toggleNodeSilence(selectedNode.metadata.name, hrs)}
+                        onResume={() => void toggleNodeSilence(selectedNode.metadata.name, 0)}
+                      />
+                    )}
                   </div>
                 }
               />
 
-              <div className="mb-6 overflow-x-auto">
-                <Segmented<NodeDetailTab>
-                  label="节点详情"
-                  value={detailTab}
-                  onChange={(t) => {
-                    setDetailTab(t);
-                    syncNodeUrl(selectedNode.metadata.name, t);
-                  }}
-                  items={[
-                    { value: "overview", label: "概览" },
-                    { value: "cache", label: "节点预热" },
-                    { value: "instances", label: "服务器" },
-                    { value: "settings", label: "设置" },
-                  ]}
-                />
-              </div>
+              <PageTabs<NodeDetailTab>
+                className="mb-6"
+                label="节点详情"
+                value={!hasPrewarm && detailTab === "cache" ? "overview" : detailTab}
+                onChange={(t) => {
+                  setDetailTab(t);
+                  syncNodeUrl(selectedNode.metadata.name, t);
+                }}
+                items={[
+                  { value: "overview", label: "概览" },
+                  ...(hasPrewarm ? [{ value: "cache" as const, label: "节点预热" }] : []),
+                  { value: "instances", label: "服务器" },
+                  { value: "settings", label: "设置" },
+                ]}
+              />
 
               {detailTab === "overview" &&
                 (() => {
@@ -2274,6 +2916,21 @@ export default function AdminNodesPage() {
                               </span>
                             ),
                           ],
+                          [
+                            "网络接入",
+                            selectedNode.spec?.gatewayName ? (
+                              <span key="gw" className="inline-flex items-center gap-2">
+                                <Link
+                                  href="/console/admin/gateways"
+                                  className="font-mono text-xs font-medium text-[#2B3AE8] hover:underline"
+                                >
+                                  {selectedNode.spec.gatewayName}
+                                </Link>
+                              </span>
+                            ) : (
+                              <span key="gw-direct" className="text-[#5B6075]">节点直连（默认）</span>
+                            ),
+                          ],
                           ["节点运行时", <Mono key="rt">{runtimes}</Mono>],
                           [
                             "可调度游戏",
@@ -2378,9 +3035,8 @@ export default function AdminNodesPage() {
               {detailTab === "cache" &&
                 (() => {
                   const cachedList = cachedArtifacts.length > 0 ? cachedArtifacts : cachedBlobs;
-                  const hasAny =
-                    nodePrewarmEntries.length > 0 || cachedList.length > 0 || warmImages.length > 0;
                   const freeDiskBytes = computeNodeFreeDiskBytes(selectedNode);
+                  const nodeOnline = selectedNode.status?.phase === "Ready";
 
                   return (
                     <Card className="overflow-hidden">
@@ -2435,6 +3091,7 @@ export default function AdminNodesPage() {
                         onChange={(t) => {
                           cacheSubTabTouchedRef.current = true;
                           setCacheSubTab(t);
+                          syncNodeUrl(selectedNode.metadata.name, "cache", t);
                         }}
                         items={[
                           { value: "jobs", label: "预热任务" },
@@ -2454,220 +3111,29 @@ export default function AdminNodesPage() {
                         className="bg-[#FAFBFD]"
                       />
 
-                      {!hasAny ? (
-                        <EmptyState
-                          image={null}
-                          title="暂无预热资源"
-                          body="点击右上角「节点预热」可提前同步常用游戏或运行环境。"
-                        />
-                      ) : cacheSubTab === "jobs" ? (
-                        nodePrewarmEntries.length === 0 ? (
-                          <EmptyState
-                            image={null}
-                            title="暂无预热任务"
-                            body="点击右上角「节点预热」下发任务后，可在此查看执行进度与结果。"
-                          />
-                        ) : (
-                          <ul className="divide-y divide-[#EEF0F7]">
-                            {nodePrewarmEntries.map(({ job, entry }) => {
-                              const firstArt = job.spec.artifacts?.[0];
-                              const primaryCoord = firstArt
-                                ? `${firstArt.repository}.${firstArt.package}.${firstArt.version || "latest"}`
-                                : "";
-                              const matchedArt = primaryCoord ? artifactMap.get(primaryCoord) : undefined;
-                              const targetSummary = [
-                                ...(job.spec.artifacts || []).map((a) => {
-                                  const resolved = resolveCachedRepoInfo(apps, a.repository);
-                                  const ver = `${a.package}@${a.version || "latest"}`;
-                                  return resolved ? `${resolved.appName} · ${ver}` : ver;
-                                }),
-                                ...(job.spec.images || []),
-                              ].join(" · ");
-                              const active = entry.phase === "Running";
-                              const regSyncing = Boolean(
-                                matchedArt &&
-                                  (matchedArt.status?.phase === "Pending" ||
-                                    matchedArt.status?.phase === "Syncing"),
-                              );
-                              const syncProgress = regSyncing ? (matchedArt?.status?.progress ?? 0) : 0;
-                              const liveMessage = regSyncing
-                                ? matchedArt?.status?.message?.trim() || "镜像站正在同步制品..."
-                                : entry.message?.trim() || "正在节点本地拉取并解压制品...";
-                              const tone =
-                                entry.phase === "Succeeded"
-                                  ? "success"
-                                  : entry.phase === "Failed"
-                                    ? "danger"
-                                    : active
-                                      ? "accent"
-                                      : "neutral";
-                              const phaseLabel =
-                                entry.phase === "Succeeded"
-                                  ? "已就绪"
-                                  : entry.phase === "Failed"
-                                    ? "预热失败"
-                                    : entry.phase === "Running"
-                                      ? "下发中"
-                                      : "等待执行";
-                              const openJobLog = () => {
-                                if (!primaryCoord || !firstArt) return;
-                                setPrewarmLogTarget({
-                                  coord: primaryCoord,
-                                  title: targetSummary || primaryCoord,
-                                  fallback: buildFallbackPrewarmArtifact(
-                                    primaryCoord,
-                                    firstArt.repository,
-                                    firstArt.package,
-                                    firstArt.version || "latest",
-                                    entry,
-                                  ),
-                                  nodeEntry: entry,
-                                });
-                              };
-                              return (
-                                <li
-                                  key={job.metadata.name}
-                                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    {primaryCoord ? (
-                                      <button
-                                        type="button"
-                                        onClick={openJobLog}
-                                        className={`block max-w-full truncate text-left text-sm font-medium text-[#14161F] hover:text-[#2B3AE8] ${focusRing}`}
-                                      >
-                                        {targetSummary || job.metadata.name}
-                                      </button>
-                                    ) : (
-                                      <div className="truncate text-sm font-medium text-[#14161F]">
-                                        {targetSummary || job.metadata.name}
-                                      </div>
-                                    )}
-                                    {active && (
-                                      <div className="mt-2 flex flex-wrap items-center gap-3">
-                                        <div className="w-full max-w-xs">
-                                          <progress
-                                            className="gp-progress"
-                                            max={100}
-                                            {...(syncProgress > 0
-                                              ? { value: Math.min(100, syncProgress) }
-                                              : {})}
-                                          />
-                                        </div>
-                                        {liveMessage && (
-                                          <span className="truncate text-xs text-[#5B6075]">
-                                            {liveMessage}
-                                            {syncProgress > 0 ? ` · ${syncProgress}%` : ""}
-                                          </span>
-                                        )}
-                                      </div>
-                                    )}
-                                    {entry.phase === "Failed" && (
-                                      <div className="mt-1 text-xs text-[#B42318]">
-                                        {humanizePrewarmError(entry.message)}
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-2.5">
-                                    {entry.completedAt && (
-                                      <span className="text-xs text-[#8A90A6]">
-                                        {relativeTime(entry.completedAt)}
-                                      </span>
-                                    )}
-                                    {primaryCoord && (
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        icon={<Terminal className="h-3.5 w-3.5" aria-hidden />}
-                                        onClick={openJobLog}
-                                      >
-                                        查看日志
-                                      </Button>
-                                    )}
-                                    <Badge tone={tone}>{phaseLabel}</Badge>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )
-                      ) : cacheSubTab === "artifacts" ? (
-                        cachedList.length === 0 ? (
-                          <EmptyState
-                            image={null}
-                            title="暂无已缓存游戏与模组"
-                            body="节点拉取游戏或模组后，已缓存的内容会显示在此。"
-                          />
-                        ) : (
-                          <ul className="divide-y divide-[#EEF0F7]">
-                            {cachedList.map((item) => {
-                              const parts = item.split(".");
-                              const repo = parts[0] || "";
-                              const pkg = parts[1] || "";
-                              const ver = parts.slice(2).join(".") || "latest";
-                              const resolved = resolveCachedRepoInfo(apps, repo);
-                              const art = artifactMap.get(item);
-                              const openArtifactLog = () => {
-                                setPrewarmLogTarget({
-                                  coord: item,
-                                  title: resolved ? `${resolved.appName} · ${pkg}@${ver}` : item,
-                                  fallback: buildFallbackPrewarmArtifact(item, repo, pkg, ver),
-                                });
-                              };
-                              return (
-                                <li
-                                  key={item}
-                                  className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
-                                >
-                                  <div className="min-w-0 flex-1">
-                                    {resolved && (
-                                      <div className="mb-1 flex items-center gap-2">
-                                        <span className="truncate text-sm font-medium text-[#14161F]">
-                                          {resolved.appName}
-                                        </span>
-                                        <Badge tone="neutral">{resolved.kindLabel}</Badge>
-                                      </div>
-                                    )}
-                                    <Mono className="block min-w-0 truncate text-xs text-[#5B6075]">
-                                      {item}
-                                    </Mono>
-                                  </div>
-                                  <div className="flex shrink-0 items-center gap-1">
-                                    {(art || pkg) && (
-                                      <IconButton
-                                        label="查看日志"
-                                        className="h-7 w-7 bg-transparent"
-                                        onClick={openArtifactLog}
-                                      >
-                                        <Terminal className="h-3.5 w-3.5" aria-hidden />
-                                      </IconButton>
-                                    )}
-                                    <CopyButton text={item} label="复制缓存标识" />
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )
-                      ) : warmImages.length === 0 ? (
-                        <EmptyState
-                          image={null}
-                          title="暂无已预热运行环境"
-                          body="点击右上角「节点预热」同步运行环境镜像后，镜像地址将显示在此。"
-                        />
-                      ) : (
-                        <ul className="divide-y divide-[#EEF0F7]">
-                          {warmImages.map((img) => (
-                            <li
-                              key={img}
-                              className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
-                            >
-                              <Mono className="min-w-0 truncate text-sm text-[#14161F]">{img}</Mono>
-                              <CopyButton text={img} label="复制运行环境地址" />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                      <NodePrewarmSection
+                        nodeName={selectedNode.metadata.name}
+                        nodeOnline={nodeOnline}
+                        cacheSubTab={cacheSubTab}
+                        prewarmRows={nodePrewarmEntries}
+                        cachedList={cachedList}
+                        warmImages={warmImages}
+                        apps={apps}
+                        artifactMap={artifactMap}
+                        token={token}
+                        busyJobName={prewarmActionJob}
+                        onCancelJob={cancelPrewarmJob}
+                        onRetryJob={retrySinglePrewarmJob}
+                        onDeleteJob={deletePrewarmJob}
+                        onPullImage={pullWarmImageAgain}
+                        onOpenArtifactLog={(coord, title, repo, pkg, ver) =>
+                          setPrewarmLogTarget({
+                            coord,
+                            title,
+                            fallback: buildFallbackPrewarmArtifact(coord, repo, pkg, ver),
+                          })
+                        }
+                      />
                     </Card>
                   );
                 })()}
@@ -2696,7 +3162,7 @@ export default function AdminNodesPage() {
                         <tbody>
                           {nodeInstances.map((inst) => {
                             const game = gameOf(inst, apps);
-                            const ep = endpointOf(inst, nodes, apps);
+                            const ep = endpointOf(inst, nodes, apps, clusterExposures);
                             const lim = inst.spec?.resources?.limits || {};
                             return (
                               <tr
@@ -2758,6 +3224,37 @@ export default function AdminNodesPage() {
                       noValidate
                       className="space-y-4 p-6"
                     >
+                      <Field label="网络接入（选填）" htmlFor="detail-node-gateway">
+                        <Select
+                          id="detail-node-gateway"
+                          value={editGatewayName}
+                          onChange={(e) => setEditGatewayName(e.target.value)}
+                        >
+                          <option value="">节点直连（默认）</option>
+                          {editGatewayName && !gateways.some((g) => g.metadata.name === editGatewayName) && (
+                            <option value={editGatewayName}>{editGatewayName}</option>
+                          )}
+                          {gateways.map((g) => (
+                            <option key={g.metadata.name} value={g.metadata.name}>
+                              {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <Field label="内网通信地址（选填）" htmlFor="detail-node-int-ip">
+                        <Input
+                          id="detail-node-int-ip"
+                          value={editInternalIP}
+                          onChange={(e) => setEditInternalIP(e.target.value)}
+                          placeholder={
+                            addressOf(selectedNode, "InternalIP")
+                              ? `留空自动（当前 ${addressOf(selectedNode, "InternalIP")}）`
+                              : "节点互通 IP，如 100.88.0.2"
+                          }
+                          autoComplete="off"
+                          className="font-mono"
+                        />
+                      </Field>
                       <Field label="公网连接地址（选填）" htmlFor="detail-node-ext-ip">
                         <Input
                           id="detail-node-ext-ip"
@@ -2767,6 +3264,47 @@ export default function AdminNodesPage() {
                           autoComplete="off"
                           className="font-mono"
                         />
+                      </Field>
+                      <Field
+                        label="系统预留资源（选填，留空沿用节点默认）"
+                        htmlFor="detail-node-reserved-cpu"
+                        hint="从物理总量中扣除不参与调度，支持填 0 取消预留；修改后立即生效。"
+                      >
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                          <div>
+                            <div className="mb-1 text-xs text-[#6B7280]">预留 CPU（核 / m）</div>
+                            <Input
+                              id="detail-node-reserved-cpu"
+                              value={editReservedCPU}
+                              onChange={(e) => setEditReservedCPU(e.target.value)}
+                              placeholder="如 1、500m 或 0"
+                              autoComplete="off"
+                              className="font-mono"
+                            />
+                          </div>
+                          <div>
+                            <div className="mb-1 text-xs text-[#6B7280]">预留内存（Gi / Mi）</div>
+                            <Input
+                              id="detail-node-reserved-memory"
+                              value={editReservedMemory}
+                              onChange={(e) => setEditReservedMemory(e.target.value)}
+                              placeholder="如 2Gi、512Mi 或 0"
+                              autoComplete="off"
+                              className="font-mono"
+                            />
+                          </div>
+                          <div>
+                            <div className="mb-1 text-xs text-[#6B7280]">预留存储（Gi）</div>
+                            <Input
+                              id="detail-node-reserved-storage"
+                              value={editReservedStorage}
+                              onChange={(e) => setEditReservedStorage(e.target.value)}
+                              placeholder="如 5Gi 或 0"
+                              autoComplete="off"
+                              className="font-mono"
+                            />
+                          </div>
+                        </div>
                       </Field>
                       <Field label="节点调度标签（每行一个 key=value）" htmlFor="detail-node-labels">
                         <Textarea
@@ -2813,6 +3351,22 @@ export default function AdminNodesPage() {
                         {paused ? "恢复调度" : "暂停调度"}
                       </Button>
                     </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+                      <div>
+                        <div className="text-sm font-medium text-[#B42318]">移除计算节点</div>
+                        <div className="mt-0.5 text-xs text-[#8A90A6]">
+                          仅当节点上没有任何服务器时才能移除。
+                        </div>
+                      </div>
+                      <Button
+                        variant="danger"
+                        icon={<Trash2 className="h-4 w-4" aria-hidden />}
+                        onClick={() => setDeleteTarget(selectedNode)}
+                      >
+                        移除节点
+                      </Button>
+                    </div>
                   </div>
                 </Card>
               )}
@@ -2820,6 +3374,74 @@ export default function AdminNodesPage() {
           );
         })()
       )}
+
+      <Modal
+        open={createOpen}
+        onClose={() => !creatingNode && setCreateOpen(false)}
+        title="添加计算节点"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creatingNode}>
+              取消
+            </Button>
+            <Button variant="primary" type="submit" form="create-node-form" loading={creatingNode}>
+              添加并签发凭证
+            </Button>
+          </>
+        }
+      >
+        <form id="create-node-form" onSubmit={(e) => void handleCreateNode(e)} noValidate className="space-y-4">
+          <Field
+            label="节点名称"
+            htmlFor="node-name"
+            error={createTouched ? nodeNameError : undefined}
+            hint="小写字母、数字和短横线，需与节点服务配置一致"
+          >
+            <Input
+              id="node-name"
+              value={newNodeName}
+              onChange={(e) => setNewNodeName(e.target.value)}
+              placeholder="node-02"
+              autoComplete="off"
+              autoFocus
+            />
+          </Field>
+          <Field label="网络接入（选填）" htmlFor="node-gateway">
+            <Select
+              id="node-gateway"
+              value={newGatewayName}
+              onChange={(e) => setNewGatewayName(e.target.value)}
+            >
+              <option value="">节点直连（默认）</option>
+              {gateways.map((g) => (
+                <option key={g.metadata.name} value={g.metadata.name}>
+                  {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="内网通信地址（选填）" htmlFor="node-int-ip">
+            <Input
+              id="node-int-ip"
+              value={newInternalIP}
+              onChange={(e) => setNewInternalIP(e.target.value)}
+              placeholder="留空自动探测，如 100.88.0.2"
+              autoComplete="off"
+              className="font-mono"
+            />
+          </Field>
+          <Field label="公网连接地址（选填）" htmlFor="node-ext-ip">
+            <Input
+              id="node-ext-ip"
+              value={newExternalIP}
+              onChange={(e) => setNewExternalIP(e.target.value)}
+              placeholder="留空自动探测，如 203.0.113.10"
+              autoComplete="off"
+              className="font-mono"
+            />
+          </Field>
+        </form>
+      </Modal>
 
       <Modal
         open={!!editTarget}
@@ -2843,6 +3465,37 @@ export default function AdminNodesPage() {
         }
       >
         <form id="edit-node-form" onSubmit={(e) => void handleSaveNodeEdit(e)} noValidate className="space-y-4">
+          <Field label="网络接入（选填）" htmlFor="edit-node-gateway">
+            <Select
+              id="edit-node-gateway"
+              value={editGatewayName}
+              onChange={(e) => setEditGatewayName(e.target.value)}
+            >
+              <option value="">节点直连（默认）</option>
+              {editGatewayName && !gateways.some((g) => g.metadata.name === editGatewayName) && (
+                <option value={editGatewayName}>{editGatewayName}</option>
+              )}
+              {gateways.map((g) => (
+                <option key={g.metadata.name} value={g.metadata.name}>
+                  {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="内网通信地址（选填）" htmlFor="edit-node-int-ip">
+            <Input
+              id="edit-node-int-ip"
+              value={editInternalIP}
+              onChange={(e) => setEditInternalIP(e.target.value)}
+              placeholder={
+                editTarget && addressOf(editTarget, "InternalIP")
+                  ? `留空自动（当前 ${addressOf(editTarget, "InternalIP")}）`
+                  : "节点互通 IP，如 100.88.0.2"
+              }
+              autoComplete="off"
+              className="font-mono"
+            />
+          </Field>
           <Field label="公网连接地址（选填）" htmlFor="edit-node-ext-ip">
             <Input
               id="edit-node-ext-ip"
@@ -2852,6 +3505,47 @@ export default function AdminNodesPage() {
               autoComplete="off"
               className="font-mono"
             />
+          </Field>
+          <Field
+            label="系统预留资源（选填，留空沿用节点默认）"
+            htmlFor="edit-node-reserved-cpu"
+            hint="从物理总量中扣除不参与调度，支持填 0 取消预留。"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <div className="mb-1 text-xs text-[#6B7280]">预留 CPU</div>
+                <Input
+                  id="edit-node-reserved-cpu"
+                  value={editReservedCPU}
+                  onChange={(e) => setEditReservedCPU(e.target.value)}
+                  placeholder="1 / 500m / 0"
+                  autoComplete="off"
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <div className="mb-1 text-xs text-[#6B7280]">预留内存</div>
+                <Input
+                  id="edit-node-reserved-memory"
+                  value={editReservedMemory}
+                  onChange={(e) => setEditReservedMemory(e.target.value)}
+                  placeholder="2Gi / 512Mi / 0"
+                  autoComplete="off"
+                  className="font-mono"
+                />
+              </div>
+              <div>
+                <div className="mb-1 text-xs text-[#6B7280]">预留存储</div>
+                <Input
+                  id="edit-node-reserved-storage"
+                  value={editReservedStorage}
+                  onChange={(e) => setEditReservedStorage(e.target.value)}
+                  placeholder="5Gi / 0"
+                  autoComplete="off"
+                  className="font-mono"
+                />
+              </div>
+            </div>
           </Field>
           <Field label="节点调度标签（每行一个 key=value）" htmlFor="edit-node-labels">
             <Textarea
@@ -2884,6 +3578,65 @@ export default function AdminNodesPage() {
         onConfirm={() => void toggleSchedulable()}
         onClose={() => !toggleBusy && setToggleTarget(null)}
       />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={`移除节点 ${deleteTarget?.metadata.name ?? ""}？`}
+        body="仅当节点上没有任何服务器时才能移除。如果该节点的接入服务仍在运行，可能会重新上报注册。"
+        confirmLabel="移除节点"
+        danger
+        loading={deleting}
+        onConfirm={() => void confirmDeleteNode()}
+        onClose={() => !deleting && setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={!!rotateTarget}
+        title={`重置节点 ${rotateTarget?.metadata.name ?? ""} 的接入凭证？`}
+        body="重置后将生成新的一次性接入凭证，原凭证会立即失效。使用独立凭证启动的物理机节点需更新凭证并重启服务。"
+        confirmLabel="重置凭证"
+        danger
+        loading={!!rotateTarget && tokenBusy === rotateTarget.metadata.name}
+        onConfirm={async () => {
+          if (!rotateTarget) return;
+          const name = rotateTarget.metadata.name;
+          await issueToken(name);
+          setRotateTarget(null);
+        }}
+        onClose={() => !tokenBusy && setRotateTarget(null)}
+      />
+
+      <Modal
+        open={!!issued}
+        onClose={() => setIssued(null)}
+        title={`节点 ${issued?.node ?? ""} 的接入凭证`}
+        width="max-w-xl"
+        footer={
+          <Button variant="primary" onClick={() => setIssued(null)}>
+            我已保存
+          </Button>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">节点接入凭证</div>
+            <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
+              <Mono className="min-w-0 flex-1 break-all text-[13px] text-[#14161F]">{issued?.token}</Mono>
+              <CopyButton text={issued?.token || ""} label="复制凭证" />
+            </div>
+          </div>
+          <div>
+            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">物理机启动命令示例</div>
+            <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
+              <Mono className="min-w-0 flex-1 break-all text-[12px] text-[#14161F]">{agentStartupCmd}</Mono>
+              <CopyButton text={agentStartupCmd} label="复制启动命令" />
+            </div>
+          </div>
+          <p className="text-[13px] text-[#B54708]">
+            凭证只显示这一次，关闭后无法再次查看，请立即复制并妥善保存。
+          </p>
+        </div>
+      </Modal>
 
       <Modal
         open={!!metricsNode}

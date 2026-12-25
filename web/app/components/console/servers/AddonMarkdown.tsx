@@ -329,7 +329,7 @@ function RichImage({
   if (failed) {
     if (inLink && alt.trim()) {
       return (
-        <span className="inline-flex items-center rounded-full border border-[#D5DAEE] bg-white px-2.5 py-0.5 text-xs font-medium text-[#2B3AE8]">
+        <span className="inline-flex items-center rounded-md border border-[#D5DAEE] bg-white px-2 py-0.5 text-xs font-medium text-[#2B3AE8]">
           {alt.trim()}
         </span>
       );

@@ -91,3 +91,29 @@ func TestVerifySessionRejectsTrailingBitTampering(t *testing.T) {
 		}
 	}
 }
+
+func TestRotateGatewayRevokesPreviousToken(t *testing.T) {
+	ctx := context.Background()
+	op := NewOperator(nil, newTestSessionCache(), &Config{
+		JWTSecret: "0123456789abcdef0123456789abcdef",
+		TokenTTL:  time.Hour,
+	})
+	first, err := op.RotateGateway(ctx, "cloud2")
+	if err != nil {
+		t.Fatalf("first RotateGateway: %v", err)
+	}
+	p, err := op.Verify(ctx, first.Token)
+	if err != nil || p.Kind != iamv1.SubjectKindGateway || p.Name != "cloud2" || p.SessionID != "gateway-cloud2" {
+		t.Fatalf("Verify first = (%+v, %v)", p, err)
+	}
+	second, err := op.RotateGateway(ctx, "cloud2")
+	if err != nil {
+		t.Fatalf("second RotateGateway: %v", err)
+	}
+	if _, err := op.Verify(ctx, first.Token); err == nil {
+		t.Fatal("expected rotated previous gateway token to be rejected")
+	}
+	if p2, err := op.Verify(ctx, second.Token); err != nil || p2.Name != "cloud2" {
+		t.Fatalf("Verify second = (%+v, %v)", p2, err)
+	}
+}

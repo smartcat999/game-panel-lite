@@ -30,6 +30,9 @@ type AttributesRecord struct {
 	Subresource       string
 	Name              string
 	Labels            map[string]string
+	// HasFileTicket marks requests carrying a signed ?ticket= file credential; the instances/files
+	// handler verifies the ticket signature, expiry and binding before proxying.
+	HasFileTicket bool
 }
 
 func (a AttributesRecord) QualifiedResource() string {

@@ -23,10 +23,21 @@ type Dependencies struct {
 	// CanI reports whether the authenticated caller on ctx may perform verb on a resource.
 	// Handlers use it for decisions that depend on the request body (e.g. Node token issuance).
 	CanI AccessChecker
+	// CanITenant reports whether the authenticated caller on ctx may perform verb on a tenant-scoped resource.
+	CanITenant TenantAccessChecker
+	// EdgeNodeBinder ensures a tenant-scoped EdgeNode exists during DeviceAuthorization approval
+	// and returns its canonical (edgeNodeName, edgeNodeUID).
+	EdgeNodeBinder EdgeNodeBinder
 }
 
 // AccessChecker evaluates the platform authorizer for the caller attached to ctx.
 type AccessChecker func(ctx context.Context, apiGroup, resource, verb, name string) bool
+
+// TenantAccessChecker evaluates the platform authorizer for a tenant-scoped resource request.
+type TenantAccessChecker func(ctx context.Context, tenant, apiGroup, resource, verb, name string) bool
+
+// EdgeNodeBinder creates or locates an EdgeNode under tenant and returns its canonical (name, uid).
+type EdgeNodeBinder func(ctx context.Context, tenant, edgeName, displayName, platform string) (string, string, error)
 
 // RouteInstaller installs a resource module's WebService routes and OpenAPI schemas into the API Server Container.
 type RouteInstaller func(deps Dependencies, c *Container)

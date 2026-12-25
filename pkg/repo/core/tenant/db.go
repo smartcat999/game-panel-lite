@@ -50,20 +50,26 @@ func toRecords(in *corev1.Tenant, rv, sv int64) (corev1.TenantRecord, corev1.Ten
 		phase = corev1.TenantPhaseActive
 	}
 	rec := corev1.TenantRecord{
-		Name:            in.Metadata.Name,
-		UID:             in.Metadata.UID,
-		DisplayName:     in.Spec.DisplayName,
-		Type:            string(in.Spec.Type),
-		Owner:           in.Spec.Owner,
-		Quota:           nonNilResourceList(in.Spec.Quota),
-		UnlimitedQuota:  nonNilSlice(in.Spec.UnlimitedQuota),
-		ResourceVersion: rv,
-		Generation:      in.Metadata.Generation,
-		CreatedAt:       in.Metadata.CreationTimestamp,
-		DeletedAt:       in.Metadata.DeletionTimestamp,
-		Finalizers:      pgutil.NonNilStrings(in.Metadata.Finalizers),
-		Labels:          pgutil.NonNilMap(in.Metadata.Labels),
-		Annotations:     pgutil.NonNilMap(in.Metadata.Annotations),
+		Name:                  in.Metadata.Name,
+		UID:                   in.Metadata.UID,
+		DisplayName:           in.Spec.DisplayName,
+		Type:                  string(in.Spec.Type),
+		Owner:                 in.Spec.Owner,
+		BillingMode:           string(billingModeOrDefault(in.Spec.BillingMode)),
+		Quota:                 nonNilResourceList(in.Spec.Quota),
+		UnlimitedQuota:        nonNilSlice(in.Spec.UnlimitedQuota),
+		AlertRules:            nonNilSlice(in.Spec.AlertRules),
+		AlertChannels:         nonNilSlice(in.Spec.AlertChannels),
+		PlatformAlertChannels: nonNilSlice(in.Spec.PlatformAlertChannels),
+		AlertSilences:         nonNilSlice(in.Spec.AlertSilences),
+		PlatformAlertSilences: nonNilSlice(in.Spec.PlatformAlertSilences),
+		ResourceVersion:       rv,
+		Generation:            in.Metadata.Generation,
+		CreatedAt:             in.Metadata.CreationTimestamp,
+		DeletedAt:             in.Metadata.DeletionTimestamp,
+		Finalizers:            pgutil.NonNilStrings(in.Metadata.Finalizers),
+		Labels:                pgutil.NonNilMap(in.Metadata.Labels),
+		Annotations:           pgutil.NonNilMap(in.Metadata.Annotations),
 	}
 	st := corev1.TenantStateRecord{
 		TenantUID:          in.Metadata.UID,
@@ -71,10 +77,46 @@ func toRecords(in *corev1.Tenant, rv, sv int64) (corev1.TenantRecord, corev1.Ten
 		ObservedGeneration: in.Status.ObservedGeneration,
 		Phase:              string(phase),
 		Usage:              nonNilResourceList(in.Status.Usage),
+		Subscription:       cloneSubscription(in.Status.Subscription),
 		Conditions:         pgutil.NonNilConditions(in.Status.Conditions),
 		UpdatedAt:          time.Now().UTC(),
 	}
 	return rec, st
+}
+
+func billingModeOrDefault(mode corev1.TenantBillingMode) corev1.TenantBillingMode {
+	if mode == "" {
+		return corev1.TenantBillingModeManual
+	}
+	return mode
+}
+
+func cloneSubscription(in *corev1.TenantSubscriptionStatus) *corev1.TenantSubscriptionStatus {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	if in.ExpiresAt != nil {
+		t := in.ExpiresAt.UTC()
+		cp.ExpiresAt = &t
+	}
+	if in.GraceUntil != nil {
+		t := in.GraceUntil.UTC()
+		cp.GraceUntil = &t
+	}
+	if in.BaseQuota != nil {
+		cp.BaseQuota = nonNilResourceList(in.BaseQuota)
+	}
+	if in.AddonQuota != nil {
+		cp.AddonQuota = nonNilResourceList(in.AddonQuota)
+	}
+	if in.EffectiveQuota != nil {
+		cp.EffectiveQuota = nonNilResourceList(in.EffectiveQuota)
+	}
+	if len(in.ActiveOrderIDs) > 0 {
+		cp.ActiveOrderIDs = append([]string(nil), in.ActiveOrderIDs...)
+	}
+	return &cp
 }
 
 func fromRecords(rec corev1.TenantRecord, st corev1.TenantStateRecord, hasState bool) *corev1.Tenant {
@@ -89,11 +131,17 @@ func fromRecords(rec corev1.TenantRecord, st corev1.TenantStateRecord, hasState 
 			DeletionTimestamp: rec.DeletedAt,
 		},
 		Spec: corev1.TenantSpec{
-			DisplayName:    rec.DisplayName,
-			Type:           corev1.TenantType(rec.Type),
-			Owner:          rec.Owner,
-			Quota:          nonNilResourceList(rec.Quota),
-			UnlimitedQuota: append([]corev1.ResourceName(nil), rec.UnlimitedQuota...),
+			DisplayName:           rec.DisplayName,
+			Type:                  corev1.TenantType(rec.Type),
+			Owner:                 rec.Owner,
+			BillingMode:           billingModeOrDefault(corev1.TenantBillingMode(rec.BillingMode)),
+			Quota:                 nonNilResourceList(rec.Quota),
+			UnlimitedQuota:        append([]corev1.ResourceName(nil), rec.UnlimitedQuota...),
+			AlertRules:            append([]corev1.AlertRule(nil), rec.AlertRules...),
+			AlertChannels:         append([]corev1.AlertChannel(nil), rec.AlertChannels...),
+			PlatformAlertChannels: append([]corev1.AlertChannel(nil), rec.PlatformAlertChannels...),
+			AlertSilences:         append([]corev1.AlertSilence(nil), rec.AlertSilences...),
+			PlatformAlertSilences: append([]corev1.AlertSilence(nil), rec.PlatformAlertSilences...),
 		},
 		Status: corev1.TenantStatus{Phase: corev1.TenantPhaseActive},
 	}
@@ -107,6 +155,7 @@ func fromRecords(rec corev1.TenantRecord, st corev1.TenantStateRecord, hasState 
 		if len(st.Usage) > 0 {
 			out.Status.Usage = nonNilResourceList(st.Usage)
 		}
+		out.Status.Subscription = cloneSubscription(st.Subscription)
 	}
 	if rec.DeletedAt != nil {
 		out.Status.Phase = corev1.TenantPhaseTerminating
@@ -191,6 +240,8 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 			tx = tx.Where("tenants.owner = ?", val)
 		case "spec.type":
 			tx = tx.Where("tenants.type = ?", val)
+		case "spec.billingMode":
+			tx = tx.Where("tenants.billing_mode = ?", val)
 		case "status.phase":
 			tx = tx.Joins("JOIN tenant_states ON tenant_states.tenant_uid = tenants.uid").
 				Where("CASE WHEN tenants.deleted_at IS NOT NULL THEN ? ELSE tenant_states.phase END = ?", string(corev1.TenantPhaseTerminating), val)

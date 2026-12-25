@@ -170,6 +170,17 @@ while IFS= read -r line; do
         esac
       done
       ;;
+    pkg/relay|pkg/relay/*)
+      # Layer 6 (standalone relay data plane): Must not import control-plane repo/models/kapis/apiserver/controller/agent/registryworker.
+      for imp in ${imports}; do
+        case "${imp}" in
+          "${MODULE}/pkg/repo"*|"${MODULE}/pkg/models"*|"${MODULE}/pkg/kapis"*|"${MODULE}/pkg/apiserver"*|"${MODULE}/pkg/controller"*|"${MODULE}/pkg/agent"*|"${MODULE}/pkg/registryworker"*)
+            echo "[import-boss] Standalone relay data-plane package ${rel_pkg} must not import control-plane package ${imp#${MODULE}/}" >&2
+            failed=1
+            ;;
+        esac
+      done
+      ;;
   esac
 
   # Section 2 Rule 10 (AGENTS.md): Enforce driver/ and providers/<name>/ isolation.
@@ -223,6 +234,20 @@ while IFS= read -r line; do
     esac
   done
 done < <(go list -f '{{.ImportPath}} -> {{join .Imports " "}}' ./cmd/... ./pkg/...)
+
+# Standalone pkg/cloudbridge submodule must never import root module packages.
+if [[ -f "${ROOT_DIR}/pkg/cloudbridge/go.mod" ]]; then
+  while IFS= read -r line; do
+    pkg="${line%% -> *}"
+    imports="${line#* -> }"
+    for imp in ${imports}; do
+      if [[ "${imp}" == "${MODULE}/"* && "${imp}" != "${MODULE}/pkg/cloudbridge" && "${imp}" != "${MODULE}/pkg/cloudbridge/"* ]]; then
+        echo "[import-boss] Standalone submodule ${pkg} must not import root package ${imp}" >&2
+        failed=1
+      fi
+    done
+  done < <(cd "${ROOT_DIR}/pkg/cloudbridge" && go list -f '{{.ImportPath}} -> {{join .Imports " "}}' ./...)
+fi
 
 if [[ "${failed}" -ne 0 ]]; then
   exit 1

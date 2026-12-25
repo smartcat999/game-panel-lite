@@ -211,6 +211,13 @@ func (d *DockerDriver) Reconcile(ctx context.Context, in *corev1.Instance, rc *c
 	if err != nil {
 		return nil, err
 	}
+	resources, err := executionResources(in)
+	if err != nil {
+		return nil, err
+	}
+	if !resources.HasCompute() {
+		return d.reconcileDormantStoppedInstance(ctx, in, inspected, inspectErr, hostDir, vol, quota, resources)
+	}
 	needsCreate := errdefs.IsNotFound(inspectErr)
 	needsRecreate := !needsCreate && d.shouldRecreateContainer(ctx, in, inspected)
 	if needsCreate || needsRecreate {
@@ -219,7 +226,11 @@ func (d *DockerDriver) Reconcile(ctx context.Context, in *corev1.Instance, rc *c
 			return nil, err
 		}
 		if !ready {
-			return &RuntimeObservation{Phase: corev1.InstancePhaseStarting, Reason: dockerReasonPullingImage, Message: "正在拉取容器镜像 " + in.Spec.Image}, nil
+			phase := corev1.InstancePhaseStarting
+			if in.Spec.State == corev1.InstanceStateStopped {
+				phase = corev1.InstancePhaseStopped
+			}
+			return &RuntimeObservation{Phase: phase, Reason: dockerReasonPullingImage, Message: "正在拉取容器镜像 " + in.Spec.Image}, nil
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -234,6 +245,55 @@ func (d *DockerDriver) Reconcile(ctx context.Context, in *corev1.Instance, rc *c
 		return earlyObs, err
 	}
 	return d.observeContainer(ctx, in, containerID, vol, quota)
+}
+
+func (d *DockerDriver) reconcileDormantStoppedInstance(ctx context.Context, in *corev1.Instance, inspected types.ContainerJSON, inspectErr error, hostDir string, vol volume.Identity, quota volume.QuotaProvider, resources corev1.Resources) (*RuntimeObservation, error) {
+	runtimeID := ""
+	if !errdefs.IsNotFound(inspectErr) {
+		runtimeID = "docker://" + inspected.ID
+		if inspected.State != nil && (inspected.State.Running || inspected.State.Restarting || inspected.State.Paused) {
+			if err := d.gracefulStopContainer(ctx, inspected, in, 15); err != nil {
+				return nil, fmt.Errorf("stop dormant container %s: %w", containerName(in), err)
+			}
+			rechecked, err := d.cli.ContainerInspect(ctx, inspected.ID)
+			if err != nil {
+				return nil, fmt.Errorf("inspect dormant container %s: %w", inspected.ID, err)
+			}
+			if rechecked.State != nil && (rechecked.State.Running || rechecked.State.Restarting || rechecked.State.Paused) {
+				return &RuntimeObservation{
+					Phase: corev1.InstancePhaseStopping, RuntimeID: runtimeID,
+					Reason: corev1.ReasonContainerStillRunning, Message: "Docker has not confirmed that the container stopped",
+				}, nil
+			}
+		}
+	}
+	if err := volume.WriteInstanceFiles(hostDir, in.Spec.Files); err != nil {
+		return nil, err
+	}
+	storage, err := quota.Observe(ctx, vol)
+	if err != nil {
+		return nil, fmt.Errorf("observe dormant storage quota: %w", err)
+	}
+	if err := volume.VerifyObservation(storage, vol, resources.StorageBytes); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ports := make([]corev1.InstancePort, len(in.Spec.Ports))
+	for i, p := range in.Spec.Ports {
+		p.Protocol = network.NormalizedProtocol(p.Protocol)
+		ports[i] = p
+	}
+	now := time.Now().UTC()
+	return &RuntimeObservation{
+		Phase: corev1.InstancePhaseStopped, RuntimeID: runtimeID,
+		Reason:           corev1.ReasonContainerStopped,
+		Message:          "Container stopped with compute released and verified storage holding",
+		AppliedResources: appliedResourceList(0, 0, storage.HardLimitBytes),
+		AppliedPorts:     ports,
+		ObservedAt:       &now,
+	}, nil
 }
 
 func (d *DockerDriver) materializeWorkspaceIfNeeded(ctx context.Context, hostDir string, in *corev1.Instance, inspected types.ContainerJSON, needsCreate, needsRecreate bool) (*RuntimeObservation, error) {

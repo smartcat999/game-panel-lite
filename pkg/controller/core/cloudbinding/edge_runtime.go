@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/cloudbridge"
@@ -106,15 +107,17 @@ func (r *liteEdgeRuntime) CreateBackup(ctx context.Context, name string, req clo
 	if err != nil {
 		return nil, err
 	}
-	resp, err := r.instOp.Files(ctx, tenant, instName, &corev1.InstanceFiles{
+	ts := time.Now().Format("20060102-150405")
+	backupPath := fmt.Sprintf("backups/%s-%s.tar.gz", instName, ts)
+	_, err = r.instOp.Files(ctx, tenant, instName, &corev1.InstanceFiles{
 		Action:      corev1.FileActionBackup,
+		Path:        backupPath,
 		OperationID: req.OperationID,
 	})
 	if err != nil {
 		return nil, err
 	}
-	backupID := firstNonEmpty(resp.OperationID, resp.Path, req.OperationID)
-	return &cloudbridge.BackupResult{BackupID: backupID}, nil
+	return &cloudbridge.BackupResult{BackupID: fmt.Sprintf("%s-%s", instName, ts)}, nil
 }
 
 func (r *liteEdgeRuntime) resolveInstanceRef(ctx context.Context, ref string) (string, string, error) {

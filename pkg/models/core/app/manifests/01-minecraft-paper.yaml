@@ -356,7 +356,7 @@ fileTemplates:
     eula=true
   path: eula.txt
 - content: |
-    # Managed by GamePanel Lite ({{serverName}})
+    # Managed by GamePanel Cloud ({{serverName}})
     motd={{motd}}
     server-name={{serverName}}
     max-players={{maxPlayers}}

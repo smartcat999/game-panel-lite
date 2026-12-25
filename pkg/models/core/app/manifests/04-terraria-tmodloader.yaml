@@ -244,7 +244,7 @@ env:
   DIFFICULTY: '1'
 fileTemplates:
 - content: |
-    # Managed by GamePanel Lite ({{serverName}} | evil={{worldEvil}} | auto={{autoCreateWorld}} | secure={{secure}} | modpack={{modPack}})
+    # Managed by GamePanel Cloud ({{serverName}} | evil={{worldEvil}} | auto={{autoCreateWorld}} | secure={{secure}} | modpack={{modPack}})
     world=/data/Worlds/{{worldName}}.wld
     worldpath=/data/Worlds
     worldname={{worldName}}
@@ -302,7 +302,7 @@ preStartCommand: |
   elif [ "${AUTO_ENABLE_MODS:-true}" != "false" ]; then
     find /data/Mods -maxdepth 1 -type f -name '*.tmod' -exec basename {} .tmod \; | sort -u | jq -R . | jq -s . > /data/Mods/enabled.json
   fi
-startupCommand: LD_LIBRARY_PATH="/data/Libraries/Native/Linux:${LD_LIBRARY_PATH:-}" DOTNET_ROLL_FORWARD=Disable exec /opt/dotnet/dotnet /data/tModLoader.dll -server -nosteam -tmlsavedirectory /data/SaveData -steamworkshopfolder /data/steamapps/workshop -config /data/serverconfig.txt
+startupCommand: LD_LIBRARY_PATH="/data/Libraries/Native/Linux:${LD_LIBRARY_PATH:-}" DOTNET_ROLL_FORWARD=LatestPatch exec /opt/dotnet/dotnet /data/tModLoader.dll -server -nosteam -tmlsavedirectory /data/SaveData -steamworkshopfolder /data/steamapps/workshop -config /data/serverconfig.txt
 preStopCommand: |
   tml-send-to-console exit || true
   i=0

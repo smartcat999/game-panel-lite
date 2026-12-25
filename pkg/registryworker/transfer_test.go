@@ -70,6 +70,24 @@ func TestSyncReporterRedactScrubsSecrets(t *testing.T) {
 	}
 }
 
+func TestResolveUploadURL(t *testing.T) {
+	got, err := resolveUploadURL("http://127.0.0.1:8080", "/_s3/gamepanel-backups/blobs/sha256/ab/cd?partNumber=1&uploadId=u1")
+	if err != nil {
+		t.Fatalf("resolve relative /_s3 url failed: %v", err)
+	}
+	want := "http://127.0.0.1:8080/_s3/gamepanel-backups/blobs/sha256/ab/cd?partNumber=1&uploadId=u1"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	abs := "https://s3.example.com/bucket/key?X-Amz-Signature=abc"
+	if gotAbs, err := resolveUploadURL("http://127.0.0.1:8080", abs); err != nil || gotAbs != abs {
+		t.Fatalf("expected absolute url passthrough, got %q err=%v", gotAbs, err)
+	}
+	if _, err := resolveUploadURL("", "/_s3/bucket/key"); err == nil {
+		t.Fatalf("expected error when base url is empty for relative path")
+	}
+}
+
 type captureReporter struct {
 	lines []string
 }

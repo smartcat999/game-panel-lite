@@ -64,10 +64,33 @@ func nodeRestriction(a AttributesRecord, target *corev1.Instance) string {
 			return "" // handler enforces that a node only reports its own status.nodes entry
 		}
 		return "NodeRestriction: nodes cannot " + a.Verb + " prewarmjobs/" + a.Subresource
+	case "tasks":
+		return nodeTaskRestriction(a)
 	case "instances":
 		return nodeInstanceRestriction(a, self, target)
 	}
 	return "NodeRestriction: nodes cannot access " + a.Resource
+}
+
+func nodeTaskRestriction(a AttributesRecord) string {
+	if a.Tenant != "" {
+		return "NodeRestriction: nodes may only access cluster-scoped prewarm tasks"
+	}
+	switch a.Subresource {
+	case "":
+		if a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbCreate {
+			return ""
+		}
+	case "status":
+		if a.Name != "" && (a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbUpdate || a.Verb == iamv1.VerbPatch) {
+			return ""
+		}
+	case "log":
+		if a.Name != "" && a.Verb == iamv1.VerbCreate {
+			return ""
+		}
+	}
+	return "NodeRestriction: nodes cannot " + a.Verb + " tasks/" + a.Subresource
 }
 
 func nodeInstanceRestriction(a AttributesRecord, self string, target *corev1.Instance) string {

@@ -52,10 +52,15 @@ func (o *operator) StreamLogs(ctx context.Context, name string, follow bool, tai
 	if o.logs == nil {
 		return io.NopCloser(noOpReader{}), nil
 	}
+	key := artifactLogKey(name)
+	if art.Status.LatestTaskID != "" {
+		key = registryv1.TaskLogKey(art.Status.LatestTaskID)
+	}
 	completed := art.Metadata.DeletionTimestamp != nil ||
 		art.Status.Phase == registryv1.ArtifactPhaseReady ||
-		art.Status.Phase == registryv1.ArtifactPhaseFailed
-	return o.logs.Stream(ctx, artifactLogKey(name), tasklog.StreamOptions{
+		art.Status.Phase == registryv1.ArtifactPhaseFailed ||
+		art.Status.Phase == registryv1.ArtifactPhaseCancelled
+	return o.logs.Stream(ctx, key, tasklog.StreamOptions{
 		Follow:    follow,
 		TailLines: tailLines,
 		Completed: completed,

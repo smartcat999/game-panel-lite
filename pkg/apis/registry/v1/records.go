@@ -142,12 +142,62 @@ type ArtifactStateRecord struct {
 	Changelog          string              `gorm:"column:changelog;not null;default:''"`
 	UpstreamURL        string              `gorm:"column:upstream_url;not null;default:''"`
 	SyncedAt           *time.Time          `gorm:"column:synced_at"`
+	ActiveTaskID       string              `gorm:"column:active_task_id;not null;default:''"`
+	LatestTaskID       string              `gorm:"column:latest_task_id;not null;default:''"`
 	Message            string              `gorm:"column:message;not null;default:''"`
+	ErrorDetail        string              `gorm:"column:error_detail;not null;default:''"`
 	Conditions         []metav1.Condition  `gorm:"column:conditions;serializer:json;type:jsonb;not null;default:'[]'"`
 	UpdatedAt          time.Time           `gorm:"column:updated_at;not null"`
 }
 
 func (ArtifactStateRecord) TableName() string { return "registry_artifact_states" }
+
+type TaskRecord struct {
+	Name             string            `gorm:"column:name;primaryKey"`
+	UID              string            `gorm:"column:uid;unique;not null"`
+	Kind             string            `gorm:"column:kind;not null;index:idx_registry_tasks_kind"`
+	State            string            `gorm:"column:state;not null;default:'Active'"`
+	CancelReason     string            `gorm:"column:cancel_reason;not null;default:''"`
+	TargetKind       string            `gorm:"column:target_kind;not null;default:''"`
+	TargetName       string            `gorm:"column:target_name;not null;default:'';index:idx_registry_tasks_target"`
+	TargetRepository string            `gorm:"column:target_repository;not null;default:'';index:idx_registry_tasks_repo"`
+	TargetPackage    string            `gorm:"column:target_package;not null;default:''"`
+	TargetVersion    string            `gorm:"column:target_version;not null;default:''"`
+	RetryOf          string            `gorm:"column:retry_of;not null;default:''"`
+	ResourceVersion  int64             `gorm:"column:resource_version;not null;default:1"`
+	Generation       int64             `gorm:"column:generation;not null;default:1"`
+	CreatedAt        time.Time         `gorm:"column:created_at;not null;index:idx_registry_tasks_created"`
+	DeletedAt        *time.Time        `gorm:"column:deleted_at"`
+	Finalizers       []string          `gorm:"column:finalizers;serializer:json;type:jsonb;not null;default:'[]'"`
+	Labels           map[string]string `gorm:"column:labels;serializer:json;type:jsonb;not null;default:'{}'"`
+	Annotations      map[string]string `gorm:"column:annotations;serializer:json;type:jsonb;not null;default:'{}'"`
+}
+
+func (TaskRecord) TableName() string { return "registry_tasks" }
+
+type TaskStateRecord struct {
+	TaskUID            string             `gorm:"column:task_uid;primaryKey"`
+	Version            int64              `gorm:"column:version;not null;default:1"`
+	ObservedGeneration int64              `gorm:"column:observed_generation;not null;default:0"`
+	Phase              string             `gorm:"column:phase;not null;default:'Pending';index:idx_registry_task_states_phase"`
+	Stage              string             `gorm:"column:stage;not null;default:''"`
+	Progress           int32              `gorm:"column:progress;not null;default:0"`
+	ProcessedBytes     int64              `gorm:"column:processed_bytes;not null;default:0"`
+	TotalBytes         int64              `gorm:"column:total_bytes;not null;default:0"`
+	SpeedBytesPerSec   int64              `gorm:"column:speed_bytes_per_sec;not null;default:0"`
+	WorkerID           string             `gorm:"column:worker_id;not null;default:''"`
+	LeaseUntil         *time.Time         `gorm:"column:lease_until"`
+	StartedAt          *time.Time         `gorm:"column:started_at"`
+	CancelRequestedAt  *time.Time         `gorm:"column:cancel_requested_at"`
+	FinishedAt         *time.Time         `gorm:"column:finished_at"`
+	ErrorCode          string             `gorm:"column:error_code;not null;default:''"`
+	Message            string             `gorm:"column:message;not null;default:''"`
+	ErrorDetail        string             `gorm:"column:error_detail;not null;default:''"`
+	Conditions         []metav1.Condition `gorm:"column:conditions;serializer:json;type:jsonb;not null;default:'[]'"`
+	UpdatedAt          time.Time          `gorm:"column:updated_at;not null"`
+}
+
+func (TaskStateRecord) TableName() string { return "registry_task_states" }
 
 type BlobRecord struct {
 	Name            string            `gorm:"column:name;primaryKey"`
@@ -223,3 +273,27 @@ type ReplicationPolicyRecord struct {
 }
 
 func (ReplicationPolicyRecord) TableName() string { return "registry_replication_policies" }
+
+type TokenRecord struct {
+	Name             string            `gorm:"column:name;primaryKey"`
+	UID              string            `gorm:"column:uid;unique;not null"`
+	DisplayName      string            `gorm:"column:display_name;not null;default:''"`
+	TokenPrefix      string            `gorm:"column:token_prefix;not null"`
+	TokenHash        string            `gorm:"column:token_hash;unique;not null"`
+	Scopes           []string          `gorm:"column:scopes;serializer:json;type:jsonb;not null;default:'[\"pull\"]'"`
+	Repositories     []string          `gorm:"column:repositories;serializer:json;type:jsonb;not null;default:'[]'"`
+	AllowPullThrough *bool             `gorm:"column:allow_pull_through"`
+	Disabled         bool              `gorm:"column:disabled;not null;default:false"`
+	ExpiresAt        *time.Time        `gorm:"column:expires_at"`
+	LastUsedAt       *time.Time        `gorm:"column:last_used_at"`
+	CreatedBy        string            `gorm:"column:created_by;not null;default:''"`
+	ResourceVersion  int64             `gorm:"column:resource_version;not null;default:1"`
+	Generation       int64             `gorm:"column:generation;not null;default:1"`
+	CreatedAt        time.Time         `gorm:"column:created_at;not null"`
+	DeletedAt        *time.Time        `gorm:"column:deleted_at"`
+	Finalizers       []string          `gorm:"column:finalizers;serializer:json;type:jsonb;not null;default:'[]'"`
+	Labels           map[string]string `gorm:"column:labels;serializer:json;type:jsonb;not null;default:'{}'"`
+	Annotations      map[string]string `gorm:"column:annotations;serializer:json;type:jsonb;not null;default:'{}'"`
+}
+
+func (TokenRecord) TableName() string { return "registry_tokens" }

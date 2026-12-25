@@ -78,48 +78,55 @@ func autoMigrateTables(orm *gorm.DB) error {
 	if orm == nil {
 		return nil
 	}
-	return orm.AutoMigrate(
-		&iamv1.UserRecord{},
-		&iamv1.UserStateRecord{},
-		&iamv1.GlobalRoleRecord{},
-		&iamv1.GlobalRoleBindingRecord{},
-		&iamv1.TenantRoleRecord{},
-		&iamv1.TenantRoleBindingRecord{},
-		&corev1.TenantRecord{},
-		&corev1.TenantStateRecord{},
-		&corev1.RuntimeClassRecord{},
-		&corev1.AppRecord{},
-		&corev1.PrewarmJobRecord{},
-		&corev1.PrewarmJobStateRecord{},
-		&corev1.CloudBindingRecord{},
-		&corev1.CloudBindingStateRecord{},
-		&corev1.NodeRecord{},
-		&corev1.NodeHeartbeatRecord{},
-		&corev1.InstanceRecord{},
-		&corev1.InstanceObservationRecord{},
-		&corev1.BackupGateRecord{},
-		&corev1.BackupCommandRecord{},
-		&corev1.QuotaAccountRecord{},
-		&corev1.QuotaPolicyChangeRecord{},
-		&corev1.QuotaAllocationRecord{},
-		&corev1.QuotaOperationRecord{},
-		&corev1.QuotaChangeRecord{},
-		&corev1.NodeAccountRecord{},
-		&corev1.NodeReservationRecord{},
-		&corev1.NodeOperationRecord{},
-		&corev1.NodeChangeRecord{},
-		&corev1.NodePortRecord{},
+	models := make([]any, 0, 56)
+	models = append(models, iamTableModels()...)
+	models = append(models, coreTableModels()...)
+	models = append(models, registryTableModels()...)
+	return orm.AutoMigrate(models...)
+}
+
+func iamTableModels() []any {
+	return []any{
+		&iamv1.UserRecord{}, &iamv1.UserStateRecord{},
+		&iamv1.GlobalRoleRecord{}, &iamv1.GlobalRoleBindingRecord{},
+		&iamv1.TenantRoleRecord{}, &iamv1.TenantRoleBindingRecord{},
+		&iamv1.FriendshipRecord{}, &iamv1.FriendRequestRecord{},
+	}
+}
+
+func coreTableModels() []any {
+	return []any{
+		&corev1.TenantRecord{}, &corev1.TenantStateRecord{},
+		&corev1.RuntimeClassRecord{}, &corev1.AppRecord{},
+		&corev1.PrewarmJobRecord{}, &corev1.PrewarmJobStateRecord{},
+		&corev1.TaskRecord{}, &corev1.TaskStateRecord{},
+		&corev1.NodeRecord{}, &corev1.NodeHeartbeatRecord{},
+		&corev1.InstanceRecord{}, &corev1.InstanceObservationRecord{}, &corev1.InstanceExecutionFactRecord{},
+		&corev1.AuditEventRecord{}, &corev1.BackupGateRecord{}, &corev1.BackupCommandRecord{},
+		&corev1.QuotaAccountRecord{}, &corev1.QuotaPolicyChangeRecord{},
+		&corev1.ResourcePlanRecord{}, &corev1.QuotaOrderRecord{}, &corev1.QuotaRedeemCodeRecord{},
+		&corev1.QuotaAllocationRecord{}, &corev1.QuotaOperationRecord{}, &corev1.QuotaChangeRecord{},
+		&corev1.NodeAccountRecord{}, &corev1.NodeReservationRecord{}, &corev1.NodeOperationRecord{},
+		&corev1.NodeChangeRecord{}, &corev1.NodePortRecord{},
+		&corev1.GatewayRecord{}, &corev1.EdgeNodeRecord{}, &corev1.EdgeNodeStateRecord{},
+		&corev1.RelayLeaseRecord{}, &corev1.LobbyRoomRecord{},
+		&corev1.SaveArchiveRecord{},
+		&corev1.PlatformSettingRecord{},
+		&corev1.CloudBindingRecord{}, &corev1.CloudBindingStateRecord{},
+		&corev1.ExposureRecord{}, &corev1.GatewayPortRecord{},
+	}
+}
+
+func registryTableModels() []any {
+	return []any{
 		&registryv1.UpstreamRecord{},
-		&registryv1.RepositoryRecord{},
-		&registryv1.RepositoryStateRecord{},
+		&registryv1.RepositoryRecord{}, &registryv1.RepositoryStateRecord{},
 		&registryv1.PackageRecord{},
-		&registryv1.ArtifactRecord{},
-		&registryv1.ArtifactStateRecord{},
-		&registryv1.BlobRecord{},
-		&registryv1.BlobRefRecord{},
-		&registryv1.BlobUploadRecord{},
-		&registryv1.ReplicationPolicyRecord{},
-	)
+		&registryv1.ArtifactRecord{}, &registryv1.ArtifactStateRecord{},
+		&registryv1.TaskRecord{}, &registryv1.TaskStateRecord{},
+		&registryv1.BlobRecord{}, &registryv1.BlobRefRecord{},
+		&registryv1.BlobUploadRecord{}, &registryv1.ReplicationPolicyRecord{},
+	}
 }
 
 // OpenGORM returns a shared *gorm.DB instance backed by the given pgxpool.Pool.
@@ -245,8 +252,14 @@ CREATE TABLE IF NOT EXISTS tenants (
     display_name            TEXT        NOT NULL DEFAULT '',
     type                    TEXT        NOT NULL DEFAULT 'Organization',
     owner                   TEXT        NOT NULL,
+    billing_mode            TEXT        NOT NULL DEFAULT 'Manual',
     quota                   JSONB       NOT NULL DEFAULT '{}'::jsonb,
     unlimited_quota         JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    alert_rules             JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    alert_channels          JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    platform_alert_channels JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    alert_silences          JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    platform_alert_silences JSONB       NOT NULL DEFAULT '[]'::jsonb,
     resource_version        BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
     generation              BIGINT      NOT NULL DEFAULT 1 CHECK (generation > 0),
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -264,10 +277,31 @@ CREATE TABLE IF NOT EXISTS tenant_states (
     observed_generation BIGINT      NOT NULL DEFAULT 0,
     phase               TEXT        NOT NULL DEFAULT 'Active',
     usage               JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    subscription        JSONB       NULL,
     conditions          JSONB       NOT NULL DEFAULT '[]'::jsonb,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_mode TEXT NOT NULL DEFAULT 'Manual';
+ALTER TABLE tenant_states ADD COLUMN IF NOT EXISTS subscription JSONB NULL;
 CREATE INDEX IF NOT EXISTS idx_tenant_states_phase ON tenant_states (phase);
+
+CREATE TABLE IF NOT EXISTS resource_plans (
+    name             TEXT        PRIMARY KEY,
+    uid              TEXT        NOT NULL CONSTRAINT uni_resource_plans_uid UNIQUE,
+    display_name     TEXT        NOT NULL DEFAULT '',
+    description      TEXT        NOT NULL DEFAULT '',
+    kind             TEXT        NOT NULL CHECK (kind IN ('Base', 'Addon')),
+    quota            JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    sort_order       INT         NOT NULL DEFAULT 0,
+    published        BOOLEAN     NOT NULL DEFAULT TRUE,
+    prices           JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    resource_version BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
+    labels           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    annotations      JSONB       NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_resource_plans_published ON resource_plans (published, sort_order, name);
 
 CREATE TABLE IF NOT EXISTS runtime_classes (
     name             TEXT        PRIMARY KEY,
@@ -368,6 +402,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     name             TEXT        PRIMARY KEY,
     uid              TEXT        NOT NULL CONSTRAINT uni_nodes_uid UNIQUE,
     unschedulable    BOOLEAN     NOT NULL DEFAULT FALSE,
+    internal_ip      TEXT        NOT NULL DEFAULT '',
     external_ip      TEXT        NOT NULL DEFAULT '',
     allowed_apps     JSONB       NOT NULL DEFAULT '[]'::jsonb,
     resource_version BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
@@ -378,8 +413,62 @@ CREATE TABLE IF NOT EXISTS nodes (
     labels           JSONB       NOT NULL DEFAULT '{}'::jsonb,
     annotations      JSONB       NOT NULL DEFAULT '{}'::jsonb
 );
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS internal_ip TEXT NOT NULL DEFAULT '';
 ALTER TABLE nodes ADD COLUMN IF NOT EXISTS allowed_apps JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS gateway_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE nodes ADD COLUMN IF NOT EXISTS reserved JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE INDEX IF NOT EXISTS idx_nodes_gateway_name ON nodes (gateway_name) WHERE gateway_name <> '';
 CREATE INDEX IF NOT EXISTS idx_nodes_labels ON nodes USING GIN (labels);
+
+CREATE TABLE IF NOT EXISTS gateways (
+    name             TEXT        PRIMARY KEY,
+    uid              TEXT        NOT NULL CONSTRAINT uni_gateways_uid UNIQUE,
+    provider         TEXT        NOT NULL,
+    address          TEXT        NOT NULL,
+    region           TEXT        NOT NULL DEFAULT '',
+    port_range       JSONB       NULL,
+    max_ports        INTEGER     NULL CHECK (max_ports IS NULL OR max_ports >= 0),
+    allocated_ports  BIGINT      NOT NULL DEFAULT 0 CHECK (allocated_ports >= 0),
+    parameters       JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    relay            JSONB       NULL,
+    disabled         BOOLEAN     NOT NULL DEFAULT FALSE,
+    resource_version BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
+    generation       BIGINT      NOT NULL DEFAULT 1 CHECK (generation > 0),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at       TIMESTAMPTZ NULL,
+    finalizers       JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    labels           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    annotations      JSONB       NOT NULL DEFAULT '{}'::jsonb
+);
+ALTER TABLE gateways ADD COLUMN IF NOT EXISTS relay JSONB NULL;
+CREATE INDEX IF NOT EXISTS idx_gateways_labels ON gateways USING GIN (labels);
+
+CREATE TABLE IF NOT EXISTS exposures (
+    tenant           TEXT        NOT NULL,
+    name             TEXT        NOT NULL,
+    uid              TEXT        NOT NULL CONSTRAINT uni_exposures_uid UNIQUE,
+    spec             JSONB       NOT NULL,
+    status           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    resource_version BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
+    status_version   BIGINT      NOT NULL DEFAULT 1 CHECK (status_version > 0),
+    generation       BIGINT      NOT NULL DEFAULT 1 CHECK (generation > 0),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    labels           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    annotations      JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    PRIMARY KEY (tenant, name)
+);
+CREATE INDEX IF NOT EXISTS idx_exposures_gateway ON exposures ((spec->>'gatewayName'));
+CREATE INDEX IF NOT EXISTS idx_exposures_node ON exposures ((spec->>'nodeName'));
+CREATE INDEX IF NOT EXISTS idx_exposures_phase ON exposures ((status->>'phase'));
+
+CREATE TABLE IF NOT EXISTS gateway_ports (
+    gateway_uid    TEXT    NOT NULL,
+    protocol       TEXT    NOT NULL CHECK (protocol IN ('TCP','UDP')),
+    published_port INTEGER NOT NULL CHECK (published_port BETWEEN 1 AND 65535),
+    exposure_uid   TEXT    NOT NULL REFERENCES exposures(uid),
+    PRIMARY KEY (gateway_uid, protocol, published_port)
+);
+CREATE INDEX IF NOT EXISTS idx_gateway_ports_exposure ON gateway_ports (exposure_uid);
 
 CREATE TABLE IF NOT EXISTS node_heartbeats (
     node_uid            TEXT        PRIMARY KEY REFERENCES nodes(uid) ON DELETE CASCADE,
@@ -465,6 +554,43 @@ CREATE TABLE IF NOT EXISTS instance_observations (
 CREATE INDEX IF NOT EXISTS idx_instance_observations_tenant_name ON instance_observations (tenant, instance_name);
 CREATE INDEX IF NOT EXISTS idx_instance_observations_phase ON instance_observations (phase);
 
+CREATE TABLE IF NOT EXISTS instance_execution_facts (
+    fact_id       TEXT        PRIMARY KEY,
+    tenant        TEXT        NOT NULL,
+    tenant_uid    TEXT        NOT NULL DEFAULT '',
+    instance_uid  TEXT        NOT NULL,
+    instance_name TEXT        NOT NULL,
+    fact_type     TEXT        NOT NULL,
+    occurred_at   TIMESTAMPTZ NOT NULL,
+    attributes    JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_instance_execution_facts_tenant_window ON instance_execution_facts (tenant, tenant_uid, occurred_at ASC, fact_id ASC);
+CREATE INDEX IF NOT EXISTS idx_instance_execution_facts_instance_time ON instance_execution_facts (tenant, tenant_uid, instance_uid, occurred_at DESC, fact_id DESC);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id            TEXT        PRIMARY KEY,
+    tenant        TEXT        NOT NULL DEFAULT '',
+    actor         TEXT        NOT NULL,
+    verb          TEXT        NOT NULL,
+    api_group     TEXT        NOT NULL DEFAULT '',
+    resource      TEXT        NOT NULL,
+    subresource   TEXT        NOT NULL DEFAULT '',
+    resource_name TEXT        NOT NULL DEFAULT '',
+    action        TEXT        NOT NULL DEFAULT '',
+    target_name   TEXT        NOT NULL DEFAULT '',
+    status_code   INT         NOT NULL,
+    client_ip     TEXT        NOT NULL DEFAULT '',
+    request_id    TEXT        NOT NULL DEFAULT '',
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    payload       JSONB       NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_events_tenant_time ON audit_events (tenant, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_events_actor_time ON audit_events (actor, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_events_resource_time ON audit_events (resource, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_events_tenant_resource_time ON audit_events (tenant, resource, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_events_webhook_inflight ON audit_events (created_at, id) WHERE resource = 'alerts' AND subresource = 'webhook' AND action IN ('WebhookPending', 'WebhookRetrying', 'WebhookSending');
+
 CREATE TABLE IF NOT EXISTS quota_accounts (
     tenant_uid TEXT PRIMARY KEY,
     policy_version BIGINT NOT NULL DEFAULT 0 CHECK (policy_version >= 0),
@@ -497,6 +623,55 @@ CREATE TABLE IF NOT EXISTS quota_policy_changes (
 CREATE INDEX IF NOT EXISTS idx_quota_policy_changes_tenant ON quota_policy_changes (tenant_uid);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_quota_policy_changes_source ON quota_policy_changes (tenant_uid, source_version);
 CREATE INDEX IF NOT EXISTS idx_quota_policy_changes_unexported ON quota_policy_changes (created_at) WHERE exported_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS quota_orders (
+    id             TEXT        PRIMARY KEY,
+    tenant_uid     TEXT        NOT NULL REFERENCES tenants(uid) ON DELETE CASCADE,
+    order_kind     TEXT        NOT NULL CHECK (order_kind IN ('BasePlan', 'AddonPack')),
+    plan_name      TEXT        NOT NULL,
+    source         TEXT        NOT NULL CHECK (source IN ('Trial', 'Redeem', 'AdminGrant', 'Checkout')),
+    source_ref     TEXT        NOT NULL DEFAULT '',
+    reason         TEXT        NOT NULL DEFAULT '',
+    quota_delta    JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    duration_days  INT         NOT NULL CHECK (duration_days > 0),
+    amount_cents   BIGINT      NOT NULL DEFAULT 0 CHECK (amount_cents >= 0),
+    currency       TEXT        NOT NULL DEFAULT '',
+    state          TEXT        NOT NULL DEFAULT 'Pending' CHECK (state IN ('Pending', 'Paid', 'Cancelled')),
+    paid_at        TIMESTAMPTZ NULL,
+    expires_at     TIMESTAMPTZ NULL,
+    applied_at     TIMESTAMPTZ NULL,
+    exported_at    TIMESTAMPTZ NULL,
+    policy_version BIGINT      NOT NULL DEFAULT 0 CHECK (policy_version >= 0),
+    created_by     TEXT        NOT NULL DEFAULT '',
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE quota_orders ADD COLUMN IF NOT EXISTS exported_at TIMESTAMPTZ NULL;
+CREATE INDEX IF NOT EXISTS idx_quota_orders_tenant_paid ON quota_orders (tenant_uid, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quota_orders_pending_apply ON quota_orders (tenant_uid) WHERE state = 'Paid' AND applied_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_quota_orders_active_expires ON quota_orders (tenant_uid, expires_at) WHERE state = 'Paid' AND expires_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_quota_orders_unexported ON quota_orders (applied_at) WHERE state = 'Paid' AND applied_at IS NOT NULL AND exported_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS quota_redeem_codes (
+    id                     TEXT        PRIMARY KEY,
+    code_hash              TEXT        NOT NULL CONSTRAINT uq_quota_redeem_codes_hash UNIQUE,
+    code_hint              TEXT        NOT NULL,
+    batch_name             TEXT        NOT NULL DEFAULT '',
+    order_kind             TEXT        NOT NULL CHECK (order_kind IN ('BasePlan', 'AddonPack')),
+    plan_name              TEXT        NOT NULL,
+    duration_days          INT         NOT NULL CHECK (duration_days > 0),
+    max_redemptions        INT         NOT NULL DEFAULT 1 CHECK (max_redemptions >= 1),
+    redeemed_count         INT         NOT NULL DEFAULT 0 CHECK (redeemed_count >= 0),
+    redeemed_by_tenant_uid TEXT        NOT NULL DEFAULT '',
+    redeemed_order_id      TEXT        NOT NULL DEFAULT '',
+    redeemed_at            TIMESTAMPTZ NULL,
+    disabled               BOOLEAN     NOT NULL DEFAULT FALSE,
+    expires_at             TIMESTAMPTZ NULL,
+    created_by             TEXT        NOT NULL DEFAULT '',
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_quota_redeem_codes_batch ON quota_redeem_codes (batch_name, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quota_redeem_codes_tenant ON quota_redeem_codes (redeemed_by_tenant_uid, redeemed_at DESC) WHERE redeemed_by_tenant_uid <> '';
 
 CREATE TABLE IF NOT EXISTS quota_allocations (
     allocation_id TEXT PRIMARY KEY,
@@ -920,4 +1095,57 @@ CREATE TABLE IF NOT EXISTS registry_replication_policies (
     annotations       JSONB       NOT NULL DEFAULT '{}'::jsonb
 );
 CREATE INDEX IF NOT EXISTS idx_registry_rep_policies_repo ON registry_replication_policies (repository);
+
+CREATE TABLE IF NOT EXISTS registry_tokens (
+    name               TEXT        PRIMARY KEY,
+    uid                TEXT        NOT NULL CONSTRAINT uni_registry_tokens_uid UNIQUE,
+    display_name       TEXT        NOT NULL DEFAULT '',
+    token_prefix       TEXT        NOT NULL,
+    token_hash         TEXT        NOT NULL CONSTRAINT uni_registry_tokens_hash UNIQUE,
+    scopes             JSONB       NOT NULL DEFAULT '["pull"]'::jsonb,
+    repositories       JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    allow_pull_through BOOLEAN     NULL,
+    disabled           BOOLEAN     NOT NULL DEFAULT FALSE,
+    expires_at         TIMESTAMPTZ NULL,
+    last_used_at       TIMESTAMPTZ NULL,
+    created_by         TEXT        NOT NULL DEFAULT '',
+    resource_version   BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
+    generation         BIGINT      NOT NULL DEFAULT 1 CHECK (generation > 0),
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at         TIMESTAMPTZ NULL,
+    finalizers         JSONB       NOT NULL DEFAULT '[]'::jsonb,
+    labels             JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    annotations        JSONB       NOT NULL DEFAULT '{}'::jsonb
+);
+CREATE INDEX IF NOT EXISTS idx_registry_tokens_disabled ON registry_tokens (disabled);
+
+CREATE TABLE IF NOT EXISTS save_archives (
+    tenant           TEXT        NOT NULL,
+    name             TEXT        NOT NULL,
+    uid              TEXT        NOT NULL CONSTRAINT uni_save_archives_uid UNIQUE,
+    display_name     TEXT        NOT NULL,
+    app_name         TEXT        NOT NULL,
+    app_display_name TEXT        NOT NULL DEFAULT '',
+    source_kind      TEXT        NOT NULL DEFAULT 'Upload',
+    source_name      TEXT        NOT NULL DEFAULT '',
+    source_node      TEXT        NOT NULL DEFAULT '',
+    file_name        TEXT        NOT NULL DEFAULT '',
+    object_key       TEXT        NOT NULL DEFAULT '',
+    size_bytes       BIGINT      NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
+    reserved_bytes   BIGINT      NOT NULL DEFAULT 0 CHECK (reserved_bytes >= 0),
+    sha256           TEXT        NOT NULL DEFAULT '',
+    phase            TEXT        NOT NULL DEFAULT 'Uploading',
+    allocation_id    TEXT        NOT NULL DEFAULT '',
+    notes            TEXT        NOT NULL DEFAULT '',
+    completed_at     TIMESTAMPTZ NULL,
+    summary          JSONB       NULL,
+    inspection       JSONB       NULL,
+    resource_version BIGINT      NOT NULL DEFAULT 1 CHECK (resource_version > 0),
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    labels           JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    annotations      JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    PRIMARY KEY (tenant, name)
+);
+CREATE INDEX IF NOT EXISTS idx_save_archives_tenant_app ON save_archives (tenant, app_name);
+CREATE INDEX IF NOT EXISTS idx_save_archives_tenant_phase ON save_archives (tenant, phase);
 `

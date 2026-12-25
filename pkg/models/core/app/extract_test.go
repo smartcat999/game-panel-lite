@@ -445,10 +445,10 @@ func TestExtractNewBuiltInGamesConfigAndSecrets(t *testing.T) {
 		"FactoryGame/Saved/Config/LinuxServer/Engine.ini":           "[/Script/OnlineSubsystemUtils.IpNetDriver]\nNetServerMaxTickRate=60\n",
 	}, nil, map[string]string{"networkQuality": "高带宽", "autoPause": "false", "tickRate": "60"})
 	check("left-4-dead-2", "u-l4d2", map[string]string{
-		"left4dead2/cfg/server.cfg": "// Managed by GamePanel Lite (startMap=c8m1_apartment | gamemode=versus)\nrcon_password \"secret-rcon\"\nsv_gametypes \"versus\"\nz_difficulty \"Impossible\"\n",
+		"left4dead2/cfg/server.cfg": "// Managed by GamePanel Cloud (startMap=c8m1_apartment | gamemode=versus)\nrcon_password \"secret-rcon\"\nsv_gametypes \"versus\"\nz_difficulty \"Impossible\"\n",
 	}, []string{"secret-rcon"}, map[string]string{"startMap": "毫不留情", "gamemode": "感染对抗", "difficulty": "专家"})
 	check("counter-strike-2", "u-cs2", map[string]string{
-		"game/csgo/cfg/server.cfg": "// Managed by GamePanel Lite (preset=wingman | startMap=de_dust2 | maxPlayers=4 | gslt=secret-gslt)\nrcon_password \"secret-cs2\"\nmp_maxrounds 16\n",
+		"game/csgo/cfg/server.cfg": "// Managed by GamePanel Cloud (preset=wingman | startMap=de_dust2 | maxPlayers=4 | gslt=secret-gslt)\nrcon_password \"secret-cs2\"\nmp_maxrounds 16\n",
 	}, []string{"secret-gslt", "secret-cs2"}, map[string]string{"gameModePreset": "搭档模式（二对二）", "startMap": "炙热沙城", "maxPlayers": "4", "mpMaxrounds": "16"})
 	check("rust-dedicated", "u-rust", map[string]string{
 		"server/rust/cfg/server.cfg": "server.pve true\nserver.worldsize 2000\nrcon.password \"secret-rust\"\n",
@@ -475,7 +475,7 @@ func TestExtractNewBuiltInGamesConfigAndSecrets(t *testing.T) {
 
 	csItems := indexPreviewItems(BuildBackupConfigPreview(findBuiltInApp(t, "counter-strike-2"), nil,
 		ExtractArchiveConfigFields(findBuiltInApp(t, "counter-strike-2"), "u-cs2", map[string]string{
-			"game/csgo/cfg/server.cfg": "// Managed by GamePanel Lite (gslt=secret-gslt)\nrcon_password \"secret-cs2\"\n",
+			"game/csgo/cfg/server.cfg": "// Managed by GamePanel Cloud (gslt=secret-gslt)\nrcon_password \"secret-cs2\"\n",
 		}, "."), ".", "."))
 	if !csItems["gsltToken"].Secret || !csItems["gsltToken"].ArchiveSet || !csItems["rconPassword"].Secret || !csItems["rconPassword"].ArchiveSet {
 		t.Fatalf("expected redacted gsltToken & rconPassword in CS2 preview, got gslt=%+v rcon=%+v", csItems["gsltToken"], csItems["rconPassword"])

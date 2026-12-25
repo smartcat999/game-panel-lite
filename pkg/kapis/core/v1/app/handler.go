@@ -97,6 +97,7 @@ func (h *handler) CreateApp(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 

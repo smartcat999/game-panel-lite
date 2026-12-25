@@ -51,7 +51,7 @@ func controlError(code corev1.Code, detail string) error {
 func budget(list corev1.ResourceList) (corev1.Resources, error) {
 	q, err := corev1.ParseResources(list)
 	if err == nil {
-		err = q.ValidateInstance()
+		err = q.ValidateInstanceHolding()
 	}
 	return q, err
 }
@@ -213,10 +213,74 @@ func (r *StageReconciler) reconcileActive(ctx context.Context, i *corev1.Instanc
 		i.Status.ResourceControl.Suspended = wantSuspended
 		return CommitControl(ctx, r.db, i)
 	}
-	if i.Status.ResourceControl.Change != nil && (!wantSuspended || i.Status.ResourceControl.Change.Phase == ChangeApplying || i.Status.ResourceControl.Change.Phase == ChangeCancelling) {
-		return r.resize(ctx, i)
+	if i.Status.ResourceControl.Change != nil {
+		return r.reconcileActiveChange(ctx, i, wantSuspended)
 	}
-	return i, nil
+	return r.reconcileActiveComputeHolding(ctx, i)
+}
+
+func (r *StageReconciler) reconcileActiveChange(ctx context.Context, i *corev1.Instance, wantSuspended bool) (*corev1.Instance, error) {
+	change := i.Status.ResourceControl.Change
+	if change.Phase == ChangeBudgeting {
+		desiredHeld, err := desiredHeldResources(i)
+		if err != nil {
+			return i, err
+		}
+		target, err := budget(change.TargetResources)
+		if err != nil {
+			return i, err
+		}
+		if desiredHeld != target {
+			change.Phase = ChangeCancelling
+			return CommitControl(ctx, r.db, i)
+		}
+		if wantSuspended && target.HasCompute() {
+			return i, nil
+		}
+	}
+	return r.resize(ctx, i)
+}
+
+func (r *StageReconciler) reconcileActiveComputeHolding(ctx context.Context, i *corev1.Instance) (*corev1.Instance, error) {
+	control := i.Status.ResourceControl
+	if control.CurrentAttempt == nil || control.CurrentAttempt.Phase != AttemptBound {
+		return i, nil
+	}
+	desiredHeld, err := desiredHeldResources(i)
+	if err != nil {
+		return i, err
+	}
+	approved, err := budget(control.ApprovedResources)
+	if err != nil {
+		return i, err
+	}
+	if desiredHeld == approved {
+		return i, nil
+	}
+	if !desiredHeld.HasCompute() && approved.HasCompute() && !isConfirmedStoppedForComputeRelease(i) {
+		return i, nil
+	}
+	if control.ApprovedRevision == math.MaxInt64 {
+		return i, controlError(corev1.InvariantViolation, "resource revision overflow")
+	}
+	control.DesiredRevision = control.ApprovedRevision + 1
+	control.Change = &corev1.InstanceResourceChange{
+		ID: "change:" + db.NewUID(), FromRevision: control.ApprovedRevision, ToRevision: control.DesiredRevision,
+		OldResources: control.ApprovedResources, TargetResources: corev1.CanonicalResources(desiredHeld), Phase: ChangeBudgeting,
+	}
+	removeConditionsByType(&i.Status.Conditions, metav1.ConditionTypeResourcesApproved)
+	return CommitControl(ctx, r.db, i)
+}
+
+func isConfirmedStoppedForComputeRelease(i *corev1.Instance) bool {
+	if i == nil || i.Status.Phase != corev1.InstancePhaseStopped || i.Status.ResourceControl == nil {
+		return false
+	}
+	c := i.Status.ResourceControl
+	if c.CurrentAttempt == nil || c.ApprovedRevision <= 0 {
+		return false
+	}
+	return c.ObservedRevision == c.ApprovedRevision && c.ObservedAttemptID == c.CurrentAttempt.ID && c.ObservedEpoch == c.CurrentAttempt.Epoch
 }
 func (r *StageReconciler) syncQuota(ctx context.Context, i *corev1.Instance) error {
 	tenant, err := r.tenantDB.Get(ctx, i.Metadata.Tenant)
@@ -634,7 +698,7 @@ func (r *StageReconciler) rebudgetUnbound(ctx context.Context, i *corev1.Instanc
 	if result.Allocation.State != corev1.AllocationClosed {
 		return i, controlError(corev1.InvariantViolation, "rebudget quota close is not confirmed")
 	}
-	desired, err := normalizedIntentResources(i)
+	desired, err := desiredHeldResources(i)
 	if err != nil {
 		return i, err
 	}
@@ -679,7 +743,7 @@ func (r *StageReconciler) cancelResize(ctx context.Context, i *corev1.Instance, 
 		return i, err
 	}
 	control := i.Status.ResourceControl
-	desired, err := normalizedIntentResources(i)
+	desired, err := desiredHeldResources(i)
 	if err != nil {
 		return i, err
 	}
@@ -692,6 +756,11 @@ func (r *StageReconciler) cancelResize(ctx context.Context, i *corev1.Instance, 
 		control.DesiredRevision = control.ApprovedRevision
 		return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionTrue, corev1.ReasonChangeCancelled, "Pending resource resize was cancelled and reserved budget difference was released")
 	}
+	if !desired.HasCompute() && approved.HasCompute() && !isConfirmedStoppedForComputeRelease(i) {
+		control.Change = nil
+		control.DesiredRevision = control.ApprovedRevision
+		return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionTrue, corev1.ReasonChangeCancelled, "Pending resource resize was cancelled; waiting for container stop before releasing compute")
+	}
 	control.DesiredRevision = control.ApprovedRevision + 1
 	control.Change = &corev1.InstanceResourceChange{
 		ID: "change:" + db.NewUID(), FromRevision: control.ApprovedRevision, ToRevision: control.DesiredRevision,
@@ -701,58 +770,141 @@ func (r *StageReconciler) cancelResize(ctx context.Context, i *corev1.Instance, 
 	return CommitControl(ctx, r.db, i)
 }
 
+func resizeDenyReason(isStartAdmission, node bool) string {
+	if isStartAdmission {
+		if node {
+			return corev1.ReasonWaitingNode
+		}
+		return corev1.ReasonWaitingQuota
+	}
+	if node {
+		return corev1.ReasonNodeDenied
+	}
+	return corev1.ReasonQuotaDenied
+}
+
+func (r *StageReconciler) precheckNodeIncrease(ctx context.Context, n *corev1.Node, grow corev1.Resources) error {
+	if n == nil || grow.IsZero() {
+		return nil
+	}
+	alloc := corev1.EffectiveNodeAllocatable(n.Status.Capacity, n.Status.Allocatable, n.Spec.Reserved)
+	limits, err := corev1.NormalizeNodeLimits(n.Status.Capacity, alloc)
+	if err != nil {
+		return err
+	}
+	acct, err := r.nodeDB.GetAccount(ctx, n.Metadata.UID)
+	if err != nil {
+		if errors.Is(err, nodedb.ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	return limits.CheckIncrease(acct.Allocated, grow)
+}
+
+func (r *StageReconciler) precheckStartAdmission(ctx context.Context, tenantUID string, n *corev1.Node, grow corev1.Resources) (bool, error) {
+	if grow.IsZero() {
+		return false, nil
+	}
+	if qAcct, err := r.quotaDB.GetAccount(ctx, tenantUID); err == nil {
+		if err := qAcct.Limits.CheckIncrease(qAcct.Allocated, grow); err != nil {
+			return false, err
+		}
+	} else if !errors.Is(err, quotadb.ErrNotFound) {
+		return false, err
+	}
+	if err := r.precheckNodeIncrease(ctx, n, grow); err != nil {
+		return true, err
+	}
+	return false, nil
+}
+
 func (r *StageReconciler) budgetResize(ctx context.Context, i *corev1.Instance, qp, np pgutil.ResourceChange) (*corev1.Instance, error) {
 	control := i.Status.ResourceControl
-	if err := r.syncQuota(ctx, i); err != nil {
-		return i, err
-	}
-	if _, err := r.syncNode(ctx, i); err != nil {
-		return i, err
-	}
-	quotaChange, err := r.quotaDB.RegisterChange(ctx, qp)
-	if err != nil {
-		return i, err
-	}
-	nodeChange, err := r.nodeDB.RegisterChange(ctx, np)
-	if err != nil {
-		return i, err
-	}
 	grow, _, err := corev1.GrowthAndShrink(qp.Old, qp.Target)
 	if err != nil {
 		return i, err
 	}
+	isStartAdmission := !qp.Old.HasCompute() && qp.Target.HasCompute()
 	if !grow.IsZero() {
-		qc, err := changeCommand(i, qp, quotaChange.SourceVersion, corev1.Increase, false)
-		if err != nil {
-			return i, err
-		}
-		if _, err = r.quotaDB.RegisterCommand(ctx, qc); err == nil {
-			_, err = r.quotaDB.TryIncrease(ctx, qc.OperationID)
-		}
-		if err != nil {
+		if err := r.syncQuota(ctx, i); err != nil {
 			if errors.Is(err, corev1.AdmissionDenied) {
-				return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionFalse, corev1.ReasonQuotaDenied, err.Error())
+				return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionFalse, resizeDenyReason(isStartAdmission, false), err.Error())
 			}
 			return i, err
 		}
-		nc, err := changeCommand(i, np, nodeChange.SourceVersion, corev1.Increase, true)
-		if err != nil {
-			return i, err
-		}
-		if _, err = r.nodeDB.RegisterCommand(ctx, nc); err == nil {
-			_, err = r.nodeDB.TryIncrease(ctx, nc.OperationID)
-		}
-		if err != nil {
+	}
+	node, err := r.syncNode(ctx, i)
+	if err != nil {
+		return i, err
+	}
+	if isStartAdmission && !grow.IsZero() {
+		if nodeDenied, err := r.precheckStartAdmission(ctx, control.TenantUID, node, grow); err != nil {
 			if errors.Is(err, corev1.AdmissionDenied) {
-				return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionFalse, corev1.ReasonNodeDenied, err.Error())
+				return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionFalse, resizeDenyReason(true, nodeDenied), err.Error())
 			}
 			return i, err
 		}
+	}
+	if err := r.reserveResizeGrowth(ctx, i, qp, np, grow); err != nil {
+		var denied *resizeDenialError
+		if errors.As(err, &denied) {
+			return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionFalse, resizeDenyReason(isStartAdmission, denied.node), denied.err.Error())
+		}
+		return i, err
 	}
 	control.ApprovedResources = corev1.CanonicalResources(qp.Target)
 	control.ApprovedRevision = qp.ToRevision
 	control.Change.Phase = ChangeApplying
 	return r.condition(ctx, i, metav1.ConditionTypeResourcesApproved, metav1.ConditionTrue, corev1.ReasonBudgetGranted, "Target resource budget is held in both domains")
+}
+
+type resizeDenialError struct {
+	node bool
+	err  error
+}
+
+func (e *resizeDenialError) Error() string { return e.err.Error() }
+
+func (r *StageReconciler) reserveResizeGrowth(ctx context.Context, i *corev1.Instance, qp, np pgutil.ResourceChange, grow corev1.Resources) error {
+	quotaChange, err := r.quotaDB.RegisterChange(ctx, qp)
+	if err != nil {
+		return err
+	}
+	nodeChange, err := r.nodeDB.RegisterChange(ctx, np)
+	if err != nil {
+		return err
+	}
+	if grow.IsZero() {
+		return nil
+	}
+	qc, err := changeCommand(i, qp, quotaChange.SourceVersion, corev1.Increase, false)
+	if err != nil {
+		return err
+	}
+	if _, err = r.quotaDB.RegisterCommand(ctx, qc); err == nil {
+		_, err = r.quotaDB.TryIncrease(ctx, qc.OperationID)
+	}
+	if err != nil {
+		if errors.Is(err, corev1.AdmissionDenied) {
+			return &resizeDenialError{node: false, err: err}
+		}
+		return err
+	}
+	nc, err := changeCommand(i, np, nodeChange.SourceVersion, corev1.Increase, true)
+	if err != nil {
+		return err
+	}
+	if _, err = r.nodeDB.RegisterCommand(ctx, nc); err == nil {
+		_, err = r.nodeDB.TryIncrease(ctx, nc.OperationID)
+	}
+	if err != nil {
+		if errors.Is(err, corev1.AdmissionDenied) {
+			return &resizeDenialError{node: true, err: err}
+		}
+		return err
+	}
+	return nil
 }
 
 func (r *StageReconciler) settleResize(ctx context.Context, i *corev1.Instance, qp, np pgutil.ResourceChange) (*corev1.Instance, error) {
@@ -793,7 +945,13 @@ func (r *StageReconciler) settleResize(ctx context.Context, i *corev1.Instance, 
 		return i, err
 	}
 	control.Change = nil
-	return r.condition(ctx, i, metav1.ConditionTypeResourcesSettled, metav1.ConditionTrue, corev1.ReasonResourcesObserved, "Matching runtime observation settled both domain holdings")
+	reason := corev1.ReasonResourcesObserved
+	msg := "Matching runtime observation settled both domain holdings"
+	if qp.Old.HasCompute() && !qp.Target.HasCompute() {
+		reason = corev1.ReasonComputeReleased
+		msg = "Container stopped and compute budget (CPU/memory) released back to workspace and node"
+	}
+	return r.condition(ctx, i, metav1.ConditionTypeResourcesSettled, metav1.ConditionTrue, reason, msg)
 }
 func (r *StageReconciler) deleting(ctx context.Context, i *corev1.Instance) (*corev1.Instance, error) {
 	if _, err := r.quotaDB.RequestClose(ctx, quotaCommand(i, corev1.RequestClose)); err != nil {
@@ -855,6 +1013,9 @@ func (r *StageReconciler) releaseQuota(ctx context.Context, i *corev1.Instance) 
 		if finalizer != FinalizerResources {
 			return i, nil
 		}
+	}
+	if err := recordInstanceDeletedFact(ctx, r.reg, i); err != nil {
+		return i, err
 	}
 	if HasFinalizer(&i.Metadata, FinalizerResources) {
 		RemoveFinalizer(&i.Metadata, FinalizerResources)

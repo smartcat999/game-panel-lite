@@ -13,8 +13,9 @@ import {
   ConfirmDialog,
   EmptyState,
   Input,
+  ListSurface,
   PageHeader,
-  Segmented,
+  PageTabs,
   Select,
   Skeleton,
 } from "../../../../components/console/ui";
@@ -35,7 +36,7 @@ const BUILT_IN_ROLES: Record<string, { label: string; scope: string; desc: strin
   "tenant-admin": {
     label: "管理员",
     scope: "完全管理权限",
-    desc: "管理服务器创建与销毁、工作区配额、工作区成员及全部设置",
+    desc: "管理服务器创建与销毁、配额与告警通知渠道、工作区成员及全部设置",
     order: 0,
   },
   "instance-operator": {
@@ -47,7 +48,7 @@ const BUILT_IN_ROLES: Record<string, { label: string; scope: string; desc: strin
   "tenant-viewer": {
     label: "只读",
     scope: "只读查看权限",
-    desc: "仅可查看工作区内的服务器状态、监控指标、运行日志与连接地址",
+    desc: "仅可查看工作区内的服务器状态、监控指标、日志审计与连接地址",
     order: 2,
   },
 };
@@ -61,7 +62,7 @@ interface Member {
 }
 
 export default function MembersPage() {
-  const { tenant, tenantObj, apiFetch, toast, userName, canManageTenant } = useConsole();
+  const { tenant, tenantObj, apiFetch, toast, isAdmin, userName, canManageTenant } = useConsole();
   const base = `/apis/iam.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}`;
 
   const [tab, setTab] = useState<"members" | "roles">("members");
@@ -214,7 +215,7 @@ export default function MembersPage() {
   }
 
   const wsName = tenantObj?.spec.displayName || tenant;
-  const isPersonal = false;
+  const isPersonal = tenantObj?.spec.type === "Personal";
   const canEditMembers = canManageTenant && !isPersonal;
 
   if (forbidden) {
@@ -245,6 +246,11 @@ export default function MembersPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
+            {isPersonal && isAdmin && (
+              <Button variant="secondary" onClick={() => (window.location.href = "/console/admin/tenants?new=1")}>
+                新建团队工作区
+              </Button>
+            )}
             {canEditMembers && (
               <Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>
                 添加成员
@@ -254,41 +260,43 @@ export default function MembersPage() {
         }
       />
 
-      <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
-        <Segmented<"members" | "roles">
-          label="成员管理视图"
-          value={tab}
-          onChange={changeTab}
-          items={[
-            { value: "members", label: "成员列表" },
-            { value: "roles", label: "角色说明" },
-          ]}
-        />
-        {tab === "members" && members.length > 1 && (
-          <div className="relative w-64 shrink-0">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-            <Input
-              placeholder="搜索用户名或角色..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-        )}
-      </div>
+      <PageTabs<"members" | "roles">
+        className="mb-6"
+        label="成员管理视图"
+        value={tab}
+        onChange={changeTab}
+        items={[
+          { value: "members", label: "成员列表" },
+          { value: "roles", label: "角色说明" },
+        ]}
+        actions={
+          tab === "members" && members.length > 1 ? (
+            <div className="relative w-60 sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
+              <Input
+                placeholder="搜索用户名或角色..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 pl-9 text-xs"
+              />
+            </div>
+          ) : undefined
+        }
+      />
 
       {tab === "members" ? (
         <Card className="overflow-hidden">
-          {loading && !members.length ? (
-            <div className="space-y-3 p-6">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-12" />
-              ))}
-            </div>
-          ) : filteredMembers.length === 0 ? (
-            <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">没有匹配的成员</div>
-          ) : (
-            <div>
+          <ListSurface>
+            {loading && !members.length ? (
+              <div className="space-y-3 p-6">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-12" />
+                ))}
+              </div>
+            ) : filteredMembers.length === 0 ? (
+              <EmptyState image={null} title="没有匹配的成员" />
+            ) : (
+              <div>
               <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD] px-6 py-3 text-[12px] font-medium text-[#8A90A6] sm:flex sm:items-center sm:justify-between">
                 <span>成员账号与权限说明</span>
                 <span>工作区角色</span>
@@ -342,8 +350,9 @@ export default function MembersPage() {
                   );
                 })}
               </ul>
-            </div>
-          )}
+              </div>
+            )}
+          </ListSurface>
         </Card>
       ) : (
         <Card className="overflow-hidden">

@@ -28,13 +28,6 @@ func init() {
 	metrics.RegisterSampleRecorder(DefaultClient())
 }
 
-// VectorSample represents a single instant vector sample returned by Prometheus /api/v1/query.
-type VectorSample struct {
-	Metric    map[string]string `json:"metric"`
-	Timestamp time.Time         `json:"timestamp"`
-	Value     float64           `json:"value"`
-}
-
 // MatrixPoint represents a single (timestamp, value) pair in a range vector.
 type MatrixPoint struct {
 	Timestamp time.Time `json:"timestamp"`
@@ -47,16 +40,21 @@ type MatrixSeries struct {
 	Values []MatrixPoint     `json:"values"`
 }
 
-// Client encapsulates Prometheus TSDB queries with unified read-through caching via pkg/infra/cache.
+// Client queries historical usage samples from Prometheus TSDB with a short read-through query cache.
+// The Record*/Forget* methods implement metrics.SampleRecorder: the single control-plane sink for
+// accepted status observations (future in-process history backends attach here). The latest point
+// is never cached here; callers merge it from the object's Status.Usage.
 type Client interface {
-	QueryInstant(ctx context.Context, promQL string) ([]VectorSample, error)
 	QueryRange(ctx context.Context, promQL string, start, end time.Time, step time.Duration) ([]MatrixSeries, error)
 	QueryInstanceSamples(ctx context.Context, tenant, instance string, window time.Duration) ([]corev1.InstanceMetricSample, error)
-	RecordLatestInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage)
-	InvalidateInstance(ctx context.Context, tenant, instance string)
+	RecordInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage)
+	ForgetInstance(ctx context.Context, tenant, instance string)
 	QueryNodeSamples(ctx context.Context, nodeName string, window time.Duration) ([]corev1.InstanceMetricSample, error)
-	RecordLatestNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage)
-	InvalidateNode(ctx context.Context, nodeName string)
+	RecordNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage)
+	ForgetNode(ctx context.Context, nodeName string)
+	QueryGatewaySamples(ctx context.Context, gatewayName string, window time.Duration) ([]corev1.GatewayMetricSample, error)
+	RecordLatestGatewaySample(ctx context.Context, gatewayName string, sum *corev1.GatewayRuntimeSummary)
+	InvalidateGateway(ctx context.Context, gatewayName string)
 }
 
 type ClientOption func(*promClient)
@@ -89,18 +87,39 @@ func WithCache(store cache.Interface, ttl time.Duration) ClientOption {
 	}
 }
 
+// WithLocalStore attaches an embedded tstorage backend used when no external Prometheus URL is configured.
+func WithLocalStore(store *LocalStore) ClientOption {
+	return func(c *promClient) {
+		c.localStore = store
+	}
+}
+
 type promClient struct {
 	mu         sync.RWMutex
 	baseURL    string
 	httpClient *http.Client
 	cache      cache.Interface
 	cacheTTL   time.Duration
+	localStore *LocalStore
 }
 
 func (c *promClient) getCache() (cache.Interface, time.Duration) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.cache, c.cacheTTL
+}
+
+func (c *promClient) getLocalStore() *LocalStore {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.localStore
+}
+
+func (c *promClient) hasExternalPrometheus() bool {
+	if c.baseURL != "" {
+		return true
+	}
+	return strings.TrimSpace(config.Get().Observability.PrometheusURL) != ""
 }
 
 var (
@@ -127,6 +146,15 @@ func SetDefaultCache(store cache.Interface, ttl time.Duration) {
 		if ttl > 0 {
 			pc.cacheTTL = ttl
 		}
+		pc.mu.Unlock()
+	}
+}
+
+// SetDefaultLocalStore attaches or clears the embedded local metrics store on the default client.
+func SetDefaultLocalStore(store *LocalStore) {
+	if pc, ok := DefaultClient().(*promClient); ok {
+		pc.mu.Lock()
+		pc.localStore = store
 		pc.mu.Unlock()
 	}
 }
@@ -158,70 +186,6 @@ func (c *promClient) candidateURLs() []string {
 func cacheKeyHash(prefix, raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return prefix + ":" + hex.EncodeToString(sum[:12])
-}
-
-func (c *promClient) QueryInstant(ctx context.Context, promQL string) ([]VectorSample, error) {
-	cacheKey := cacheKeyHash(metrics.CachePrefixQueryInstant, promQL)
-	cacheStore, cacheTTL := c.getCache()
-	if cacheStore != nil && cacheTTL > 0 {
-		if raw, err := cacheStore.Get(ctx, cacheKey); err == nil && raw != "" {
-			var cached []VectorSample
-			if json.Unmarshal([]byte(raw), &cached) == nil {
-				return cached, nil
-			}
-		}
-	}
-	out, err := c.queryInstantViaSDK(ctx, promQL)
-	if err != nil {
-		return nil, err
-	}
-	if cacheStore != nil && cacheTTL > 0 {
-		if encoded, err := json.Marshal(out); err == nil {
-			_ = cacheStore.Set(ctx, cacheKey, string(encoded), cacheTTL)
-		}
-	}
-	return out, nil
-}
-
-func (c *promClient) queryInstantViaSDK(ctx context.Context, promQL string) ([]VectorSample, error) {
-	var lastErr error
-	for _, base := range c.candidateURLs() {
-		cli, err := api.NewClient(api.Config{Address: base, Client: c.httpClient})
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		reqCtx, cancel := context.WithTimeout(ctx, metrics.DefaultSingleFlightStep)
-		val, _, err := promv1.NewAPI(cli).Query(reqCtx, promQL, time.Now())
-		cancel()
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		vec, ok := val.(model.Vector)
-		if !ok {
-			lastErr = errors.New("unexpected prometheus instant query result type")
-			continue
-		}
-		return convertPromVector(vec), nil
-	}
-	return nil, lastErr
-}
-
-func convertPromVector(vec model.Vector) []VectorSample {
-	out := make([]VectorSample, 0, len(vec))
-	for _, sample := range vec {
-		v := float64(sample.Value)
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			continue
-		}
-		m := make(map[string]string, len(sample.Metric))
-		for k, lv := range sample.Metric {
-			m[string(k)] = string(lv)
-		}
-		out = append(out, VectorSample{Metric: m, Timestamp: sample.Timestamp.Time().UTC(), Value: v})
-	}
-	return out
 }
 
 func (c *promClient) QueryRange(ctx context.Context, promQL string, start, end time.Time, step time.Duration) ([]MatrixSeries, error) {
@@ -302,48 +266,18 @@ func convertPromMatrix(mat model.Matrix) []MatrixSeries {
 	return out
 }
 
-func latestSampleCacheKey(tenant, instance string) string {
-	return fmt.Sprintf("%s:%s/%s", metrics.CachePrefixLatestInstance, tenant, instance)
-}
-
-func instanceWindowCacheKey(tenant, instance string, window time.Duration) string {
-	return fmt.Sprintf("%s:%s/%s:%s", metrics.CachePrefixInstanceWindow, tenant, instance, window.String())
-}
-
-func (c *promClient) RecordLatestInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage) {
-	cacheStore, _ := c.getCache()
-	if cacheStore == nil || tenant == "" || instance == "" || usage == nil {
-		return
-	}
-	var customMap map[string]float64
-	if len(usage.CustomMetrics) > 0 {
-		customMap = make(map[string]float64, len(usage.CustomMetrics))
-		for _, cm := range usage.CustomMetrics {
-			customMap[cm.ID] = cm.Value
-		}
-	}
-	sample := corev1.InstanceMetricSample{
-		Timestamp:            time.Now().UTC(),
-		CPUMillicores:        usage.CPUMillicores,
-		MemoryBytes:          usage.MemoryBytes,
-		StorageBytes:         usage.StorageBytes,
-		NetworkRxBytesPerSec: usage.NetworkRxBytesPerSec,
-		NetworkTxBytesPerSec: usage.NetworkTxBytesPerSec,
-		CustomMetrics:        customMap,
-	}
-	if encoded, err := json.Marshal(sample); err == nil {
-		_ = cacheStore.Set(ctx, latestSampleCacheKey(tenant, instance), string(encoded), metrics.DefaultLatestSampleTTL)
+// RecordInstanceSample implements metrics.SampleRecorder. When an embedded LocalStore is active,
+// accepted observations are persisted locally so Lite deployments serve historical charts without Prometheus.
+func (c *promClient) RecordInstanceSample(_ context.Context, tenant, instance string, usage *corev1.InstanceUsage) {
+	if store := c.getLocalStore(); store != nil {
+		store.RecordInstanceSample(tenant, instance, usage, time.Now().UTC())
 	}
 }
 
-func (c *promClient) InvalidateInstance(ctx context.Context, tenant, instance string) {
-	cacheStore, _ := c.getCache()
-	if cacheStore == nil || tenant == "" || instance == "" {
-		return
-	}
-	_ = cacheStore.Delete(ctx, latestSampleCacheKey(tenant, instance))
-	for _, w := range []time.Duration{metrics.DefaultWindowDuration, metrics.WindowDuration1Hour, metrics.WindowDuration6Hours} {
-		_ = cacheStore.Delete(ctx, instanceWindowCacheKey(tenant, instance, w))
+// ForgetInstance implements metrics.SampleRecorder.
+func (c *promClient) ForgetInstance(_ context.Context, tenant, instance string) {
+	if store := c.getLocalStore(); store != nil {
+		store.ForgetInstance(tenant, instance)
 	}
 }
 
@@ -360,20 +294,15 @@ func resolveWindowStep(window time.Duration) (time.Duration, time.Duration) {
 	return window, step
 }
 
-// QueryInstanceSamples queries Prometheus TSDB for an instance's historical CPU, memory, disk,
-// and declarative game metrics over the requested window, using unified pkg/infra/cache read-through caching.
+// QueryInstanceSamples queries Prometheus TSDB (or the embedded LocalStore when no external
+// Prometheus URL is configured) for an instance's historical usage over the requested window.
 func (c *promClient) QueryInstanceSamples(ctx context.Context, tenant, instance string, window time.Duration) ([]corev1.InstanceMetricSample, error) {
-	window, step := resolveWindowStep(window)
-	winKey := instanceWindowCacheKey(tenant, instance, window)
-	cacheStore, cacheTTL := c.getCache()
-	if cacheStore != nil && cacheTTL > 0 {
-		if raw, err := cacheStore.Get(ctx, winKey); err == nil && raw != "" {
-			var cached []corev1.InstanceMetricSample
-			if json.Unmarshal([]byte(raw), &cached) == nil && len(cached) > 0 {
-				return cached, nil
-			}
+	if !c.hasExternalPrometheus() {
+		if store := c.getLocalStore(); store != nil {
+			return store.QueryInstanceSamples(ctx, tenant, instance, window)
 		}
 	}
+	window, step := resolveWindowStep(window)
 	now := time.Now().UTC()
 	promQL := fmt.Sprintf(`{%s=~"%s|%s|%s|%s|%s|%s",%s=%q}`,
 		metrics.LabelName, metrics.MetricNameInstanceCPUPercent, metrics.MetricNameInstanceMemoryBytes,
@@ -382,9 +311,7 @@ func (c *promClient) QueryInstanceSamples(ctx context.Context, tenant, instance 
 		metrics.LabelTenant, tenant,
 	)
 	seriesList, err := c.QueryRange(ctx, promQL, now.Add(-window), now, step)
-	byTS := aggregateInstanceSeriesSamples(seriesList, instance)
-	samples := finalizeAndCacheMetricSamples(ctx, cacheStore, cacheTTL, winKey, latestSampleCacheKey(tenant, instance), now, window, byTS)
-	return samples, err
+	return sortedMetricSamples(aggregateInstanceSeriesSamples(seriesList, instance)), err
 }
 
 func aggregateInstanceSeriesSamples(seriesList []MatrixSeries, instance string) map[int64]*corev1.InstanceMetricSample {
@@ -446,79 +373,35 @@ func applyInstanceMetricPoint(pt *corev1.InstanceMetricSample, metricName, custo
 	}
 }
 
-func finalizeAndCacheMetricSamples(ctx context.Context, cacheStore cache.Interface, cacheTTL time.Duration, winKey, latestKey string, now time.Time, window time.Duration, byTS map[int64]*corev1.InstanceMetricSample) []corev1.InstanceMetricSample {
-	if cacheStore != nil {
-		if rawLatest, cErr := cacheStore.Get(ctx, latestKey); cErr == nil && rawLatest != "" {
-			var latest corev1.InstanceMetricSample
-			if json.Unmarshal([]byte(rawLatest), &latest) == nil && !latest.Timestamp.Before(now.Add(-window)) {
-				byTS[latest.Timestamp.Unix()] = &latest
-			}
-		}
-	}
+// sortedMetricSamples flattens per-timestamp aggregates into a chronologically ordered slice.
+func sortedMetricSamples(byTS map[int64]*corev1.InstanceMetricSample) []corev1.InstanceMetricSample {
 	samples := make([]corev1.InstanceMetricSample, 0, len(byTS))
 	for _, pt := range byTS {
 		samples = append(samples, *pt)
 	}
 	sort.Slice(samples, func(i, j int) bool { return samples[i].Timestamp.Before(samples[j].Timestamp) })
-	if len(samples) > 0 && cacheStore != nil && cacheTTL > 0 {
-		if encoded, mErr := json.Marshal(samples); mErr == nil {
-			_ = cacheStore.Set(ctx, winKey, string(encoded), cacheTTL)
-		}
-	}
 	return samples
 }
 
-func latestNodeSampleCacheKey(nodeName string) string {
-	return fmt.Sprintf("%s:%s", metrics.CachePrefixLatestNode, nodeName)
-}
-
-func nodeWindowCacheKey(nodeName string, window time.Duration) string {
-	return fmt.Sprintf("%s:%s:%s", metrics.CachePrefixNodeWindow, nodeName, window.String())
-}
-
-func (c *promClient) RecordLatestNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage) {
-	cacheStore, _ := c.getCache()
-	if cacheStore == nil || nodeName == "" || usage == nil {
-		return
-	}
-	sample := corev1.InstanceMetricSample{
-		Timestamp:            time.Now().UTC(),
-		CPUMillicores:        usage.CPUMillicores,
-		MemoryBytes:          usage.MemoryBytes,
-		StorageBytes:         usage.StorageBytes,
-		NetworkRxBytesPerSec: usage.NetworkRxBytesPerSec,
-		NetworkTxBytesPerSec: usage.NetworkTxBytesPerSec,
-	}
-	if encoded, err := json.Marshal(sample); err == nil {
-		_ = cacheStore.Set(ctx, latestNodeSampleCacheKey(nodeName), string(encoded), metrics.DefaultLatestSampleTTL)
+// RecordNodeSample implements metrics.SampleRecorder; see RecordInstanceSample.
+func (c *promClient) RecordNodeSample(_ context.Context, nodeName string, usage *corev1.NodeUsage) {
+	if store := c.getLocalStore(); store != nil {
+		store.RecordNodeSample(nodeName, usage, time.Now().UTC())
 	}
 }
 
-func (c *promClient) InvalidateNode(ctx context.Context, nodeName string) {
-	cacheStore, _ := c.getCache()
-	if cacheStore == nil || nodeName == "" {
-		return
-	}
-	_ = cacheStore.Delete(ctx, latestNodeSampleCacheKey(nodeName))
-	for _, w := range []time.Duration{metrics.DefaultWindowDuration, metrics.WindowDuration1Hour, metrics.WindowDuration6Hours} {
-		_ = cacheStore.Delete(ctx, nodeWindowCacheKey(nodeName, w))
-	}
-}
+// ForgetNode implements metrics.SampleRecorder; Prometheus series expire via staleness.
+func (c *promClient) ForgetNode(context.Context, string) {}
 
-// QueryNodeSamples queries Prometheus TSDB for a compute Node's historical CPU, memory, and disk
-// usage over the requested window, using unified pkg/infra/cache read-through caching.
+// QueryNodeSamples queries Prometheus TSDB (or the embedded LocalStore when no external
+// Prometheus URL is configured) for a compute Node's historical usage over the requested window.
 func (c *promClient) QueryNodeSamples(ctx context.Context, nodeName string, window time.Duration) ([]corev1.InstanceMetricSample, error) {
-	window, step := resolveWindowStep(window)
-	winKey := nodeWindowCacheKey(nodeName, window)
-	cacheStore, cacheTTL := c.getCache()
-	if cacheStore != nil && cacheTTL > 0 {
-		if raw, err := cacheStore.Get(ctx, winKey); err == nil && raw != "" {
-			var cached []corev1.InstanceMetricSample
-			if json.Unmarshal([]byte(raw), &cached) == nil && len(cached) > 0 {
-				return cached, nil
-			}
+	if !c.hasExternalPrometheus() {
+		if store := c.getLocalStore(); store != nil {
+			return store.QueryNodeSamples(ctx, nodeName, window)
 		}
 	}
+	window, step := resolveWindowStep(window)
 	now := time.Now().UTC()
 	promQL := fmt.Sprintf(`{%s=~"%s|%s|%s|%s|%s",%s=%q}`,
 		metrics.LabelName, metrics.MetricNameNodeCPUPercent, metrics.MetricNameNodeMemoryBytes,
@@ -526,9 +409,7 @@ func (c *promClient) QueryNodeSamples(ctx context.Context, nodeName string, wind
 		metrics.MetricNameNodeNetworkTxBytesPerSec, metrics.LabelNode, nodeName,
 	)
 	seriesList, err := c.QueryRange(ctx, promQL, now.Add(-window), now, step)
-	byTS := aggregateNodeSeriesSamples(seriesList)
-	samples := finalizeAndCacheMetricSamples(ctx, cacheStore, cacheTTL, winKey, latestNodeSampleCacheKey(nodeName), now, window, byTS)
-	return samples, err
+	return sortedMetricSamples(aggregateNodeSeriesSamples(seriesList)), err
 }
 
 func aggregateNodeSeriesSamples(seriesList []MatrixSeries) map[int64]*corev1.InstanceMetricSample {

@@ -113,13 +113,22 @@ func executionResources(in *corev1.Instance) (corev1.Resources, error) {
 	if in == nil || in.Status.ResourceControl == nil {
 		return corev1.Resources{}, fmt.Errorf("runtime resources require an approved snapshot")
 	}
-	actual, err := corev1.NormalizeInstanceResources(in.Spec.Resources, nil)
-	if err != nil {
-		return corev1.Resources{}, fmt.Errorf("runtime resources: %w", err)
-	}
 	approved, err := corev1.ParseResources(in.Status.ResourceControl.ApprovedResources)
 	if err != nil {
 		return corev1.Resources{}, err
+	}
+	if approved.InstanceCount == 0 {
+		approved.InstanceCount = 1
+	}
+	if err := approved.ValidateInstanceHolding(); err != nil {
+		return corev1.Resources{}, fmt.Errorf("approved runtime resources: %w", err)
+	}
+	if !approved.HasCompute() && in.Spec.State != corev1.InstanceStateStopped {
+		return corev1.Resources{}, fmt.Errorf("cannot execute non-stopped instance without admitted CPU and memory")
+	}
+	actual, err := corev1.NormalizeInstanceHoldingResources(in.Spec.Resources)
+	if err != nil {
+		return corev1.Resources{}, fmt.Errorf("runtime resources: %w", err)
 	}
 	if actual.CPUMillicores != approved.CPUMillicores || actual.MemoryBytes != approved.MemoryBytes || actual.StorageBytes != approved.StorageBytes {
 		return corev1.Resources{}, fmt.Errorf("runtime resources differ from the approved snapshot")

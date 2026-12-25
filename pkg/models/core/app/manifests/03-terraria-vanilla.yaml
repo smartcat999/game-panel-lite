@@ -247,7 +247,7 @@ env:
   WORLD_FILENAME: world.wld
 fileTemplates:
 - content: |
-    # Managed by GamePanel Lite ({{serverName}} | evil={{worldEvil}} | special={{specialSeeds}} | auto={{autoCreateWorld}} | secure={{secure}} | slow={{slowLiquids}})
+    # Managed by GamePanel Cloud ({{serverName}} | evil={{worldEvil}} | special={{specialSeeds}} | auto={{autoCreateWorld}} | secure={{secure}} | slow={{slowLiquids}})
     world=/data/Worlds/{{worldName}}.wld
     worldpath=/data/Worlds
     worldname={{worldName}}

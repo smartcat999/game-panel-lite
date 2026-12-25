@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strconv"
 	"sync"
+	"time"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
@@ -62,12 +63,14 @@ func (c *Controller) Resync(ctx context.Context, reg *repo.Registry, _ *ctrlrunt
 	}
 	c.mu.Unlock()
 
+	now := time.Now().UTC()
+	pendingUIDs := collectPendingSubscriptionTenantUIDs(ctx, quotadb.NewDB(reg.Pool()), now)
 	var events []mq.Event
 	for _, t := range tenants.Items {
 		if t == nil {
 			continue
 		}
-		needsSync, err := shouldResyncTenant(ctx, reg, t)
+		needsSync, err := shouldResyncTenant(ctx, reg, t, pendingUIDs, now)
 		if err != nil {
 			return nil, err
 		}
@@ -80,8 +83,25 @@ func (c *Controller) Resync(ctx context.Context, reg *repo.Registry, _ *ctrlrunt
 	return events, nil
 }
 
-func shouldResyncTenant(ctx context.Context, reg *repo.Registry, t *corev1.Tenant) (bool, error) {
-	if t.Metadata.DeletionTimestamp != nil {
+func collectPendingSubscriptionTenantUIDs(ctx context.Context, quotaDB *quotadb.DB, now time.Time) map[string]bool {
+	set := map[string]bool{}
+	addUIDs := func(uids []string, err error) {
+		if err != nil {
+			return
+		}
+		for _, id := range uids {
+			set[id] = true
+		}
+	}
+	addUIDs(quotaDB.ListTenantUIDsWithUnappliedOrders(ctx))
+	addUIDs(quotaDB.ListTenantUIDsApproachingExpiry(ctx, now.Add(3*24*time.Hour)))
+	addUIDs(quotaDB.ListTenantUIDsWithExpiringOrders(ctx, now))
+	addUIDs(quotaDB.ListTenantUIDsWithUnexportedBilling(ctx))
+	return set
+}
+
+func shouldResyncTenant(ctx context.Context, reg *repo.Registry, t *corev1.Tenant, pendingUIDs map[string]bool, now time.Time) (bool, error) {
+	if t.Metadata.DeletionTimestamp != nil || pendingUIDs[t.Metadata.UID] {
 		return true, nil
 	}
 	instList, err := instancedb.NewDB(reg.Pool()).List(ctx, db.ListOptions{Tenant: t.Metadata.Name})
@@ -94,7 +114,27 @@ func shouldResyncTenant(ctx context.Context, reg *repo.Registry, t *corev1.Tenan
 		return true, nil
 	}
 	expectedUsage := computeUsage(instList.Items)
-	return needsReconcile(t, expectedUsage), nil
+	if t.Spec.BillingMode == corev1.TenantBillingModeSubscription {
+		if subscriptionNeedsResync(t, now) {
+			return true, nil
+		}
+		return t.Status.ObservedGeneration < t.Metadata.Generation || !maps.Equal(t.Status.Usage, expectedUsage), nil
+	}
+	return t.Status.Subscription != nil || needsReconcile(t, expectedUsage), nil
+}
+
+func subscriptionNeedsResync(t *corev1.Tenant, now time.Time) bool {
+	sub := t.Status.Subscription
+	if sub == nil {
+		return true
+	}
+	if sub.ExpiresAt != nil && !now.Before(*sub.ExpiresAt) && t.Status.Phase != corev1.TenantPhaseSuspended {
+		return true
+	}
+	if sub.GraceUntil != nil && !now.Before(sub.GraceUntil.Add(-24*time.Hour)) && sub.State != corev1.SubscriptionStateSuspended {
+		return true
+	}
+	return sub.GraceUntil != nil && !now.Before(*sub.GraceUntil) && sub.State != corev1.SubscriptionStateSuspended
 }
 
 // Reconcile is the unified, idempotent reconciliation handler shared by both the MQ consumer
@@ -146,6 +186,9 @@ func reconcileActiveTenantStatus(ctx context.Context, reg *repo.Registry, bus mq
 		return err
 	}
 	expectedUsage := computeUsage(instances.Items)
+	if cur.Spec.BillingMode == corev1.TenantBillingModeSubscription {
+		return reconcileSubscriptionStatus(ctx, reg, bus, tenantDB, cur.Metadata.Name, expectedUsage, instances.Items)
+	}
 	return reconcileManualStatus(ctx, reg, bus, tenantDB, cur, expectedUsage, instances.Items)
 }
 
@@ -155,9 +198,10 @@ func reconcileManualStatus(ctx context.Context, reg *repo.Registry, bus mq.Inter
 	}
 	prevPhase := cur.Status.Phase
 	updated := cur
-	if needsReconcile(cur, expectedUsage) {
+	if cur.Status.Subscription != nil || needsReconcile(cur, expectedUsage) {
 		cur.Status.ObservedGeneration = cur.Metadata.Generation
 		cur.Status.Phase = corev1.TenantPhaseActive
+		cur.Status.Subscription = nil
 		cur.Status.Usage = expectedUsage
 		metav1.SetCondition(&cur.Status.Conditions, metav1.Condition{
 			Type: metav1.ConditionTypeReady, Status: metav1.ConditionTrue, ObservedGeneration: cur.Metadata.Generation,
@@ -172,10 +216,28 @@ func reconcileManualStatus(ctx context.Context, reg *repo.Registry, bus mq.Inter
 			return err
 		}
 	}
-	if prevPhase != updated.Status.Phase {
+	if prevPhase != updated.Status.Phase || hasPhaseMismatchedInstances(updated.Status.Phase, instances) {
 		wakeTenantInstances(ctx, bus, instances)
 	}
-	return nil
+	return flushTenantBillingOutbox(ctx, reg, bus, updated)
+}
+
+func hasPhaseMismatchedInstances(tenantPhase corev1.TenantPhase, instances []*corev1.Instance) bool {
+	for _, inst := range instances {
+		if inst == nil || inst.Metadata.DeletionTimestamp != nil {
+			continue
+		}
+		if tenantPhase == corev1.TenantPhaseActive &&
+			inst.Spec.State == corev1.InstanceStateRunning &&
+			inst.Status.Phase != corev1.InstancePhaseRunning {
+			return true
+		}
+		if tenantPhase == corev1.TenantPhaseSuspended &&
+			(inst.Status.Phase == corev1.InstancePhaseRunning || corev1.InstanceComputeApproved(inst)) {
+			return true
+		}
+	}
+	return false
 }
 
 func wakeTenantInstances(ctx context.Context, bus mq.Interface, instances []*corev1.Instance) {

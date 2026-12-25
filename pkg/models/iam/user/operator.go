@@ -52,16 +52,22 @@ type Operator interface {
 	// ChangePassword verifies currentPassword against the stored bcrypt hash of the named User,
 	// then hashes and persists newPassword and revokes all active sessions of that User.
 	ChangePassword(ctx context.Context, name, currentPassword, newPassword string) error
+	// ResetPassword sets a new password for the named User without checking currentPassword
+	// (used after verified email reset or host CLI recovery) and revokes all active sessions.
+	ResetPassword(ctx context.Context, name, newPassword string) error
+	ListMessages(ctx context.Context, name string) (*metav1.List[*iamv1.UserMessage], error)
+	MutateMessages(ctx context.Context, name string, act *iamv1.UserMessageAction) (*metav1.List[*iamv1.UserMessage], error)
 }
 
 // MinPasswordLength is the minimum accepted length for a self-service password change.
 const MinPasswordLength = 8
 
 var (
-	ErrPasswordRequired  = fmt.Errorf("%w: currentPassword and newPassword are required", models.ErrBadRequest)
-	ErrPasswordTooShort  = fmt.Errorf("%w: newPassword must be at least %d characters", models.ErrBadRequest, MinPasswordLength)
-	ErrPasswordUnchanged = fmt.Errorf("%w: newPassword must differ from currentPassword", models.ErrBadRequest)
-	ErrPasswordIncorrect = fmt.Errorf("%w: current password is incorrect", models.ErrForbidden)
+	ErrPasswordRequired     = fmt.Errorf("%w: currentPassword and newPassword are required", models.ErrBadRequest)
+	ErrPasswordTooShort     = fmt.Errorf("%w: newPassword must be at least %d characters", models.ErrBadRequest, MinPasswordLength)
+	ErrPasswordUnchanged    = fmt.Errorf("%w: newPassword must differ from currentPassword", models.ErrBadRequest)
+	ErrPasswordIncorrect    = fmt.Errorf("%w: current password is incorrect", models.ErrForbidden)
+	ErrSelfRegisterDisabled = fmt.Errorf("%w: self-registration is disabled on this instance", models.ErrForbidden)
 )
 
 type operator struct {
@@ -148,6 +154,7 @@ func (o *operator) Create(ctx context.Context, user *iamv1.User) (*iamv1.User, e
 	if err := o.ensureUniqueEmail(ctx, user.Metadata.Name, user.Spec.Email); err != nil {
 		return nil, err
 	}
+	user.Spec.VerificationCode = ""
 	if user.Spec.Password != "" {
 		hash, err := HashPassword(user.Spec.Password)
 		if err != nil {
@@ -388,6 +395,37 @@ func (o *operator) ChangePassword(ctx context.Context, name, currentPassword, ne
 	return nil
 }
 
+func (o *operator) ResetPassword(ctx context.Context, name, newPassword string) error {
+	if len(newPassword) < MinPasswordLength {
+		return ErrPasswordTooShort
+	}
+	existing, err := o.db.Get(ctx, name)
+	if err != nil {
+		return err
+	}
+	if existing.Metadata.DeletionTimestamp != nil {
+		return fmt.Errorf("%w: terminating user credentials are immutable", models.ErrConflict)
+	}
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	existing.Spec.Password = ""
+	existing.Spec.VerificationCode = ""
+	existing.Spec.PasswordHash = hash
+	updated, err := o.db.Update(ctx, existing)
+	if err != nil {
+		return err
+	}
+	if o.revoker != nil {
+		_ = o.revoker.RevokeByUser(ctx, name)
+	}
+	if o.mq != nil {
+		_ = o.mq.Publish(ctx, mq.TopicUser, mq.NewEvent(mq.EventUpdated, iamv1.GroupVersion, "User", "", updated.Metadata.Name, updated.Metadata.Generation, updated.Metadata.ResourceVersion))
+	}
+	return nil
+}
+
 func sanitizeUser(u *iamv1.User) *iamv1.User {
 	if u == nil {
 		return nil
@@ -396,6 +434,13 @@ func sanitizeUser(u *iamv1.User) *iamv1.User {
 	cloned.Spec.CurrentPassword = ""
 	cloned.Spec.Password = ""
 	cloned.Spec.PasswordHash = ""
+	cloned.Spec.VerificationCode = ""
+	if len(u.Metadata.Annotations) > 0 {
+		cloned.Metadata.Annotations = maps.Clone(u.Metadata.Annotations)
+		delete(cloned.Metadata.Annotations, iamv1.AnnotationInboxMessages)
+		delete(cloned.Metadata.Annotations, iamv1.AnnotationInboxReadIDs)
+		delete(cloned.Metadata.Annotations, iamv1.AnnotationInboxReadAllAt)
+	}
 	return &cloned
 }
 
@@ -468,17 +513,15 @@ func EnsurePersonalTenantForUID(ctx context.Context, reg *repo.Registry, usernam
 }
 
 func createPersonalTenantRecord(ctx context.Context, tenantDB *tenantdb.DB, username, expectedUID string) (*corev1.Tenant, error) {
-	allUnlimited := []corev1.ResourceName{
-		corev1.ResourceCPU,
-		corev1.ResourceMemory,
-		corev1.ResourceStorage,
-		corev1.ResourceInstances,
-		corev1.ResourceBackups,
-		corev1.ResourceBackupStorage,
+	billingMode := corev1.TenantBillingModeSubscription
+	quota := corev1.ZeroQuotaResourceList()
+	if username == builtInAdminName() {
+		billingMode = corev1.TenantBillingModeManual
+		quota = nil
 	}
 	candidate := &corev1.Tenant{
 		Metadata: metav1.ObjectMeta{Name: username, Annotations: map[string]string{iamv1.AnnotationOwnerUID: expectedUID}},
-		Spec:     corev1.TenantSpec{DisplayName: username + " Personal", Type: corev1.TenantTypePersonal, Owner: username, UnlimitedQuota: allUnlimited},
+		Spec:     corev1.TenantSpec{DisplayName: username + " Personal", Type: corev1.TenantTypePersonal, BillingMode: billingMode, Owner: username, Quota: quota},
 	}
 	tenant, err := tenantDB.Create(ctx, candidate)
 	if errors.Is(err, db.ErrAlreadyExists) {
@@ -516,7 +559,7 @@ func ensureAuthenticatedRole(ctx context.Context, reg *repo.Registry) error {
 			Description: "Baseline authenticated user access",
 			Rules: []iamv1.PolicyRule{
 				{APIGroups: []string{corev1.GroupName}, Resources: []string{"tenants"}, Verbs: []string{iamv1.VerbList, iamv1.VerbCreate}},
-				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "apps"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList}},
+				{APIGroups: []string{corev1.GroupName}, Resources: []string{"runtimeclasses", "resourceplans"}, Verbs: []string{iamv1.VerbGet, iamv1.VerbList}},
 			},
 		})
 		if err != nil && !errors.Is(err, db.ErrAlreadyExists) {
@@ -637,7 +680,7 @@ func resetUserLifecycleForCreate(user *iamv1.User) {
 	user.Metadata.DeletionTimestamp = nil
 	user.Metadata.Finalizers = slices.DeleteFunc(slices.Clone(user.Metadata.Finalizers), func(value string) bool { return value == iamv1.FinalizerUserCleanup })
 	user.Metadata.Annotations = maps.Clone(user.Metadata.Annotations)
-	for _, key := range []string{iamv1.AnnotationPersonalTenantUID, iamv1.AnnotationSessionsRevoked} {
+	for _, key := range []string{iamv1.AnnotationPersonalTenantUID, iamv1.AnnotationSessionsRevoked, iamv1.AnnotationInboxMessages, iamv1.AnnotationInboxReadIDs, iamv1.AnnotationInboxReadAllAt} {
 		delete(user.Metadata.Annotations, key)
 	}
 }
@@ -648,7 +691,7 @@ func preserveUserLifecycle(current, incoming *iamv1.User) {
 	incoming.Metadata.DeletionTimestamp = current.Metadata.DeletionTimestamp
 	incoming.Metadata.Finalizers = slices.Clone(current.Metadata.Finalizers)
 	incoming.Metadata.Annotations = maps.Clone(incoming.Metadata.Annotations)
-	for _, key := range []string{iamv1.AnnotationPersonalTenantUID, iamv1.AnnotationSessionsRevoked} {
+	for _, key := range []string{iamv1.AnnotationPersonalTenantUID, iamv1.AnnotationSessionsRevoked, iamv1.AnnotationInboxMessages, iamv1.AnnotationInboxReadIDs, iamv1.AnnotationInboxReadAllAt} {
 		delete(incoming.Metadata.Annotations, key)
 		if value := current.Metadata.Annotations[key]; value != "" {
 			setUserAnnotation(incoming, key, value)

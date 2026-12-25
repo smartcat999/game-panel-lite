@@ -26,6 +26,7 @@ type syncReporter struct {
 	ctx       context.Context
 	cli       client.Interface
 	art       *registryv1.Artifact
+	task      *registryv1.Task
 	startedAt time.Time
 	abort     context.CancelCauseFunc
 	secrets   []string
@@ -35,6 +36,33 @@ type syncReporter struct {
 	lastLogFlush   time.Time
 	lastStatusPush time.Time
 	lastStage      registryv1.ArtifactSyncStage
+}
+
+func (r *syncReporter) SetTask(t *registryv1.Task) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.task = t
+	r.mu.Unlock()
+}
+
+func (r *syncReporter) taskID() string {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.task != nil {
+		return r.task.Metadata.Name
+	}
+	if r.art != nil {
+		if r.art.Status.ActiveTaskID != "" {
+			return r.art.Status.ActiveTaskID
+		}
+		return r.art.Status.LatestTaskID
+	}
+	return ""
 }
 
 func (r *syncReporter) SetSecrets(secrets ...string) {
@@ -88,11 +116,7 @@ func (r *syncReporter) ResetLogs() {
 	if r == nil || r.cli == nil || r.art == nil {
 		return
 	}
-	chunk := &registryv1.ArtifactLogChunk{Action: registryv1.ArtifactLogActionReset}
-	chunk.DefaultMeta()
-	if err := r.cli.RegistryV1().Artifacts().PushLogs(r.ctx, r.art.Metadata.Name, chunk); err != nil {
-		r.checkAbortError(err)
-	}
+	r.sendChunkCtx(r.ctx, registryv1.ArtifactLogActionReset, nil)
 }
 
 func (r *syncReporter) Logf(format string, args ...any) {
@@ -133,16 +157,22 @@ func (r *syncReporter) Flush() {
 }
 
 func (r *syncReporter) Finish(finalLine string) {
-	if finalLine != "" {
-		r.LogLine(finalLine)
-	}
 	if r == nil || r.cli == nil || r.art == nil {
 		return
+	}
+	if finalLine != "" {
+		if cleaned := sanitizeLogLine(r.Redact(finalLine)); cleaned != "" {
+			r.mu.Lock()
+			r.buf = append(r.buf, fmt.Sprintf("[%s] %s", time.Now().Format("15:04:05"), cleaned))
+			r.mu.Unlock()
+		}
 	}
 	r.mu.Lock()
 	batch := r.takeBatchLocked()
 	r.mu.Unlock()
-	r.sendChunk(registryv1.ArtifactLogActionComplete, batch)
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
+	defer cancel()
+	r.sendChunkCtx(finishCtx, registryv1.ArtifactLogActionComplete, batch)
 }
 
 func (r *syncReporter) PushNotice(ctx context.Context, line string) {
@@ -159,9 +189,7 @@ func (r *syncReporter) PushNotice(ctx context.Context, line string) {
 	if len(batch) == 0 {
 		return
 	}
-	chunk := &registryv1.ArtifactLogChunk{Action: registryv1.ArtifactLogActionAppend, Lines: batch}
-	chunk.DefaultMeta()
-	_ = r.cli.RegistryV1().Artifacts().PushLogs(ctx, r.art.Metadata.Name, chunk)
+	r.sendChunkCtx(ctx, registryv1.ArtifactLogActionAppend, batch)
 }
 
 func (r *syncReporter) takeBatchLocked() []string {
@@ -175,9 +203,24 @@ func (r *syncReporter) takeBatchLocked() []string {
 }
 
 func (r *syncReporter) sendChunk(action registryv1.ArtifactLogAction, lines []string) {
+	r.sendChunkCtx(r.ctx, action, lines)
+}
+
+func (r *syncReporter) sendChunkCtx(ctx context.Context, action registryv1.ArtifactLogAction, lines []string) {
+	r.mu.Lock()
+	taskObj := r.task
+	r.mu.Unlock()
+	if taskObj != nil {
+		chunk := &registryv1.TaskLogChunk{Action: action, Lines: lines}
+		chunk.DefaultMeta()
+		if err := r.cli.RegistryV1().Tasks().PushLogs(ctx, taskObj.Metadata.Name, chunk); err != nil {
+			r.checkAbortError(err)
+		}
+		return
+	}
 	chunk := &registryv1.ArtifactLogChunk{Action: action, Lines: lines}
 	chunk.DefaultMeta()
-	if err := r.cli.RegistryV1().Artifacts().PushLogs(r.ctx, r.art.Metadata.Name, chunk); err != nil {
+	if err := r.cli.RegistryV1().Artifacts().PushLogs(ctx, r.art.Metadata.Name, chunk); err != nil {
 		r.checkAbortError(err)
 	}
 }
@@ -229,6 +272,41 @@ func (r *syncReporter) pushStatus(stage registryv1.ArtifactSyncStage, pct int32,
 		}
 		r.mu.Lock()
 		r.art.Metadata.StatusVersion = updated.Metadata.StatusVersion
+		r.mu.Unlock()
+	}
+	r.pushTaskProgress(stage, pct, processed, total, speed, msg)
+}
+
+func (r *syncReporter) pushTaskProgress(stage registryv1.ArtifactSyncStage, pct int32, processed, total, speed int64, msg string) {
+	r.mu.Lock()
+	if r.task == nil {
+		r.mu.Unlock()
+		return
+	}
+	r.task.Status.Phase = registryv1.TaskPhaseRunning
+	r.task.Status.Stage = stage
+	r.task.Status.Progress = pct
+	r.task.Status.ProcessedBytes = processed
+	r.task.Status.TotalBytes = total
+	r.task.Status.SpeedBytesPerSec = speed
+	r.task.Status.StartedAt = &r.startedAt
+	r.task.Status.Message = r.redactLocked(msg)
+	snap := *r.task
+	r.mu.Unlock()
+
+	updated, err := r.cli.RegistryV1().Tasks().UpdateStatus(r.ctx, &snap)
+	if client.IsConflict(err) {
+		updated, err = r.cli.RegistryV1().Tasks().Get(r.ctx, snap.Metadata.Name)
+	}
+	if err == nil && updated != nil {
+		if updated.Spec.State == registryv1.TaskStateCancelled || updated.Status.Phase == registryv1.TaskPhaseCancelling {
+			if r.abort != nil {
+				r.abort(driver.ErrTaskCancelled)
+			}
+			return
+		}
+		r.mu.Lock()
+		r.task.Metadata.StatusVersion = updated.Metadata.StatusVersion
 		r.mu.Unlock()
 	}
 }

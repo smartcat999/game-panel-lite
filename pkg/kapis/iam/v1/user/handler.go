@@ -4,25 +4,29 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
+	"github.com/smartcat999/game-panel-cloud/pkg/models/iam/authcode"
 	usermodel "github.com/smartcat999/game-panel-cloud/pkg/models/iam/user"
 )
 
 type handler struct {
-	op usermodel.Operator
-	mq mq.Interface
+	op       usermodel.Operator
+	authCode authcode.Operator
+	mq       mq.Interface
 }
 
-func newHandler(op usermodel.Operator, bus ...mq.Interface) *handler {
+func newHandler(op usermodel.Operator, ac authcode.Operator, bus ...mq.Interface) *handler {
 	var q mq.Interface
 	if len(bus) > 0 {
 		q = bus[0]
 	}
-	return &handler{op: op, mq: q}
+	return &handler{op: op, authCode: ac, mq: q}
 }
 
 func (h *handler) ListUsers(w http.ResponseWriter, r *http.Request) {
@@ -51,12 +55,47 @@ func (h *handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	userInfo, ok := request.UserFrom(r.Context())
+	if !ok || userInfo.IsAnonymous() {
+		if err := h.prepareAnonymousSelfRegister(r.Context(), &user); err != nil {
+			apiruntime.WriteModelError(w, err)
+			return
+		}
+	}
+	user.Spec.VerificationCode = ""
 	created, err := h.op.Create(r.Context(), &user)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
-	apiruntime.WriteJSON(w, http.StatusCreated, created)
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
+	apiruntime.WriteJSON(w, http.StatusCreated, sanitizeUser(created))
+}
+
+func (h *handler) prepareAnonymousSelfRegister(ctx context.Context, user *iamv1.User) error {
+	cfg := config.Get()
+	if strings.EqualFold(strings.TrimSpace(cfg.Edition), config.EditionLite) || !cfg.Mail.AllowSelfRegister {
+		return usermodel.ErrSelfRegisterDisabled
+	}
+	user.Metadata.Labels = nil
+	user.Metadata.Annotations = nil
+	user.Metadata.Finalizers = nil
+	user.Spec.PasswordHash = ""
+	user.Spec.CurrentPassword = ""
+	user.Spec.State = iamv1.UserStateActive
+	if len(user.Spec.Password) < usermodel.MinPasswordLength {
+		return usermodel.ErrPasswordTooShort
+	}
+	if err := user.Validate(); err != nil {
+		return err
+	}
+	if cfg.Mail.IsConfigured() {
+		if h.authCode == nil {
+			return usermodel.ErrSelfRegisterDisabled
+		}
+		return h.authCode.VerifyAndConsume(ctx, iamv1.VerificationPurposeRegister, user.Spec.Email, user.Spec.VerificationCode)
+	}
+	return nil
 }
 
 func (h *handler) GetUser(w http.ResponseWriter, r *http.Request) {
@@ -103,9 +142,14 @@ func (h *handler) PatchUser(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if userInfo, ok := request.UserFrom(r.Context()); ok && userInfo.Name == name {
+	if userInfo, ok := request.UserFrom(r.Context()); ok &&
+		(userInfo.Name == name || (userInfo.Kind == iamv1.SubjectKindEdgeNode && userInfo.OwnerUser == name)) {
 		patched.Spec.State = origState
 		patched.Spec.PasswordHash = ""
+		if userInfo.Kind == iamv1.SubjectKindEdgeNode {
+			patched.Spec.Password = ""
+			patched.Spec.CurrentPassword = ""
+		}
 	}
 	updated, err := h.op.Update(r.Context(), name, patched)
 	if err != nil {
@@ -123,6 +167,7 @@ func sanitizeUser(u *iamv1.User) *iamv1.User {
 	cloned.Spec.CurrentPassword = ""
 	cloned.Spec.Password = ""
 	cloned.Spec.PasswordHash = ""
+	cloned.Spec.VerificationCode = ""
 	return &cloned
 }
 
@@ -146,4 +191,27 @@ func (h *handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+func (h *handler) ListUserMessages(w http.ResponseWriter, r *http.Request) {
+	list, err := h.op.ListMessages(r.Context(), r.PathValue("name"))
+	if err != nil {
+		apiruntime.WriteModelError(w, err)
+		return
+	}
+	apiruntime.WriteJSON(w, http.StatusOK, list)
+}
+
+func (h *handler) MutateUserMessages(w http.ResponseWriter, r *http.Request) {
+	var act iamv1.UserMessageAction
+	if err := json.NewDecoder(r.Body).Decode(&act); err != nil {
+		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	list, err := h.op.MutateMessages(r.Context(), r.PathValue("name"), &act)
+	if err != nil {
+		apiruntime.WriteModelError(w, err)
+		return
+	}
+	apiruntime.WriteJSON(w, http.StatusOK, list)
 }

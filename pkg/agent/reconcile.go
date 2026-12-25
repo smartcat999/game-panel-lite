@@ -319,6 +319,9 @@ func (a *Agent) pendingStatusTransition(inst *corev1.Instance) (reason, message,
 	if inst == nil || corev1.EffectiveInstanceState(inst) != corev1.InstanceStateRunning {
 		return "", "", "", false
 	}
+	if inst.Status.ResourceControl != nil && !corev1.InstanceComputeApproved(inst) {
+		return "", "", "", false
+	}
 	if inst.Status.Phase == corev1.InstancePhasePending {
 		return corev1.ReasonStarting, "正在准备服务端资源与运行环境", fmt.Sprintf("agent-starting-gen%d", inst.Metadata.Generation), true
 	}

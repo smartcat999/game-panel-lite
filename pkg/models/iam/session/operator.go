@@ -44,6 +44,9 @@ type Principal struct {
 	SessionID string
 	Kind      string
 	Name      string
+	Tenant    string
+	UID       string
+	OwnerUser string
 }
 
 // Operator encapsulates Session creation, cache-backed persistence (memory/redis),
@@ -57,23 +60,31 @@ type Operator interface {
 	RevokeOthersByUser(ctx context.Context, username, keepSessionID string) error
 	Issue(ctx context.Context, kind, name, defaultTenant string) (*iamv1.Session, error)
 	RotateNode(ctx context.Context, nodeName string) (*iamv1.Session, error)
+	RotateGateway(ctx context.Context, gatewayName string) (*iamv1.Session, error)
+	IssueEdgeNode(ctx context.Context, tenant, edgeName, edgeUID, ownerUser string) (*iamv1.Session, error)
+	RevokeEdgeNode(ctx context.Context, tenant, edgeName, edgeUID string) error
 	Verify(ctx context.Context, rawToken string) (Principal, error)
 }
 
 type sessionClaims struct {
 	jwt.RegisteredClaims
-	SID  string `json:"sid"`
-	Kind string `json:"kind"`
+	SID       string `json:"sid"`
+	Kind      string `json:"kind"`
+	Tenant    string `json:"ten,omitempty"`
+	UID       string `json:"uid,omitempty"`
+	OwnerUser string `json:"own,omitempty"`
 	// IssuedAtNano is the issue time with nanosecond precision, compared against the user's
 	// revocation watermark (jwt "iat" only has second precision).
 	IssuedAtNano int64 `json:"ian,omitempty"`
 }
 
-// userRevokedPrefix and nodeRevokedPrefix store the UnixNano time of the last revocation
-// or credential rotation. Any earlier token is rejected immediately.
+// userRevokedPrefix, nodeRevokedPrefix, gatewayRevokedPrefix, and edgeNodeRevokedPrefix store the UnixNano time
+// of the last revocation or credential rotation. Any earlier token is rejected immediately.
 const (
-	userRevokedPrefix = "gp:iam:revoked:"
-	nodeRevokedPrefix = "gp:iam:node-revoked:"
+	userRevokedPrefix     = "gp:iam:revoked:"
+	nodeRevokedPrefix     = "gp:iam:node-revoked:"
+	gatewayRevokedPrefix  = "gp:iam:gateway-revoked:"
+	edgeNodeRevokedPrefix = "gp:iam:edgenode-revoked:"
 )
 
 type operator struct {
@@ -221,6 +232,94 @@ func (o *operator) RotateNode(ctx context.Context, nodeName string) (*iamv1.Sess
 	return o.issueAtWithTTL(ctx, iamv1.SubjectKindNode, trimmed, "", now, nodeBootstrapTokenTTL)
 }
 
+func (o *operator) RotateGateway(ctx context.Context, gatewayName string) (*iamv1.Session, error) {
+	trimmed := strings.TrimSpace(gatewayName)
+	if trimmed == "" {
+		return nil, fmt.Errorf("%w: gateway name is required", models.ErrBadRequest)
+	}
+	now := time.Now().UTC()
+	watermark := now.UnixNano() - 1
+	if err := o.cache.Set(ctx, gatewayRevokedPrefix+trimmed, strconv.FormatInt(watermark, 10), nodeBootstrapTokenTTL+time.Minute); err != nil {
+		return nil, err
+	}
+	return o.issueAtWithTTL(ctx, iamv1.SubjectKindGateway, trimmed, "", now, nodeBootstrapTokenTTL)
+}
+
+func edgeNodeKey(tenant, edgeName, edgeUID string) string {
+	return tenant + "/" + edgeName + "/" + edgeUID
+}
+
+func edgeNodeSessionID(tenant, edgeName, edgeUID string) string {
+	return fmt.Sprintf("edgenode-%s-%s-%s", tenant, edgeName, edgeUID)
+}
+
+func (o *operator) IssueEdgeNode(ctx context.Context, tenant, edgeName, edgeUID, ownerUser string) (*iamv1.Session, error) {
+	tenant = strings.TrimSpace(tenant)
+	edgeName = strings.TrimSpace(edgeName)
+	edgeUID = strings.TrimSpace(edgeUID)
+	ownerUser = strings.TrimSpace(ownerUser)
+	if tenant == "" || edgeName == "" || edgeUID == "" {
+		return nil, fmt.Errorf("%w: tenant, edgeName, and edgeUID are required", models.ErrBadRequest)
+	}
+	now := time.Now().UTC()
+	watermark := now.UnixNano() - 1
+	if err := o.cache.Set(ctx, edgeNodeRevokedPrefix+edgeNodeKey(tenant, edgeName, edgeUID), strconv.FormatInt(watermark, 10), nodeBootstrapTokenTTL+time.Minute); err != nil {
+		return nil, err
+	}
+	return o.issueBoundEdgeNode(ctx, tenant, edgeName, edgeUID, ownerUser, now)
+}
+
+func (o *operator) issueBoundEdgeNode(ctx context.Context, tenant, edgeName, edgeUID, ownerUser string, now time.Time) (*iamv1.Session, error) {
+	exp := now.Add(nodeBootstrapTokenTTL)
+	sid := edgeNodeSessionID(tenant, edgeName, edgeUID)
+	jti := fmt.Sprintf("%s-%s", sid, randomHex(4))
+	claims := sessionClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID: jti, Subject: edgeName, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(exp),
+		},
+		SID: sid, Kind: iamv1.SubjectKindEdgeNode, Tenant: tenant, UID: edgeUID, OwnerUser: ownerUser, IssuedAtNano: now.UnixNano(),
+	}
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(o.secret)
+	if err != nil {
+		return nil, err
+	}
+	sess := &iamv1.Session{
+		TypeMeta:      metav1.TypeMeta{APIVersion: iamv1.GroupVersion, Kind: "Session"},
+		Metadata:      metav1.ObjectMeta{Name: sid, CreationTimestamp: now},
+		Kind:          iamv1.SubjectKindEdgeNode,
+		Identifier:    edgeName,
+		Token:         token,
+		User:          edgeName,
+		DefaultTenant: tenant,
+		ExpiresAt:     exp,
+	}
+	stored := *sess
+	stored.Token = ""
+	raw, err := json.Marshal(&stored)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.cache.Set(ctx, cacheKeyPrefix+sid, string(raw), nodeBootstrapTokenTTL); err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+func (o *operator) RevokeEdgeNode(ctx context.Context, tenant, edgeName, edgeUID string) error {
+	tenant = strings.TrimSpace(tenant)
+	edgeName = strings.TrimSpace(edgeName)
+	edgeUID = strings.TrimSpace(edgeUID)
+	if tenant == "" || edgeName == "" || edgeUID == "" {
+		return nil
+	}
+	now := strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
+	if err := o.cache.Set(ctx, edgeNodeRevokedPrefix+edgeNodeKey(tenant, edgeName, edgeUID), now, nodeBootstrapTokenTTL+time.Minute); err != nil {
+		return err
+	}
+	_ = o.cache.Delete(ctx, cacheKeyPrefix+edgeNodeSessionID(tenant, edgeName, edgeUID))
+	return nil
+}
+
 func (o *operator) issueAt(ctx context.Context, kind, name, defaultTenant string, now time.Time) (*iamv1.Session, error) {
 	return o.issueAtWithTTL(ctx, kind, name, defaultTenant, now, o.ttl)
 }
@@ -237,6 +336,9 @@ func (o *operator) issueAtWithTTL(ctx context.Context, kind, name, defaultTenant
 	jti := sid
 	if kind == iamv1.SubjectKindNode && name != "" {
 		sid = "node-" + name
+		jti = fmt.Sprintf("%s-%s", sid, randomHex(4))
+	} else if kind == iamv1.SubjectKindGateway && name != "" {
+		sid = "gateway-" + name
 		jti = fmt.Sprintf("%s-%s", sid, randomHex(4))
 	}
 
@@ -474,10 +576,22 @@ func (o *operator) Verify(ctx context.Context, rawToken string) (Principal, erro
 	if kind == iamv1.SubjectKindNode && o.isRevokedByWatermark(ctx, nodeRevokedPrefix+claims.Subject, claims) {
 		return Principal{}, errors.New("session expired or revoked")
 	}
+	if kind == iamv1.SubjectKindGateway && o.isRevokedByWatermark(ctx, gatewayRevokedPrefix+claims.Subject, claims) {
+		return Principal{}, errors.New("session expired or revoked")
+	}
+	if kind == iamv1.SubjectKindEdgeNode {
+		if claims.Tenant == "" || claims.UID == "" ||
+			o.isRevokedByWatermark(ctx, edgeNodeRevokedPrefix+edgeNodeKey(claims.Tenant, claims.Subject, claims.UID), claims) {
+			return Principal{}, errors.New("session expired or revoked")
+		}
+	}
 	return Principal{
 		SessionID: sid,
 		Kind:      kind,
 		Name:      claims.Subject,
+		Tenant:    claims.Tenant,
+		UID:       claims.UID,
+		OwnerUser: claims.OwnerUser,
 	}, nil
 }
 

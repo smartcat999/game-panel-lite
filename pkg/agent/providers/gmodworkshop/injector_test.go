@@ -72,6 +72,7 @@ func TestGModWorkshopInjectorGMATreeAndLua(t *testing.T) {
 	tmp := t.TempDir()
 	gmaHex, treeHex := "gma1", "tree2"
 	root, wsDir := setupGModTestWorkspace(t, tmp, gmaHex, treeHex)
+
 	ws := &driver.WorkspaceContext{
 		Root: root, DisableReflink: true, Next: &driver.AddonsManifest{Digests: make(map[string]string)},
 		BlobExtractedDir: func(hex string) string { return filepath.Join(tmp, hex) },

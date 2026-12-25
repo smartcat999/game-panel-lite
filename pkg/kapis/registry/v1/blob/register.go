@@ -6,7 +6,9 @@ import (
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	artifactmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/artifact"
 	blobmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/blob"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 func init() {
@@ -14,7 +16,11 @@ func init() {
 }
 
 func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
-	h := &handler{op: blobmodel.NewOperator(deps.DB, nil)}
+	h := &handler{
+		op:        blobmodel.NewOperator(deps.DB, nil),
+		artifacts: artifactmodel.NewOperator(deps.DB, deps.MQ, deps.Cache),
+		repos:     repositorymodel.NewOperator(deps.DB, deps.MQ),
+	}
 	ws := apiruntime.NewWebService(registryv1.GroupVersion, registryv1.KindBlob)
 
 	ws.Route(ws.GET("/blobs").To(h.ListBlobs).Doc("List content-addressed Blobs").

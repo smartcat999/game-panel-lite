@@ -391,6 +391,31 @@ func (r Resources) ValidateInstance() error {
 	return nil
 }
 
+// ValidateInstanceHolding accepts either a full running budget (CPU/memory/storage > 0, instances == 1)
+// or a dormant stopped holding (CPU == 0, memory == 0, storage > 0, instances == 1).
+func (r Resources) ValidateInstanceHolding() error {
+	if err := r.ValidateNode(); err != nil {
+		return err
+	}
+	if r.StorageBytes == 0 || r.InstanceCount != 1 {
+		return invalid("instance budget", "", "requires positive storage and exactly one instance")
+	}
+	if (r.CPUMillicores == 0) != (r.MemoryBytes == 0) {
+		return invalid("instance budget", "", "CPU and memory must either both be positive or both be zero")
+	}
+	return nil
+}
+
+// HasCompute reports whether the holding reserves active CPU and memory.
+func (r Resources) HasCompute() bool {
+	return r.CPUMillicores > 0 && r.MemoryBytes > 0
+}
+
+// WithoutCompute returns the dormant holding keeping storage and instance count while releasing CPU and memory.
+func (r Resources) WithoutCompute() Resources {
+	return Resources{StorageBytes: r.StorageBytes, InstanceCount: r.InstanceCount}
+}
+
 func (r Resources) IsZero() bool { return r == (Resources{}) }
 
 func (r Resources) Add(other Resources) (Resources, error) {
@@ -564,6 +589,42 @@ func NormalizeInstanceResources(requirements ResourceRequirements, defaults Reso
 		values[i] = value
 	}
 	return Resources{CPUMillicores: values[0], MemoryBytes: values[1], StorageBytes: values[2], InstanceCount: 1}, nil
+}
+
+// NormalizeInstanceHoldingResources parses an approved runtime snapshot where CPU and memory may both be zero
+// for a dormant stopped holding while storage remains positive.
+func NormalizeInstanceHoldingResources(requirements ResourceRequirements) (Resources, error) {
+	for _, list := range []ResourceList{requirements.Limits, requirements.Requests} {
+		if err := validateList(list, true); err != nil {
+			return Resources{}, err
+		}
+	}
+	var values [3]int64
+	for i, name := range instanceDimensions {
+		limit, hasLimit := requirements.Limits[name]
+		request, hasRequest := requirements.Requests[name]
+		if hasLimit && hasRequest {
+			l, _ := parseResource(name, limit)
+			r, _ := parseResource(name, request)
+			if r > l {
+				return Resources{}, invalid(string(name), string(request), "normalized request exceeds limit")
+			}
+		}
+		selected, present := limit, hasLimit
+		if !present {
+			selected, present = request, hasRequest
+		}
+		if !present {
+			return Resources{}, invalid(string(name), "", "explicit finite ceiling is required")
+		}
+		value, _ := parseResource(name, selected)
+		values[i] = value
+	}
+	res := Resources{CPUMillicores: values[0], MemoryBytes: values[1], StorageBytes: values[2], InstanceCount: 1}
+	if err := res.ValidateInstanceHolding(); err != nil {
+		return Resources{}, err
+	}
+	return res, nil
 }
 
 func NormalizeLimits(input ResourceList, unlimited []ResourceName) (Limits, error) {

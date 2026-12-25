@@ -4,12 +4,11 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ExternalLink,
-  FileText,
   Loader2,
   Package as PackageIcon,
   RefreshCw,
-  RotateCcw,
-  Terminal,
+  FileText as LogIcon,
+  Square,
   Trash2,
 } from "lucide-react";
 import { formatBytes } from "../../../console/lib/format";
@@ -81,15 +80,24 @@ export function formatAddonVersion(ver?: string): string {
 export function humanizeSyncError(raw?: string): string {
   const s = (raw || "").trim();
   if (!s) return "同步上游失败，请检查代理设置后重试";
+  if (/blocked loopback resolution/i.test(s)) {
+    return "上游域名解析被拦截（DNS 污染），请在「镜像设置 → 网络代理」配置可用代理后重试";
+  }
   if (/no space left|disk full|insufficient storage|quota/i.test(s)) {
-    return "对象存储空间不足，请清理磁盘空间后重试";
+    return "对象存储或磁盘空间不足，请清理空间后重试";
   }
-  if (/upload part|put s3 blob|internalerror|<\?xml|<error>|http\s+5\d\d/i.test(s)) {
-    return "对象存储写入异常，请检查存储空间或稍后重试";
+  if (/upload part|put s3 blob|internalerror|<\?xml|<error>/i.test(s)) {
+    return "对象存储写入异常，请检查存储服务后重试";
   }
-  if (/http\s+404|not found/i.test(s)) return "上游未找到该资源版本";
-  if (/timeout|deadline|timed out/i.test(s)) return "连接上游超时，请检查代理或重试";
-  if (/steamcmd|app_update|workshop|download/i.test(s)) return "Steam 上游拉取失败，请稍后重试";
+  if (/status\s+404|http\s+404|not found/i.test(s)) return "上游未找到该资源版本 (HTTP 404)";
+  if (/timeout|deadline|timed out/i.test(s)) return "连接上游超时，请检查网络代理设置后重试";
+  if (/steam login|steam\s*账号|invalid password|no subscription/i.test(s)) {
+    return "需要配置拥有该游戏的 Steam 账号才能拉取";
+  }
+  if (/steamcmd|app_update|workshop/i.test(s)) return "Steam 上游拉取失败，请稍后重试";
+  if (/download|connection reset|eof|http\s+5\d\d|status\s+5\d\d/i.test(s)) {
+    return "上游文件下载失败，请检查网络代理或稍后重试";
+  }
   return s.length > 72 ? `${s.slice(0, 72)}...` : s;
 }
 
@@ -114,6 +122,8 @@ export function artifactStageShortLabel(art: RegistryArtifact): string {
       return "上传中";
     case "Completed":
       return "已就绪";
+    case "Cancelled":
+      return "已取消";
     case "Failed":
       return "拉取失败";
     default:
@@ -123,6 +133,7 @@ export function artifactStageShortLabel(art: RegistryArtifact): string {
   if (phase === "Pending") return "排队中";
   if (phase === "Syncing") return "拉取中";
   if (phase === "Ready") return "已就绪";
+  if (phase === "Cancelled") return "已取消";
   if (phase === "Failed") return "拉取失败";
   return "等待中";
 }
@@ -219,6 +230,7 @@ export function RegistryVersionModal({
   onCheckGameUpdates,
   onPullLatestAddon,
   onRefreshArtifact,
+  onCancelArtifact,
   onHydrateArtifact,
   onOpenLogs,
   onRequestClean,
@@ -232,6 +244,7 @@ export function RegistryVersionModal({
   onCheckGameUpdates?: (group: PackageGroup) => Promise<void> | void;
   onPullLatestAddon?: (group: PackageGroup) => Promise<void> | void;
   onRefreshArtifact: (artifact: RegistryArtifact) => void;
+  onCancelArtifact?: (artifact: RegistryArtifact) => void;
   onHydrateArtifact: (artifactName: string) => Promise<void> | void;
   onOpenLogs: (artifactName: string) => void;
   onRequestClean: (artifactNames: string[], label: string) => void;
@@ -371,7 +384,7 @@ export function RegistryVersionModal({
             href={detailArtifact.status.upstreamURL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E3E6F2] bg-white px-3 text-xs font-medium text-[#3D4258] transition hover:border-[#2B3AE8]/40 hover:text-[#2B3AE8]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E3E6F2] bg-white px-3 text-xs font-medium text-[#3D4258] transition hover:border-[#2B3AE8]/40 hover:text-[#2B3AE8]"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             查看上游发布页
@@ -552,7 +565,7 @@ export function RegistryVersionModal({
             type="button"
             variant="secondary"
             size="sm"
-            icon={<Terminal className="h-3.5 w-3.5" />}
+            icon={<LogIcon className="h-3.5 w-3.5" />}
             onClick={() => onOpenLogs(detailArtifact.metadata.name)}
           >
             查看日志
@@ -787,6 +800,8 @@ export function RegistryVersionModal({
               const phase = art.status?.phase || "Pending";
               const isSyncing = phase === "Pending" || phase === "Syncing";
               const isFailed = phase === "Failed";
+              const isCancelled = phase === "Cancelled";
+              const activeTaskID = (art.status?.activeTaskID || "").trim();
               const isLocalUpload =
                 group.repo?.spec.mode === "Hosted" ||
                 Boolean(art.spec.descriptor && !art.spec.sourceURL);
@@ -818,9 +833,27 @@ export function RegistryVersionModal({
                 !isLocalUpload &&
                 !isSyncing &&
                 !isFailed &&
+                !isCancelled &&
                 group.isGamePkg &&
                 isFloatingVersionAlias(art.spec.version);
               const overflowItems: MenuItem[] = [];
+              if (!isLocalUpload && isSyncing && activeTaskID && onCancelArtifact) {
+                overflowItems.push({
+                  label: "取消拉取",
+                  icon: <Square className="h-3.5 w-3.5" />,
+                  danger: true,
+                  disabled: busy,
+                  onSelect: () => onCancelArtifact(art),
+                });
+              }
+              if (!isLocalUpload && (isFailed || isCancelled)) {
+                overflowItems.push({
+                  label: "重新拉取",
+                  icon: <RefreshCw className="h-4 w-4" />,
+                  disabled: busy,
+                  onSelect: () => onRefreshArtifact(art),
+                });
+              }
               if (canChannelSync) {
                 overflowItems.push({
                   label: "检查更新",
@@ -829,18 +862,11 @@ export function RegistryVersionModal({
                   onSelect: () => onRefreshArtifact(art),
                 });
               }
-              if (!isLocalUpload) {
-                overflowItems.push({
-                  label: "查看日志",
-                  icon: <Terminal className="h-4 w-4" />,
-                  onSelect: () => onOpenLogs(coord),
-                });
-              }
               overflowItems.push({
                 label: "清理缓存",
                 icon: <Trash2 className="h-4 w-4" />,
                 danger: true,
-                disabled: busy,
+                disabled: busy || isSyncing,
                 onSelect: () => onRequestClean([coord], `${group.title} · ${art.spec.version}`),
               });
 
@@ -906,6 +932,8 @@ export function RegistryVersionModal({
                       <Badge tone="success">已就绪</Badge>
                     ) : isFailed ? (
                       <Badge tone="danger">拉取失败</Badge>
+                    ) : isCancelled ? (
+                      <Badge tone="neutral">已取消</Badge>
                     ) : (
                       <Badge tone="accent">
                         <span className="inline-flex items-center gap-1">
@@ -917,23 +945,15 @@ export function RegistryVersionModal({
                   </td>
                   <td className="px-6 py-3.5 text-right">
                     <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
-                      {!isLocalUpload && isFailed && (
+                      {!isLocalUpload && (
                         <IconButton
-                          label={`重试拉取 ${versionTitle}`}
-                          disabled={busy}
+                          label={`查看日志 (${versionTitle})`}
                           className="h-8 w-8 bg-transparent"
-                          onClick={() => onRefreshArtifact(art)}
+                          onClick={() => onOpenLogs(coord)}
                         >
-                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                          <LogIcon className="h-4 w-4" aria-hidden="true" />
                         </IconButton>
                       )}
-                      <IconButton
-                        label="版本详情与更新日志"
-                        className="h-8 w-8 bg-transparent"
-                        onClick={() => openVersionDetail(art, isLocalUpload)}
-                      >
-                        <FileText className="h-4 w-4" aria-hidden="true" />
-                      </IconButton>
                       <MoreMenu
                         label={`更多操作 (${versionTitle})`}
                         className="h-8 w-8 bg-transparent"

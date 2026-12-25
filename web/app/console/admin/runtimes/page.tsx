@@ -9,9 +9,9 @@ import {
   ImagePlus,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
 import { errorMessage } from "../../lib/session";
@@ -1033,7 +1033,7 @@ function AdminRuntimesInner() {
             <div className="relative w-72">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
               <Input
-                placeholder="搜索游戏名称、镜像或标识..."
+                placeholder="搜索游戏名称或标识..."
                 value={appQuery}
                 onChange={(e) => setAppQuery(e.target.value)}
                 className="pl-9"
@@ -1074,7 +1074,7 @@ function AdminRuntimesInner() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#14161F]/65 via-transparent to-transparent" />
                     <div className="absolute left-4 top-3.5">
-                      <span className="rounded-full bg-black/50 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
+                      <span className="rounded-md bg-black/50 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
                         {formatAppCategory(app.category)}
                       </span>
                     </div>
@@ -1126,7 +1126,10 @@ function AdminRuntimesInner() {
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-[#EEF0F7] pt-3.5">
-                      <Mono className="truncate text-[12px] text-[#8A90A6]">{app.image}</Mono>
+                      <span className="text-xs text-[#8A90A6]">
+                        {app.builtIn ? "内置模板" : "自定义"}
+                        {app.addonBinding ? " · 支持模组" : ""}
+                      </span>
                       <div className="flex shrink-0 items-center gap-1">
                         <IconButton
                           label={`编辑应用 ${app.displayName}`}
@@ -1429,7 +1432,7 @@ function AdminRuntimesInner() {
                               type="button"
                               size="sm"
                               variant="ghost"
-                              icon={<RotateCcw className="h-3.5 w-3.5" />}
+                              icon={<Undo2 className="h-3.5 w-3.5" />}
                               onClick={() => setAppCover(defaultGameCover(appName))}
                             >
                               恢复默认封面

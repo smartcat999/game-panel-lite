@@ -154,6 +154,7 @@ type client struct {
 	cfg          Config
 	restyClient  *resty.Client
 	streamClient *http.Client
+	longOpClient *http.Client
 }
 
 // NewClient constructs an S3 client bound to cfg and httpClient.
@@ -163,7 +164,7 @@ func NewClient(cfg *Config, httpClient *http.Client) Interface {
 		val = *cfg
 	}
 	val.Default()
-	var streamClient *http.Client
+	var streamClient, longOpClient *http.Client
 	if httpClient == nil {
 		tr := &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
@@ -173,14 +174,23 @@ func NewClient(cfg *Config, httpClient *http.Client) Interface {
 			MaxIdleConns:          32,
 			IdleConnTimeout:       60 * time.Second,
 		}
+		longTr := tr.Clone()
+		longTr.ResponseHeaderTimeout = 10 * time.Minute
 		httpClient = &http.Client{Timeout: 30 * time.Second, Transport: tr}
 		streamClient = &http.Client{Transport: tr}
+		longOpClient = &http.Client{Timeout: 10 * time.Minute, Transport: longTr}
 	} else {
 		cp := *httpClient
 		cp.Timeout = 0
 		streamClient = &cp
+		longOpClient = &cp
 	}
-	return &client{cfg: val, restyClient: resty.NewWithClient(httpClient), streamClient: streamClient}
+	return &client{
+		cfg:          val,
+		restyClient:  resty.NewWithClient(httpClient),
+		streamClient: streamClient,
+		longOpClient: longOpClient,
+	}
 }
 
 func (c *client) IsConfigured() bool {
@@ -221,6 +231,12 @@ func firstPresignOpt(opts []PresignOptions) PresignOptions {
 }
 
 func (c *client) presign(method, key string, opt PresignOptions) (string, time.Time, error) {
+	if IsProxyEndpoint(c.cfg.PublicEndpoint) {
+		if opt.PublicHostOverride == "" && strings.TrimRight(strings.TrimSpace(c.cfg.PublicEndpoint), "/") == ProxyPathPrefix {
+			return c.presignWithPublic(method, key, "", opt)
+		}
+		return c.presignProxy(method, key, opt)
+	}
 	return c.presignWithPublic(method, key, c.resolvePublicEndpoint(opt.PublicHostOverride), opt)
 }
 

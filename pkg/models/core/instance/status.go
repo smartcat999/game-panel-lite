@@ -12,7 +12,6 @@ import (
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
-	"github.com/smartcat999/game-panel-cloud/pkg/infra/cache"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/metrics"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
@@ -41,10 +40,11 @@ func (o *operator) UpdateStatus(ctx context.Context, tenant, name string, inst *
 	transitionID := strings.TrimSpace(inst.Status.TransitionID)
 	if transitionID != "" && existing.Status.TransitionID == transitionID && existing.Status.Phase == inst.Status.Phase &&
 		inst.Metadata.StatusVersion != "" && inst.Metadata.StatusVersion != existing.Metadata.StatusVersion {
+		invalidateTenantMeteringCache(o.reg, tenant)
 		return existing, nil
 	}
-	if err := o.rejectStaleObservation(existing, inst, observedAt, hasExplicitObservedAt, transitionID); err != nil {
-		return nil, err
+	if handled, out, err := o.handleStaleObservation(ctx, existing, inst, observedAt, hasExplicitObservedAt, transitionID); handled || err != nil {
+		return out, err
 	}
 	return o.commitAndPublishStatusObservation(ctx, tenant, name, existing, inst, targetUID, observedAt, hasExplicitObservedAt, transitionID)
 }
@@ -84,17 +84,29 @@ func (o *operator) resolveObservedAt(inst *corev1.Instance) (time.Time, bool, er
 	return now, false, nil
 }
 
-func (o *operator) rejectStaleObservation(existing, inst *corev1.Instance, observedAt time.Time, hasExplicitObservedAt bool, transitionID string) error {
+func (o *operator) handleStaleObservation(ctx context.Context, existing, inst *corev1.Instance, observedAt time.Time, hasExplicitObservedAt bool, transitionID string) (bool, *corev1.Instance, error) {
 	isOlderGen := inst.Status.ObservedGeneration > 0 && existing.Status.ObservedGeneration > 0 && inst.Status.ObservedGeneration < existing.Status.ObservedGeneration
 	isOlderTime := hasExplicitObservedAt && existing.Status.ObservedAt != nil && !existing.Status.ObservedAt.IsZero() && observedAt.Before(*existing.Status.ObservedAt)
 	if isOlderGen || isOlderTime {
-		return fmt.Errorf("%w: stale status observation rejected (observedGeneration=%d, current=%d)", db.ErrConflict, inst.Status.ObservedGeneration, existing.Status.ObservedGeneration)
+		if transitionID == "" || !hasExplicitObservedAt || (!existing.Metadata.CreationTimestamp.IsZero() && observedAt.Before(existing.Metadata.CreationTimestamp)) {
+			return true, nil, fmt.Errorf("%w: stale status observation rejected (observedGeneration=%d, current=%d)", db.ErrConflict, inst.Status.ObservedGeneration, existing.Status.ObservedGeneration)
+		}
+		events, err := recordStaleObservationFacts(ctx, o.reg, existing, inst, observedAt, transitionID)
+		if err != nil {
+			return true, nil, err
+		}
+		if o.mq != nil {
+			for _, event := range events {
+				_ = o.mq.Publish(ctx, mq.TopicMetering, event)
+			}
+		}
+		return true, existing, nil
 	}
 	if inst.Status.ObservedGeneration > 0 && inst.Status.ObservedGeneration < existing.Metadata.Generation &&
 		corev1.EffectiveInstanceState(existing) == corev1.InstanceStateStopped && inst.Status.Phase == corev1.InstancePhaseRunning && transitionID == "" {
-		return fmt.Errorf("%w: stale Running status observation for generation %d (current generation %d is Stopped)", db.ErrConflict, inst.Status.ObservedGeneration, existing.Metadata.Generation)
+		return true, nil, fmt.Errorf("%w: stale Running status observation for generation %d (current generation %d is Stopped)", db.ErrConflict, inst.Status.ObservedGeneration, existing.Metadata.Generation)
 	}
-	return nil
+	return false, nil, nil
 }
 
 const maxStatusConflictRetries = 8
@@ -103,91 +115,114 @@ func (o *operator) commitAndPublishStatusObservation(ctx context.Context, tenant
 	obsCopy := observedAt
 	inst.Status.ObservedAt = &obsCopy
 
+	prepared, err := prepareObservationFacts(ctx, o.reg, existing, inst, observedAt, transitionID)
+	if err != nil {
+		return nil, err
+	}
 	callerOmittedSV := inst.Metadata.StatusVersion == ""
 	if callerOmittedSV {
 		inst.Metadata.StatusVersion = existing.Metadata.StatusVersion
 		defer func() { inst.Metadata.StatusVersion = "" }()
 	}
-	updated, err := o.writeStatusWithConflictCheck(ctx, tenant, name, existing, inst, targetUID, transitionID, observedAt, hasExplicitObservedAt)
+	updated, finalFacts, err := o.writeStatusWithConflictCheck(ctx, tenant, name, existing, inst, prepared, targetUID, transitionID, observedAt, hasExplicitObservedAt)
 	if err != nil {
 		return nil, err
 	}
-	o.publishStatusObservationEffects(ctx, tenant, name, existing, updated)
+	recordMeteringCloudEvents(finalFacts, o.reg)
+	o.publishStatusObservationEffects(ctx, tenant, name, existing, updated, factsToMQEvents(finalFacts))
 	return updated, nil
 }
 
-func (o *operator) writeStatusWithConflictCheck(ctx context.Context, tenant, name string, existing, inst *corev1.Instance, targetUID, transitionID string, observedAt time.Time, hasExplicitObservedAt bool) (*corev1.Instance, error) {
-	current := existing
+func (o *operator) writeStatusWithConflictCheck(ctx context.Context, tenant, name string, existing, inst *corev1.Instance, prepared []preparedObservationFact, targetUID, transitionID string, observedAt time.Time, hasExplicitObservedAt bool) (*corev1.Instance, []preparedObservationFact, error) {
+	current, curFacts := existing, prepared
 	for range maxStatusConflictRetries {
-		updated, err := o.db.UpdateObservation(ctx, inst)
+		updated, err := o.db.UpdateObservationWithFacts(ctx, inst, toExecutionFactEntries(curFacts))
 		if err == nil {
-			return updated, nil
+			return updated, curFacts, nil
 		}
 		if errors.Is(err, corev1.OutcomeUnknown) {
-			return o.recoverUnknownObservationWrite(ctx, tenant, name, current, inst, targetUID, transitionID, err)
+			return o.recoverUnknownObservationWrite(ctx, tenant, name, current, inst, curFacts, targetUID, transitionID, err)
 		}
 		if !errors.Is(err, db.ErrConflict) {
-			return nil, err
+			return nil, nil, err
 		}
-		latest, stop, rErr := o.prepareConflictRetry(ctx, tenant, name, inst, targetUID, transitionID, observedAt, hasExplicitObservedAt, err)
+		latest, stop, retFacts, rErr := o.prepareConflictRetry(ctx, tenant, name, inst, targetUID, transitionID, observedAt, hasExplicitObservedAt, err)
 		if rErr != nil {
-			return nil, rErr
+			return nil, nil, rErr
 		}
 		if stop {
-			return latest, nil
+			return latest, retFacts, nil
 		}
-		current = latest
+		current, curFacts = latest, retFacts
 	}
-	return nil, db.ErrConflict
+	return nil, nil, db.ErrConflict
 }
 
-func (o *operator) prepareConflictRetry(ctx context.Context, tenant, name string, inst *corev1.Instance, targetUID, transitionID string, observedAt time.Time, hasExplicitObservedAt bool, conflictErr error) (*corev1.Instance, bool, error) {
+func (o *operator) prepareConflictRetry(ctx context.Context, tenant, name string, inst *corev1.Instance, targetUID, transitionID string, observedAt time.Time, hasExplicitObservedAt bool, conflictErr error) (*corev1.Instance, bool, []preparedObservationFact, error) {
 	latest, gErr := o.db.Get(ctx, tenant, name)
 	if gErr != nil || latest == nil || latest.Metadata.UID != targetUID {
-		return nil, false, conflictErr
+		return nil, false, nil, conflictErr
 	}
 	if transitionID != "" && latest.Status.TransitionID == transitionID && latest.Status.Phase == inst.Status.Phase {
-		return latest, true, nil
+		invalidateTenantMeteringCache(o.reg, tenant)
+		return latest, true, nil, nil
 	}
 	if err := o.authorizeAndValidateObservation(ctx, latest, inst); err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	isOlderGen := inst.Status.ObservedGeneration > 0 && latest.Status.ObservedGeneration > 0 && inst.Status.ObservedGeneration < latest.Status.ObservedGeneration
 	isOlderTime := hasExplicitObservedAt && latest.Status.ObservedAt != nil && !latest.Status.ObservedAt.IsZero() && observedAt.Before(*latest.Status.ObservedAt)
 	if isOlderGen || isOlderTime {
-		return nil, false, conflictErr
+		return nil, false, nil, conflictErr
+	}
+	nextFacts, err := prepareObservationFacts(ctx, o.reg, latest, inst, observedAt, transitionID)
+	if err != nil {
+		return nil, false, nil, err
 	}
 	inst.Metadata.StatusVersion = latest.Metadata.StatusVersion
-	return latest, false, nil
+	return latest, false, nextFacts, nil
 }
 
-func (o *operator) recoverUnknownObservationWrite(ctx context.Context, tenant, name string, existing, inst *corev1.Instance, targetUID, transitionID string, cause error) (*corev1.Instance, error) {
+func (o *operator) recoverUnknownObservationWrite(ctx context.Context, tenant, name string, existing, inst *corev1.Instance, prepared []preparedObservationFact, targetUID, transitionID string, cause error) (*corev1.Instance, []preparedObservationFact, error) {
 	latest, err := o.db.Get(ctx, tenant, name)
 	if err != nil || latest == nil || latest.Metadata.UID != targetUID {
-		return nil, cause
+		return nil, nil, cause
 	}
-	if o.observationAlreadyCommitted(existing, latest, inst, transitionID) {
-		return latest, nil
+	if o.observationAlreadyCommitted(ctx, existing, latest, inst, prepared, transitionID) {
+		return latest, prepared, nil
 	}
 	if latest.Metadata.StatusVersion != existing.Metadata.StatusVersion {
-		return nil, cause
+		return nil, nil, cause
 	}
 	inst.Metadata.StatusVersion = latest.Metadata.StatusVersion
-	return o.db.UpdateObservation(ctx, inst)
+	updated, retryErr := o.db.UpdateObservationWithFacts(ctx, inst, toExecutionFactEntries(prepared))
+	if retryErr != nil {
+		return nil, nil, retryErr
+	}
+	return updated, prepared, nil
 }
 
-func (o *operator) observationAlreadyCommitted(existing, latest, inst *corev1.Instance, transitionID string) bool {
+func (o *operator) observationAlreadyCommitted(ctx context.Context, existing, latest, inst *corev1.Instance, prepared []preparedObservationFact, transitionID string) bool {
+	if len(prepared) > 0 {
+		for _, f := range prepared {
+			if _, err := o.db.GetExecutionFact(ctx, factIDOf(f)); err != nil {
+				return false
+			}
+		}
+		return true
+	}
 	return transitionID != "" && latest.Status.TransitionID == transitionID && latest.Status.Phase == inst.Status.Phase &&
 		latest.Metadata.StatusVersion != existing.Metadata.StatusVersion
 }
 
-func (o *operator) publishStatusObservationEffects(ctx context.Context, tenant, name string, existing, updated *corev1.Instance) {
+func (o *operator) publishStatusObservationEffects(ctx context.Context, tenant, name string, existing, updated *corev1.Instance, observationEvents []mq.Event) {
+	if o.mq != nil {
+		for _, event := range observationEvents {
+			_ = o.mq.Publish(ctx, mq.TopicMetering, event)
+		}
+	}
 	if updated.Status.Usage != nil {
-		metrics.ExportInstanceUsage(ctx, tenant, name, metrics.DefaultControlPlaneNodeLabel, updated.Status.Usage)
-		_ = cache.SetJSON(ctx, nil, instanceMetaCacheKey(tenant, name), cachedInstanceMeta{
-			Metadata:      updated.Metadata,
-			CustomMetrics: updated.Status.Usage.CustomMetrics,
-		}, DefaultInstanceMetaTTL)
+		metrics.RecordInstanceSample(ctx, tenant, name, updated.Status.Usage)
 	}
 	phaseOrBackupsChanged := updated.Status.Phase != existing.Status.Phase || len(updated.Status.Backups) != len(existing.Status.Backups)
 	if phaseOrBackupsChanged || resourceObservationChanged(existing.Status.ResourceControl, updated.Status.ResourceControl) ||
@@ -345,63 +380,26 @@ func authorizeInstanceNode(ctx context.Context, nodeDB *nodedb.DB, inst *corev1.
 	return nil
 }
 
+// GetMetrics returns historical samples from the metrics backend followed by the latest point
+// from Status.Usage (already overlaid with the write-behind usage cache by the repository).
 func (o *operator) GetMetrics(ctx context.Context, tenant, name string, window time.Duration) (*corev1.InstanceMetrics, error) {
-	mc := o.metricsClient
-	if mc == nil {
-		mc = promclient.DefaultClient()
-	}
-	samples, _ := mc.QueryInstanceSamples(ctx, tenant, name, window)
-
-	if cachedMeta, ok := cache.GetJSON[cachedInstanceMeta](ctx, nil, instanceMetaCacheKey(tenant, name)); ok &&
-		cachedMeta.Metadata.Name != "" && len(samples) > 0 && len(cachedMeta.CustomMetrics) > 0 {
-		return &corev1.InstanceMetrics{
-			TypeMeta:      metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "InstanceMetrics"},
-			Metadata:      cachedMeta.Metadata,
-			Samples:       samples,
-			CustomMetrics: cachedMeta.CustomMetrics,
-		}, nil
-	}
-
 	existing, err := o.db.Get(ctx, tenant, name)
 	if err != nil {
 		return nil, err
 	}
-	if len(samples) == 0 && existing.Status.Usage != nil {
-		samples = append(samples, seedMetricSampleFromUsage(ctx, tenant, name, existing.Status.Usage))
+	mc := o.metricsClient
+	if mc == nil {
+		mc = promclient.DefaultClient()
 	}
+	history, _ := mc.QueryInstanceSamples(ctx, tenant, name, window)
+	samples := promclient.MergeLatestSample(history, promclient.InstanceUsageSample(existing.Status.Usage, existing.Status.ObservedAt))
 	o.hydrateInstanceMetricsSpec(ctx, existing)
-	customMetrics := resolveInstanceCustomMetrics(existing)
-	_ = cache.SetJSON(ctx, nil, instanceMetaCacheKey(tenant, name), cachedInstanceMeta{
-		Metadata:      existing.Metadata,
-		CustomMetrics: customMetrics,
-	}, DefaultInstanceMetaTTL)
-
 	return &corev1.InstanceMetrics{
 		TypeMeta:      metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "InstanceMetrics"},
 		Metadata:      existing.Metadata,
 		Samples:       samples,
-		CustomMetrics: customMetrics,
+		CustomMetrics: resolveInstanceCustomMetrics(existing),
 	}, nil
-}
-
-func seedMetricSampleFromUsage(ctx context.Context, tenant, name string, usage *corev1.InstanceUsage) corev1.InstanceMetricSample {
-	var customMap map[string]float64
-	if len(usage.CustomMetrics) > 0 {
-		customMap = make(map[string]float64, len(usage.CustomMetrics))
-		for _, cm := range usage.CustomMetrics {
-			customMap[cm.ID] = cm.Value
-		}
-	}
-	metrics.ExportInstanceUsage(ctx, tenant, name, metrics.DefaultControlPlaneNodeLabel, usage)
-	return corev1.InstanceMetricSample{
-		Timestamp:            time.Now().UTC(),
-		CPUMillicores:        usage.CPUMillicores,
-		MemoryBytes:          usage.MemoryBytes,
-		StorageBytes:         usage.StorageBytes,
-		NetworkRxBytesPerSec: usage.NetworkRxBytesPerSec,
-		NetworkTxBytesPerSec: usage.NetworkTxBytesPerSec,
-		CustomMetrics:        customMap,
-	}
 }
 
 func resolveInstanceCustomMetrics(existing *corev1.Instance) []corev1.InstanceCustomMetric {

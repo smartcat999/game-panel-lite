@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -261,61 +262,87 @@ func missingPrewarmArtifact(artifacts []corev1.ArtifactRef, cached map[string]st
 }
 
 func (a *Agent) executeNodePrewarmJob(ctx context.Context, cli client.Interface, job *corev1.PrewarmJob) {
-	a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
-		NodeName: a.cfg.NodeName,
-		Phase:    corev1.PrewarmJobPhaseRunning,
-		Message:  "正在预热镜像与制品",
+	taskH, alreadyCancelled := a.startPrewarmTask(ctx, cli, job)
+	if alreadyCancelled {
+		a.finishPrewarmCancelled(ctx, cli, job.Metadata.Name, taskH)
+		return
+	}
+	runCtx, abort := context.WithCancelCause(ctx)
+	defer abort(nil)
+	taskH.watchCancel(runCtx, abort)
+	taskH.logf(runCtx, "节点 %s 开始执行预热任务 %s", a.cfg.NodeName, job.Metadata.Name)
+	a.reportPrewarmNodeStatus(runCtx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
+		NodeName: a.cfg.NodeName, Phase: corev1.PrewarmJobPhaseRunning, Message: "正在预热镜像与制品",
 	})
+	if !a.prewarmJobImages(runCtx, cli, job, taskH) || !a.prewarmJobArtifacts(runCtx, cli, job, taskH) {
+		return
+	}
+	now := time.Now().UTC()
+	taskH.finish(ctx, corev1.TaskPhaseSucceeded, "", "预热完成", "", "节点预热已完成")
+	a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
+		NodeName: a.cfg.NodeName, Phase: corev1.PrewarmJobPhaseSucceeded, Message: "预热完成", CompletedAt: &now,
+	})
+}
 
+func (a *Agent) prewarmJobImages(runCtx context.Context, cli client.Interface, job *corev1.PrewarmJob, taskH *prewarmTaskHandle) bool {
 	for _, img := range job.Spec.Images {
 		img = strings.TrimSpace(img)
 		if img == "" {
 			continue
 		}
-		if err := a.prePullSingleImage(ctx, img); err != nil {
-			now := time.Now().UTC()
-			a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
-				NodeName:    a.cfg.NodeName,
-				Phase:       corev1.PrewarmJobPhaseFailed,
-				Message:     fmt.Sprintf("pull image %s: %v", img, err),
-				CompletedAt: &now,
-			})
-			return
+		taskH.logf(runCtx, "正在拉取容器镜像 %s", img)
+		if err := a.prePullSingleImage(runCtx, img); err != nil {
+			if errors.Is(context.Cause(runCtx), errPrewarmTaskCancelled) {
+				a.finishPrewarmCancelled(runCtx, cli, job.Metadata.Name, taskH)
+				return false
+			}
+			a.finishPrewarmFailed(runCtx, cli, job.Metadata.Name, taskH, fmt.Sprintf("pull image %s: %v", img, err))
+			return false
 		}
 	}
+	return true
+}
 
+func (a *Agent) prewarmJobArtifacts(runCtx context.Context, cli client.Interface, job *corev1.PrewarmJob, taskH *prewarmTaskHandle) bool {
 	for _, ref := range job.Spec.Artifacts {
 		coord := ref.Coordinate()
 		if coord == "" {
 			continue
 		}
-		syncMsg, _, err := EnsureArtifactCached(ctx, a.cfg.WorkDir, cli, coord)
+		taskH.logf(runCtx, "正在缓存制品 %s", coord)
+		syncMsg, _, err := EnsureArtifactCached(runCtx, a.cfg.WorkDir, cli, coord)
 		if err != nil {
-			now := time.Now().UTC()
-			a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
-				NodeName:    a.cfg.NodeName,
-				Phase:       corev1.PrewarmJobPhaseFailed,
-				Message:     err.Error(),
-				CompletedAt: &now,
-			})
-			return
+			if errors.Is(context.Cause(runCtx), errPrewarmTaskCancelled) {
+				a.finishPrewarmCancelled(runCtx, cli, job.Metadata.Name, taskH)
+				return false
+			}
+			a.finishPrewarmFailed(runCtx, cli, job.Metadata.Name, taskH, err.Error())
+			return false
 		}
 		if syncMsg != "" {
-			a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
-				NodeName: a.cfg.NodeName,
-				Phase:    corev1.PrewarmJobPhaseRunning,
-				Message:  syncMsg,
+			taskH.logf(runCtx, "等待上游同步制品 %s: %s", coord, syncMsg)
+			a.reportPrewarmNodeStatus(runCtx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
+				NodeName: a.cfg.NodeName, Phase: corev1.PrewarmJobPhaseRunning, Message: syncMsg,
 			})
-			return
+			return false
 		}
 	}
+	return true
+}
 
+func (a *Agent) finishPrewarmFailed(ctx context.Context, cli client.Interface, jobName string, taskH *prewarmTaskHandle, msg string) {
 	now := time.Now().UTC()
-	a.reportPrewarmNodeStatus(ctx, cli, job.Metadata.Name, corev1.PrewarmNodeStatus{
-		NodeName:    a.cfg.NodeName,
-		Phase:       corev1.PrewarmJobPhaseSucceeded,
-		Message:     "预热完成",
-		CompletedAt: &now,
+	taskH.finish(ctx, corev1.TaskPhaseFailed, corev1.TaskErrorInternal, "预热失败", msg, "[ERROR] "+msg)
+	a.reportPrewarmNodeStatus(ctx, cli, jobName, corev1.PrewarmNodeStatus{
+		NodeName: a.cfg.NodeName, Phase: corev1.PrewarmJobPhaseFailed, Message: msg, CompletedAt: &now,
+	})
+}
+
+func (a *Agent) finishPrewarmCancelled(ctx context.Context, cli client.Interface, jobName string, taskH *prewarmTaskHandle) {
+	now := time.Now().UTC()
+	taskH.finish(ctx, corev1.TaskPhaseCancelled, corev1.TaskErrorCancelled, "预热任务已取消", "", "[CANCELLED] 预热任务已取消")
+	a.reportPrewarmNodeStatus(ctx, cli, jobName, corev1.PrewarmNodeStatus{
+		NodeName: a.cfg.NodeName, Phase: corev1.PrewarmJobPhaseCancelled, Message: "预热任务已取消", CompletedAt: &now,
 	})
 }
 

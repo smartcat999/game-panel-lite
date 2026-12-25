@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
 	tenantrolemodel "github.com/smartcat999/game-panel-cloud/pkg/models/iam/tenantrole"
@@ -56,6 +57,7 @@ func (h *handler) CreateTenantRole(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 

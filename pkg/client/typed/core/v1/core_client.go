@@ -10,8 +10,10 @@ type CoreV1Interface interface {
 	RuntimeClasses() RuntimeClassInterface
 	Apps() AppInterface
 	PrewarmJobs() PrewarmJobInterface
+	Tasks(tenant string) TaskInterface
 	Nodes() NodeInterface
 	Instances(tenant string) InstanceInterface
+	Metering(tenant string) MeteringInterface
 }
 
 // CoreV1Client implements CoreV1Interface.
@@ -40,10 +42,18 @@ func (c *CoreV1Client) PrewarmJobs() PrewarmJobInterface {
 	return newPrewarmJobs(c.rest)
 }
 
+func (c *CoreV1Client) Tasks(tenant string) TaskInterface {
+	return newTasks(c.rest, tenant)
+}
+
 func (c *CoreV1Client) Nodes() NodeInterface {
 	return newNodes(c.rest)
 }
 
 func (c *CoreV1Client) Instances(tenant string) InstanceInterface {
 	return newInstances(c.rest, tenant)
+}
+
+func (c *CoreV1Client) Metering(tenant string) MeteringInterface {
+	return newMetering(c.rest, tenant)
 }

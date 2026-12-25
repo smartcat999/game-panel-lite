@@ -5,28 +5,63 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useConsole } from "../ConsoleProvider";
 import { tenantRoute } from "../lib/routes";
+import type { PlatformFeatureFlags } from "../lib/types";
 import { Card, EmptyState, focusRing, LinkButton, Skeleton } from "../../components/console/ui";
+
+const ADMIN_OBSERVABILITY_PATHS = [
+  "/console/admin/observability",
+  "/console/admin/alerts",
+  "/console/admin/audits",
+  "/console/admin/logs",
+];
 
 const SECTIONS: Array<{
   href: string;
   label: string;
+  liteLabel?: string;
+  feature?: keyof PlatformFeatureFlags;
   match?: (pathname: string) => boolean;
 }> = [
-  { href: "/console/admin/nodes", label: "计算节点" },
-  { href: "/console/admin/registry", label: "镜像站" },
+  {
+    href: "/console/admin/nodes",
+    label: "节点网络",
+    liteLabel: "计算节点",
+    match: (p) =>
+      p === "/console/admin/nodes" ||
+      p.startsWith("/console/admin/nodes/") ||
+      p === "/console/admin/gateways" ||
+      p.startsWith("/console/admin/gateways/"),
+  },
+  { href: "/console/admin/registry", label: "镜像站", feature: "registry" },
   { href: "/console/admin/runtimes", label: "应用市场" },
-  { href: "/console/admin/users", label: "用户权限" },
+  {
+    href: "/console/admin/users",
+    label: "用户与组织",
+    liteLabel: "用户权限",
+    match: (p) =>
+      p === "/console/admin/users" ||
+      p.startsWith("/console/admin/users/") ||
+      p === "/console/admin/tenants" ||
+      p.startsWith("/console/admin/tenants/"),
+  },
+  {
+    href: "/console/admin/observability",
+    label: "观测中心",
+    feature: "alerts",
+    match: (p) => ADMIN_OBSERVABILITY_PATHS.some((base) => p === base || p.startsWith(`${base}/`)),
+  },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  const { isAdmin, loading, tenant } = useConsole();
+  const { isAdmin, loading, tenant, capabilities, isLite } = useConsole();
   const pathname = usePathname() || "";
+  const visibleSections = SECTIONS.filter((s) => !s.feature || capabilities.features[s.feature]);
 
   if (!isAdmin && loading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-80 rounded-full" />
-        <Skeleton className="h-64 w-full rounded-[20px]" />
+        <Skeleton className="h-9 w-80 rounded-lg" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
   }
@@ -50,22 +85,22 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div>
-      <nav aria-label="平台管理" className="mb-6 overflow-x-auto lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="inline-flex flex-nowrap gap-1 rounded-full bg-[#EEF0F7] p-1">
-          {SECTIONS.map((s) => {
+      <nav aria-label="平台管理" className="mb-6 border-b border-[#E3E6F2] overflow-x-auto lg:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mb-px flex flex-nowrap items-center gap-5">
+          {visibleSections.map((s) => {
             const active = s.match ? s.match(pathname) : pathname === s.href || pathname.startsWith(`${s.href}/`);
             return (
               <Link
                 key={s.href}
                 href={s.href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex h-8 flex-none items-center whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors ${
+                className={`inline-flex shrink-0 items-center whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[13px] transition-colors ${
                   active
-                    ? "bg-white text-[#14161F] shadow-[0_2px_8px_-2px_rgba(20,22,31,0.15)]"
-                    : "text-[#5B6075] hover:text-[#14161F]"
+                    ? "border-[#2B3AE8] font-semibold text-[#14161F]"
+                    : "border-transparent font-medium text-[#5B6075] hover:text-[#14161F]"
                 } ${focusRing}`}
               >
-                {s.label}
+                {isLite && s.liteLabel ? s.liteLabel : s.label}
               </Link>
             );
           })}

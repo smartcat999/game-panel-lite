@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileText, Folder, Package, SlidersHorizontal } from "lucide-react";
+import { Download, FileText, Folder, SlidersHorizontal } from "lucide-react";
+import { ModIcon } from "../icons";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatBytes, relativeTime } from "../../../console/lib/format";
 import type { AppItem, InstanceBackupRecord, InstanceItem, RegistryPackage } from "../../../console/lib/types";
@@ -10,7 +11,6 @@ import { useServerFiles, type BackupInspectResult } from "./api";
 import { addonBindingMeta } from "./shared";
 import {
   formatAddonScopeLabel,
-  formatArchiveFormatLabel,
   formatBackupAddonVersion,
   formatBackupDateTime,
   formatBackupDisplayName,
@@ -53,7 +53,7 @@ function DetailAddonThumb({ src, title }: { src?: string; title: string }) {
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF0F7] text-[#5B6075]"
         aria-hidden
       >
-        <Package className="h-4 w-4" />
+        <ModIcon className="h-4 w-4" />
       </div>
     );
   }
@@ -203,7 +203,7 @@ export function BackupDetailModal({
           setInspectPending(true);
           if (attempt >= 40) {
             setInspectPending(false);
-            setInspectError("归档索引超时，请稍后重试");
+            setInspectError("备份目录索引超时，请稍后重试");
             return;
           }
           timerRef.current = window.setTimeout(() => {
@@ -341,10 +341,7 @@ export function BackupDetailModal({
     return items;
   }, [showAddonsTab, addonNoun]);
 
-  const displayName = backup ? formatBackupDisplayName(backup.path, instanceName) : "";
-  const formatLabel = backup
-    ? formatArchiveFormatLabel(backup.path, inspectData?.archiveFormat || backup.inspection?.archiveFormat)
-    : "";
+  const displayName = backup ? formatBackupDisplayName(backup.path, instanceName, backup.completedAt) : "";
   const sizeBytes = backup?.sizeBytes || inspectData?.sizeBytes || 0;
   const fileCount = inspectData?.fileCount ?? backup?.inspection?.fileCount ?? 0;
   const completedAt = backup?.completedAt || inspectData?.completedAt;
@@ -372,7 +369,6 @@ export function BackupDetailModal({
       <span className="shrink-0">
         <Badge tone="neutral">
           {backup.imported ? "外部导入" : "云端备份"}
-          {formatLabel ? ` · ${formatLabel}` : ""}
         </Badge>
       </span>
     </span>
@@ -431,7 +427,7 @@ export function BackupDetailModal({
           {configGroups.length > 1 && (
             <Select
               aria-label="筛选配置分组"
-              className="h-7 w-auto min-w-[6.5rem] shrink-0 rounded-full px-3 pr-8 py-0 text-xs"
+              className="h-7 w-auto min-w-[6.5rem] shrink-0 rounded-lg px-2.5 pr-8 py-0 text-xs"
               value={configGroupFilter}
               onChange={(e) => setConfigGroupFilter(e.target.value)}
             >
@@ -448,7 +444,7 @@ export function BackupDetailModal({
               type="button"
               aria-pressed={onlyDiffConfig}
               onClick={() => setOnlyDiffConfig((v) => !v)}
-              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${focusRing} ${
+              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${focusRing} ${
                 onlyDiffConfig
                   ? "border-[#2B3AE8] bg-[#EEF1FF] text-[#2B3AE8]"
                   : "border-[#D5DAEE] bg-white text-[#3D4258] hover:border-[#2B3AE8] hover:text-[#2B3AE8]"
@@ -470,8 +466,8 @@ export function BackupDetailModal({
 
       {activeTab === "files" && archiveDirectories.length > 1 && (
         <Select
-          aria-label="浏览归档目录"
-          className="h-7 min-w-0 w-auto max-w-[19rem] truncate rounded-full px-3 pr-8 py-0 text-xs"
+          aria-label="浏览备份目录"
+          className="h-7 min-w-0 w-auto max-w-[19rem] truncate rounded-lg px-2.5 pr-8 py-0 text-xs"
           value={selectedDir}
           onChange={(e) => void handleSelectDir(e.target.value)}
         >
@@ -479,7 +475,7 @@ export function BackupDetailModal({
             const recTag = inspectData?.recommendedSource && dir === inspectData.recommendedSource ? "（推荐）" : "";
             return (
               <option key={dir} value={dir}>
-                {dir === "." ? `归档根目录 (.)${recTag}` : `${dir}${recTag}`}
+                {dir === "." ? `根目录 (.)${recTag}` : `${dir}${recTag}`}
               </option>
             );
           })}
@@ -506,7 +502,7 @@ export function BackupDetailModal({
               disabled={busy}
               onClick={() => onDownload(backup.path, displayName)}
             >
-              下载归档
+              下载备份
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="secondary" onClick={onClose}>
@@ -733,7 +729,7 @@ export function BackupDetailModal({
               </div>
             ) : (inspectPending && fileEntries.length === 0) || fileLoading ? (
               !fileLoading && !showSkeleton ? (
-                <div className="min-h-[240px]" aria-busy="true" aria-label="正在加载归档文件列表" />
+                <div className="min-h-[240px]" aria-busy="true" aria-label="正在加载备份文件列表" />
               ) : (
                 <div className="divide-y divide-[#EEF0F7]">
                   <div className="py-2.5">

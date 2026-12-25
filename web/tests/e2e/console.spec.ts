@@ -352,7 +352,7 @@ async function mockConsoleAPIs(
   });
 }
 
-test.describe("GamePanel Lite V1 Declarative Console", () => {
+test.describe("GamePanel Cloud V1 Declarative Console", () => {
   test("redirects unauthenticated user to /login and authenticates via iam.gamepanel.io/v1/sessions", async ({
     page,
   }) => {
@@ -582,7 +582,71 @@ test.describe("GamePanel Lite V1 Declarative Console", () => {
     await expect(page.getByText("Downloading L4D2 build OK")).toBeVisible();
     await page.getByRole("button", { name: "关闭" }).last().click();
 
-    // 2. Left 4 Dead 2 Workshop addon tab, switch staged badge, and addon_maps options
+    // 2. FloatingToolbox infinite scroll log pagination (#961 / #964)
+    await page.route("**/apis/core.gamepanel.io/v1/alerts*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ apiVersion: "core.gamepanel.io/v1", kind: "AlertList", items: [] }),
+      });
+    });
+    await page.route("**/apis/core.gamepanel.io/v1/events*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ apiVersion: "core.gamepanel.io/v1", kind: "EventList", items: [] }),
+      });
+    });
+
+    const requestedOffsets: number[] = [];
+    const nowMs = Date.now();
+    await page.route("**/apis/core.gamepanel.io/v1/logs*", async (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get("offset") || "0");
+      const limit = Number(url.searchParams.get("limit") || "100");
+      requestedOffsets.push(offset);
+      const total = 150;
+      const count = Math.max(0, Math.min(limit, total - offset));
+      const items = Array.from({ length: count }, (_, idx) => {
+        const n = offset + idx;
+        return {
+          metadata: { name: `log-${n}`, creationTimestamp: new Date(nowMs - n * 1000).toISOString() },
+          timestamp: new Date(nowMs - n * 1000).toISOString(),
+          level: "INFO",
+          service: "apiserver",
+          message: `log-entry-${n}`,
+          fields: { node: "node-ap-01" },
+        };
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          apiVersion: "core.gamepanel.io/v1",
+          kind: "LogEntryList",
+          metadata: { totalCount: total, continue: offset + count < total ? String(offset + count) : "" },
+          items,
+        }),
+      });
+    });
+
+    await page.goto("/console/admin/observability?tab=logs");
+    await expect(page.getByText("已加载 100 / 共 150 条日志")).toBeVisible();
+    expect(requestedOffsets).toContain(0);
+
+    const logScrollBox = page
+      .locator("div.overflow-y-auto")
+      .filter({ has: page.getByText("日志时间分布") })
+      .first();
+    await logScrollBox.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event("scroll", { bubbles: true }));
+    });
+    await expect(page.getByText("共 150 条日志")).toBeVisible();
+    await expect(page.getByText("log-entry-149")).toBeVisible();
+    expect(requestedOffsets).toContain(100);
+
+    // 3. Left 4 Dead 2 Workshop addon tab, switch staged badge, and addon_maps options
     const l4d2App = {
       apiVersion: "core.gamepanel.io/v1",
       kind: "App",
@@ -778,7 +842,7 @@ test.describe("GamePanel Lite V1 Declarative Console", () => {
     await expect(page.getByLabel("起始地图").locator('option[value="uf1_boulevard"]')).toHaveCount(1);
   });
 
-  test("hides node selector in create wizard and streamlines advanced settings", async ({
+  test("hides node selector in create wizard, streamlines advanced settings, and toggles region automatically", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -789,7 +853,7 @@ test.describe("GamePanel Lite V1 Declarative Console", () => {
     });
     await mockConsoleAPIs(page, "admin", { isAdmin: true });
 
-    const nodeRegions = ["ap-east-1", "ap-east-1"];
+    let nodeRegions = ["ap-east-1", "ap-east-1"];
     await page.route("**/apis/core.gamepanel.io/v1/nodes*", async (route) => {
       await route.fulfill({
         status: 200,
@@ -868,9 +932,29 @@ test.describe("GamePanel Lite V1 Declarative Console", () => {
     expect(createdPayloads[0]?.spec?.nodeSelector).toBeUndefined();
     expect(createdPayloads[0]?.spec?.image).toBe("gamepanel/runtime:latest");
     expect(createdPayloads[0]?.spec?.ports?.[0]?.publishedPort).toBe(0);
+
+    // 2. Multi-region cluster: 部署地域 appears and sends topology.gamepanel.io/region
+    nodeRegions = ["ap-east-1", "cn-south-1"];
+    await page.goto("/console/t/studio-alpha/new");
+    await page.getByRole("button", { name: /Minecraft/ }).click();
+    await page.getByRole("button", { name: "下一步" }).click();
+    await page.getByRole("button", { name: "下一步" }).click();
+
+    await expect(page.locator("#server-region")).toBeVisible();
+    await expect(page.locator("#server-region option")).toHaveCount(3);
+    await page.locator("#server-region").selectOption("cn-south-1");
+
+    await page.getByRole("button", { name: "下一步" }).click();
+    await expect(page.getByText("华南 1")).toBeVisible();
+    await page.getByRole("button", { name: "创建服务器" }).click();
+
+    await expect.poll(() => createdPayloads.length).toBe(2);
+    expect(createdPayloads[1]?.spec?.nodeSelector).toEqual({
+      "topology.gamepanel.io/region": "cn-south-1",
+    });
   });
 
-  test("resolves path-based tenant routes, preserves tenant across navigation, and redirects invalid tenant", async ({
+  test("switches workspaces via path-based routes, preserves subpath, supports back/forward, and redirects invalid tenant", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -954,28 +1038,38 @@ test.describe("GamePanel Lite V1 Declarative Console", () => {
       });
     });
 
-    await page.route("**/apis/iam.gamepanel.io/v1/tenants/*/tenantrolebindings*", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ apiVersion: "iam.gamepanel.io/v1", kind: "TenantRoleBindingList", items: [] }),
-      });
-    });
+    // 1. Entering /console/t/admin shows admin workspace instances, switching updates URL to /console/t/studio-alpha
+    await page.goto("/console/t/admin");
+    await expect(page).toHaveURL("/console/t/admin");
+    await expect(page.getByText("admin-mc-01")).toBeVisible();
+    await expect(page.getByText("alpha-mc-01")).toHaveCount(0);
 
-    // 1. Entry resolver /console?to=new resolves to /console/t/admin/new
-    await page.goto("/console?to=new");
-    await expect(page).toHaveURL("/console/t/admin/new");
-
-    // 2. Direct path navigation scopes instances cleanly and keeps TopBar links under the path tenant
-    await page.goto("/console/t/studio-alpha");
+    await page.locator('button[aria-haspopup="listbox"]').click();
+    await page.getByRole("option", { name: /Studio Alpha/ }).click();
     await expect(page).toHaveURL("/console/t/studio-alpha");
     await expect(page.getByText("alpha-mc-01")).toBeVisible();
     await expect(page.getByText("admin-mc-01")).toHaveCount(0);
 
-    await page.getByRole("navigation", { name: "工作区导航" }).getByRole("link", { name: "成员" }).click();
-    await expect(page).toHaveURL("/console/t/studio-alpha/members");
+    // 2. Switching on /usage preserves /usage subpath under the newly selected tenant
+    await page.goto("/console/t/admin/usage");
+    await expect(page).toHaveURL("/console/t/admin/usage");
+    await page.locator('button[aria-haspopup="listbox"]').click();
+    await page.getByRole("option", { name: /Studio Alpha/ }).click();
+    await expect(page).toHaveURL("/console/t/studio-alpha/usage");
 
-    // 3. Unknown tenant in URL redirects to user's preferred valid workspace
+    // 3. Switching on a server detail page redirects to the new tenant's root, and browser back restores previous URL
+    await page.goto("/console/t/studio-alpha/servers/alpha-mc-01");
+    await expect(page).toHaveURL("/console/t/studio-alpha/servers/alpha-mc-01");
+    await expect(page.getByRole("heading", { name: "alpha-mc-01" })).toBeVisible();
+    await page.locator('button[aria-haspopup="listbox"]').click();
+    await page.getByRole("option", { name: /个人工作区/ }).click();
+    await expect(page).toHaveURL("/console/t/admin");
+    await expect(page.getByText("admin-mc-01")).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL("/console/t/studio-alpha/servers/alpha-mc-01");
+
+    // 4. Unknown tenant in URL redirects to user's preferred valid workspace
     await page.goto("/console/t/nonexistent");
     await expect(page).toHaveURL("/console/t/admin");
   });

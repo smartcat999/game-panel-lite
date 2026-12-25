@@ -13,12 +13,14 @@ import (
 var watchableCollections = map[string]map[string]bool{
 	iamv1.GroupName: {
 		"users": true, "globalroles": true, "globalrolebindings": true, "tenantroles": true, "tenantrolebindings": true,
+		"friendships": true, "friendrequests": true,
 	},
 	corev1.GroupName: {
-		"tenants": true, "runtimeclasses": true, "apps": true, "nodes": true, "prewarmjobs": true, "instances": true,
+		"tenants": true, "resourceplans": true, "runtimeclasses": true, "apps": true, "nodes": true, "prewarmjobs": true, "tasks": true, "instances": true,
+		"gateways": true, "exposures": true, "lobbyrooms": true,
 	},
 	registryv1.GroupName: {
-		"repositories": true, "artifacts": true,
+		"repositories": true, "artifacts": true, "tasks": true,
 	},
 }
 

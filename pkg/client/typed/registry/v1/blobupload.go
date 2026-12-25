@@ -2,11 +2,14 @@ package v1
 
 import (
 	"context"
+	"time"
 
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/client/rest"
 )
+
+const defaultBlobCompleteTimeout = 10 * time.Minute
 
 // BlobUploadInterface has methods to initiate, complete, and abort direct S3 BlobUpload sessions.
 type BlobUploadInterface interface {
@@ -50,8 +53,13 @@ func (c *blobUploads) Create(ctx context.Context, obj *registryv1.BlobUpload) (*
 }
 
 func (c *blobUploads) Complete(ctx context.Context, obj *registryv1.BlobUpload) (*registryv1.BlobUpload, error) {
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultBlobCompleteTimeout)
+		defer cancel()
+	}
 	var out registryv1.BlobUpload
-	if err := c.rest.Update(ctx, obj, &out); err != nil {
+	if err := c.rest.UpdateLong(ctx, obj, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

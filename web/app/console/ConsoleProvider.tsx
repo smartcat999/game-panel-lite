@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { parseNumericQuantity, resourceOf } from "./lib/format";
+import { instanceHoldsCompute, parseNumericQuantity, resourceOf } from "./lib/format";
 import { parseTenantFromPathname, tenantRoute } from "./lib/routes";
 import { subscribeResourceWatch } from "./lib/ws";
 import {
@@ -23,15 +23,19 @@ import {
   TENANT_STORAGE_KEY,
   USER_STORAGE_KEY,
 } from "./lib/session";
-import type {
-  AppItem,
-  GlobalRoleBindingItem,
-  GlobalRoleItem,
-  InstanceItem,
-  NodeItem,
-  RuntimeClass,
-  Tenant,
-  UserItem,
+import {
+  DEFAULT_PLATFORM_CAPABILITIES,
+  type AppItem,
+  type ExposureItem,
+  type GatewayItem,
+  type GlobalRoleBindingItem,
+  type GlobalRoleItem,
+  type InstanceItem,
+  type NodeItem,
+  type PlatformCapabilities,
+  type RuntimeClass,
+  type Tenant,
+  type UserItem,
 } from "./lib/types";
 
 export type ToastKind = "success" | "error" | "info";
@@ -42,16 +46,18 @@ interface Toast {
 }
 
 export interface QuotaSummary {
-  instances: { used: number; reserved?: number; max: number };
-  cpu: { used: number; reserved?: number; max: number };
-  memory: { used: number; reserved?: number; max: number };
-  storage: { used: number; reserved?: number; max: number };
-  backups: { used: number; max: number };
-  backupStorage: { used: number; max: number };
+  instances: { used: number; reserved?: number; max: number; unlimited?: boolean };
+  cpu: { used: number; reserved?: number; max: number; unlimited?: boolean };
+  memory: { used: number; reserved?: number; max: number; unlimited?: boolean };
+  storage: { used: number; reserved?: number; max: number; unlimited?: boolean };
+  backups: { used: number; max: number; unlimited?: boolean };
+  backupStorage: { used: number; max: number; unlimited?: boolean };
 }
 
 interface ConsoleContextValue {
   ready: boolean;
+  capabilities: PlatformCapabilities;
+  isLite: boolean;
   token: string | null;
   userName: string;
   me: UserItem | null;
@@ -66,9 +72,11 @@ interface ConsoleContextValue {
   setTenant: (name: string) => void;
 
   instances: InstanceItem[];
+  exposures: ExposureItem[];
   instancesLoading: boolean;
   live: boolean;
   nodes: NodeItem[];
+  gateways: GatewayItem[];
   runtimeClasses: RuntimeClass[];
   apps: AppItem[];
   users: UserItem[];
@@ -94,7 +102,10 @@ export function useConsole() {
 
 const tenantPath = (t: string) => `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(t)}`;
 
-function isStaleInstanceVersion(existing: InstanceItem, incoming: InstanceItem): boolean {
+function isStaleResourceVersion<T extends { metadata: { uid?: string; resourceVersion?: string; statusVersion?: string } }>(
+  existing: T,
+  incoming: T,
+): boolean {
   if (existing.metadata.uid && incoming.metadata.uid && existing.metadata.uid !== incoming.metadata.uid) {
     return false;
   }
@@ -128,6 +139,9 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   const [userName, setUserName] = useState("");
   const [me, setMe] = useState<UserItem | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [capabilities, setCapabilities] = useState<PlatformCapabilities>(DEFAULT_PLATFORM_CAPABILITIES);
+  const capabilitiesRef = useRef<PlatformCapabilities>(DEFAULT_PLATFORM_CAPABILITIES);
+  const isLite = capabilities.edition === "lite";
 
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const routeTenant = useMemo(() => parseTenantFromPathname(pathname), [pathname]);
@@ -137,9 +151,12 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   const [tenantRole, setTenantRole] = useState<string>("tenant-admin");
   const [instances, setInstances] = useState<InstanceItem[]>([]);
   const [instancesTenant, setInstancesTenant] = useState("");
+  const [exposures, setExposures] = useState<ExposureItem[]>([]);
+  const [exposuresTenant, setExposuresTenant] = useState("");
   const [instancesLoading, setInstancesLoading] = useState(true);
   const [live, setLive] = useState(false);
   const [nodes, setNodes] = useState<NodeItem[]>([]);
+  const [gateways, setGateways] = useState<GatewayItem[]>([]);
   const [runtimeClasses, setRuntimeClasses] = useState<RuntimeClass[]>([]);
   const [apps, setApps] = useState<AppItem[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
@@ -153,6 +170,21 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     tenantRef.current = tenant;
   }, [tenant]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/apis/meta/v1/capabilities")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PlatformCapabilities | null) => {
+        if (!active || !data?.features) return;
+        capabilitiesRef.current = data;
+        setCapabilities(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // ---------------------------------------------------------------- session
   useEffect(() => {
@@ -222,6 +254,34 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ------------------------------------------------------------------ loads
+  const reloadExposures = useCallback(async () => {
+    const targetTenant = tenant;
+    if (!targetTenant || !capabilitiesRef.current.features.gateways) {
+      setExposures([]);
+      setExposuresTenant(targetTenant);
+      return;
+    }
+    try {
+      const res = await apiFetch(`${tenantPath(targetTenant)}/exposures?limit=500`);
+      if (tenantRef.current !== targetTenant) return;
+      if (res.ok) {
+        const items: ExposureItem[] = (await res.json())?.items || [];
+        if (tenantRef.current !== targetTenant) return;
+        setExposures((prev) => {
+          if (prev.length === 0) return items;
+          const prevByName = new Map(prev.map((p) => [p.metadata.name, p]));
+          return items.map((inc) => {
+            const cur = prevByName.get(inc.metadata.name);
+            return cur && isStaleResourceVersion(cur, inc) ? cur : inc;
+          });
+        });
+        setExposuresTenant(targetTenant);
+      }
+    } catch {
+      // Best-effort exposure hydration
+    }
+  }, [apiFetch, tenant]);
+
   const reloadInstances = useCallback(async () => {
     const targetTenant = tenant;
     if (!targetTenant) {
@@ -241,16 +301,16 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
           const prevByName = new Map(prev.map((p) => [p.metadata.name, p]));
           return items.map((inc) => {
             const cur = prevByName.get(inc.metadata.name);
-            return cur && isStaleInstanceVersion(cur, inc) ? cur : inc;
+            return cur && isStaleResourceVersion(cur, inc) ? cur : inc;
           });
-        });
+          });
+        }
+      } finally {
+        if (tenantRef.current === targetTenant) {
+          setInstancesLoading(false);
+          setInstancesTenant(targetTenant);
+        }
       }
-    } finally {
-      if (tenantRef.current === targetTenant) {
-        setInstancesLoading(false);
-        setInstancesTenant(targetTenant);
-      }
-    }
   }, [apiFetch, tenant]);
 
   const resolveCurrentSession = useCallback(async (): Promise<{ sessionName: string; userName: string } | null> => {
@@ -355,16 +415,21 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       if (nRes.ok) {
         setNodes((await nRes.json())?.items || []);
         setIsAdmin(true);
-        const [uRes, gRes, grbRes] = await Promise.all([
+        const gatewaysEnabled = capabilitiesRef.current.features.gateways;
+        const [uRes, gRes, grbRes, gwRes] = await Promise.all([
           apiFetch("/apis/iam.gamepanel.io/v1/users"),
           apiFetch("/apis/iam.gamepanel.io/v1/globalroles"),
           apiFetch("/apis/iam.gamepanel.io/v1/globalrolebindings"),
+          gatewaysEnabled ? apiFetch("/apis/core.gamepanel.io/v1/gateways?limit=200") : Promise.resolve(null),
         ]);
         if (uRes.ok) setUsers((await uRes.json())?.items || []);
         if (gRes.ok) setGlobalRoles((await gRes.json())?.items || []);
         if (grbRes.ok) setGlobalRoleBindings((await grbRes.json())?.items || []);
+        if (gwRes?.ok) setGateways((await gwRes.json())?.items || []);
+        else if (!gatewaysEnabled) setGateways([]);
       } else {
         setIsAdmin(false);
+        setGateways([]);
       }
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "加载数据失败");
@@ -422,10 +487,13 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     if (!token || !tenant) return;
     const subscribedTenant = tenant;
     setInstances([]);
+    setExposures([]);
     setInstancesTenant("");
+    setExposuresTenant("");
     setInstancesLoading(true);
     setLive(false);
     void reloadInstances().catch(() => undefined);
+    void reloadExposures().catch(() => undefined);
 
     const stopWatch = subscribeResourceWatch<InstanceItem>({
       path: `${tenantPath(subscribedTenant)}/instances`,
@@ -447,7 +515,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
           setInstances((prev) => {
             const idx = prev.findIndex((item) => item.metadata.name === name);
             if (idx === -1) return [...prev, obj];
-            if (isStaleInstanceVersion(prev[idx], obj)) return prev;
+            if (isStaleResourceVersion(prev[idx], obj)) return prev;
             const next = [...prev];
             next[idx] = obj;
             return next;
@@ -456,15 +524,48 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       },
     });
 
+    const stopExposureWatch = capabilities.features.gateways
+      ? subscribeResourceWatch<ExposureItem>({
+          path: `${tenantPath(subscribedTenant)}/exposures`,
+          token,
+          onReconnect: () => {
+            void reloadExposures().catch(() => undefined);
+          },
+          onEvent: (ev) => {
+            if (tenantRef.current !== subscribedTenant) return;
+            const obj = ev?.object;
+            const name = obj?.metadata?.name;
+            if (!name) return;
+            if (ev.type === "DELETED") {
+              setExposures((prev) => prev.filter((item) => item.metadata.name !== name));
+            } else if (ev.type === "ADDED" || ev.type === "MODIFIED") {
+              setExposures((prev) => {
+                const idx = prev.findIndex((item) => item.metadata.name === name);
+                if (idx === -1) return [...prev, obj];
+                if (isStaleResourceVersion(prev[idx], obj)) return prev;
+                const next = [...prev];
+                next[idx] = obj;
+                return next;
+              });
+            }
+          },
+        })
+      : () => undefined;
+
     return () => {
       stopWatch();
+      stopExposureWatch();
       setLive(false);
     };
-  }, [token, tenant, reloadInstances]);
+  }, [token, tenant, capabilities.features.gateways, reloadInstances, reloadExposures]);
 
   const scopedInstances = useMemo(
     () => (instancesTenant === tenant ? instances : []),
     [instances, instancesTenant, tenant],
+  );
+  const scopedExposures = useMemo(
+    () => (exposuresTenant === tenant ? exposures : []),
+    [exposures, exposuresTenant, tenant],
   );
   const scopedInstancesLoading = instancesLoading || (Boolean(tenant) && instancesTenant !== tenant);
 
@@ -524,6 +625,14 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     const u = tenantObj?.status?.usage || {};
     const r = tenantObj?.status?.reserved || {};
     const activeInsts = scopedInstances.filter((i) => !i.metadata.deletionTimestamp && i.status?.phase !== "Terminating");
+    const computeInsts = activeInsts.filter(instanceHoldsCompute);
+    const heldCompute = (i: InstanceItem, key: "cpu" | "memory") => {
+      const approved = i.status?.resourceControl?.approvedResources?.[key];
+      if (approved !== undefined) return parseNumericQuantity(approved);
+      return parseNumericQuantity(resourceOf(i, key) || "0");
+    };
+    const sumCompute = (key: "cpu" | "memory") =>
+      computeInsts.reduce((acc, i) => acc + heldCompute(i, key), 0);
     const sumActive = (key: "cpu" | "memory" | "storage") =>
       activeInsts.reduce((acc, i) => acc + parseNumericQuantity(resourceOf(i, key) || "0"), 0);
     const sumAll = (key: "cpu" | "memory" | "storage") =>
@@ -542,8 +651,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         ? Math.round((liveBackupBytes / (1024 * 1024 * 1024)) * 100) / 100
         : Math.round(parseNumericQuantity(u.backupStorage || "0") * 100) / 100;
     const reservedInsts = Math.max(scopedInstances.length, parseInt(r.instances || "0", 10) || 0);
-    const reservedCpu = Math.max(sumAll("cpu"), parseNumericQuantity(r.cpu || "0") || 0);
-    const reservedMem = Math.max(sumAll("memory"), parseNumericQuantity(r.memory || "0") || 0);
+    const reservedCpu = Math.max(sumCompute("cpu"), parseNumericQuantity(r.cpu || "0") || 0);
+    const reservedMem = Math.max(sumCompute("memory"), parseNumericQuantity(r.memory || "0") || 0);
     const reservedDisk = Math.max(sumAll("storage"), parseNumericQuantity(r.storage || "0") || 0);
     const parseQuotaInt = (raw: string | undefined, fallback: number) => {
       if (raw === undefined || raw.trim() === "") return fallback;
@@ -556,29 +665,42 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       return Number.isFinite(n) && n >= 0 ? n : fallback;
     };
     const hasTenant = Boolean(tenantObj);
+    const unlimitedSet = new Set(tenantObj?.spec?.unlimitedQuota || []);
     return {
       instances: {
         used: activeInsts.length,
         reserved: reservedInsts,
         max: parseQuotaInt(q.instances, hasTenant ? 0 : 10),
+        unlimited: unlimitedSet.has("instances"),
       },
       cpu: {
-        used: sumActive("cpu"),
+        used: sumCompute("cpu"),
         reserved: reservedCpu,
         max: parseQuotaQuantity(q.cpu, hasTenant ? 0 : 16),
+        unlimited: unlimitedSet.has("cpu"),
       },
       memory: {
-        used: sumActive("memory"),
+        used: sumCompute("memory"),
         reserved: reservedMem,
         max: parseQuotaQuantity(q.memory, hasTenant ? 0 : 32),
+        unlimited: unlimitedSet.has("memory"),
       },
       storage: {
         used: sumActive("storage"),
         reserved: reservedDisk,
         max: parseQuotaQuantity(q.storage, hasTenant ? 0 : 100),
+        unlimited: unlimitedSet.has("storage"),
       },
-      backups: { used: usedBackups, max: parseQuotaInt(q.backups, hasTenant ? 0 : 10) },
-      backupStorage: { used: usedBackupGB, max: parseQuotaQuantity(q.backupStorage, hasTenant ? 0 : 50) },
+      backups: {
+        used: usedBackups,
+        max: parseQuotaInt(q.backups, hasTenant ? 0 : 10),
+        unlimited: unlimitedSet.has("backups"),
+      },
+      backupStorage: {
+        used: usedBackupGB,
+        max: parseQuotaQuantity(q.backupStorage, hasTenant ? 0 : 50),
+        unlimited: unlimitedSet.has("backupStorage"),
+      },
     };
   }, [tenantObj, scopedInstances]);
 
@@ -598,6 +720,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ConsoleContextValue>(
     () => ({
       ready,
+      capabilities,
+      isLite,
       token,
       userName,
       me,
@@ -610,9 +734,11 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       tenantObj,
       setTenant,
       instances: scopedInstances,
+      exposures: scopedExposures,
       instancesLoading: scopedInstancesLoading,
       live,
       nodes,
+      gateways,
       runtimeClasses,
       apps,
       users,
@@ -628,6 +754,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     }),
     [
       ready,
+      capabilities,
+      isLite,
       token,
       userName,
       me,
@@ -640,9 +768,11 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       tenantObj,
       setTenant,
       scopedInstances,
+      scopedExposures,
       scopedInstancesLoading,
       live,
       nodes,
+      gateways,
       runtimeClasses,
       apps,
       users,
@@ -669,7 +799,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
-            className={`pointer-events-auto flex items-center gap-2.5 rounded-full px-5 py-3 text-sm font-medium shadow-[0_16px_40px_-16px_rgba(20,22,31,0.45)] ${
+            className={`gp-toast-in pointer-events-auto flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium shadow-[0_16px_40px_-16px_rgba(20,22,31,0.45)] ${
               t.kind === "error"
                 ? "bg-[#D92D20] text-white"
                 : t.kind === "success"

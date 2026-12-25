@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -67,6 +68,7 @@ type QuotaPolicyChangePlan struct {
 	FromVersion           int64                        `json:"fromVersion"`
 	ToVersion             int64                        `json:"toVersion"`
 	TenantResourceVersion int64                        `json:"tenantResourceVersion"`
+	OrderIDs              []string                     `json:"orderIDs,omitempty"`
 	Old                   QuotaPolicy                  `json:"old"`
 	Target                QuotaPolicy                  `json:"target"`
 }
@@ -74,6 +76,7 @@ type QuotaPolicyChangePlan struct {
 func validPolicyChangeKind(kind corev1.QuotaPolicyChangeKind) bool {
 	switch kind {
 	case corev1.QuotaPolicyChangeKindBootstrap,
+		corev1.QuotaPolicyChangeKindSubscription,
 		corev1.QuotaPolicyChangeKindAdminAdjust,
 		corev1.QuotaPolicyChangeKindExpiry:
 		return true
@@ -114,6 +117,7 @@ func (p QuotaPolicyChangePlan) Fingerprint() (string, error) {
 		return "", err
 	}
 	canonical := p
+	canonical.OrderIDs = slices.Clone(p.OrderIDs)
 	canonical.Old = p.Old.Normalize()
 	canonical.Target = p.Target.Normalize()
 	raw, err := json.Marshal(canonical)
@@ -138,6 +142,7 @@ type PolicySync struct {
 	UpstreamVersion int64
 	Target          QuotaPolicy
 	Kind            corev1.QuotaPolicyChangeKind
+	OrderIDs        []string
 }
 
 // SyncPolicy atomically records and posts an effective quota policy change without cross-table transactions.
@@ -286,6 +291,7 @@ func (s *DB) insertPolicyChange(ctx context.Context, acct Account, in PolicySync
 		FromVersion:           acct.PolicyVersion,
 		ToVersion:             acct.PolicyVersion + 1,
 		TenantResourceVersion: in.UpstreamVersion,
+		OrderIDs:              slices.Clone(in.OrderIDs),
 		Old:                   oldPolicy,
 		Target:                in.Target,
 	}
@@ -478,12 +484,14 @@ func (s *DB) VerifyPolicyChain(ctx context.Context, tenantUID string) (corev1.Qu
 	changes, corruptMsg := decodeAllPolicyChanges(recs)
 	i1 := checkPolicyChainOrder(acct.PolicyVersion, len(recs), changes, corruptMsg)
 	i2 := checkPolicyChainTail(acct, changes, corruptMsg)
+	i3 := checkAppliedOrdersLedger(ctx, s.orm, tenantUID, changes, corruptMsg)
+	i4 := checkRedeemAndOrderIntegrity(ctx, s.orm, tenantUID)
 	return corev1.QuotaPolicyVerification{
 		PolicyVersion:   acct.PolicyVersion,
 		UpstreamVersion: acct.UpstreamVersion,
 		CheckedChanges:  len(recs),
-		Valid:           i1.Passed && i2.Passed,
-		Checks:          []corev1.QuotaPolicyInvariantCheck{i1, i2},
+		Valid:           i1.Passed && i2.Passed && i3.Passed && i4.Passed,
+		Checks:          []corev1.QuotaPolicyInvariantCheck{i1, i2, i3, i4},
 	}, nil
 }
 
@@ -538,4 +546,95 @@ func checkPolicyChainTail(acct Account, changes []PolicyChange, corruptMsg strin
 		return corev1.QuotaPolicyInvariantCheck{ID: "I2", Passed: false, Message: "last change target does not match quota_accounts"}
 	}
 	return corev1.QuotaPolicyInvariantCheck{ID: "I2", Passed: true, Message: "last target matches current account policy"}
+}
+
+func checkAppliedOrdersLedger(ctx context.Context, orm *gorm.DB, tenantUID string, changes []PolicyChange, corruptMsg string) corev1.QuotaPolicyInvariantCheck {
+	if corruptMsg != "" {
+		return corev1.QuotaPolicyInvariantCheck{ID: "I3", Passed: false, Message: corruptMsg}
+	}
+	var orders []corev1.QuotaOrderRecord
+	if err := orm.WithContext(ctx).Where("tenant_uid = ?", tenantUID).Find(&orders).Error; err != nil {
+		return corev1.QuotaPolicyInvariantCheck{ID: "I3", Passed: false, Message: err.Error()}
+	}
+	byID := make(map[string]corev1.QuotaOrderRecord, len(orders))
+	for _, o := range orders {
+		byID[o.ID] = o
+	}
+	refs := collectOrderLedgerRefs(changes)
+	for _, o := range orders {
+		if o.AppliedAt != nil && (!refs[o.ID][o.PolicyVersion] || o.PolicyVersion <= 0) {
+			return corev1.QuotaPolicyInvariantCheck{ID: "I3", Passed: false, Message: fmt.Sprintf("applied order %s missing ledger change v%d", o.ID, o.PolicyVersion)}
+		}
+	}
+	for id := range refs {
+		if _, ok := byID[id]; !ok {
+			return corev1.QuotaPolicyInvariantCheck{ID: "I3", Passed: false, Message: fmt.Sprintf("ledger references unknown order %s", id)}
+		}
+	}
+	return corev1.QuotaPolicyInvariantCheck{ID: "I3", Passed: true, Message: fmt.Sprintf("verified %d tenant order(s) against policy ledger", len(orders))}
+}
+
+func collectOrderLedgerRefs(changes []PolicyChange) map[string]map[int64]bool {
+	refs := map[string]map[int64]bool{}
+	for _, chg := range changes {
+		for _, id := range chg.Plan.OrderIDs {
+			if refs[id] == nil {
+				refs[id] = map[int64]bool{}
+			}
+			refs[id][chg.Plan.ToVersion] = true
+		}
+	}
+	return refs
+}
+
+func checkRedeemAndOrderIntegrity(ctx context.Context, orm *gorm.DB, tenantUID string) corev1.QuotaPolicyInvariantCheck {
+	var orders []corev1.QuotaOrderRecord
+	if err := orm.WithContext(ctx).Where("tenant_uid = ?", tenantUID).Find(&orders).Error; err != nil {
+		return corev1.QuotaPolicyInvariantCheck{ID: "I4", Passed: false, Message: err.Error()}
+	}
+	var codes []corev1.QuotaRedeemCodeRecord
+	if err := orm.WithContext(ctx).Where("redeemed_by_tenant_uid = ?", tenantUID).Find(&codes).Error; err != nil {
+		return corev1.QuotaPolicyInvariantCheck{ID: "I4", Passed: false, Message: err.Error()}
+	}
+	return verifyOrderAndRedeemMaps(orders, codes, tenantUID)
+}
+
+func verifyOrderAndRedeemMaps(orders []corev1.QuotaOrderRecord, codes []corev1.QuotaRedeemCodeRecord, tenantUID string) corev1.QuotaPolicyInvariantCheck {
+	codeByID := make(map[string]corev1.QuotaRedeemCodeRecord, len(codes))
+	for _, c := range codes {
+		codeByID[c.ID] = c
+	}
+	orderByID := make(map[string]corev1.QuotaOrderRecord, len(orders))
+	activeTrials := 0
+	for _, o := range orders {
+		orderByID[o.ID] = o
+		if msg := validateSingleOrderInvariant(o, codeByID, tenantUID, &activeTrials); msg != "" {
+			return corev1.QuotaPolicyInvariantCheck{ID: "I4", Passed: false, Message: msg}
+		}
+	}
+	for _, c := range codes {
+		if _, ok := orderByID[c.RedeemedOrderID]; !ok {
+			return corev1.QuotaPolicyInvariantCheck{ID: "I4", Passed: false, Message: fmt.Sprintf("redeem code %s points to missing order %s", c.ID, c.RedeemedOrderID)}
+		}
+	}
+	return corev1.QuotaPolicyInvariantCheck{ID: "I4", Passed: true, Message: fmt.Sprintf("verified %d order(s) and %d redeemed code(s)", len(orders), len(codes))}
+}
+
+func validateSingleOrderInvariant(o corev1.QuotaOrderRecord, codeByID map[string]corev1.QuotaRedeemCodeRecord, tenantUID string, activeTrials *int) string {
+	if o.AppliedAt != nil && (o.PaidAt == nil || (o.ExpiresAt != nil && !o.ExpiresAt.After(*o.PaidAt))) {
+		return fmt.Sprintf("applied order %s has invalid paidAt/expiresAt timestamps", o.ID)
+	}
+	if o.Source == corev1.QuotaOrderSourceTrial && o.State != corev1.QuotaOrderStateCancelled {
+		*activeTrials++
+		if *activeTrials > 1 {
+			return "tenant has multiple active trial orders"
+		}
+	}
+	if o.Source == corev1.QuotaOrderSourceRedeem {
+		c, ok := codeByID[o.SourceRef]
+		if !ok || c.RedeemedCount < 1 || c.RedeemedByTenantUID != tenantUID || c.RedeemedOrderID != o.ID {
+			return fmt.Sprintf("redeem order %s mismatched redeem code %s", o.ID, o.SourceRef)
+		}
+	}
+	return ""
 }

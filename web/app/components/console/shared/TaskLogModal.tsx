@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Check, Copy, Loader2, Minus, X } from "lucide-react";
 import { formatBytes } from "../../../console/lib/format";
 import { LogStreamState, subscribeTaskLogStream } from "../../../console/lib/ws";
 import { Badge, Button, Modal, Switch } from "../ui";
@@ -13,11 +14,86 @@ interface TaskLogLine {
   text: string;
 }
 
+export type TaskStepStatus = "done" | "running" | "failed" | "cancelled" | "pending";
+
+export interface TaskStepItem {
+  id: string;
+  label: string;
+  status: TaskStepStatus;
+  detail?: string;
+}
+
 export function formatTaskByteValue(bytes?: number): string {
   if (bytes === undefined || bytes === null || !Number.isFinite(bytes) || bytes < 0) {
     return "-";
   }
   return formatBytes(bytes);
+}
+
+function classifyLineTone(text: string): string {
+  if (/\[ERROR\]|\bERROR\b|执行异常|任务执行失败/i.test(text)) {
+    return "text-[#FDA4AF]";
+  }
+  if (/\[CANCEL(?:LED)?\]|\[WARN\]|\bWARN\b/i.test(text)) {
+    return "text-[#FCD34D]";
+  }
+  if (/同步完成|已完成|任务执行完成/.test(text)) {
+    return "text-[#6EE7B7]";
+  }
+  return "text-[#DCE3FA]";
+}
+
+function compactRawError(raw: string): string {
+  return raw.replace(/(https?:\/\/[^\s"'?]+)\?[^\s"']+/g, "$1");
+}
+
+function renderStyledLogLine(text: string) {
+  const m = text.match(/^(\[\d{2}:\d{2}:\d{2}\])\s*(.*)$/);
+  const tone = classifyLineTone(text);
+  if (!m) {
+    return <span className={tone}>{text}</span>;
+  }
+  return (
+    <>
+      <span className="mr-2 select-none text-[#647499]">{m[1].slice(1, -1)}</span>
+      <span className={tone}>{m[2]}</span>
+    </>
+  );
+}
+
+function StepStatusIcon({ status }: { status: TaskStepStatus }) {
+  switch (status) {
+    case "done":
+      return (
+        <span className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
+          <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+        </span>
+      );
+    case "running":
+      return (
+        <span className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+        </span>
+      );
+    case "failed":
+      return (
+        <span className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#FEE4E2] text-[#D92D20]">
+          <X className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+        </span>
+      );
+    case "cancelled":
+      return (
+        <span className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#ECEFF7] text-[#5B6075]">
+          <Minus className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center">
+          <span className="h-2 w-2 rounded-full bg-[#CBD0E6]" aria-hidden="true" />
+        </span>
+      );
+  }
 }
 
 export function TaskLogModal({
@@ -27,14 +103,24 @@ export function TaskLogModal({
   token,
   title,
   description,
+  taskId,
   badgeTone,
   badgeLabel,
   message,
+  errorDetail,
+  steps,
   progress = 0,
   isIndeterminate = false,
   isActive = false,
   byteSummary,
   speedBytesPerSec = 0,
+  canCancel = false,
+  cancelling = false,
+  onCancel,
+  canRetry = false,
+  retrying = false,
+  retryLabel = "重新拉取",
+  onRetry,
   backLabel = "关闭",
 }: {
   open: boolean;
@@ -43,19 +129,30 @@ export function TaskLogModal({
   token?: string | null;
   title: string;
   description?: string;
+  taskId?: string;
   badgeTone: "success" | "warning" | "danger" | "accent" | "neutral";
   badgeLabel: string;
   message?: string;
+  errorDetail?: string;
+  steps?: TaskStepItem[];
   progress?: number;
   isIndeterminate?: boolean;
   isActive?: boolean;
   byteSummary?: string;
   speedBytesPerSec?: number;
+  canCancel?: boolean;
+  cancelling?: boolean;
+  onCancel?: () => void;
+  canRetry?: boolean;
+  retrying?: boolean;
+  retryLabel?: string;
+  onRetry?: () => void;
   backLabel?: string;
 }) {
   const [lines, setLines] = useState<TaskLogLine[]>([]);
   const [streamState, setStreamState] = useState<LogStreamState>("connecting");
   const [autoScroll, setAutoScroll] = useState(true);
+  const [copiedLogs, setCopiedLogs] = useState(false);
   const autoScrollId = useId();
   const terminalRef = useRef<HTMLDivElement | null>(null);
   const autoScrollRef = useRef(true);
@@ -159,122 +256,303 @@ export function TaskLogModal({
     displayedCountRef.current = Math.min(MAX_LINES, baseCount + pending.length);
   }
 
+  async function copyLogs() {
+    const parts = lines.map((l) => l.text);
+    if (showTerminalErrorTail && displayErrorDetail) {
+      parts.push(`[ERROR] ${cleanDetail || displayErrorDetail}`);
+    }
+    const payload = parts.join("\n").trim();
+    if (!payload) return;
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopiedLogs(true);
+      window.setTimeout(() => setCopiedLogs(false), 1600);
+    } catch {
+      // Ignore clipboard denial in insecure contexts.
+    }
+  }
+
   const clampedProgress = Math.min(100, Math.max(0, Math.round(progress)));
   const cleanMessage = message && message.trim() && message.trim() !== badgeLabel.trim() ? message.trim() : "";
-  const progressToneClass = `gp-progress-${badgeTone}`;
-  const barValue =
-    !isActive && badgeTone === "success"
-      ? 100
-      : !isActive && badgeTone === "danger"
-        ? clampedProgress > 0
-          ? clampedProgress
-          : 6
-        : clampedProgress;
+  const cleanDetail = (errorDetail || "").trim();
+  const displayErrorDetail = cleanDetail ? compactRawError(cleanDetail) : "";
+  const isErrorState = !isActive && badgeTone === "danger";
+  const hasErrorInLog = lines.some((l) => /\[ERROR\]|\bERROR\b|失败:|执行异常/i.test(l.text));
+  const showTerminalErrorTail = isErrorState && Boolean(displayErrorDetail) && !hasErrorInLog;
 
-  const telemetrySubheader = (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span role="status" aria-live="polite" className="shrink-0">
-            <Badge tone={badgeTone}>{badgeLabel}</Badge>
-          </span>
-          {cleanMessage && (
-            <span
-              className={
-                badgeTone === "danger"
-                  ? "truncate text-[13px] text-[#B42318]"
-                  : "truncate text-[13px] text-[#5B6075]"
-              }
-              title={cleanMessage}
-            >
-              {cleanMessage}
-            </span>
-          )}
-        </div>
-        {(byteSummary || (isActive && speedBytesPerSec > 0) || (isActive && !isIndeterminate)) && (
-          <div className="flex shrink-0 items-center gap-2.5 text-[13px] tabular-nums">
-            {byteSummary && <span className="font-medium text-[#5B6075]">{byteSummary}</span>}
-            {isActive && speedBytesPerSec > 0 && (
-              <span className="text-[#8A90A6]">{formatTaskByteValue(speedBytesPerSec)}/s</span>
-            )}
-            {isActive && !isIndeterminate && (
-              <span className="min-w-[3ch] text-right font-semibold text-[#14161F]">
-                {clampedProgress}%
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="mt-2.5">
-        {isIndeterminate ? (
-          <progress
-            max={100}
-            className={`gp-progress ${progressToneClass} w-full`}
-            aria-label="任务执行进度"
-          />
-        ) : (
-          <progress
-            max={100}
-            value={barValue}
-            className={`gp-progress ${progressToneClass} w-full`}
-            aria-label="任务执行进度"
-          />
-        )}
-      </div>
-    </div>
-  );
+  const fullDescription =
+    description && taskId
+      ? `${description} · 任务 ${taskId}`
+      : description || (taskId ? `任务 ${taskId}` : undefined);
+
+  const normalizedSteps: TaskStepItem[] =
+    steps && steps.length > 0
+      ? steps
+      : [
+          {
+            id: "run",
+            label: badgeLabel,
+            status: isActive
+              ? "running"
+              : badgeTone === "danger"
+                ? "failed"
+                : badgeTone === "success"
+                  ? "done"
+                  : "cancelled",
+            detail: cleanMessage || undefined,
+          },
+        ];
+
+  const focusStepIndex = (() => {
+    const failedIdx = normalizedSteps.findIndex((s) => s.status === "failed");
+    if (failedIdx >= 0) return failedIdx;
+    const cancelIdx = normalizedSteps.findIndex((s) => s.status === "cancelled");
+    if (cancelIdx >= 0) return cancelIdx;
+    const runIdx = normalizedSteps.findIndex((s) => s.status === "running");
+    if (runIdx >= 0) return runIdx;
+    return normalizedSteps.length - 1;
+  })();
+
+  const priorSteps = normalizedSteps.slice(0, focusStepIndex);
+  const focusStep = normalizedSteps[focusStepIndex];
+  const remainingSteps = isActive ? normalizedSteps.slice(focusStepIndex + 1) : [];
+
+  const footerMeta = (() => {
+    if (isActive) return null;
+    if (focusStep.status === "failed") {
+      return `已在第 ${focusStepIndex + 1} / ${normalizedSteps.length} 步中止`;
+    }
+    if (focusStep.status === "cancelled") {
+      return `已在第 ${focusStepIndex + 1} / ${normalizedSteps.length} 步取消`;
+    }
+    if (byteSummary) {
+      return `全部 ${normalizedSteps.length} 步已完成 · ${byteSummary}`;
+    }
+    return `全部 ${normalizedSteps.length} 步已完成`;
+  })();
+
+  const focusHeaderTone =
+    focusStep.status === "failed"
+      ? "border-[#FECDCA] bg-[#FFF6F5]"
+      : focusStep.status === "running"
+        ? "border-[#D7DEFD] bg-[#F5F7FF]"
+        : "border-[#E6E9F4] bg-[#FAFBFD]";
+
+  const focusOuterBorder =
+    focusStep.status === "failed"
+      ? "border-[#FECDCA]"
+      : focusStep.status === "running"
+        ? "border-[#D7DEFD]"
+        : "border-[#E3E6F2]";
+
+  const rawFocusSummaryText =
+    focusStep.detail ||
+    (focusStep.status === "failed" || focusStep.status === "cancelled" || focusStep.status === "running"
+      ? cleanMessage
+      : "");
+  const focusSummaryText =
+    isActive && !isIndeterminate
+      ? rawFocusSummaryText.replace(/\s*\d+(?:\.\d+)?%\s*$/, "").trim()
+      : rawFocusSummaryText;
+
+  const canCopyAny = lines.length > 0 || showTerminalErrorTail;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       width="max-w-3xl"
-      title={title}
-      description={description}
-      subheader={telemetrySubheader}
+      title={
+        <span className="inline-flex flex-wrap items-center gap-2.5">
+          <span>{title}</span>
+          <span role="status" aria-live="polite">
+            <Badge tone={badgeTone}>{badgeLabel}</Badge>
+          </span>
+        </span>
+      }
+      description={fullDescription}
       footer={
-        <div className="flex w-full items-center justify-between gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Switch id={autoScrollId} label="自动滚动" checked={autoScroll} onChange={handleAutoScrollChange} />
-              <label htmlFor={autoScrollId} className="cursor-pointer select-none text-xs font-medium text-[#5B6075]">
-                自动滚动
-              </label>
-            </div>
+            {isActive ? (
+              <div className="flex items-center gap-2">
+                <Switch id={autoScrollId} label="自动滚动" checked={autoScroll} onChange={handleAutoScrollChange} />
+                <label htmlFor={autoScrollId} className="cursor-pointer select-none text-xs font-medium text-[#5B6075]">
+                  自动滚动
+                </label>
+              </div>
+            ) : (
+              footerMeta && <span className="text-xs text-[#8A90A6]">{footerMeta}</span>
+            )}
             {streamState === "error" && (
               <span className="text-xs text-[#B42318]">连接中断，正在重连...</span>
             )}
           </div>
-          <Button variant="secondary" onClick={onClose}>
-            {backLabel}
-          </Button>
+          <div className="flex items-center gap-2">
+            {canCancel && onCancel && (
+              <Button type="button" variant="danger" loading={cancelling} onClick={onCancel}>
+                取消任务
+              </Button>
+            )}
+            {canRetry && onRetry && (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={retrying}
+                className="border-[#C7D0FE] bg-[#EEF1FF] text-[#2B3AE8] hover:border-[#B2BFFD] hover:bg-[#E4E9FF]"
+                onClick={onRetry}
+              >
+                {retryLabel}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onClose}>
+              {backLabel}
+            </Button>
+          </div>
         </div>
       }
     >
-      <div
-        ref={terminalRef}
-        tabIndex={0}
-        role="region"
-        aria-label="日志内容"
-        className="h-[380px] overflow-y-auto [overflow-anchor:none] rounded-2xl bg-[#0F1322] px-4 py-3.5 font-mono text-xs leading-relaxed text-[#E6EBFF] [color-scheme:dark] [scrollbar-width:thin] [scrollbar-color:#2D3554_transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B3AE8]"
-      >
-        {lines.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-[#7D859F]">
-            {streamState === "connecting"
-              ? "正在加载日志..."
-              : isActive
-                ? "等待日志输出..."
-                : "暂无日志输出"}
+      <div className="flex flex-col gap-2">
+        {priorSteps.map((step) => (
+          <div
+            key={step.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-[#ECEFF7] bg-[#FAFBFD] px-3.5 py-2 text-[13px]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <StepStatusIcon status={step.status} />
+              <span className="truncate font-medium text-[#2D3247]">{step.label}</span>
+            </div>
+            <span className="shrink-0 text-xs text-[#8A90A6]">已完成</span>
           </div>
-        ) : (
-          <div className="space-y-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {lines.map((line) => (
-              <div key={line.id} className="hover:bg-white/[0.04]">
-                {line.text}
+        ))}
+
+        <div className={`overflow-hidden rounded-xl border ${focusOuterBorder}`}>
+          <div className={`border-b px-3.5 py-2.5 ${focusHeaderTone}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 text-[13px]">
+                <StepStatusIcon status={focusStep.status} />
+                <span
+                  className={
+                    focusStep.status === "failed"
+                      ? "shrink-0 font-semibold text-[#912018]"
+                      : "shrink-0 font-semibold text-[#14161F]"
+                  }
+                >
+                  {focusStep.label}
+                </span>
+                {focusSummaryText && focusSummaryText !== focusStep.label && (
+                  <>
+                    <span className="text-[#CBD0E6]" aria-hidden="true">
+                      ·
+                    </span>
+                    <span
+                      className={
+                        focusStep.status === "failed"
+                          ? "truncate text-[12.5px] font-medium text-[#B42318]"
+                          : "truncate text-[12.5px] text-[#5B6075]"
+                      }
+                      title={focusSummaryText}
+                    >
+                      {focusSummaryText}
+                    </span>
+                  </>
+                )}
               </div>
-            ))}
+              <div className="flex shrink-0 items-center gap-2.5">
+                {isActive && (byteSummary || speedBytesPerSec > 0 || !isIndeterminate) && (
+                  <div className="flex items-center gap-2 text-xs tabular-nums">
+                    {byteSummary && <span className="font-medium text-[#5B6075]">{byteSummary}</span>}
+                    {speedBytesPerSec > 0 && (
+                      <span className="text-[#8A90A6]">{formatTaskByteValue(speedBytesPerSec)}/s</span>
+                    )}
+                    {!isIndeterminate && (
+                      <span className="min-w-[3ch] text-right font-semibold text-[#14161F]">
+                        {clampedProgress}%
+                      </span>
+                    )}
+                  </div>
+                )}
+                {canCopyAny && (
+                  <button
+                    type="button"
+                    onClick={() => void copyLogs()}
+                    className={
+                      focusStep.status === "failed"
+                        ? "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEE4E2]"
+                        : "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#5B6075] transition-colors hover:bg-white/80 hover:text-[#14161F]"
+                    }
+                  >
+                    {copiedLogs ? (
+                      <Check className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {copiedLogs ? "已复制" : "复制日志"}
+                  </button>
+                )}
+              </div>
+            </div>
+            {isActive && (
+              <div className="mt-2">
+                {isIndeterminate ? (
+                  <progress max={100} className="gp-progress gp-progress-accent w-full" aria-label="任务执行进度" />
+                ) : (
+                  <progress
+                    max={100}
+                    value={clampedProgress}
+                    className="gp-progress gp-progress-accent w-full"
+                    aria-label="任务执行进度"
+                  />
+                )}
+              </div>
+            )}
           </div>
-        )}
+
+          <div
+            ref={terminalRef}
+            tabIndex={0}
+            role="region"
+            aria-label="步骤日志内容"
+            className="h-[260px] overflow-y-auto [overflow-anchor:none] bg-[#0E1220] px-4 py-3 font-mono text-xs leading-relaxed text-[#DCE3FA] [color-scheme:dark] [scrollbar-width:thin] [scrollbar-color:#2D3554_transparent] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2B3AE8]"
+          >
+            {lines.length === 0 && !showTerminalErrorTail ? (
+              <div className="flex h-full items-center justify-center text-[#7D859F]">
+                {streamState === "connecting"
+                  ? "正在加载日志..."
+                  : isActive
+                    ? "等待日志输出..."
+                    : "暂无日志输出"}
+              </div>
+            ) : (
+              <div className="space-y-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {lines.map((line) => (
+                  <div key={line.id} className="-mx-1 rounded px-1 hover:bg-white/[0.04]">
+                    {renderStyledLogLine(line.text)}
+                  </div>
+                ))}
+                {showTerminalErrorTail && (
+                  <div className="-mx-1 rounded bg-[#F43F5E]/[0.1] px-2 py-1.5 text-[#FDA4AF]">
+                    <span className="mr-1.5 select-none font-semibold text-[#FB7185]">[ERROR]</span>
+                    <span>{displayErrorDetail}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {remainingSteps.map((step) => (
+          <div
+            key={step.id}
+            className="flex items-center justify-between gap-3 rounded-xl border border-[#F1F3FA] bg-white px-3.5 py-2 text-[13px] text-[#8A90A6]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <StepStatusIcon status={step.status} />
+              <span className="truncate">{step.label}</span>
+            </div>
+            <span className="shrink-0 text-xs">等待中</span>
+          </div>
+        ))}
       </div>
     </Modal>
   );

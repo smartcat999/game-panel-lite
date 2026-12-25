@@ -192,10 +192,9 @@ func isShellCapableImageTag(tag string) bool {
 
 func (d *DockerDriver) resolveHostShellImage(ctx context.Context) (string, error) {
 	candidates := []string{
-		"registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-node-agent:v2.1.0",
-		"registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-node-agent:latest",
-		"gamepanel-lite-node-agent:latest",
 		"gamepanel-node-agent:latest",
+		"registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-node-agent:v2.0.0",
+		"registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-node-agent:latest",
 		"registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/alpine:3.22",
 		"alpine:3.22",
 		"alpine:latest",

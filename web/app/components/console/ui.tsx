@@ -1,10 +1,12 @@
 "use client";
 
 /*
- * GamePanel console UI kit — shares tokens with the landing page.
+ * GamePanel console UI kit — Product UI 4-tier geometric shape system.
  *   page #F5F7FD · surface #FFFFFF · line #E3E6F2 · cobalt #2B3AE8 (only accent)
  *   ink #14161F · muted #5B6075 · success #1F9D55 · warning #B54708 · danger #D92D20
- * Shape rule: buttons / switchers / pills are fully rounded, cards are 20px, inputs are 12px.
+ * Shape rule: containers are 16px (rounded-2xl), controls/buttons/inputs/segmented tracks are 8px (rounded-lg),
+ * tags/status/segmented thumbs are 6px (rounded-md), and rounded-full is reserved for status dots, progress bars,
+ * switches, and avatars.
  * Monospace only for addresses, ports, image names and file paths (use <Mono>).
  */
 
@@ -24,11 +26,12 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Eye, EyeOff, Loader2, MoreHorizontal, X } from "lucide-react";
+import { motion } from "motion/react";
+import { AlertTriangle, Check, Copy, Eye, EyeOff, Info, Loader2, MoreHorizontal, X } from "lucide-react";
 import { phaseLabel } from "../../console/lib/format";
 
 export const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B3AE8] focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-white";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -38,22 +41,22 @@ type Size = "sm" | "md" | "lg";
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    "bg-[#2B3AE8] text-white hover:bg-[#2230D0] shadow-[0_10px_24px_-12px_rgba(43,58,232,0.8)] disabled:bg-[#EEF0F7] disabled:text-[#8A90A6] disabled:shadow-none disabled:opacity-100",
-  secondary: "bg-white text-[#14161F] border border-[#D5DAEE] hover:border-[#2B3AE8] hover:text-[#2B3AE8]",
-  ghost: "text-[#3D4258] hover:bg-[#EEF1FF] hover:text-[#14161F]",
+    "bg-[var(--gp-accent)] text-white hover:bg-[var(--gp-accent-hover)] shadow-[0_10px_24px_-12px_rgba(20,22,31,0.35)] disabled:bg-[#EEF0F7] disabled:text-[#8A90A6] disabled:shadow-none disabled:opacity-100",
+  secondary: "bg-white text-[#14161F] border border-[#D5DAEE] hover:border-[var(--gp-accent)] hover:text-[var(--gp-accent)]",
+  ghost: "text-[#3D4258] hover:bg-[var(--gp-accent-soft)] hover:text-[#14161F]",
   danger: "bg-white text-[#D92D20] border border-[#F4C7C3] hover:bg-[#FEF3F2]",
   "danger-solid":
     "bg-[#D92D20] text-white hover:bg-[#B42318] shadow-[0_10px_24px_-12px_rgba(217,45,32,0.72)] disabled:bg-[#EEF0F7] disabled:text-[#8A90A6] disabled:shadow-none disabled:opacity-100",
 };
 const SIZE: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-[13px] gap-1.5",
-  md: "h-10 px-5 text-sm gap-2",
-  lg: "h-12 px-7 text-[15px] gap-2",
+  sm: "h-8 px-3 text-[13px] gap-1.5",
+  md: "h-9 px-3.5 text-sm gap-1.5",
+  lg: "h-11 px-5 text-[15px] gap-2",
 };
 
 export function buttonClass(variant: Variant = "secondary", size: Size = "md", extra?: string) {
   return cx(
-    "inline-flex shrink-0 items-center justify-center rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
+    "inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
     VARIANT[variant],
     SIZE[size],
     focusRing,
@@ -120,7 +123,7 @@ export const IconButton = forwardRef<
       aria-label={label}
       title={label}
       className={cx(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F3FB] text-[#3D4258] transition-colors hover:bg-[#E3E7FA] hover:text-[#2B3AE8] disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F1F3FB] text-[#3D4258] transition-colors hover:bg-[var(--gp-accent-soft)] hover:text-[var(--gp-accent)] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50",
         focusRing,
         className,
       )}
@@ -136,7 +139,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cx(
-        "gp-console-card rounded-[20px] border border-[#E3E6F2] bg-white shadow-[0_12px_32px_-24px_rgba(43,58,232,0.35)]",
+        "gp-console-card rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_12px_32px_-24px_rgba(43,58,232,0.35)]",
         className,
       )}
     >
@@ -183,7 +186,7 @@ export function PageHeader({
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14161F]">{title}</h1>
-        {description && <p className="mt-1.5 text-[15px] text-[#5B6075]">{description}</p>}
+        {description && <div className="mt-1.5 text-[13px] leading-5 text-[#5B6075]">{description}</div>}
       </div>
       {actions && <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>}
     </div>
@@ -196,18 +199,58 @@ export function Mono({ children, className }: { children: ReactNode; className?:
 
 // ------------------------------------------------------------------ status
 const PHASE_STYLE: Record<string, string> = {
-  Running: "bg-[#E7F6EC] text-[#1F7A45]",
-  Stopped: "bg-[#EEF0F5] text-[#5B6075]",
-  Failed: "bg-[#FEECEB] text-[#B42318]",
+  Running: "border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]",
+  Stopped: "border-[#E3E6F2] bg-[#F5F7FD] text-[#5B6075]",
+  Failed: "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]",
 };
 
-export function StatusPill({ phase }: { phase: string }) {
-  const style = PHASE_STYLE[phase] ?? "bg-[#FFF4E5] text-[#B54708]";
+const PHASE_STYLE_DARK: Record<string, string> = {
+  Running: "border-[#34D399]/35 bg-[#064E3B]/75 text-[#A7F3D0]",
+  Stopped: "border-white/20 bg-white/12 text-white/85",
+  Failed: "border-[#FCA5A5]/40 bg-[#7F1D1D]/75 text-[#FECACA]",
+};
+
+export function StatusPill({
+  phase,
+  surface = "light",
+  className,
+}: {
+  phase: string;
+  surface?: "light" | "dark";
+  className?: string;
+}) {
+  const isDark = surface === "dark";
+  const style = isDark
+    ? (PHASE_STYLE_DARK[phase] ?? "border-[#FCD34D]/35 bg-[#78350F]/75 text-[#FDE68A]")
+    : (PHASE_STYLE[phase] ?? "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]");
   const dot =
-    phase === "Running" ? "bg-[#1F9D55]" : phase === "Failed" ? "bg-[#D92D20]" : phase === "Stopped" ? "bg-[#9AA0B4]" : "bg-[#F79009] animate-pulse";
+    phase === "Running"
+      ? isDark
+        ? "bg-[#34D399]"
+        : "bg-[#1F9D55]"
+      : phase === "Failed"
+        ? isDark
+          ? "bg-[#F87171]"
+          : "bg-[#D92D20]"
+        : phase === "Stopped"
+          ? isDark
+            ? "bg-white/60"
+            : "bg-[#9AA0B4]"
+          : "bg-[#F79009] animate-pulse";
+  const isRunning = phase === "Running";
   return (
-    <span className={cx("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", style)}>
-      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />
+    <span
+      className={cx(
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium",
+        isDark && "backdrop-blur-sm",
+        style,
+        className,
+      )}
+    >
+      <span className="relative inline-flex h-1.5 w-1.5 shrink-0">
+        {isRunning && <span aria-hidden className={cx("gp-dot-halo absolute inset-0 rounded-full", dot)} />}
+        <span className={cx("relative h-1.5 w-1.5 rounded-full", dot)} />
+      </span>
       {phaseLabel(phase)}
     </span>
   );
@@ -216,18 +259,30 @@ export function StatusPill({ phase }: { phase: string }) {
 export function Badge({
   children,
   tone = "neutral",
+  className,
 }: {
   children: ReactNode;
   tone?: "neutral" | "accent" | "success" | "warning" | "danger";
+  className?: string;
 }) {
   const tones = {
-    neutral: "bg-[#EEF0F5] text-[#3D4258]",
-    accent: "bg-[#EEF1FF] text-[#2B3AE8]",
-    success: "bg-[#E7F6EC] text-[#1F7A45]",
-    warning: "bg-[#FFF4E5] text-[#B54708]",
-    danger: "bg-[#FEECEB] text-[#B42318]",
+    neutral: "border-[#E3E6F2] bg-[#F5F7FD] text-[#3D4258]",
+    accent: "border-[#C7D0FE] bg-[#EEF1FF] text-[#2B3AE8]",
+    success: "border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]",
+    warning: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+    danger: "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]",
   };
-  return <span className={cx("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
+  return (
+    <span
+      className={cx(
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium",
+        tones[tone],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function Meter({
@@ -258,7 +313,7 @@ export function Meter({
   const safeMax = max > 0 ? max : 0;
   const clampedUsed = safeMax > 0 ? Math.min(safeMax, Math.max(0, used)) : 0;
   const pct = safeMax > 0 ? Math.min(100, Math.max(0, (used / safeMax) * 100)) : 0;
-  const color = pct >= 90 ? "bg-[#D92D20]" : pct >= 75 ? "bg-[#F79009]" : "bg-[#2B3AE8]";
+  const color = pct >= 90 ? "bg-[#D92D20]" : pct >= 75 ? "bg-[#F79009]" : "bg-[var(--gp-accent)]";
   return (
     <div className={cx(compact && "min-w-[140px]", className)}>
       {!hideHeader && (
@@ -307,17 +362,17 @@ const BORDER_COLOR_RE =
 const PX_RE = /(?:^|\s)px-(?:\d|\[)/;
 
 const fieldInteraction =
-  "block border text-[#14161F] placeholder:text-[#8A90A6] transition-[border-color,background-color,box-shadow] hover:border-[#B8C0E6] focus:border-[#2B3AE8] focus:outline-none focus:ring-4 focus:ring-[#2B3AE8]/15 disabled:bg-[#F5F7FD] disabled:text-[#8A90A6]";
+  "block border text-[#14161F] placeholder:text-[#8A90A6] transition-[border-color,background-color,box-shadow] hover:border-[#B8C0E6] focus:border-[var(--gp-accent)] focus:outline-none focus:ring-4 focus:ring-[var(--gp-accent-soft)] disabled:bg-[#F5F7FD] disabled:text-[#8A90A6]";
 
 function buildFieldClass(className?: string, extra?: string, withDefaultHeight = true): string {
   return cx(
     fieldInteraction,
-    withDefaultHeight && !hasUtility(HEIGHT_RE, className) && "h-10",
+    withDefaultHeight && !hasUtility(HEIGHT_RE, className) && "h-9",
     !hasUtility(WIDTH_RE, className) && "w-full",
-    !hasUtility(RADIUS_RE, className) && "rounded-xl",
+    !hasUtility(RADIUS_RE, className) && "rounded-lg",
     !hasUtility(BORDER_COLOR_RE, className) && "border-[#D5DAEE]",
     !hasUtility(BG_COLOR_RE, className) && "bg-white",
-    !hasUtility(PX_RE, className) && "px-3.5",
+    !hasUtility(PX_RE, className) && "px-3",
     !hasUtility(TEXT_SIZE_RE, className) && "text-[14px]",
     extra,
     className,
@@ -449,6 +504,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const segId = useId();
 
   useEffect(() => {
     const activeBtn = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
@@ -463,8 +519,8 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={label}
       className={cx(
-        "inline-flex max-w-full flex-nowrap overflow-x-auto rounded-full bg-[#EEF0F7] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        sm ? "gap-0.5 p-0.5" : "gap-1 p-1",
+        "inline-flex max-w-full flex-nowrap overflow-x-auto rounded-lg bg-[#EEF0F7] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        sm ? "gap-0.5 p-0.5" : "gap-0.5 p-1",
         className,
       )}
     >
@@ -482,16 +538,98 @@ export function Segmented<T extends string>({
               if (!it.disabled) onChange(it.value);
             }}
             className={cx(
-              "inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent font-medium text-[#5B6075] transition-colors hover:text-[#14161F] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-[#5B6075]",
-              sm ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-xs sm:px-4 sm:text-[13px]",
-              "aria-[selected=true]:border-[#E3E6F2]/80 aria-[selected=true]:bg-white aria-[selected=true]:text-[#14161F] aria-[selected=true]:shadow-[0_2px_8px_-2px_rgba(20,22,31,0.15)]",
+              "relative inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+              sm ? "h-7 px-2.5 text-xs" : "h-7 px-3 text-xs sm:px-3.5 sm:text-[13px]",
+              active ? "text-[#14161F]" : "text-[#5B6075] hover:text-[#14161F] disabled:hover:text-[#5B6075]",
               focusRing,
             )}
           >
-            {it.label}
+            {active && (
+              <motion.span
+                layoutId={`seg-${segId}`}
+                transition={{ type: "spring", stiffness: 540, damping: 38 }}
+                aria-hidden
+                className="absolute inset-0 rounded-md border border-[#E3E6F2]/80 bg-white shadow-[0_1px_3px_rgba(20,22,31,0.08)]"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">{it.label}</span>
           </button>
         );
       })}
+    </div>
+  );
+}
+
+export function PageTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+  actions,
+  className,
+}: {
+  items: ReadonlyArray<{ value: T; label: ReactNode; disabled?: boolean; title?: string }>;
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  actions?: ReactNode;
+  className?: string;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const indicatorId = useId();
+
+  useEffect(() => {
+    const activeBtn = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    activeBtn?.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" } as ScrollIntoViewOptions);
+  }, [value]);
+
+  return (
+    <div
+      className={cx(
+        "flex min-h-[44px] flex-wrap items-end justify-between gap-x-4 border-b border-[#E3E6F2]",
+        className,
+      )}
+    >
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-label={label}
+        className="-mb-px flex max-w-full items-end gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
+      >
+        {items.map((it) => {
+          const active = it.value === value;
+          return (
+            <button
+              key={it.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              disabled={it.disabled}
+              title={it.title}
+              onClick={() => {
+                if (!it.disabled) onChange(it.value);
+              }}
+              className={cx(
+                "relative shrink-0 cursor-pointer whitespace-nowrap pb-2.5 pt-2 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent-soft)]",
+                active
+                  ? "font-semibold text-[#14161F]"
+                  : "font-medium text-[#5B6075] hover:text-[#14161F]",
+              )}
+            >
+              {it.label}
+              {active && (
+                <motion.span
+                  layoutId={`pt-${indicatorId}`}
+                  transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--gp-accent)]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {actions && <div className="ml-auto flex shrink-0 items-center gap-2 pb-1.5">{actions}</div>}
     </div>
   );
 }
@@ -518,17 +656,18 @@ export function CardTabs<T extends string>({
   actions?: ReactNode;
   className?: string;
 }) {
+  const indicatorId = useId();
   return (
     <div
       className={cx(
-        "flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 border-b border-[#EEF0F7] px-4 sm:px-6",
+        "flex min-h-[52px] flex-wrap items-end justify-between gap-x-4 border-b border-[#EEF0F7] px-4 sm:px-6",
         className,
       )}
     >
       <div
         role="tablist"
         aria-label={label}
-        className="-mb-px flex max-w-full items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
+        className="-mb-px flex max-w-full items-end gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
       >
         {items.map((item, idx) => {
           const active = item.value === value;
@@ -542,17 +681,28 @@ export function CardTabs<T extends string>({
                 aria-selected={active}
                 onClick={() => onChange(item.value)}
                 className={cx(
-                  "shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2",
+                  "relative shrink-0 cursor-pointer whitespace-nowrap py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2",
                   item.danger
                     ? active
-                      ? "border-[#D92D20] font-semibold text-[#B42318] focus-visible:ring-[#D92D20]/30"
-                      : "border-transparent font-medium text-[#B42318]/80 hover:text-[#B42318] focus-visible:ring-[#D92D20]/30"
+                      ? "font-semibold text-[#B42318] focus-visible:ring-[#D92D20]/30"
+                      : "font-medium text-[#B42318]/80 hover:text-[#B42318] focus-visible:ring-[#D92D20]/30"
                     : active
-                      ? "border-[#2B3AE8] font-semibold text-[#14161F] focus-visible:ring-[#2B3AE8]/30"
-                      : "border-transparent font-medium text-[#5B6075] hover:text-[#14161F] focus-visible:ring-[#2B3AE8]/30",
+                      ? "font-semibold text-[#14161F] focus-visible:ring-[var(--gp-accent-soft)]"
+                      : "font-medium text-[#5B6075] hover:text-[#14161F] focus-visible:ring-[var(--gp-accent-soft)]",
                 )}
               >
                 {item.label}
+                {active && (
+                  <motion.span
+                    layoutId={`ct-${indicatorId}`}
+                    transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                    aria-hidden
+                    className={cx(
+                      "absolute inset-x-0 bottom-0 h-[2px] rounded-full",
+                      item.danger ? "bg-[#D92D20]" : "bg-[var(--gp-accent)]",
+                    )}
+                  />
+                )}
               </button>
             </Fragment>
           );
@@ -589,7 +739,7 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cx(
         "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-[#2B3AE8]" : "bg-[#D5DAEE]",
+        checked ? "bg-[var(--gp-accent)]" : "bg-[#D5DAEE]",
         focusRing,
         className,
       )}
@@ -636,7 +786,15 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ text, label = "复制" }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = "复制",
+  className,
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -654,39 +812,81 @@ export function CopyButton({ text, label = "复制" }: { text: string; label?: s
         });
       }}
       className={cx(
-        "inline-flex h-7 w-7 items-center justify-center rounded-full text-[#8A90A6] transition-colors hover:bg-[#EEF1FF] hover:text-[#2B3AE8]",
+        "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[var(--gp-accent-soft)] hover:text-[var(--gp-accent)] active:scale-[0.95]",
         focusRing,
+        className,
       )}
     >
-      {done ? <Check className="h-3.5 w-3.5 text-[#1F9D55]" /> : <Copy className="h-3.5 w-3.5" />}
+      {done ? <Check className="gp-icon-pop h-3.5 w-3.5 text-[#1F9D55]" /> : <Copy className="h-3.5 w-3.5" />}
     </button>
+  );
+}
+
+export function ListSurface({
+  children,
+  size = "md",
+  className,
+}: {
+  children: ReactNode;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex flex-col",
+        size === "sm" ? "min-h-[180px]" : "min-h-[320px]",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
 export function EmptyState({
   image = "/landing/features/connect.jpg",
+  icon,
   title,
   body,
   action,
+  size = "md",
+  className,
 }: {
   image?: string | null;
+  icon?: ReactNode;
   title: ReactNode;
   body?: ReactNode;
   action?: ReactNode;
+  size?: "sm" | "md";
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
-      {image && (
+    <div
+      className={cx(
+        "flex flex-1 flex-col items-center justify-center px-6 text-center",
+        size === "sm" ? "min-h-[180px] py-8" : "min-h-[320px] py-10",
+        className,
+      )}
+    >
+      {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={image}
           alt=""
-          className="mb-6 h-36 w-36 rounded-full object-cover [mask-image:radial-gradient(closest-side,#000_65%,transparent)]"
+          className="mb-5 h-28 w-28 rounded-full object-cover [mask-image:radial-gradient(closest-side,#000_65%,transparent)]"
         />
-      )}
-      <h3 className="text-lg font-semibold text-[#14161F]">{title}</h3>
-      {body && <p className="mt-2 max-w-[42ch] text-[15px] text-[#5B6075]">{body}</p>}
-      {action && <div className="mt-6">{action}</div>}
+      ) : icon ? (
+        <div
+          className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#F4F6FB] text-[#8A90A6]"
+          aria-hidden
+        >
+          {icon}
+        </div>
+      ) : null}
+      <h3 className="text-[15px] font-medium text-[#14161F]">{title}</h3>
+      {body && <p className="mt-1.5 max-w-[42ch] text-sm text-[#5B6075]">{body}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
@@ -732,8 +932,8 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[#14161F]/30 backdrop-blur-[2px]" onClick={onClose} />
       <div
@@ -742,16 +942,16 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          "relative flex max-h-[86dvh] w-full flex-col rounded-[24px] bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]",
+          "gp-modal-in relative flex max-h-[86dvh] w-full flex-col rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]",
           width,
         )}
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EEF0F7] px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-base font-semibold text-[#14161F]">
+            <h2 id={titleId} className="line-clamp-2 text-base font-semibold text-[#14161F] [overflow-wrap:anywhere]">
               {title}
             </h2>
-            {description && <p className="mt-0.5 text-xs text-[#5B6075]">{description}</p>}
+            {description && <p className="mt-0.5 text-xs text-[#5B6075] [overflow-wrap:anywhere]">{description}</p>}
           </div>
           <IconButton label="关闭" onClick={onClose} data-close className="bg-transparent">
             <X className="h-4 w-4" />
@@ -767,7 +967,8 @@ export function Modal({
         )}
         {footer && <div className="flex shrink-0 justify-end gap-3 border-t border-[#EEF0F7] px-6 py-3.5">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -775,6 +976,7 @@ export function ConfirmDialog({
   open,
   title,
   body,
+  children,
   confirmLabel,
   danger,
   loading,
@@ -784,29 +986,85 @@ export function ConfirmDialog({
   open: boolean;
   title: ReactNode;
   body?: ReactNode;
+  children?: ReactNode;
   confirmLabel: string;
   danger?: boolean;
   loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={title}
-      description={body}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !loading) onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    const first = panelRef.current?.querySelector<HTMLElement>("button");
+    first?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [open, loading]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="gp-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 bg-[#14161F]/28 backdrop-blur-[2px]"
+        onClick={() => {
+          if (!loading) onClose();
+        }}
+      />
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="gp-modal-in relative w-full max-w-[420px] rounded-2xl border border-[#E3E6F2]/90 bg-white p-6 shadow-[0_32px_70px_-24px_rgba(20,22,31,0.45)]"
+      >
+        <div className="flex items-start gap-3.5">
+          {danger ? (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF3F2] text-[#D92D20] ring-1 ring-[#FEE4E2]">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+            </div>
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]">
+              <Info className="h-5 w-5" aria-hidden="true" />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h2 id={titleId} className="text-[15.5px] font-semibold leading-snug text-[#14161F]">
+              {title}
+            </h2>
+            {body && (
+              <p className="mt-2 text-[13px] leading-relaxed text-[#5B6075]">{body}</p>
+            )}
+            {children && <div className="mt-3">{children}</div>}
+          </div>
+        </div>
+        <div className="mt-6 flex items-center justify-end gap-2.5">
+          <Button variant="secondary" disabled={loading} onClick={onClose}>
             取消
           </Button>
-          <Button variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>
+          <Button
+            variant={danger ? "danger-solid" : "primary"}
+            loading={loading}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </Button>
-        </>
-      }
-    />
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -1001,7 +1259,7 @@ export function MoreMenu({
               e.stopPropagation();
               enabledButtons[next]?.focus({ preventScroll: true });
             }}
-            className="fixed z-[110] min-w-[168px] rounded-2xl border border-[#E3E6F2] bg-white p-1.5 shadow-[0_20px_40px_-20px_rgba(20,22,31,0.35)]"
+            className="gp-popover-in fixed z-[110] min-w-[168px] rounded-2xl border border-[#E3E6F2] bg-white p-1.5 shadow-[0_20px_40px_-20px_rgba(20,22,31,0.35)]"
           >
             {items.map((it) => (
               <button

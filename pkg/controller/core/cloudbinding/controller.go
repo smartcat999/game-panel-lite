@@ -26,6 +26,7 @@ const (
 	defaultPollInterval      = 3 * time.Second
 	defaultHeartbeatInterval = 15 * time.Second
 	heartbeatWriteThrottle   = 30 * time.Second
+	deviceAuthStartTimeout   = 8 * time.Second
 	maxPollLifetime          = 15 * time.Minute
 	defaultEdgeDeviceName    = "gamepanel-lite"
 )
@@ -158,16 +159,15 @@ func (c *Controller) startDeviceAuthorization(ctx context.Context, store binding
 	if deviceName == "" {
 		deviceName = defaultEdgeDeviceName
 	}
-	auth, err := c.clientFactory(b.Spec.CloudURL).CreateDeviceAuthorization(ctx, cloudbridge.DeviceAuthorizationRequest{
+	authCtx, cancel := context.WithTimeout(ctx, deviceAuthStartTimeout)
+	defer cancel()
+	auth, err := c.clientFactory(b.Spec.CloudURL).CreateDeviceAuthorization(authCtx, cloudbridge.DeviceAuthorizationRequest{
 		Scope:      cloudbridge.DeviceAuthScopeEdgeNode,
 		DeviceName: deviceName,
 		Platform:   "lite",
 	})
 	if err != nil {
-		b.Status.ObservedGeneration = b.Metadata.Generation
-		b.Status.Message = fmt.Sprintf("请求 Cloud 授权码失败：%v", err)
-		_, _ = store.UpdateStatus(ctx, b)
-		return err
+		return c.markDisconnected(ctx, store, bus, b, formatDeviceAuthStartError(b.Spec.CloudURL, err))
 	}
 	if err := store.SaveCredentials(ctx, b.Metadata.UID, c.secretFn(), cbrepo.Credentials{DeviceCode: auth.Metadata.Name}); err != nil {
 		return err
@@ -521,6 +521,27 @@ func resolveCloudLink(base, raw string) string {
 		return base + raw
 	}
 	return base + "/" + raw
+}
+
+func formatDeviceAuthStartError(cloudURL string, err error) string {
+	var apiErr *cloudbridge.APIError
+	if errors.As(err, &apiErr) {
+		if apiErr.Message != "" {
+			return fmt.Sprintf("Cloud（%s）拒绝授权请求（HTTP %d）：%s", cloudURL, apiErr.StatusCode, apiErr.Message)
+		}
+		return fmt.Sprintf("Cloud（%s）返回异常状态（HTTP %d），请确认地址为有效的 GamePanel Cloud 入口", cloudURL, apiErr.StatusCode)
+	}
+	msg := err.Error()
+	switch {
+	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "Client.Timeout") || strings.Contains(msg, "i/o timeout"):
+		return fmt.Sprintf("无法连接 %s（请求超时），请检查地址拼写、端口及网络连通性", cloudURL)
+	case strings.Contains(msg, "connection refused"):
+		return fmt.Sprintf("无法连接 %s（连接被拒绝），请确认目标 Cloud 服务与端口已启动", cloudURL)
+	case strings.Contains(msg, "no such host"):
+		return fmt.Sprintf("无法解析 %s 的域名，请检查 DNS 或 Cloud 地址是否正确", cloudURL)
+	default:
+		return fmt.Sprintf("请求 Cloud（%s）授权码失败：%v", cloudURL, err)
+	}
 }
 
 func firstNonEmpty(vals ...string) string {

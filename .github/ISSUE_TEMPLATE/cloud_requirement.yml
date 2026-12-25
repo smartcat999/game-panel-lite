@@ -1,0 +1,81 @@
+name: Cloud requirement / Cloud 小需求
+description: Define one independently verifiable Cloud outcome / 定义可独立验收和提交 PR 的 Cloud 需求
+title: "[Cloud]: "
+labels: [requirement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Link the parent module before describing one focused outcome. Each implementation issue has its own branch and PR from the latest main.
+        先关联模块父需求，再描述一个独立结果。实现从最新 main 开始，一个小需求对应一个 PR。
+  - type: input
+    id: parent
+    attributes:
+      label: Parent module / 模块父需求
+      placeholder: "#3 or the module issue URL"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and expected result / 问题与预期结果
+      description: State current behavior, affected users, and the observable result. / 描述现状、受影响用户与可验证的结果。
+    validations:
+      required: true
+  - type: textarea
+    id: ownership
+    attributes:
+      label: Module and data ownership / 模块与数据权威
+      description: Name the owning module, tables or projections, and interfaces consumed. / 明确拥有者、表或投影及消费侧接口。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Deliverables and write scopes / 交付与允许修改范围
+      description: List concrete deliverables and repository-relative paths; split overlapping work. / 列出交付和仓库相对路径，拆分交叠工作。
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / 前置依赖
+      description: Link blocking issues or write None. / 关联阻塞 Issue，无依赖请填“无”。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance and evidence / 验收与证据
+      description: Define invariants, applicable tests, integration environment, and user-visible states. / 定义不变量、适用测试、集成环境与用户状态。
+      placeholder: |
+        - [ ] Observable outcome / 可观察结果
+        - [ ] Negative and recovery cases / 拒绝与恢复场景
+        - [ ] Evidence and explicit coverage limits / 证据与覆盖限制
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: API, migration, and rollback / API、迁移与回滚
+      description: New paths use resource nouns, group/version, and scope. Record compatibility and data changes; write N/A where irrelevant. / 新路径采用资源名、分组版本和作用域，记录兼容与数据迁移，无关项填不适用。
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals / 非目标
+      description: Exclude unrelated refactors, product expansion, and deployment side effects. / 明确不包含的重构、产品扩展和部署动作。
+    validations:
+      required: true
+  - type: checkboxes
+    id: delivery
+    attributes:
+      label: Delivery agreement / 交付约定
+      options:
+        - label: One focused implementation issue and one PR; fetch latest main before branching and align again before merge. / 一个实现需求一个 PR，建分支前 fetch 最新 main，合并前再次对齐。
+          required: true
+        - label: Report skipped tests and incomplete integration separately from successful checks. / 跳过测试与未接通链路单独记录，不作为通过证据。
+          required: true
+        - label: Preserve module ownership and route-filter authorization; do not expose secrets or imply production readiness without evidence. / 保持模块权威和过滤器授权，不暴露秘密，不以缺少证据的能力声明生产就绪。
+          required: true

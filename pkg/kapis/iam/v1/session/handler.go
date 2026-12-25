@@ -70,6 +70,10 @@ func (h *handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 		h.handleCreateNodeSession(w, r, req.Identifier)
 		return
 	}
+	if req.Kind == iamv1.SubjectKindGateway {
+		h.handleCreateGatewaySession(w, r, req.Identifier)
+		return
+	}
 	if req.Metadata.Annotations == nil {
 		req.Metadata.Annotations = make(map[string]string)
 	}
@@ -85,6 +89,27 @@ func (h *handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apiruntime.WriteJSON(w, http.StatusCreated, session)
+}
+
+func (h *handler) handleCreateGatewaySession(w http.ResponseWriter, r *http.Request, identifier string) {
+	identifier = strings.TrimSpace(identifier)
+	if err := metav1.ValidateSingleSegmentName("gateway identifier", identifier); err != nil {
+		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	u, ok := request.UserFrom(r.Context())
+	if !ok || u.IsAnonymous() || u.Kind != iamv1.SubjectKindUser || h.canI == nil ||
+		(!h.canI(r.Context(), corev1.GroupName, corev1.ResourceGateways, iamv1.VerbCreate, identifier) &&
+			!h.canI(r.Context(), corev1.GroupName, corev1.ResourceGateways, iamv1.VerbUpdate, identifier)) {
+		apiruntime.WriteError(w, http.StatusForbidden, "issuing a Gateway session token requires a platform administrator")
+		return
+	}
+	sess, err := h.op.RotateGateway(r.Context(), identifier)
+	if err != nil {
+		apiruntime.WriteModelError(w, err)
+		return
+	}
+	apiruntime.WriteJSON(w, http.StatusCreated, sess)
 }
 
 func (h *handler) handleCreateNodeSession(w http.ResponseWriter, r *http.Request, identifier string) {

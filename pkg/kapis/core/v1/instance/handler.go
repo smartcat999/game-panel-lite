@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
+	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
@@ -129,6 +130,7 @@ func (h *handler) CreateInstance(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
@@ -163,6 +165,13 @@ func (h *handler) PatchInstance(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	beforeJSON, _ := json.Marshal(map[string]any{
+		"spec": map[string]any{
+			"state":     current.Spec.State,
+			"image":     current.Spec.Image,
+			"resources": current.Spec.Resources,
+		},
+	})
 	patched, err := apiruntime.ApplyMergePatch(r, current)
 	if err != nil {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
@@ -173,6 +182,17 @@ func (h *handler) PatchInstance(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	afterJSON, _ := json.Marshal(map[string]any{
+		"spec": map[string]any{
+			"state":     updated.Spec.State,
+			"image":     updated.Spec.Image,
+			"resources": updated.Spec.Resources,
+		},
+	})
+	request.SetAuditTarget(r.Context(), "", name, map[string]string{
+		"diffBefore": string(beforeJSON),
+		"diffAfter":  string(afterJSON),
+	})
 	apiruntime.WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -228,6 +248,14 @@ func (h *handler) UpdateInstanceState(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	prevState := string(corev1.InstanceStateStopped)
+	if req.State == corev1.InstanceStateStopped {
+		prevState = string(corev1.InstanceStateRunning)
+	}
+	request.SetAuditTarget(r.Context(), string(req.State), r.PathValue("name"), map[string]string{
+		"diffBefore": `{"state":"` + prevState + `"}`,
+		"diffAfter":  `{"state":"` + string(req.State) + `"}`,
+	})
 	updated, err := h.op.UpdateState(r.Context(), r.PathValue("tenant"), r.PathValue("name"), &req)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
@@ -334,6 +362,11 @@ func (h *handler) ExecInstance(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	var attrs map[string]string
+	if len(req.Command) > 0 {
+		attrs = map[string]string{"command": strings.Join(req.Command, " ")}
+	}
+	request.SetAuditTarget(r.Context(), "exec", name, attrs)
 	resp, err := h.op.Exec(r.Context(), tenant, name, &req)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
@@ -405,6 +438,15 @@ func (h *handler) execInstanceTTYWebSocket(w http.ResponseWriter, r *http.Reques
 		rows = 0
 	}
 	c, rws := drvruntime.NormalizeTerminalSize(uint(cols), uint(rows))
+	attrs := map[string]string{
+		"tty":  "true",
+		"cols": strconv.Itoa(int(c)),
+		"rows": strconv.Itoa(int(rws)),
+	}
+	if len(q["command"]) > 0 {
+		attrs["command"] = strings.Join(q["command"], " ")
+	}
+	request.SetAuditTarget(r.Context(), "exec", name, attrs)
 	session, err := h.op.OpenExecTTY(r.Context(), tenant, name, drvruntime.InteractiveExecRequest{
 		Command: q["command"],
 		Cols:    c,
@@ -429,10 +471,33 @@ func (h *handler) execInstanceTTYWebSocket(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *handler) FilesInstance(w http.ResponseWriter, r *http.Request) {
+	caller, _ := request.UserFrom(r.Context())
+	if hasFileTicket(r) {
+		if caller.Kind == iamv1.SubjectKindEdgeNode {
+			apiruntime.WriteError(w, http.StatusForbidden, "edge nodes cannot access direct node file proxy")
+			return
+		}
+		h.ProxyInstanceFiles(w, r)
+		return
+	}
 	var req corev1.InstanceFiles
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	if caller.Kind == iamv1.SubjectKindEdgeNode && !isEdgeAllowedBackupFileAction(action) {
+		apiruntime.WriteError(w, http.StatusForbidden, "edge nodes may only perform backup download/upload actions")
+		return
+	}
+	if action == corev1.FileActionList || action == corev1.FileActionRead || action == corev1.FileActionInspectBackup {
+		request.SkipAudit(r.Context())
+	} else {
+		var attrs map[string]string
+		if req.Path != "" {
+			attrs = map[string]string{"path": req.Path}
+		}
+		request.SetAuditTarget(r.Context(), action, r.PathValue("name"), attrs)
 	}
 	ctx := instancemodel.WithClientHost(r.Context(), extractClientHost(r))
 	resp, err := h.op.Files(ctx, r.PathValue("tenant"), r.PathValue("name"), &req)
@@ -441,6 +506,12 @@ func (h *handler) FilesInstance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, resp)
+}
+
+func isEdgeAllowedBackupFileAction(action string) bool {
+	return action == corev1.FileActionDownloadBackup ||
+		action == corev1.FileActionUploadBackup ||
+		action == corev1.FileActionCompleteUploadBackup
 }
 
 func extractClientHost(r *http.Request) string {

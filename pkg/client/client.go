@@ -81,7 +81,7 @@ func New(cfg *config.ClientConfig) (Interface, error) {
 			if len(via) >= 10 {
 				return errors.New("stopped after 10 redirects")
 			}
-			if len(via) > 0 && (req.URL.Host != via[0].URL.Host || req.URL.Query().Get("X-Amz-Signature") != "") {
+			if len(via) > 0 && (req.URL.Host != via[0].URL.Host || req.URL.Query().Get("X-Amz-Signature") != "" || req.URL.Query().Get("gp_sig") != "") {
 				req.Header.Del("Authorization")
 			}
 			return nil
@@ -192,6 +192,10 @@ func (c *Client) RegistryV1() registryv1client.RegistryV1Interface {
 	return c.registryV1
 }
 
+func shouldDefaultTenant(info *ResourceInfo) bool {
+	return info != nil && info.TenantScoped && info.Kind != corev1.KindTask
+}
+
 func (c *Client) Get(ctx context.Context, resource, tenant, name string, out metav1.Object) error {
 	return c.GetWithQuery(ctx, resource, tenant, name, nil, out)
 }
@@ -201,7 +205,7 @@ func (c *Client) GetWithQuery(ctx context.Context, resource, tenant, name string
 	if err != nil {
 		return err
 	}
-	if info.TenantScoped && tenant == "" {
+	if shouldDefaultTenant(info) && tenant == "" {
 		tenant = c.cfg.Tenant
 	}
 	req := c.restyClient.R().SetContext(ctx)
@@ -226,7 +230,7 @@ func (c *Client) List(ctx context.Context, resource, tenant string, opts ListOpt
 	if tenant == "" && opts.Tenant != "" {
 		tenant = opts.Tenant
 	}
-	if info.TenantScoped && tenant == "" && info.Kind != "Instance" {
+	if shouldDefaultTenant(info) && tenant == "" && info.Kind != "Instance" && info.Kind != "TenantMetering" {
 		tenant = c.cfg.Tenant
 	}
 	req := c.restyClient.R().SetContext(ctx).SetQueryParams(buildListQueryParams(opts))
@@ -280,13 +284,23 @@ func (c *Client) Create(ctx context.Context, obj metav1.Object, out metav1.Objec
 		return err
 	}
 	meta := obj.GetObjectMeta()
-	if info.TenantScoped && meta.Tenant == "" {
+	if shouldDefaultTenant(info) && meta.Tenant == "" {
 		meta.Tenant = c.cfg.Tenant
 	}
 	return c.executeJSONObject(ctx, http.MethodPost, CollectionPath(info, meta.Tenant), obj, out)
 }
 
 func (c *Client) Update(ctx context.Context, obj metav1.Object, out metav1.Object) error {
+	return c.updateObject(ctx, c.restyClient, obj, out)
+}
+
+// UpdateLong performs a JSON PUT using the streaming HTTP client (no short 15s default timeout),
+// relying on ctx for cancellation/deadline (used by long-running operations like multipart S3 completion).
+func (c *Client) UpdateLong(ctx context.Context, obj metav1.Object, out metav1.Object) error {
+	return c.updateObject(ctx, c.streamResty, obj, out)
+}
+
+func (c *Client) updateObject(ctx context.Context, rc *resty.Client, obj metav1.Object, out metav1.Object) error {
 	if obj == nil {
 		return errors.New("cannot update nil object")
 	}
@@ -295,10 +309,10 @@ func (c *Client) Update(ctx context.Context, obj metav1.Object, out metav1.Objec
 		return err
 	}
 	meta := obj.GetObjectMeta()
-	if info.TenantScoped && meta.Tenant == "" {
+	if shouldDefaultTenant(info) && meta.Tenant == "" {
 		meta.Tenant = c.cfg.Tenant
 	}
-	return c.executeJSONObject(ctx, http.MethodPut, ItemPath(info, meta.Tenant, meta.Name), obj, out)
+	return c.executeJSONWithClient(ctx, rc, http.MethodPut, ItemPath(info, meta.Tenant, meta.Name), obj, out)
 }
 
 func (c *Client) UpdateStatus(ctx context.Context, obj metav1.Object, out metav1.Object) error {
@@ -310,14 +324,18 @@ func (c *Client) UpdateStatus(ctx context.Context, obj metav1.Object, out metav1
 		return err
 	}
 	meta := obj.GetObjectMeta()
-	if info.TenantScoped && meta.Tenant == "" {
+	if shouldDefaultTenant(info) && meta.Tenant == "" {
 		meta.Tenant = c.cfg.Tenant
 	}
 	return c.executeJSONObject(ctx, http.MethodPut, SubresourcePath(info, meta.Tenant, meta.Name, "status"), obj, out)
 }
 
 func (c *Client) executeJSONObject(ctx context.Context, method, relPath string, body any, out any) error {
-	req := c.restyClient.R().
+	return c.executeJSONWithClient(ctx, c.restyClient, method, relPath, body, out)
+}
+
+func (c *Client) executeJSONWithClient(ctx context.Context, rc *resty.Client, method, relPath string, body any, out any) error {
+	req := rc.R().
 		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
 		SetBody(body)
@@ -336,7 +354,7 @@ func (c *Client) Patch(ctx context.Context, resource, tenant, name string, patch
 	if err != nil {
 		return err
 	}
-	if info.TenantScoped && tenant == "" {
+	if shouldDefaultTenant(info) && tenant == "" {
 		tenant = c.cfg.Tenant
 	}
 	req := c.restyClient.R().
@@ -358,10 +376,21 @@ func (c *Client) PostSubresource(ctx context.Context, resource, tenant, name, su
 	if err != nil {
 		return err
 	}
-	if info.TenantScoped && tenant == "" {
+	if shouldDefaultTenant(info) && tenant == "" {
 		tenant = c.cfg.Tenant
 	}
 	return c.executeJSONObject(ctx, http.MethodPost, SubresourcePath(info, tenant, name, subresource), body, out)
+}
+
+func (c *Client) PutSubresource(ctx context.Context, resource, tenant, name, subresource string, body any, out any) error {
+	info, err := ResolveResource(resource)
+	if err != nil {
+		return err
+	}
+	if shouldDefaultTenant(info) && tenant == "" {
+		tenant = c.cfg.Tenant
+	}
+	return c.executeJSONObject(ctx, http.MethodPut, SubresourcePath(info, tenant, name, subresource), body, out)
 }
 
 func (c *Client) UpdateInstanceState(ctx context.Context, tenant, name string, state corev1.InstanceStateValue, out *corev1.Instance) error {
@@ -385,7 +414,7 @@ func (c *Client) Delete(ctx context.Context, resource, tenant, name string) erro
 	if err != nil {
 		return err
 	}
-	if info.TenantScoped && tenant == "" {
+	if shouldDefaultTenant(info) && tenant == "" {
 		tenant = c.cfg.Tenant
 	}
 	resp, err := c.restyClient.R().SetContext(ctx).Delete(ItemPath(info, tenant, name))

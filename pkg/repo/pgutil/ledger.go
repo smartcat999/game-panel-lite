@@ -163,7 +163,7 @@ func (p PlacementIntent) Canonical() (PlacementIntent, error) {
 	if p.ResourceRevision < 1 || p.Quantity.IsZero() {
 		return PlacementIntent{}, invalid("placement", "", "positive resource revision and non-zero budget required")
 	}
-	if err := p.Quantity.ValidateInstance(); err != nil {
+	if err := p.Quantity.ValidateInstanceHolding(); err != nil {
 		return PlacementIntent{}, err
 	}
 	ports, err := corev1.CanonicalPorts(p.Ports)
@@ -198,7 +198,7 @@ func validateChangeResources(r corev1.Resources) error {
 	if r.BackupsCount == 1 && r.CPUMillicores == 0 && r.MemoryBytes == 0 && r.StorageBytes == 0 && r.InstanceCount == 0 {
 		return r.Validate()
 	}
-	return r.ValidateInstance()
+	return r.ValidateInstanceHolding()
 }
 
 func (c ResourceChange) Validate() error {

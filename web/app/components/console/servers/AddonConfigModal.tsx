@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FilePlus2, RefreshCw, RotateCcw, Search } from "lucide-react";
+import { FilePlus2, RefreshCw, Search, Undo2 } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
 import type {
   AddonConfigField,
@@ -941,7 +941,7 @@ export function AddonConfigModal({
                       }
                       className={isOverridden ? "opacity-100" : "pointer-events-none opacity-0"}
                     >
-                      <RotateCcw className="h-3.5 w-3.5" />
+                      <Undo2 className="h-3.5 w-3.5" />
                     </IconButton>
                   </div>
                 </div>

@@ -118,8 +118,8 @@ func (s *DB) commitStatusUpdate(ctx context.Context, name, uid string, in *regis
 		"build": in.Status.Build, "descriptor": descJSON, "blob_digest": digest, "mod_ids": modsJSON,
 		"map_folders": mapsJSON, "dependencies": depsJSON, "config_schema": schemaJSON,
 		"published_at": in.Status.PublishedAt, "changelog": in.Status.Changelog, "upstream_url": in.Status.UpstreamURL,
-		"synced_at": in.Status.SyncedAt,
-		"message":   in.Status.Message, "conditions": condsJSON, "updated_at": time.Now().UTC(),
+		"synced_at": in.Status.SyncedAt, "active_task_id": in.Status.ActiveTaskID, "latest_task_id": in.Status.LatestTaskID,
+		"message": in.Status.Message, "error_detail": in.Status.ErrorDetail, "conditions": condsJSON, "updated_at": time.Now().UTC(),
 	})
 	if res.Error != nil {
 		return nil, res.Error

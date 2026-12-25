@@ -13,13 +13,26 @@ const (
 	GroupName    = "iam.gamepanel.io"
 	GroupVersion = "iam.gamepanel.io/v1"
 
-	SubjectKindUser   = "User"
-	SubjectKindNode   = "Node"
-	SubjectKindGroup  = "Group"
-	SubjectKindSystem = "System"
+	ResourceUsers                = "users"
+	ResourceSessions             = "sessions"
+	ResourceDeviceAuthorizations = "deviceauthorizations"
+	ResourceGlobalRoles          = "globalroles"
+	ResourceGlobalRoleBindings   = "globalrolebindings"
+	ResourceTenantRoles          = "tenantroles"
+	ResourceTenantRoleBindings   = "tenantrolebindings"
 
-	PrincipalNodeAgent = "system:node-agent"
-	PrincipalSystem    = "system"
+	SubjectKindUser          = "User"
+	SubjectKindNode          = "Node"
+	SubjectKindEdgeNode      = "EdgeNode"
+	SubjectKindGateway       = "Gateway"
+	SubjectKindRegistryToken = "RegistryToken"
+	SubjectKindGroup         = "Group"
+	SubjectKindSystem        = "System"
+
+	PrincipalNodeAgent              = "system:node-agent"
+	PrincipalSystem                 = "system"
+	PrincipalSubscriptionReconciler = "system:subscription-reconciler"
+	PrincipalAlertEvaluator         = "system:alert-evaluator"
 
 	VerbAll    = "*"
 	VerbGet    = "get"
@@ -37,6 +50,9 @@ const (
 	AnnotationPersonalTenantUID     = "iam.gamepanel.io/personal-tenant-uid"
 	AnnotationDisablePersonalTenant = "iam.gamepanel.io/disable-personal-tenant"
 	AnnotationSessionsRevoked       = "iam.gamepanel.io/sessions-revoked-uid"
+	AnnotationInboxMessages         = "iam.gamepanel.io/inbox-messages"
+	AnnotationInboxReadIDs          = "iam.gamepanel.io/inbox-read-ids"
+	AnnotationInboxReadAllAt        = "iam.gamepanel.io/inbox-read-all-at"
 
 	CacheKeyPrefixNodeToken = "gp:iam:node-token:"
 
@@ -72,12 +88,13 @@ type User struct {
 }
 
 type UserSpec struct {
-	Email           string    `json:"email"`
-	DisplayName     string    `json:"displayName,omitempty"`
-	CurrentPassword string    `json:"currentPassword,omitempty"`
-	Password        string    `json:"password,omitempty"`
-	PasswordHash    string    `json:"passwordHash,omitempty"`
-	State           UserState `json:"state,omitempty"`
+	Email            string    `json:"email"`
+	DisplayName      string    `json:"displayName,omitempty"`
+	CurrentPassword  string    `json:"currentPassword,omitempty"`
+	Password         string    `json:"password,omitempty"`
+	PasswordHash     string    `json:"passwordHash,omitempty"`
+	VerificationCode string    `json:"verificationCode,omitempty"`
+	State            UserState `json:"state,omitempty"`
 }
 
 type UserStatus struct {
@@ -366,4 +383,50 @@ func (s *Session) DefaultMeta() {
 
 func (s *Session) Validate() error {
 	return nil
+}
+
+// Canonical in-app message (站内信) categories and actions.
+const (
+	MessageCategorySystem = "system"
+	MessageCategoryAlert  = "alert"
+	MessageCategoryMember = "member"
+	MessageCategoryBackup = "backup"
+	MessageCategoryQuota  = "quota"
+
+	MessageActionMarkRead    = "mark_read"
+	MessageActionMarkAllRead = "mark_all_read"
+	MessageActionSend        = "send"
+)
+
+// UserMessage represents a flattened in-app inbox message (站内信) for a User.
+type UserMessage struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Category        string            `json:"category"` // system | alert | member | backup | quota
+	Title           string            `json:"title"`
+	Content         string            `json:"content"`
+	Workspace       string            `json:"workspace,omitempty"`
+	ActionURL       string            `json:"actionUrl,omitempty"`
+	ActionLabel     string            `json:"actionLabel,omitempty"`
+	Read            bool              `json:"read"`
+	Timestamp       time.Time         `json:"timestamp"`
+}
+
+func (m *UserMessage) GetTypeMeta() *metav1.TypeMeta     { return &m.TypeMeta }
+func (m *UserMessage) GetObjectMeta() *metav1.ObjectMeta { return &m.Metadata }
+
+func (m *UserMessage) DefaultMeta() {
+	m.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: "UserMessage"}
+}
+
+// UserMessageAction represents a state mutation or send request on a User's in-app inbox (/users/{name}/messages).
+type UserMessageAction struct {
+	Action      string   `json:"action"` // mark_read | mark_all_read | send
+	IDs         []string `json:"ids,omitempty"`
+	Category    string   `json:"category,omitempty"`
+	Title       string   `json:"title,omitempty"`
+	Content     string   `json:"content,omitempty"`
+	Workspace   string   `json:"workspace,omitempty"`
+	ActionURL   string   `json:"actionURL,omitempty"`
+	ActionLabel string   `json:"actionLabel,omitempty"`
 }

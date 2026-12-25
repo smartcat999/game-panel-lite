@@ -9,7 +9,6 @@ import (
 	appdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/app"
 	instancedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/instance"
 	nodedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/node"
-	prewarmjobdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/prewarmjob"
 	runtimeclassdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/runtimeclass"
 	tenantdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/tenant"
 	globalroledb "github.com/smartcat999/game-panel-cloud/pkg/repo/iam/globalrole"
@@ -52,25 +51,25 @@ func (r *RBACAuthorizer) loadTargetLabels(ctx context.Context, a AttributesRecor
 func (r *RBACAuthorizer) loadIAMLabels(ctx context.Context, a AttributesRecord) map[string]string {
 	pool := r.reg.Pool()
 	switch a.Resource {
-	case "users":
+	case iamv1.ResourceUsers:
 		if o, err := userdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "globalroles":
+	case iamv1.ResourceGlobalRoles:
 		if o, err := globalroledb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "globalrolebindings":
+	case iamv1.ResourceGlobalRoleBindings:
 		if o, err := globalrolebindingdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "tenantroles":
+	case iamv1.ResourceTenantRoles:
 		if a.Tenant != "" {
 			if o, err := tenantroledb.NewDB(pool).Get(ctx, a.Tenant, a.Name); err == nil && o != nil {
 				return nonNilLabels(o.Metadata.Labels)
 			}
 		}
-	case "tenantrolebindings":
+	case iamv1.ResourceTenantRoleBindings:
 		if a.Tenant != "" {
 			if o, err := tenantrolebindingdb.NewDB(pool).Get(ctx, a.Tenant, a.Name); err == nil && o != nil {
 				return nonNilLabels(o.Metadata.Labels)
@@ -83,27 +82,25 @@ func (r *RBACAuthorizer) loadIAMLabels(ctx context.Context, a AttributesRecord) 
 func (r *RBACAuthorizer) loadCoreLabels(ctx context.Context, a AttributesRecord) map[string]string {
 	pool := r.reg.Pool()
 	switch a.Resource {
-	case "tenants":
+	case corev1.ResourceTenants:
 		if o, err := tenantdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "runtimeclasses":
+	case corev1.ResourceRuntimeClasses:
 		if o, err := runtimeclassdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "apps":
+	case corev1.ResourceApps:
 		if o, err := appdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "nodes":
+	case corev1.ResourceNodes:
 		if o, err := nodedb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "prewarmjobs":
-		if o, err := prewarmjobdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
-			return nonNilLabels(o.Metadata.Labels)
-		}
-	case "instances":
+	case corev1.ResourcePrewarmJobs, corev1.ResourceGateways, corev1.ResourceExposures:
+		return r.loadCloudCoreLabels(ctx, a)
+	case string(corev1.ResourceInstances):
 		if a.Tenant != "" {
 			if o, err := instancedb.NewDB(pool).Get(ctx, a.Tenant, a.Name); err == nil && o != nil {
 				return nonNilLabels(o.Metadata.Labels)
@@ -116,31 +113,31 @@ func (r *RBACAuthorizer) loadCoreLabels(ctx context.Context, a AttributesRecord)
 func (r *RBACAuthorizer) loadRegistryLabels(ctx context.Context, a AttributesRecord) map[string]string {
 	pool := r.reg.Pool()
 	switch a.Resource {
-	case "upstreams":
+	case registryv1.ResourceUpstreams:
 		if o, err := upstreamdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "repositories":
+	case registryv1.ResourceRepositories:
 		if o, err := repositorydb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "packages":
+	case registryv1.ResourcePackages:
 		if o, err := pkgdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "artifacts":
+	case registryv1.ResourceArtifacts:
 		if o, err := artifactdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "blobs":
+	case registryv1.ResourceBlobs:
 		if o, err := blobdb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "blobuploads":
+	case registryv1.ResourceBlobUploads:
 		if o, err := blobuploaddb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}
-	case "replicationpolicies":
+	case registryv1.ResourceReplicationPolicies:
 		if o, err := policydb.NewDB(pool).Get(ctx, a.Name); err == nil && o != nil {
 			return nonNilLabels(o.Metadata.Labels)
 		}

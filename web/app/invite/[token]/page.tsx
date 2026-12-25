@@ -209,7 +209,7 @@ export default function InviteAcceptPage() {
             className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full text-[15px] font-semibold tracking-tight sm:gap-2.5 ${focusRing}`}
           >
             <LogoMark />
-            <span>GamePanel Lite</span>
+            <span>GamePanel Cloud</span>
           </Link>
           <Link
             href="/login"

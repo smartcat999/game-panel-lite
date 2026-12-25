@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
 	"time"
+
+	cloudevents "github.com/cloudevents/sdk-go/v2"
 
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/log"
@@ -18,17 +21,122 @@ import (
 const (
 	TopicInstance          = "core.v1.instances"
 	TopicTenant            = "core.v1.tenants"
+	TopicResourcePlan      = "core.v1.resourceplans"
 	TopicNode              = "core.v1.nodes"
 	TopicRuntimeClass      = "core.v1.runtimeclasses"
 	TopicApp               = "core.v1.apps"
-	TopicPrewarmJob        = "core.v1.prewarmjobs"
+	TopicSetting           = "core.v1.settings"
 	TopicCloudBinding      = "core.v1.cloudbindings"
+	TopicPrewarmJob        = "core.v1.prewarmjobs"
+	TopicTask              = "core.v1.tasks"
+	TopicGateway           = "core.v1.gateways"  // Gateway changes consumed by the gateway controller
+	TopicExposure          = "core.v1.exposures" // Exposure status changes for watch streams
+	TopicLobbyRoom         = "core.v1.lobbyrooms"
 	TopicUser              = "iam.v1.users"
 	TopicGlobalRole        = "iam.v1.globalroles"
 	TopicGlobalRoleBinding = "iam.v1.globalrolebindings"
 	TopicTenantRole        = "iam.v1.tenantroles"
 	TopicTenantRoleBinding = "iam.v1.tenantrolebindings"
+	TopicFriendship        = "iam.v1.friendships"
+	TopicFriendRequest     = "iam.v1.friendrequests"
+	TopicAudit             = "core.v1.events"        // Append-only audit events consumed by audit controller
+	TopicNotification      = "core.v1.notifications" // Reliable alert webhook fan-out & retry queue
+	TopicMetering          = "billing.v1.metering"   // CNCF CloudEvents usage metering (see AGENTS.md)
 )
+
+// CloudEvent represents a CNCF CloudEvents 1.0 specification envelope for usage metering
+// (compatible with OpenMeter, Lago, and downstream billing pipelines).
+type CloudEvent struct {
+	SpecVersion     string            `json:"specversion"`
+	ID              string            `json:"id"`
+	Source          string            `json:"source"`
+	Type            string            `json:"type"`
+	Subject         string            `json:"subject"`
+	Time            time.Time         `json:"time"`
+	DataContentType string            `json:"datacontenttype"`
+	Data            map[string]string `json:"data,omitempty"`
+}
+
+// NewMeteringCloudEvent constructs and validates an idempotent CNCF CloudEvents 1.0 metering event
+// using the official CNCF SDK (github.com/cloudevents/sdk-go/v2) wrapped in an mq.Event.
+func NewMeteringCloudEvent(idempotencyKey, eventType, tenant, instanceName string, data map[string]string) Event {
+	return NewMeteringCloudEventAt(idempotencyKey, eventType, tenant, instanceName, time.Now().UTC(), data)
+}
+
+// NewMeteringCloudEventAt builds a CloudEvents 1.0 metering event with an explicit timestamp.
+func NewMeteringCloudEventAt(idempotencyKey, eventType, tenant, subjectName string, ts time.Time, data map[string]string) Event {
+	now := ts.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	subject := tenant + "/" + subjectName
+
+	ce := cloudevents.NewEvent(cloudevents.VersionV1)
+	ce.SetID(idempotencyKey)
+	ce.SetSource("urn:gamepanel:control-plane")
+	ce.SetType(eventType)
+	ce.SetSubject(subject)
+	ce.SetTime(now)
+	_ = ce.SetData(cloudevents.ApplicationJSON, data)
+
+	attrs := make(map[string]string, len(data)+7)
+	for k, v := range data {
+		attrs[k] = v
+	}
+	attrs["specversion"] = ce.SpecVersion()
+	attrs["id"] = ce.ID()
+	attrs["source"] = ce.Source()
+	attrs["type"] = ce.Type()
+	attrs["subject"] = ce.Subject()
+	attrs["datacontenttype"] = ce.DataContentType()
+	if rawJSON, err := json.Marshal(ce); err == nil {
+		attrs["cloudevent_json"] = string(rawJSON)
+	}
+
+	return Event{
+		ID:         idempotencyKey,
+		Topic:      TopicMetering,
+		Type:       EventType(eventType),
+		APIVersion: "metering.gamepanel.io/v1",
+		Kind:       "CloudEvent",
+		Tenant:     tenant,
+		Name:       subjectName,
+		Timestamp:  now,
+		Attributes: attrs,
+	}
+}
+
+// ParseMeteringCloudEvent decodes and validates a CNCF CloudEvents 1.0 envelope from an mq.Event
+// using github.com/cloudevents/sdk-go/v2.
+func ParseMeteringCloudEvent(ev Event) (*cloudevents.Event, error) {
+	if raw := ev.Attributes["cloudevent_json"]; raw != "" {
+		var ce cloudevents.Event
+		if err := json.Unmarshal([]byte(raw), &ce); err == nil {
+			if err := ce.Validate(); err == nil {
+				return &ce, nil
+			}
+		}
+	}
+	ce := cloudevents.NewEvent(cloudevents.VersionV1)
+	ce.SetID(ev.ID)
+	ce.SetSource("urn:gamepanel:control-plane")
+	ce.SetType(string(ev.Type))
+	if subj := ev.Attributes["subject"]; subj != "" {
+		ce.SetSubject(subj)
+	} else {
+		ce.SetSubject(ev.Tenant + "/" + ev.Name)
+	}
+	if !ev.Timestamp.IsZero() {
+		ce.SetTime(ev.Timestamp.UTC())
+	} else {
+		ce.SetTime(time.Now().UTC())
+	}
+	_ = ce.SetData(cloudevents.ApplicationJSON, ev.Attributes)
+	if err := ce.Validate(); err != nil {
+		return nil, err
+	}
+	return &ce, nil
+}
 
 // EventType classifies the lifecycle transition carried by a message queue Event.
 type EventType string

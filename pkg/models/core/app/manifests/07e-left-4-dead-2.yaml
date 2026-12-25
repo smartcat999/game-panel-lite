@@ -228,7 +228,7 @@ configPresets:
 fileTemplates:
 - path: left4dead2/cfg/server.cfg
   content: |
-    // Managed by GamePanel Lite (startMap={{startMap}} | gamemode={{gamemode}})
+    // Managed by GamePanel Cloud (startMap={{startMap}} | gamemode={{gamemode}})
     hostname "{{hostname}}"
     sv_password "{{svPassword}}"
     rcon_password "{{rconPassword}}"

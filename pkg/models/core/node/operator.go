@@ -41,6 +41,7 @@ type Operator interface {
 }
 
 type operator struct {
+	reg           *repo.Registry
 	db            *nodedb.DB
 	instanceDB    *instancedb.DB
 	drivers       *drvruntime.Registry
@@ -75,6 +76,7 @@ func NewOperator(reg *repo.Registry, bus mq.Interface, opts ...OperatorOption) O
 		op.agentToken = strings.TrimSpace(cfg.Agent.Token)
 	}
 	if reg != nil {
+		op.reg = reg
 		op.db = nodedb.NewDB(reg.Pool())
 		op.instanceDB = instancedb.NewDB(reg.Pool())
 	}
@@ -147,8 +149,16 @@ func (o *operator) resolveAgentToken(ctx context.Context, nodeName string) strin
 	return o.agentToken
 }
 
+// validateGateway rejects a spec.gatewayName that does not reference an existing Gateway.
+func (o *operator) validateGateway(ctx context.Context, gatewayName string) error {
+	return validateNodeGateway(ctx, o.reg, gatewayName)
+}
+
 func (o *operator) Create(ctx context.Context, node *corev1.Node) (*corev1.Node, error) {
 	ensureNodeLabels(node)
+	if err := o.validateGateway(ctx, node.Spec.GatewayName); err != nil {
+		return nil, err
+	}
 	node.Status.Reserved = corev1.CanonicalResources(corev1.Resources{})
 	created, err := o.db.Create(ctx, node)
 	if err != nil {
@@ -163,9 +173,18 @@ func (o *operator) Create(ctx context.Context, node *corev1.Node) (*corev1.Node,
 func (o *operator) Update(ctx context.Context, name string, node *corev1.Node) (*corev1.Node, error) {
 	node.Metadata.Name = name
 	ensureNodeLabels(node)
+	if err := o.validateGateway(ctx, node.Spec.GatewayName); err != nil {
+		return nil, err
+	}
 	updated, err := o.db.Update(ctx, node)
 	if err != nil {
 		return nil, err
+	}
+	if len(updated.Spec.Reserved) > 0 && len(updated.Status.Capacity) > 0 {
+		updated.Status.Allocatable = corev1.EffectiveNodeAllocatable(updated.Status.Capacity, updated.Status.Allocatable, updated.Spec.Reserved)
+		if stUpdated, stErr := o.db.UpdateStatus(ctx, updated); stErr == nil && stUpdated != nil {
+			updated = stUpdated
+		}
 	}
 	if err := o.projectReserved(ctx, updated); err != nil {
 		return nil, err
@@ -193,13 +212,16 @@ func (o *operator) UpdateStatus(ctx context.Context, name string, node *corev1.N
 		return nil, err
 	}
 	node.Status.Reserved = existing.Status.Reserved
+	if len(existing.Spec.Reserved) > 0 && len(node.Status.Capacity) > 0 {
+		node.Status.Allocatable = corev1.EffectiveNodeAllocatable(node.Status.Capacity, node.Status.Allocatable, existing.Spec.Reserved)
+	}
 	EvaluateNodeClockSync(node, existing.Metadata.Generation)
 	updated, err := o.db.UpdateStatus(ctx, node)
 	if err != nil {
 		return nil, err
 	}
 	if updated.Status.Usage != nil {
-		metrics.ExportNodeUsage(ctx, updated.Metadata.Name, updated.Status.Usage)
+		metrics.RecordNodeSample(ctx, updated.Metadata.Name, updated.Status.Usage)
 	}
 	if o.mq != nil {
 		ev := mq.NewEvent(mq.EventUpdated, corev1.GroupVersion, "Node", "", updated.Metadata.Name, updated.Metadata.Generation, updated.Metadata.ResourceVersion)
@@ -217,26 +239,8 @@ func (o *operator) GetMetrics(ctx context.Context, name string, window time.Dura
 	if err != nil {
 		return nil, err
 	}
-	samples, _ := promclient.DefaultClient().QueryNodeSamples(ctx, name, window)
-	if len(samples) == 0 && node.Status.Usage != nil {
-		ts := time.Now().UTC()
-		if node.Status.LastHeartbeatTime != nil && !node.Status.LastHeartbeatTime.IsZero() {
-			ts = node.Status.LastHeartbeatTime.UTC()
-		}
-		samples = []corev1.InstanceMetricSample{
-			{
-				Timestamp:            ts,
-				CPUMillicores:        node.Status.Usage.CPUMillicores,
-				MemoryBytes:          node.Status.Usage.MemoryBytes,
-				StorageBytes:         node.Status.Usage.StorageBytes,
-				NetworkRxBytesPerSec: node.Status.Usage.NetworkRxBytesPerSec,
-				NetworkTxBytesPerSec: node.Status.Usage.NetworkTxBytesPerSec,
-			},
-		}
-	}
-	if samples == nil {
-		samples = []corev1.InstanceMetricSample{}
-	}
+	history, _ := promclient.DefaultClient().QueryNodeSamples(ctx, name, window)
+	samples := promclient.MergeLatestSample(history, promclient.NodeUsageSample(node.Status.Usage, node.Status.LastHeartbeatTime))
 	return &corev1.NodeMetrics{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "NodeMetrics"},
 		Metadata: metav1.ObjectMeta{
@@ -269,7 +273,7 @@ func (o *operator) Delete(ctx context.Context, name string) error {
 	if err := o.db.Delete(ctx, name); err != nil {
 		return err
 	}
-	metrics.DeleteNodeMetrics(ctx, name)
+	metrics.ForgetNodeSamples(ctx, name)
 	if o.mq != nil {
 		_ = o.mq.Publish(ctx, mq.TopicNode, mq.NewEvent(mq.EventDeleted, corev1.GroupVersion, "Node", "", name, 0, ""))
 	}

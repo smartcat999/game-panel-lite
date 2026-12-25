@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -232,10 +233,29 @@ func sanitizeDownloadError(safeURL, rawURL string, err error) error {
 	if err == nil {
 		return nil
 	}
+	var uErr *url.Error
+	if errors.As(err, &uErr) && uErr != nil {
+		cleanTarget := stripURLQuery(uErr.URL)
+		inner := strings.ReplaceAll(uErr.Err.Error(), rawURL, safeURL)
+		if cleanTarget == "" || cleanTarget == safeURL {
+			return fmt.Errorf("download %q: %s", safeURL, inner)
+		}
+		return fmt.Errorf("download %q (%s %q): %s", safeURL, uErr.Op, cleanTarget, inner)
+	}
 	if safeURL == rawURL {
 		return fmt.Errorf("download %q: %w", safeURL, err)
 	}
 	return fmt.Errorf("download %q: %s", safeURL, strings.ReplaceAll(err.Error(), rawURL, safeURL))
+}
+
+func stripURLQuery(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return strings.TrimSpace(raw)
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
 }
 
 func buildDownloadedPayload(art *registryv1.Artifact, rel *addonmirror.ResolvedRelease, dstPath, fname, contentType string, size int64, shaHex string) *driver.BuiltPayload {
@@ -329,12 +349,18 @@ func (w *Worker) markReady(ctx context.Context, rep *syncReporter, art *registry
 	cur.Status.Changelog = driver.FirstStr(p.Changelog, cur.Status.Changelog)
 	cur.Status.UpstreamURL = driver.FirstStr(addonmirror.NormalizeSteamNewsURL(p.UpstreamURL), addonmirror.NormalizeSteamNewsURL(cur.Status.UpstreamURL))
 	cur.Status.SyncedAt = &now
+	cur.Status.ActiveTaskID = ""
+	if tid := rep.taskID(); tid != "" {
+		cur.Status.LatestTaskID = tid
+	}
 	cur.Status.Message = ""
+	cur.Status.ErrorDetail = ""
 	cur.Status.Conditions = []metav1.Condition{{
 		Type: metav1.ConditionTypeReady, Status: metav1.ConditionTrue,
 		Reason: registryv1.ConditionReasonReady, Message: "artifact synchronized to S3 blob store", LastTransitionTime: now,
 	}}
 	_, err = w.cli.RegistryV1().Artifacts().UpdateStatus(ctx, cur)
+	w.markTaskReady(ctx, rep, p.SizeBytes)
 	if rep != nil {
 		rep.Finish(fmt.Sprintf("同步完成，Blob 摘要 %s (%d 字节)", digest, p.SizeBytes))
 	}

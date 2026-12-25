@@ -31,11 +31,20 @@ type ObjectMeta struct {
 	Annotations       map[string]string `json:"annotations,omitempty"`
 }
 
+// TimeBucket represents a single time-range histogram bucket for list aggregations.
+type TimeBucket struct {
+	StartTime time.Time `json:"startTime"`
+	EndTime   time.Time `json:"endTime"`
+	Total     int       `json:"total"`
+	Errors    int       `json:"errors"`
+}
+
 // ListMeta describes metadata that synthetic list resources must have.
 type ListMeta struct {
-	ResourceVersion string `json:"resourceVersion,omitempty"`
-	Continue        string `json:"continue,omitempty"`
-	TotalCount      int    `json:"totalCount"`
+	ResourceVersion string       `json:"resourceVersion,omitempty"`
+	Continue        string       `json:"continue,omitempty"`
+	TotalCount      int          `json:"totalCount"`
+	Buckets         []TimeBucket `json:"buckets,omitempty"`
 }
 
 // Condition contains details for one aspect of the current state of this API Resource.

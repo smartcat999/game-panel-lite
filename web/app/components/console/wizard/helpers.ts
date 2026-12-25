@@ -79,15 +79,30 @@ export function effectivePlanStorage(plan: ResourcePlan, preset?: GamePreset): s
     : plan.storage;
 }
 
-/** Returns a reason string when the plan does not fit into the remaining quota. */
+/**
+ * Returns a blocking reason when the plan cannot be created in this workspace:
+ * - CPU/Memory are checked against workspace ceiling (stopped servers do not hold compute).
+ * - Storage is checked against remaining workspace storage (held until deletion).
+ */
 export function planQuotaIssue(plan: ResourcePlan, quota: QuotaSummary, preset?: GamePreset): string | null {
-  const cpuLeft = quota.cpu.max - Math.max(quota.cpu.used, quota.cpu.reserved ?? 0);
-  const memLeft = quota.memory.max - Math.max(quota.memory.used, quota.memory.reserved ?? 0);
   const diskLeft = quota.storage.max - Math.max(quota.storage.used, quota.storage.reserved ?? 0);
   const eps = 1e-6;
-  if (parseNumericQuantity(plan.cpu) > cpuLeft + eps) return "CPU";
-  if (parseNumericQuantity(plan.memory) > memLeft + eps) return "内存";
-  if (parseNumericQuantity(effectivePlanStorage(plan, preset)) > diskLeft + eps) return "存储";
+  if (!quota.cpu.unlimited && parseNumericQuantity(plan.cpu) > quota.cpu.max + eps) return "CPU";
+  if (!quota.memory.unlimited && parseNumericQuantity(plan.memory) > quota.memory.max + eps) return "内存";
+  if (!quota.storage.unlimited && parseNumericQuantity(effectivePlanStorage(plan, preset)) > diskLeft + eps) return "存储";
+  return null;
+}
+
+/**
+ * Returns a non-blocking warning dimension when the plan fits workspace max,
+ * but currently running servers leave insufficient live CPU/Memory to start immediately.
+ */
+export function planStartWaitWarning(plan: ResourcePlan, quota: QuotaSummary): string | null {
+  const cpuLeft = quota.cpu.max - Math.max(quota.cpu.used, quota.cpu.reserved ?? 0);
+  const memLeft = quota.memory.max - Math.max(quota.memory.used, quota.memory.reserved ?? 0);
+  const eps = 1e-6;
+  if (!quota.cpu.unlimited && parseNumericQuantity(plan.cpu) > cpuLeft + eps) return "CPU";
+  if (!quota.memory.unlimited && parseNumericQuantity(plan.memory) > memLeft + eps) return "内存";
   return null;
 }
 

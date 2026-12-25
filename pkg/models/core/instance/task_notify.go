@@ -2,6 +2,7 @@ package instance
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"strings"
@@ -9,8 +10,86 @@ import (
 	"unicode/utf8"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
+	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
+	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/s3"
+	"github.com/smartcat999/game-panel-cloud/pkg/repo"
+	auditdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/audit"
 )
+
+// TaskFailureNotice describes an idempotent background task failure to persist for user inbox delivery.
+type TaskFailureNotice struct {
+	DedupKey       string
+	Tenant         string
+	InstanceName   string
+	InstanceUID    string
+	TaskKind       string
+	TaskName       string
+	OperationID    string
+	RunID          string
+	Path           string
+	ScheduleID     string
+	ScheduleAction string
+	Message        string
+	Err            error
+}
+
+// RecordTaskFailure persists an idempotent TaskFailed event (`ON CONFLICT (id) DO NOTHING`)
+// so background backup, restore, and scheduled task failures surface in the workspace inbox
+// without generating duplicate notifications across controller retries.
+func RecordTaskFailure(ctx context.Context, reg *repo.Registry, n TaskFailureNotice) {
+	if reg == nil || reg.Pool() == nil || strings.TrimSpace(n.Tenant) == "" || strings.TrimSpace(n.InstanceName) == "" {
+		return
+	}
+	if errors.Is(n.Err, db.ErrConflict) || errors.Is(n.Err, context.Canceled) {
+		return
+	}
+	key := strings.TrimSpace(n.DedupKey)
+	if key == "" {
+		return
+	}
+	sum := sha256.Sum256([]byte(key))
+	id := "tsk-" + hex.EncodeToString(sum[:12])
+	reason := strings.TrimSpace(n.Message)
+	if reason == "" {
+		reason = HumanizeTaskError(n.Err)
+	}
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	_ = auditdb.NewDB(reg.Pool()).Record(writeCtx, buildTaskFailureEvent(id, n, reason, time.Now().UTC()))
+}
+
+func buildTaskFailureEvent(id string, n TaskFailureNotice, reason string, now time.Time) *corev1.Event {
+	isQuotaBlocked := "false"
+	if errors.Is(n.Err, corev1.AdmissionDenied) || (n.Err != nil && strings.Contains(n.Err.Error(), "backup storage quota is zero")) {
+		isQuotaBlocked = "true"
+	}
+	return &corev1.Event{
+		TypeMeta:     metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "Event"},
+		Metadata:     metav1.ObjectMeta{Name: id, UID: id, Tenant: n.Tenant, CreationTimestamp: now},
+		Actor:        "system:task-reconciler",
+		Verb:         iamv1.VerbCreate,
+		APIGroup:     corev1.GroupName,
+		Resource:     "instances",
+		Subresource:  "tasks",
+		ResourceName: n.InstanceName,
+		Action:       corev1.TaskActionFailed,
+		TargetName:   n.InstanceName,
+		StatusCode:   500,
+		ClientIP:     "127.0.0.1",
+		RequestID:    id,
+		Timestamp:    now,
+		Attributes: map[string]string{
+			"tenant": n.Tenant, "instanceName": n.InstanceName, "instanceUID": n.InstanceUID,
+			"taskKind": n.TaskKind, "taskName": strings.TrimSpace(n.TaskName),
+			"operationID": strings.TrimSpace(n.OperationID), "runID": strings.TrimSpace(n.RunID),
+			"path": strings.TrimSpace(n.Path), "scheduleID": strings.TrimSpace(n.ScheduleID),
+			"scheduleAction": strings.TrimSpace(n.ScheduleAction), "quotaBlocked": isQuotaBlocked,
+			"message": reason,
+		},
+	}
+}
 
 // HumanizeTaskError converts internal repository, S3, quota, and node-agent errors into clear Chinese explanations.
 func HumanizeTaskError(err error) string {

@@ -20,6 +20,7 @@ type Operator interface {
 	Create(ctx context.Context, in *registryv1.Upstream) (*registryv1.Upstream, error)
 	Update(ctx context.Context, name string, in *registryv1.Upstream) (*registryv1.Upstream, error)
 	Delete(ctx context.Context, name string) error
+	Probe(ctx context.Context, name string, proxyOverride *string) (*registryv1.UpstreamProbe, error)
 }
 
 type operator struct {

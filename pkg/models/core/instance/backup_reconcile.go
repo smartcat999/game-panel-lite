@@ -28,6 +28,7 @@ func (o *operator) ReconcileBackups(ctx context.Context, inst *corev1.Instance) 
 		return nil
 	}
 	defer unlock()
+	inst = o.reconcileInitSaveArchive(ctx, inst)
 	restoreErr := o.reconcilePendingRestores(ctx, inst)
 	records, err := o.backupDB.ListInstance(ctx, inst.Metadata.UID)
 	if err != nil {
@@ -74,13 +75,34 @@ func (o *operator) executePendingRestore(ctx context.Context, inst *corev1.Insta
 	if taskID == "" {
 		taskID = restoreTaskID(b.Path, time.Now().UTC())
 	}
-	if err := o.runRestoreTransfer(ctx, inst, b, taskID); err != nil {
+	o.ensureInstanceTask(ctx, inst, taskID, corev1.TaskTypeBackupRestore, b.Path, "准备恢复存档")
+	runCtx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
+	StartTaskCancelWatcher(runCtx, o.taskDB, inst.Metadata.Tenant, taskID, cancelRun)
+	UpdateCoreTaskProgress(runCtx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.BackupStageDownloading, 5, 0, b.SizeBytes, 0, "正在恢复存档")
+	err := o.runRestoreTransfer(runCtx, inst, b, taskID)
+	cause := context.Cause(runCtx)
+	cancelRun(nil)
+	if err != nil {
+		if errors.Is(cause, ErrTaskCancelled) {
+			return o.abortCancelledRestore(ctx, inst, b.Path, taskID)
+		}
 		o.abortFailedRestore(ctx, inst, b.Path, taskID, err)
 		return err
 	}
 	AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "存档恢复已完成")
 	FinishInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID)
+	FinishCoreTask(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseSucceeded, corev1.BackupStageCompleted, "", "存档恢复已完成", "")
 	return o.finishRestoreOutcome(ctx, inst, b.Path, taskID, corev1.RestoreResultSucceeded, "")
+}
+
+func (o *operator) abortCancelledRestore(ctx context.Context, inst *corev1.Instance, key, taskID string) error {
+	wCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	AppendInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID, "[CANCELLED] 存档恢复任务已取消")
+	FinishInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID)
+	FinishCoreTask(wCtx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseCancelled, corev1.BackupStageCancelled, corev1.TaskErrorCancelled, "存档恢复已取消", "")
+	return o.finishRestoreOutcome(wCtx, inst, key, taskID, corev1.RestoreResultCancelled, "存档恢复已取消")
 }
 
 func (o *operator) runRestoreTransfer(ctx context.Context, inst *corev1.Instance, b corev1.InstanceBackupRecord, taskID string) error {
@@ -117,7 +139,18 @@ func (o *operator) runRestoreTransfer(ctx context.Context, inst *corev1.Instance
 
 func (o *operator) finishRestoreOutcome(ctx context.Context, inst *corev1.Instance, key, taskID, result, message string) error {
 	now := time.Now().UTC()
+	isVault := isSaveVaultObjectKey(inst.Metadata.Tenant, key)
 	return o.mutateBackups(ctx, inst.Metadata.Tenant, inst.Metadata.Name, inst.Metadata.UID, func(items []corev1.InstanceBackupRecord) []corev1.InstanceBackupRecord {
+		if isVault {
+			out := make([]corev1.InstanceBackupRecord, 0, len(items))
+			for _, item := range items {
+				if item.Path == key && item.Phase == corev1.BackupPhaseRestoring {
+					continue
+				}
+				out = append(out, item)
+			}
+			return out
+		}
 		for n := range items {
 			if items[n].Path == key && items[n].Phase == corev1.BackupPhaseRestoring {
 				items[n].Phase = string(backupdb.Completed)
@@ -146,19 +179,42 @@ func (o *operator) abortFailedRestore(ctx context.Context, inst *corev1.Instance
 		return
 	}
 	msg := HumanizeTaskError(err)
-	AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "存档恢复失败: "+msg)
+	AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "[ERROR] 存档恢复失败: "+err.Error())
 	FinishInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID)
+	FinishCoreTask(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseFailed, corev1.BackupStageFailed, corev1.TaskErrorInternal, msg, err.Error())
 	_ = o.finishRestoreOutcome(ctx, inst, key, taskID, corev1.RestoreResultFailed, msg)
+	RecordTaskFailure(ctx, o.reg, TaskFailureNotice{
+		DedupKey:     "bak-restore:" + inst.Metadata.UID + ":" + key + ":" + time.Now().UTC().Truncate(time.Minute).Format(time.RFC3339),
+		Tenant:       inst.Metadata.Tenant,
+		InstanceName: inst.Metadata.Name,
+		InstanceUID:  inst.Metadata.UID,
+		TaskKind:     corev1.TaskKindBackupRestore,
+		TaskName:     FormatBackupDisplayName(inst.Metadata.Name, key, ""),
+		Path:         key,
+		Err:          err,
+	})
 }
 
-func (o *operator) recordBackupRecordFailure(ctx context.Context, inst *corev1.Instance, r backupdb.Record, _ string, err error) {
+func (o *operator) recordBackupRecordFailure(ctx context.Context, inst *corev1.Instance, r backupdb.Record, stage string, err error) {
 	msg := HumanizeTaskError(err)
 	taskID := backupTaskID(r.Command.OperationID)
 	o.updateBackupProgress(ctx, inst, r.Command.OperationID, taskID, corev1.BackupStageFailed, -1, -1, -1, 0, msg)
-	AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "备份执行失败: "+msg)
+	AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "[ERROR] 备份执行失败: "+err.Error())
 	if r.Phase == backupdb.PendingQuota || r.Phase == backupdb.Unknown {
 		FinishInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID)
+		FinishCoreTask(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseFailed, corev1.BackupStageFailed, corev1.TaskErrorInternal, msg, err.Error())
 	}
+	RecordTaskFailure(ctx, o.reg, TaskFailureNotice{
+		DedupKey:     stage + ":" + r.Command.OperationID,
+		Tenant:       inst.Metadata.Tenant,
+		InstanceName: inst.Metadata.Name,
+		InstanceUID:  inst.Metadata.UID,
+		TaskKind:     corev1.TaskKindBackupArchive,
+		TaskName:     FormatBackupDisplayName(inst.Metadata.Name, r.Command.ObjectKey, r.Command.BackupUID),
+		OperationID:  r.Command.OperationID,
+		Path:         r.Command.ObjectKey,
+		Err:          err,
+	})
 }
 
 func (o *operator) recordBackupTransientRetry(ctx context.Context, inst *corev1.Instance, r backupdb.Record, _ error) {
@@ -310,6 +366,11 @@ func (o *operator) reconcileLegacyDeletingBackups(ctx context.Context, inst *cor
 }
 
 func (o *operator) streamAndCompleteBackup(ctx context.Context, inst *corev1.Instance, r backupdb.Record) (*corev1.InstanceFiles, error) {
+	taskID := backupTaskID(r.Command.OperationID)
+	o.ensureInstanceTask(ctx, inst, taskID, corev1.TaskTypeBackupCreate, r.Command.ObjectKey, "准备备份存档")
+	if o.isCoreTaskCancelled(ctx, inst.Metadata.Tenant, taskID) {
+		return o.abortCancelledBackup(ctx, inst, r, taskID)
+	}
 	current, presigned, err := o.prepareBackupUpload(ctx, inst, r)
 	if err != nil {
 		o.recordBackupRecordFailure(ctx, inst, r, "bak-xfer", err)
@@ -322,15 +383,22 @@ func (o *operator) streamAndCompleteBackup(ctx context.Context, inst *corev1.Ins
 	}
 	r = claimed
 	_ = o.projectBackup(ctx, r)
-	taskID := backupTaskID(r.Command.OperationID)
 	o.updateBackupProgress(ctx, current, r.Command.OperationID, taskID, corev1.BackupStageArchiving, 10, 0, -1, 0, "正在打包存档")
 	input := &corev1.InstanceFiles{
 		Action: corev1.FileActionBackup, OperationID: r.Command.OperationID, Path: r.Command.ObjectKey,
 		PresignedURL: presigned, MaxBytes: r.Command.MaxBytes, RateLimitBytesPerSec: r.Command.RateLimit,
 	}
-	onEvent := o.newTransferEventHandler(ctx, current, r.Command.OperationID, taskID, false)
-	result, err := o.transferFilesStreaming(ctx, current, input, expires, onEvent)
+	runCtx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
+	StartTaskCancelWatcher(runCtx, o.taskDB, current.Metadata.Tenant, taskID, cancelRun)
+	onEvent := o.newTransferEventHandler(runCtx, current, r.Command.OperationID, taskID, false)
+	result, err := o.transferFilesStreaming(runCtx, current, input, expires, onEvent)
+	cause := context.Cause(runCtx)
+	cancelRun(nil)
 	if err != nil {
+		if errors.Is(cause, ErrTaskCancelled) {
+			return o.abortCancelledBackup(ctx, current, r, taskID)
+		}
 		unknown, markErr := o.backupDB.Transition(ctx, r.Command.OperationID, r.Version, backupdb.Update{Phase: backupdb.Unknown})
 		if markErr == nil {
 			_ = o.projectBackup(ctx, unknown)
@@ -343,6 +411,20 @@ func (o *operator) streamAndCompleteBackup(ctx context.Context, inst *corev1.Ins
 		return backupResponse(inst, r), err
 	}
 	return o.finalizeCompletedBackup(ctx, inst, r, result)
+}
+
+func (o *operator) abortCancelledBackup(ctx context.Context, inst *corev1.Instance, r backupdb.Record, taskID string) (*corev1.InstanceFiles, error) {
+	wCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	AppendInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID, "[CANCELLED] 备份任务已取消，正在清理未完成存档并释放配额...")
+	if closeErr := o.closeBackup(wCtx, r, true); closeErr != nil {
+		AppendInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID, "[WARN] 清理配额稍后重试: "+closeErr.Error())
+	} else {
+		AppendInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID, "[CANCELLED] 已清理未完成存档并释放配额")
+	}
+	FinishInstanceTaskLog(wCtx, o.taskLogs, inst.Metadata.UID, taskID)
+	FinishCoreTask(wCtx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseCancelled, corev1.BackupStageCancelled, corev1.TaskErrorCancelled, "备份任务已取消", "")
+	return backupResponse(inst, r), nil
 }
 
 func (o *operator) prepareBackupUpload(ctx context.Context, inst *corev1.Instance, r backupdb.Record) (*corev1.Instance, string, error) {
@@ -399,6 +481,7 @@ func (o *operator) finalizeCompletedBackup(ctx context.Context, inst *corev1.Ins
 		AppendInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID, "备份已完成")
 	}
 	FinishInstanceTaskLog(ctx, o.taskLogs, inst.Metadata.UID, taskID)
+	FinishCoreTask(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, corev1.TaskPhaseSucceeded, corev1.BackupStageCompleted, "", "备份已完成", "")
 	return backupResponse(inst, completed), o.enforceBackupRetention(ctx, inst, completed.Command.BackupUID)
 }
 
@@ -433,6 +516,9 @@ func (r *StageReconciler) cleanupBackups(ctx context.Context, inst *corev1.Insta
 			return inst, errors.New("recorded backup has no cleanup object key")
 		}
 		if _, ok := known[key]; ok {
+			continue
+		}
+		if isSaveVaultObjectKey(inst.Metadata.Tenant, key) {
 			continue
 		}
 		if backup.UID != "" || backup.OperationID != "" || backup.AllocationID != "" {

@@ -412,7 +412,7 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
         <div ref={hostRef} className="h-full w-full" />
         {!running && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <span className="rounded-full border border-[#E3E6F2] bg-white/95 px-3 py-1 text-[11px] font-medium text-[#5B6075] shadow-xs">
+            <span className="rounded-md border border-[#E3E6F2] bg-white/95 px-2.5 py-1 text-[11px] font-medium text-[#5B6075] shadow-xs">
               {targetScope === "node"
                 ? "节点未在线，恢复在线后可连接终端"
                 : "服务器未运行，请先启动服务器再连接终端"}

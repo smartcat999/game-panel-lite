@@ -10,6 +10,7 @@ type RegistryV1Interface interface {
 	Repositories() RepositoryInterface
 	Packages() PackageInterface
 	Artifacts() ArtifactInterface
+	Tasks() TaskInterface
 	Blobs() BlobInterface
 	BlobUploads() BlobUploadInterface
 	ReplicationPolicies() ReplicationPolicyInterface
@@ -39,6 +40,10 @@ func (c *RegistryV1Client) Packages() PackageInterface {
 
 func (c *RegistryV1Client) Artifacts() ArtifactInterface {
 	return newArtifacts(c.rest)
+}
+
+func (c *RegistryV1Client) Tasks() TaskInterface {
+	return newTasks(c.rest)
 }
 
 func (c *RegistryV1Client) Blobs() BlobInterface {

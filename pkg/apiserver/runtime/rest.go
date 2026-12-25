@@ -20,6 +20,8 @@ func WriteModelError(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, models.ErrBadGateway):
 		WriteError(w, http.StatusBadGateway, err.Error())
+	case errors.Is(err, models.ErrTooManyRequests):
+		WriteError(w, http.StatusTooManyRequests, err.Error())
 	default:
 		WriteError(w, http.StatusBadRequest, err.Error())
 	}

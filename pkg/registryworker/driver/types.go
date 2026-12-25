@@ -16,6 +16,9 @@ const DefaultSteamExecutorDriver = "steamcmd"
 // ErrArtifactAborted signals that an active sync was cancelled because the Artifact was deleted or reassigned.
 var ErrArtifactAborted = errors.New("artifact sync aborted")
 
+// ErrTaskCancelled signals that the active sync Task received a declarative cancellation request.
+var ErrTaskCancelled = errors.New("registry task cancelled")
+
 // ErrSteamLoginRequired signals that a SteamCMD app or workshop item requires a non-anonymous Steam account.
 var ErrSteamLoginRequired = errors.New("steamcmd account login required")
 
@@ -53,6 +56,7 @@ type Reporter interface {
 // SteamHooks exposes lifecycle callbacks invoked while waiting for, acquiring, and streaming a SteamCMD download slot.
 type SteamHooks struct {
 	LoginRequired bool
+	ProxyURL      string
 	OnWait        func()
 	OnAcquired    func()
 	OnLine        func(string)

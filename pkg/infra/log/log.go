@@ -20,7 +20,7 @@ var (
 func init() {
 	_ = Init("info", "console")
 	config.RegisterOnLoad(func(cfg *config.Config) error {
-		return InitWithOptions(cfg.Log.Level, cfg.Log.Format, cfg.Log.ServiceName, "")
+		return InitWithOptions(cfg.Log.Level, cfg.Log.Format, cfg.Log.ServiceName, cfg.Observability.VictoriaLogsURL)
 	})
 }
 

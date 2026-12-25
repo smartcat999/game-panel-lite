@@ -213,7 +213,9 @@ func (o *operator) requestBackupAction(ctx context.Context, existing *corev1.Ins
 	if err := o.projectBackup(ctx, r); err != nil {
 		return backupResponse(existing, r), err
 	}
-	AppendInstanceTaskLog(ctx, o.taskLogs, existing.Metadata.UID, backupTaskID(r.Command.OperationID), "已创建备份任务，等待配额校验与节点调度...")
+	taskID := backupTaskID(r.Command.OperationID)
+	o.ensureInstanceTask(ctx, existing, taskID, corev1.TaskTypeBackupCreate, r.Command.ObjectKey, "排队等待配额校验与节点调度")
+	AppendInstanceTaskLog(ctx, o.taskLogs, existing.Metadata.UID, taskID, "已创建备份任务，等待配额校验与节点调度...")
 	o.publishInstanceEvent(ctx, mq.EventReconcile, existing)
 	return backupResponse(existing, r), nil
 }
@@ -481,6 +483,7 @@ func (o *operator) requestRestoreBackupAction(ctx context.Context, existing *cor
 	}); err != nil {
 		return nil, err
 	}
+	o.ensureInstanceTask(ctx, existing, taskID, corev1.TaskTypeBackupRestore, key, "准备恢复存档")
 	AppendInstanceTaskLog(ctx, o.taskLogs, existing.Metadata.UID, taskID, "已发起存档恢复任务，准备连接服务器所在节点...")
 	o.publishInstanceEvent(ctx, mq.EventReconcile, existing)
 	return &corev1.InstanceFiles{

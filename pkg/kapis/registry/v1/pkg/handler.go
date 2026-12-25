@@ -6,12 +6,16 @@ import (
 	"strings"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/kapis/registry/v1/access"
 	pkgmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/pkg"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 type handler struct {
-	op pkgmodel.Operator
+	op    pkgmodel.Operator
+	repos repositorymodel.Operator
 }
 
 func (h *handler) ListPackages(w http.ResponseWriter, r *http.Request) {
@@ -31,10 +35,25 @@ func (h *handler) ListPackages(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	list, err := h.op.List(r.Context(), opts)
+	u, _ := request.UserFrom(r.Context())
+	repoFilter := strings.TrimSpace(opts.FieldSelector["repository"])
+	if repoFilter != "" && !access.CanReadRepo(r.Context(), u, h.repos, repoFilter) {
+		apiruntime.WriteError(w, http.StatusNotFound, "repository not found")
+		return
+	}
+	postFilter := access.NeedsVisibilityFilter(u) && repoFilter == ""
+	queryOpts := opts
+	if postFilter {
+		queryOpts = access.UnpaginatedOpts(opts)
+	}
+	list, err := h.op.List(r.Context(), queryOpts)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
+	}
+	if postFilter {
+		filtered := access.FilterPackages(r.Context(), u, h.repos, list.Items)
+		list.Items, list.Metadata.TotalCount, list.Metadata.Continue = access.PaginateSlice(filtered, opts)
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, list)
 }
@@ -45,17 +64,38 @@ func (h *handler) CreatePackage(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if u, _ := request.UserFrom(r.Context()); !access.CanWriteRepo(u, packageTargetRepo(&in)) {
+		apiruntime.WriteError(w, http.StatusForbidden, "repository is outside token allowlist")
+		return
+	}
 	created, err := h.op.Create(r.Context(), &in)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
+func packageTargetRepo(in *registryv1.Package) string {
+	if in == nil {
+		return ""
+	}
+	if repo := strings.TrimSpace(in.Repository); repo != "" {
+		return repo
+	}
+	repo, _, _ := registryv1.ParsePackageName(in.Metadata.Name)
+	return repo
+}
+
 func (h *handler) GetPackage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if u, _ := request.UserFrom(r.Context()); !access.CanReadPackageCoord(r.Context(), u, h.repos, name) {
+		apiruntime.WriteError(w, http.StatusNotFound, "package not found")
+		return
+	}
 	gameVer := strings.TrimSpace(r.URL.Query().Get("gameVersion"))
-	obj, err := h.op.GetForGameVersion(r.Context(), r.PathValue("name"), gameVer)
+	obj, err := h.op.GetForGameVersion(r.Context(), name, gameVer)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return

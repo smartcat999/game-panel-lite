@@ -6,7 +6,7 @@ import { useConsole } from "./ConsoleProvider";
 import { tenantRoute } from "./lib/routes";
 import { Card, EmptyState } from "../components/console/ui";
 
-const ALLOWED_TARGETS = new Set(["new", "members"]);
+const ALLOWED_TARGETS = new Set(["new", "members", "usage", "events"]);
 
 function ConsoleResolver() {
   const { ready, loading, tenant } = useConsole();

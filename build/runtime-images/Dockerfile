@@ -1,4 +1,4 @@
-# GamePanel Lite — Unified x86_64 Base Runtime Image (gamepanel/runtime:latest)
+# GamePanel Cloud — Unified x86_64 Base Runtime Image (gamepanel/runtime:latest)
 # Includes:
 # - Debian GNU/Linux x86_64 glibc + libstdc++6 + lib32gcc-s1 + curl + jq + tar + unzip + procps
 # - Debian Official OpenJDK 25 JRE (/opt/java/openjdk)

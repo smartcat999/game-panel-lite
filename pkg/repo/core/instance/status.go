@@ -22,16 +22,22 @@ const (
 // leaving instances.resource_version, schedule_statuses, and backups untouched.
 // Pure telemetry ticks within usagePersistInterval are served from Redis to avoid MVCC row churn.
 func (s *DB) UpdateObservation(ctx context.Context, in *corev1.Instance) (*corev1.Instance, error) {
-	return s.updateObservationColumns(ctx, in, false)
+	return s.updateObservationColumns(ctx, in, false, nil)
+}
+
+// UpdateObservationWithFacts atomically updates runtime observation columns in instance_observations
+// and inserts immutable execution history facts within a single short PostgreSQL transaction.
+func (s *DB) UpdateObservationWithFacts(ctx context.Context, in *corev1.Instance, facts []ExecutionFactEntry) (*corev1.Instance, error) {
+	return s.updateObservationColumns(ctx, in, false, facts)
 }
 
 // UpdateStatus updates all instance_observations columns with StatusVersion CAS,
 // leaving instances and resource_version completely untouched.
 func (s *DB) UpdateStatus(ctx context.Context, in *corev1.Instance) (*corev1.Instance, error) {
-	return s.updateObservationColumns(ctx, in, true)
+	return s.updateObservationColumns(ctx, in, true, nil)
 }
 
-func (s *DB) updateObservationColumns(ctx context.Context, in *corev1.Instance, includeSchedulesAndBackups bool) (*corev1.Instance, error) {
+func (s *DB) updateObservationColumns(ctx context.Context, in *corev1.Instance, includeSchedulesAndBackups bool, facts []ExecutionFactEntry) (*corev1.Instance, error) {
 	if s == nil || s.orm == nil {
 		return nil, errors.New("db is nil")
 	}
@@ -43,7 +49,7 @@ func (s *DB) updateObservationColumns(ctx context.Context, in *corev1.Instance, 
 		(in.Metadata.StatusVersion != "" && in.Metadata.StatusVersion != existing.Metadata.StatusVersion) {
 		return nil, db.ErrConflict
 	}
-	if !includeSchedulesAndBackups && canServeUsageFromCacheOnly(existing, in) {
+	if !includeSchedulesAndBackups && len(facts) == 0 && canServeUsageFromCacheOnly(existing, in) {
 		syncUsageCache(ctx, existing.Metadata.UID, in)
 		existing.Status.Usage = in.Status.Usage
 		existing.Status.ObservedAt = in.Status.ObservedAt
@@ -54,17 +60,23 @@ func (s *DB) updateObservationColumns(ctx context.Context, in *corev1.Instance, 
 	cp := *in
 	cp.Metadata.UID = existing.Metadata.UID
 	cols := buildObservationCols(toObservationRecord(&cp, newSV), newSV, includeSchedulesAndBackups)
-	if err := s.commitObservationTx(ctx, existing.Metadata.UID, in.Metadata.StatusVersion != "", oldSV, cols); err != nil {
+	if err := s.commitObservationTx(ctx, existing.Metadata.UID, in.Metadata.StatusVersion != "", oldSV, cols, facts); err != nil {
 		return nil, err
 	}
 	syncUsageCache(ctx, existing.Metadata.UID, in)
+	if hooks, ok := observationWriteHooksFrom(ctx); ok && hooks.AfterCommitBeforeGet != nil {
+		if err := hooks.AfterCommitBeforeGet(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return s.Get(ctx, existing.Metadata.Tenant, existing.Metadata.Name)
 }
 
-func (s *DB) commitObservationTx(ctx context.Context, instanceUID string, checkSV bool, oldSV int64, cols map[string]any) error {
+func (s *DB) commitObservationTx(ctx context.Context, instanceUID string, checkSV bool, oldSV int64, cols map[string]any, facts []ExecutionFactEntry) error {
+	opID := executionFactOperationID(facts)
 	tx := s.orm.WithContext(ctx).Begin()
 	if tx.Error != nil {
-		return pgutil.Error(tx.Error, "")
+		return pgutil.Error(tx.Error, opID)
 	}
 	upd := tx.WithContext(ctx).Model(&corev1.InstanceObservationRecord{}).Where("instance_uid = ?", instanceUID)
 	if checkSV {
@@ -73,13 +85,35 @@ func (s *DB) commitObservationTx(ctx context.Context, instanceUID string, checkS
 	res := upd.Updates(cols)
 	if res.Error != nil {
 		_ = tx.Rollback()
-		return pgutil.Error(res.Error, "")
+		return pgutil.Error(res.Error, opID)
 	}
 	if res.RowsAffected == 0 {
 		_ = tx.Rollback()
 		return db.ErrConflict
 	}
-	return pgutil.CommitGORM(ctx, tx, "")
+	if err := insertExecutionFactsTx(ctx, tx, facts); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if hooks, ok := observationWriteHooksFrom(ctx); ok {
+		if hooks.BeforeCommit != nil {
+			if err := hooks.BeforeCommit(ctx); err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+		}
+		if hooks.CommitOverride != nil {
+			return hooks.CommitOverride(ctx, tx, opID)
+		}
+	}
+	return pgutil.CommitGORM(ctx, tx, opID)
+}
+
+func executionFactOperationID(facts []ExecutionFactEntry) string {
+	if len(facts) == 0 {
+		return ""
+	}
+	return facts[0].FactID
 }
 
 func syncUsageCache(ctx context.Context, uid string, in *corev1.Instance) {

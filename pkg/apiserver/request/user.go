@@ -13,10 +13,12 @@ const (
 	GroupAuthenticated   = iamv1.GroupAuthenticated
 	GroupUnauthenticated = iamv1.GroupUnauthenticated
 
-	KindUser   = iamv1.SubjectKindUser
-	KindNode   = iamv1.SubjectKindNode
-	KindGroup  = iamv1.SubjectKindGroup
-	KindSystem = iamv1.SubjectKindSystem
+	KindUser          = iamv1.SubjectKindUser
+	KindNode          = iamv1.SubjectKindNode
+	KindEdgeNode      = iamv1.SubjectKindEdgeNode
+	KindRegistryToken = iamv1.SubjectKindRegistryToken
+	KindGroup         = iamv1.SubjectKindGroup
+	KindSystem        = iamv1.SubjectKindSystem
 )
 
 // UserInfo describes an authenticated or anonymous caller on the request context.

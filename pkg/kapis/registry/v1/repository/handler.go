@@ -6,8 +6,10 @@ import (
 	"net/http"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
+	"github.com/smartcat999/game-panel-cloud/pkg/kapis/registry/v1/access"
 	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
@@ -28,10 +30,19 @@ func (h *handler) ListRepositories(w http.ResponseWriter, r *http.Request) {
 		}, apiruntime.WithWatchSource(h.op))
 		return
 	}
-	list, err := h.op.List(r.Context(), opts)
+	u, _ := request.UserFrom(r.Context())
+	queryOpts := opts
+	if access.NeedsVisibilityFilter(u) {
+		queryOpts = access.UnpaginatedOpts(opts)
+	}
+	list, err := h.op.List(r.Context(), queryOpts)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
+	}
+	if access.NeedsVisibilityFilter(u) {
+		filtered := access.FilterRepositories(u, list.Items)
+		list.Items, list.Metadata.TotalCount, list.Metadata.Continue = access.PaginateSlice(filtered, opts)
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, list)
 }
@@ -47,6 +58,7 @@ func (h *handler) CreateRepository(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
@@ -54,6 +66,10 @@ func (h *handler) GetRepository(w http.ResponseWriter, r *http.Request) {
 	obj, err := h.op.Get(r.Context(), r.PathValue("name"))
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
+		return
+	}
+	if u, _ := request.UserFrom(r.Context()); !access.CanReadRepoObj(u, obj) {
+		apiruntime.WriteError(w, http.StatusNotFound, "repository not found")
 		return
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, obj)

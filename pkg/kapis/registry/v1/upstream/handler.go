@@ -2,6 +2,8 @@ package upstream
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
@@ -62,6 +64,7 @@ func (h *handler) CreateUpstream(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, sanitizeUpstream(created))
 }
 
@@ -114,4 +117,20 @@ func (h *handler) DeleteUpstream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) ProbeUpstream(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ProxyURL *string `json:"proxyURL"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := h.op.Probe(r.Context(), r.PathValue("name"), body.ProxyURL)
+	if err != nil {
+		apiruntime.WriteModelError(w, err)
+		return
+	}
+	apiruntime.WriteJSON(w, http.StatusOK, res)
 }

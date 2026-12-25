@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Clock,
   Plus,
   RotateCw,
   Star,
@@ -15,8 +16,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { LogIcon } from "../icons";
 import {
+  ToolboxAuditsView,
   ToolboxDirectoryCard,
+  ToolboxLogsView,
+  type OpenToolboxDetail,
   type ToolboxDirectoryGroup,
 } from "../FloatingToolbox";
 import { InteractiveTerminal, type InteractiveTerminalHandle, type TerminalConnectionStatus } from "./InteractiveTerminal";
@@ -38,7 +43,7 @@ import { CONFIG_OPTIONS_SOURCE_ADDON_MAPS, mergeDynamicFieldOptions, useAddonMap
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
-export type WorkbenchMode = "metrics" | "commands" | "terminal";
+export type WorkbenchMode = "metrics" | "commands" | "terminal" | "logs" | "audits";
 type WindowKey = "5m" | "15m" | "1h";
 
 const isExecOnlyMode = (m: WorkbenchMode) => m === "commands" || m === "terminal";
@@ -864,8 +869,39 @@ export function FloatingTerminal({
         ),
         items: serverItems,
       },
+      {
+        title: "日志与审计",
+        items: [
+          {
+            key: "logs",
+            icon: <LogIcon className="h-4 w-4" />,
+            title: "日志查询",
+            active: stage === "panel" && activeMode === "logs",
+            onSelect: () => openTool("logs"),
+          },
+          {
+            key: "audits",
+            icon: <Clock className="h-4 w-4" />,
+            title: "操作审计",
+            active: stage === "panel" && activeMode === "audits",
+            onSelect: () => openTool("audits"),
+          },
+        ],
+      },
     ];
   }, [canExec, running, stage, activeMode, setMode]);
+
+  useEffect(() => {
+    const onOpenToolbox = (ev: Event) => {
+      const detail = (ev as CustomEvent<OpenToolboxDetail>).detail || {};
+      setBuilderOpen(false);
+      setMode(detail.tool === "audits" ? "audits" : "logs");
+      setStage("panel");
+      onOpenChange(true);
+    };
+    window.addEventListener("gp:open-toolbox", onOpenToolbox);
+    return () => window.removeEventListener("gp:open-toolbox", onOpenToolbox);
+  }, [setMode, onOpenChange]);
 
   const resolveMultiActionCommand = (action: AppConsoleAction) => {
     let out = action.command;
@@ -882,7 +918,15 @@ export function FloatingTerminal({
       ? "实时监控"
       : activeMode === "commands"
         ? "快捷指令"
-        : "Web 终端";
+        : activeMode === "terminal"
+          ? "Web 终端"
+          : activeMode === "logs"
+            ? "日志查询"
+            : "操作审计";
+
+  const activeToolScope =
+    activeMode === "logs" || activeMode === "audits" ? tenant || "当前工作区" : name;
+  const isWideModal = activeMode === "logs" || activeMode === "audits";
 
   return (
     <>
@@ -894,14 +938,26 @@ export function FloatingTerminal({
         />
       )}
 
-      {/* KubeSphere Stage 2: Tool Panel (500px Docked, keeping terminal mounted) */}
+      {/* Scheme D Backdrop for FullscreenModal (Logs / Audit) */}
+      {open && stage === "panel" && isWideModal && (
+        <div
+          aria-hidden
+          onClick={() => onOpenChange(false)}
+          className="fixed inset-0 z-40 bg-[#14161F]/35 backdrop-blur-[2px]"
+        />
+      )}
+
+      {/* KubeSphere Stage 2: Split-Sized Tool Panel (500px Docked vs 1120px FullscreenModal, keeping terminal mounted) */}
       {(open || terminalActivated) && (
         <aside
           role="dialog"
+          aria-modal={isWideModal ? true : undefined}
           aria-hidden={!open || stage !== "panel"}
           aria-label={activeToolTitle}
           className={cx(
-            "fixed bottom-20 right-6 z-50 flex h-[min(460px,calc(100dvh-8.5rem))] w-[min(500px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)]",
+            isWideModal
+              ? "fixed left-1/2 top-1/2 z-50 flex h-[min(82dvh,820px)] w-[min(1120px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[18px] border border-[#E3E6F2] bg-white shadow-[0_28px_70px_-20px_rgba(20,22,31,0.32)]"
+              : "fixed bottom-20 right-6 z-50 flex h-[min(460px,calc(100dvh-8.5rem))] w-[min(500px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)]",
             (!open || stage !== "panel") && "hidden",
           )}
         >
@@ -941,25 +997,32 @@ export function FloatingTerminal({
                   <span
                     className={cx(
                       "h-2 w-2 shrink-0 rounded-full",
-                      !running
-                        ? "bg-[#8A90A6]"
-                        : activeMode === "terminal" && terminalActivated
-                          ? termStatus === "connected"
-                            ? "bg-[#1F9D55]"
-                            : termStatus === "connecting"
-                              ? "animate-pulse bg-[#D97706]"
-                              : termStatus === "error"
-                                ? "bg-[#C83A2B]"
-                                : "bg-[#8A90A6]"
-                          : "bg-[#1F9D55]",
+                      activeMode === "logs" || activeMode === "audits"
+                        ? "bg-[#2B3AE8]"
+                        : !running
+                          ? "bg-[#8A90A6]"
+                          : activeMode === "terminal" && terminalActivated
+                            ? termStatus === "connected"
+                              ? "bg-[#1F9D55]"
+                              : termStatus === "connecting"
+                                ? "animate-pulse bg-[#D97706]"
+                                : termStatus === "error"
+                                  ? "bg-[#C83A2B]"
+                                  : "bg-[#8A90A6]"
+                            : "bg-[#1F9D55]",
                     )}
                     aria-hidden
                   />
                   <span className="truncate text-[13px] font-semibold text-[#14161F]">{activeToolTitle}</span>
+                  {isWideModal && (
+                    <span className="hidden truncate font-mono text-[12px] font-medium text-[#5B6075] sm:inline">
+                      {activeToolScope}
+                    </span>
+                  )}
                   {activeMode === "commands" && sentBadge && (
                     <span
                       className={cx(
-                        "max-w-[100px] truncate rounded-full px-2 py-0.5 font-mono text-[11px] font-medium",
+                        "max-w-[100px] truncate rounded-md px-2 py-0.5 font-mono text-[11px] font-medium",
                         sentBadge.ok ? "bg-[#E7F6EC] text-[#1F7A45]" : "bg-[#FDECEC] text-[#C83A2B]",
                       )}
                     >
@@ -1099,7 +1162,7 @@ export function FloatingTerminal({
                       value={itemSearch}
                       onChange={(e) => setItemSearch(e.target.value)}
                       placeholder={`搜索${listBearingMetric?.label.replace(/^在线/, "") || "条目"}...`}
-                      className="h-7 w-32 rounded-full border-[#E3E6F2] px-2.5 text-xs sm:w-40 [&::-webkit-search-cancel-button]:hidden"
+                      className="h-7 w-32 rounded-lg border-[#E3E6F2] px-2.5 text-xs sm:w-40 [&::-webkit-search-cancel-button]:hidden"
                     />
                   )}
                 </div>
@@ -1346,7 +1409,7 @@ export function FloatingTerminal({
                     <span>均值 {formatCores(cpuAvgMilli)}</span>
                     <span className="text-[#C4C8D8]">·</span>
                     <span>峰值 {formatCores(cpuPeakMilli)}</span>
-                    <span className="rounded-full bg-[#EEF1FF] px-2 py-0.5 font-mono font-semibold text-[#2B3AE8]">
+                    <span className="rounded-md bg-[#EEF1FF] px-1.5 py-0.5 font-mono font-semibold text-[#2B3AE8]">
                       {cpuPct}%
                     </span>
                   </div>
@@ -1373,7 +1436,7 @@ export function FloatingTerminal({
                     <span>均值 {formatBytes(memAvgBytes)}</span>
                     <span className="text-[#C4C8D8]">·</span>
                     <span>峰值 {formatBytes(memPeakBytes)}</span>
-                    <span className="rounded-full bg-[#E7F6EC] px-2 py-0.5 font-mono font-semibold text-[#1F7A45]">
+                    <span className="rounded-md bg-[#E7F6EC] px-1.5 py-0.5 font-mono font-semibold text-[#1F7A45]">
                       {memPct}%
                     </span>
                   </div>
@@ -1949,6 +2012,8 @@ export function FloatingTerminal({
               />
             </div>
           )}
+          {activeMode === "logs" && <ToolboxLogsView isPlatformMode={false} />}
+          {activeMode === "audits" && <ToolboxAuditsView isPlatformMode={false} />}
         </aside>
       )}
 

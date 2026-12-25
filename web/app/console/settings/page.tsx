@@ -3,6 +3,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Laptop, LogOut, RefreshCw, ShieldOff, Smartphone, X } from "lucide-react";
+import { useConsole } from "../ConsoleProvider";
+import { clearSession, errorMessage } from "../lib/session";
+import { formatDateTime, relativeTime } from "../lib/format";
 import {
   WEB_EFFECT_OPTIONS,
   WEB_SKIN_OPTIONS,
@@ -10,12 +13,8 @@ import {
   WEB_WALLPAPER_PRESETS,
   useAppearance,
 } from "../../components/console/AppearanceProvider";
-import { useConsole } from "../ConsoleProvider";
-import { patchUrlParams, readUrlParam } from "../lib/urlState";
-import { clearSession, errorMessage } from "../lib/session";
-import { formatDateTime, relativeTime } from "../lib/format";
 import { Avatar } from "../../components/console/TopBar";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Segmented, Skeleton } from "../../components/console/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Mono, PageHeader, PageTabs, Segmented, Skeleton } from "../../components/console/ui";
 
 interface PwErrors {
   current?: string;
@@ -74,18 +73,29 @@ export default function SettingsPage() {
     uploadCustomWallpaper,
     clearCustomWallpaper,
   } = useAppearance();
-  const wallpaperInputRef = useRef<HTMLInputElement>(null);
+  const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingWallpaper, setUploadingWallpaper] = useState(false);
   const [tab, setTab] = useState<"profile" | "appearance" | "password" | "sessions">("profile");
 
   useEffect(() => {
-    const t = readUrlParam("tab");
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get("tab");
     if (t === "appearance" || t === "password" || t === "sessions") setTab(t);
   }, []);
 
   function changeTab(next: "profile" | "appearance" | "password" | "sessions") {
     setTab(next);
-    patchUrlParams({ tab: next === "profile" ? null : next });
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (next === "profile") sp.delete("tab");
+    else sp.set("tab", next);
+    const qs = sp.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+    );
   }
 
   const [displayName, setDisplayName] = useState("");
@@ -264,30 +274,30 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="账号设置"
-        description={username ? `当前账号：${username}` : undefined}
+        description="管理个人资料、登录密码与活跃设备"
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Segmented<"profile" | "appearance" | "password" | "sessions">
-              label="账号设置分类"
-              value={tab}
-              onChange={changeTab}
-              items={[
-                { value: "profile", label: "基本资料" },
-                { value: "appearance", label: "外观" },
-                { value: "password", label: "修改密码" },
-                { value: "sessions", label: "登录设备" },
-              ]}
-            />
-            <Button
-              variant="secondary"
-              icon={<LogOut className="h-4 w-4" />}
-              loading={loggingOut}
-              onClick={() => void handleLogout()}
-            >
-              退出登录
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            icon={<LogOut className="h-4 w-4" />}
+            loading={loggingOut}
+            onClick={() => void handleLogout()}
+          >
+            退出登录
+          </Button>
         }
+      />
+
+      <PageTabs<"profile" | "appearance" | "password" | "sessions">
+        className="mb-6"
+        label="账号设置分类"
+        value={tab}
+        onChange={changeTab}
+        items={[
+          { value: "profile", label: "基本资料" },
+          { value: "appearance", label: "外观" },
+          { value: "password", label: "修改密码" },
+          { value: "sessions", label: "登录设备" },
+        ]}
       />
 
       {tab === "appearance" ? (
@@ -320,7 +330,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-3.5 px-6 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
                 <span className="text-sm font-medium text-[#14161F]">背景壁纸</span>
                 {wallpaper !== "none" && (
                   <Segmented
@@ -481,28 +491,27 @@ export default function SettingsPage() {
         </Card>
       ) : tab === "profile" ? (
         <Card>
-          <CardHeader title="基本资料" />
-          <div className="px-6 py-5">
-            {loading && !me ? (
-              <div className="space-y-3">
-                <Skeleton className="h-12 w-60" />
-                <Skeleton className="h-10" />
-              </div>
-            ) : (
-              <form onSubmit={handleSaveProfile} noValidate className="space-y-5">
-                <div className="flex items-center gap-4">
-                  {username && <Avatar name={username} size={48} round />}
+          {loading && !me ? (
+            <div className="space-y-3 px-6 py-5">
+              <Skeleton className="h-12 w-60" />
+              <Skeleton className="h-10" />
+            </div>
+          ) : (
+            <form onSubmit={handleSaveProfile} noValidate>
+              <div className="flex items-center justify-between gap-4 border-b border-[#EEF0F7] px-6 py-4">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  {username && <Avatar name={username} size={42} round />}
                   <div className="min-w-0">
-                    <div className="truncate text-base font-semibold text-[#14161F]">
-                      {displayName.trim() || me?.spec.displayName || username || "—"}
+                    <div className="text-xs text-[#8A90A6]">登录账号</div>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <Mono className="truncate text-sm font-semibold text-[#14161F]">{username || "—"}</Mono>
+                      <span className="text-xs text-[#8A90A6]">不可修改</span>
                     </div>
-                    <div className="truncate text-sm text-[#5B6075]">{email.trim() || me?.spec.email || "未设置邮箱"}</div>
                   </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <Field label="用户名" htmlFor="prof-username">
-                    <Input id="prof-username" value={username || ""} disabled />
-                  </Field>
+              </div>
+              <div className="space-y-5 px-6 py-5">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="显示名称" htmlFor="prof-display">
                     <Input
                       id="prof-display"
@@ -529,13 +538,12 @@ export default function SettingsPage() {
                     保存资料
                   </Button>
                 </div>
-              </form>
-            )}
-          </div>
+              </div>
+            </form>
+          )}
         </Card>
       ) : tab === "password" ? (
         <Card>
-          <CardHeader title="修改密码" />
           <form onSubmit={handleChangePassword} noValidate className="space-y-5 px-6 py-5">
             <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
             <Field label="当前密码" htmlFor="pw-current" error={errors.current}>
@@ -623,7 +631,7 @@ export default function SettingsPage() {
               <Skeleton className="h-14" />
             </div>
           ) : sessions.length === 0 ? (
-            <EmptyState image={null} title="暂无活跃会话" body="当前没有查询到已记录的登录会话。" />
+            <EmptyState image={null} size="sm" title="暂无活跃会话" body="当前没有查询到已记录的登录会话。" />
           ) : (
             <ul className="divide-y divide-[#EEF0F7]">
               {sessions.map((s) => {

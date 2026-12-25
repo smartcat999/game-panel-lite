@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,9 +36,10 @@ const (
 type QuotaPolicyChangeKind string
 
 const (
-	QuotaPolicyChangeKindBootstrap   QuotaPolicyChangeKind = "Bootstrap"
-	QuotaPolicyChangeKindAdminAdjust QuotaPolicyChangeKind = "AdminAdjust"
-	QuotaPolicyChangeKindExpiry      QuotaPolicyChangeKind = "Expiry"
+	QuotaPolicyChangeKindBootstrap    QuotaPolicyChangeKind = "Bootstrap"
+	QuotaPolicyChangeKindSubscription QuotaPolicyChangeKind = "Subscription"
+	QuotaPolicyChangeKindAdminAdjust  QuotaPolicyChangeKind = "AdminAdjust"
+	QuotaPolicyChangeKindExpiry       QuotaPolicyChangeKind = "Expiry"
 )
 
 // QuotaPolicySnapshot renders an effective quota policy state in API responses.
@@ -55,6 +57,7 @@ type QuotaPolicyChange struct {
 	FromVersion           int64                 `json:"fromVersion"`
 	ToVersion             int64                 `json:"toVersion"`
 	TenantResourceVersion int64                 `json:"tenantResourceVersion"`
+	OrderIDs              []string              `json:"orderIDs,omitempty"`
 	Old                   QuotaPolicySnapshot   `json:"old"`
 	Target                QuotaPolicySnapshot   `json:"target"`
 }
@@ -86,40 +89,67 @@ type Tenant struct {
 }
 
 type TenantSpec struct {
-	DisplayName    string         `json:"displayName"`
-	Type           TenantType     `json:"type"`
-	Owner          string         `json:"owner"`
-	Quota          ResourceList   `json:"quota,omitempty"`
-	UnlimitedQuota []ResourceName `json:"unlimitedQuota,omitempty"`
+	DisplayName           string            `json:"displayName"`
+	Type                  TenantType        `json:"type"`
+	BillingMode           TenantBillingMode `json:"billingMode,omitempty"`
+	Owner                 string            `json:"owner"`
+	Quota                 ResourceList      `json:"quota,omitempty"`
+	UnlimitedQuota        []ResourceName    `json:"unlimitedQuota,omitempty"`
+	AlertRules            []AlertRule       `json:"alertRules,omitempty"`
+	AlertChannels         []AlertChannel    `json:"alertChannels,omitempty"`
+	PlatformAlertChannels []AlertChannel    `json:"platformAlertChannels,omitempty"`
+	AlertSilences         []AlertSilence    `json:"alertSilences,omitempty"`
+	PlatformAlertSilences []AlertSilence    `json:"platformAlertSilences,omitempty"`
 }
 
 type TenantStatus struct {
-	ObservedGeneration int64              `json:"observedGeneration"`
-	Phase              TenantPhase        `json:"phase"`
-	Reserved           ResourceList       `json:"reserved,omitempty"`
-	Usage              ResourceList       `json:"usage,omitempty"`
-	Conditions         []metav1.Condition `json:"conditions,omitempty"`
+	ObservedGeneration int64                     `json:"observedGeneration"`
+	Phase              TenantPhase               `json:"phase"`
+	Reserved           ResourceList              `json:"reserved,omitempty"`
+	Usage              ResourceList              `json:"usage,omitempty"`
+	Subscription       *TenantSubscriptionStatus `json:"subscription,omitempty"`
+	Conditions         []metav1.Condition        `json:"conditions,omitempty"`
 }
 
 func (t *Tenant) GetTypeMeta() *metav1.TypeMeta     { return &t.TypeMeta }
 func (t *Tenant) GetObjectMeta() *metav1.ObjectMeta { return &t.Metadata }
+
+func ZeroQuotaResourceList() ResourceList {
+	return ResourceList{
+		ResourceCPU:           "0",
+		ResourceMemory:        "0",
+		ResourceStorage:       "0",
+		ResourceInstances:     "0",
+		ResourceBackups:       "0",
+		ResourceBackupStorage: "0",
+	}
+}
 
 func (t *Tenant) DefaultMeta() {
 	t.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: "Tenant"}
 	if t.Spec.Type == "" {
 		t.Spec.Type = TenantTypeOrganization
 	}
+	if t.Spec.BillingMode == "" {
+		t.Spec.BillingMode = TenantBillingModeManual
+	}
 	if t.Spec.Quota == nil {
 		t.Spec.Quota = ResourceList{}
 	}
-	if len(t.Spec.Quota) == 0 && len(t.Spec.UnlimitedQuota) == 0 {
-		t.Spec.UnlimitedQuota = []ResourceName{
-			ResourceCPU,
-			ResourceMemory,
-			ResourceStorage,
-			ResourceInstances,
-			ResourceBackups,
-			ResourceBackupStorage,
+	defaults := ZeroQuotaResourceList()
+	if t.Spec.BillingMode != TenantBillingModeSubscription {
+		defaults = ResourceList{
+			ResourceCPU:           "8",
+			ResourceMemory:        "16Gi",
+			ResourceStorage:       "50Gi",
+			ResourceInstances:     "10",
+			ResourceBackups:       "10",
+			ResourceBackupStorage: "20Gi",
+		}
+	}
+	for k, v := range defaults {
+		if t.Spec.Quota[k] == "" && !t.Spec.IsQuotaUnlimited(k) {
+			t.Spec.Quota[k] = v
 		}
 	}
 	if t.Status.Phase == "" {
@@ -138,6 +168,14 @@ func (t *Tenant) Validate() error {
 	case TenantTypePersonal, TenantTypeOrganization:
 	default:
 		return fmt.Errorf("invalid tenant spec.type %q", t.Spec.Type)
+	}
+	switch t.Spec.BillingMode {
+	case "", TenantBillingModeManual, TenantBillingModeSubscription:
+	default:
+		return fmt.Errorf("invalid tenant spec.billingMode %q", t.Spec.BillingMode)
+	}
+	if t.Spec.BillingMode == TenantBillingModeSubscription && len(t.Spec.UnlimitedQuota) > 0 {
+		return errors.New("subscription billing mode cannot use unlimitedQuota")
 	}
 	if strings.TrimSpace(t.Spec.Owner) == "" {
 		return errors.New("tenant spec.owner is required")
@@ -208,8 +246,62 @@ type Node struct {
 
 type NodeSpec struct {
 	Unschedulable bool     `json:"unschedulable"`
+	InternalIP    string   `json:"internalIP,omitempty"`
 	ExternalIP    string   `json:"externalIP,omitempty"`
 	AllowedApps   []string `json:"allowedApps,omitempty"`
+	// GatewayName binds the node's instances to a Gateway; empty keeps direct node exposure.
+	GatewayName string `json:"gatewayName,omitempty"`
+	// Reserved optionally overrides host system overhead excluded from allocatable capacity (cpu, memory, storage).
+	Reserved ResourceList `json:"reserved,omitempty"`
+}
+
+// NormalizeNodeReserved trims whitespace and retains only supported cpu/memory/storage keys.
+func NormalizeNodeReserved(in ResourceList) ResourceList {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(ResourceList, 3)
+	for _, key := range []ResourceName{ResourceCPU, ResourceMemory, ResourceStorage} {
+		if raw := strings.TrimSpace(string(in[key])); raw != "" {
+			out[key] = Quantity(raw)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// EffectiveNodeAllocatable applies optional declarative NodeSpec.Reserved overrides onto capacity.
+func EffectiveNodeAllocatable(capacity, reportedAllocatable, specReserved ResourceList) ResourceList {
+	out := make(ResourceList, len(reportedAllocatable)+len(capacity))
+	for k, v := range reportedAllocatable {
+		out[k] = v
+	}
+	if len(out) == 0 {
+		for k, v := range capacity {
+			out[k] = v
+		}
+	}
+	if len(specReserved) == 0 || len(capacity) == 0 {
+		return out
+	}
+	if raw := strings.TrimSpace(string(specReserved[ResourceCPU])); raw != "" {
+		if resMilli, err := ParseCPU(Quantity(raw)); err == nil && resMilli >= 0 {
+			out[ResourceCPU] = Quantity(strconv.FormatInt(max(int64(0), capacity.CPUMillicores()-resMilli), 10) + "m")
+		}
+	}
+	if raw := strings.TrimSpace(string(specReserved[ResourceMemory])); raw != "" {
+		if resBytes, err := ParseBytes(Quantity(raw)); err == nil && resBytes >= 0 {
+			out[ResourceMemory] = Quantity(strconv.FormatInt(max(int64(0), capacity.MemoryBytes()-resBytes), 10))
+		}
+	}
+	if raw := strings.TrimSpace(string(specReserved[ResourceStorage])); raw != "" {
+		if resBytes, err := ParseBytes(Quantity(raw)); err == nil && resBytes >= 0 {
+			out[ResourceStorage] = Quantity(strconv.FormatInt(max(int64(0), capacity.StorageBytes()-resBytes), 10))
+		}
+	}
+	return out
 }
 
 // NormalizeAllowedApps trims whitespace, drops empty entries, and deduplicates app IDs preserving order.
@@ -278,17 +370,31 @@ func (n *Node) DefaultMeta() {
 	if n.Status.Phase == "" {
 		n.Status.Phase = NodePhaseReady
 	}
+	n.Spec.InternalIP = strings.TrimSpace(n.Spec.InternalIP)
+	n.Spec.ExternalIP = strings.TrimSpace(n.Spec.ExternalIP)
 	n.Spec.AllowedApps = NormalizeAllowedApps(n.Spec.AllowedApps)
+	n.Spec.Reserved = NormalizeNodeReserved(n.Spec.Reserved)
 }
 
 func (n *Node) Validate() error {
 	if err := metav1.ValidateSingleSegmentName("node metadata.name", n.Metadata.Name); err != nil {
 		return err
 	}
+	if n.Spec.InternalIP != "" && strings.ContainsAny(n.Spec.InternalIP, " \t/\\") {
+		return fmt.Errorf("node spec.internalIP %q must not contain spaces or slashes", n.Spec.InternalIP)
+	}
 	for _, app := range n.Spec.AllowedApps {
 		if err := metav1.ValidateSingleSegmentName("node spec.allowedApps", app); err != nil {
 			return err
 		}
+	}
+	if n.Spec.GatewayName != "" {
+		if err := metav1.ValidateSingleSegmentName("node spec.gatewayName", n.Spec.GatewayName); err != nil {
+			return err
+		}
+	}
+	if err := n.Spec.Reserved.Validate(); err != nil {
+		return fmt.Errorf("node spec.reserved: %w", err)
 	}
 	if err := n.Status.Capacity.Validate(); err != nil {
 		return fmt.Errorf("node status.capacity: %w", err)
@@ -384,6 +490,7 @@ const (
 	BackupPhaseInspectFailed = "InspectFailed"
 	BackupPhaseCompleted     = "Completed"
 	BackupPhaseRestoring     = "Restoring"
+	BackupPhaseCancelled     = "Cancelled"
 	BackupPhaseDeleting      = "Deleting"
 	BackupPhaseDeleted       = "Deleted"
 
@@ -398,10 +505,12 @@ const (
 	BackupStageRestarting  = "Restarting"
 	BackupStageSettling    = "Settling"
 	BackupStageCompleted   = "Completed"
+	BackupStageCancelled   = "Cancelled"
 	BackupStageFailed      = "Failed"
 
 	RestoreResultRunning   = "Running"
 	RestoreResultSucceeded = "Succeeded"
+	RestoreResultCancelled = "Cancelled"
 	RestoreResultFailed    = "Failed"
 
 	BackupSaveConfirmationConfirmed   = "Confirmed"
@@ -421,6 +530,7 @@ const (
 	FileActionDelete               = "delete"
 	FileActionBackup               = "backup"
 	FileActionRestore              = "restore"
+	FileActionRestoreSave          = "restore_save"
 	FileActionInspectBackup        = "inspect_backup"
 	FileActionDownloadBackup       = "download_backup"
 	FileActionUploadBackup         = "upload_backup"
@@ -440,6 +550,7 @@ const (
 	ScheduleResultUnknown   = "Unknown"
 	ScheduleResultSucceeded = "Succeeded"
 	ScheduleResultWarning   = "Warning"
+	ScheduleResultCancelled = "Cancelled"
 	ScheduleResultFailed    = "Failed"
 
 	ScheduleStageQueued             = "Queued"
@@ -447,6 +558,7 @@ const (
 	ScheduleStageArchivingBackup    = "ArchivingBackup"
 	ScheduleStageRestartingInstance = "RestartingInstance"
 	ScheduleStageCompleted          = "Completed"
+	ScheduleStageCancelled          = "Cancelled"
 	ScheduleStageFailed             = "Failed"
 
 	TaskStreamEventLog      = "log"
@@ -462,56 +574,86 @@ const (
 	MetricSourceExec     = "exec"
 	MetricSourceFile     = "file"
 
-	ReasonAgentHealthy              = "AgentHealthy"
-	ReasonHeartbeatTimeout          = "HeartbeatTimeout"
-	ReasonRuntimeResponsive         = "RuntimeResponsive"
-	ReasonRuntimeOperationFailed    = "RuntimeOperationFailed"
-	ReasonClockSynced               = "ClockSynced"
-	ReasonClockSkewDetected         = "ClockSkewDetected"
-	ReasonTenantActive              = "TenantActive"
-	ReasonTenantSuspended           = "TenantSuspended"
-	ReasonInstanceSuspendedByTenant = "SuspendedByTenant"
-	ReasonNodeNotReady              = "NodeNotReady"
-	ReasonCleanupSucceeded          = "CleanupSucceeded"
-	ReasonReconcileError            = "ReconcileError"
-	ReasonPullingImage              = "PullingImage"
-	ReasonSyncingPackage            = "SyncingPackage"
-	ReasonStarting                  = "Starting"
-	ReasonRestarting                = "Restarting"
-	ReasonRestartPending            = "RestartPending"
-	ReasonContainerRunning          = "ContainerRunning"
-	ReasonContainerStopped          = "ContainerStopped"
-	ReasonContainerStillRunning     = "ContainerStillRunning"
-	ReasonContainerNotRunning       = "ContainerNotRunning"
-	ReasonContainerRestarting       = "ContainerRestarting"
-	ReasonContainerStateMissing     = "ContainerStateMissing"
-	ReasonOOMKilled                 = "OOMKilled"
-	ReasonPrewarmPending            = "PrewarmPending"
-	ReasonPrewarmRunning            = "PrewarmRunning"
-	ReasonPrewarmSucceeded          = "PrewarmSucceeded"
-	ReasonPrewarmFailed             = "PrewarmFailed"
-	ReasonReconcileSucceeded        = "ReconcileSucceeded"
-	ReasonBackupCleanupFailed       = "BackupCleanupFailed"
-	ReasonRuntimeUnavailable        = "RuntimeUnavailable"
-	ReasonAdmissionDenied           = "AdmissionDenied"
-	ReasonQuotaGranted              = "Granted"
-	ReasonTenantUnavailable         = "TenantUnavailable"
-	ReasonUnschedulable             = "Unschedulable"
-	ReasonCandidateChanged          = "CandidateChanged"
-	ReasonPlacementBound            = "Bound"
-	ReasonChangeCancelled           = "ChangeCancelled"
-	ReasonQuotaDenied               = "QuotaDenied"
-	ReasonNodeDenied                = "NodeDenied"
-	ReasonBudgetGranted             = "BudgetGranted"
-	ReasonResourcesObserved         = "Observed"
+	ReasonAgentHealthy           = "AgentHealthy"
+	ReasonHeartbeatTimeout       = "HeartbeatTimeout"
+	ReasonRuntimeResponsive      = "RuntimeResponsive"
+	ReasonRuntimeOperationFailed = "RuntimeOperationFailed"
+	ReasonClockSynced            = "ClockSynced"
+	ReasonClockSkewDetected      = "ClockSkewDetected"
+	ReasonTenantActive           = "TenantActive"
+	ReasonTenantSuspended        = "TenantSuspended"
+	ReasonNodeNotReady           = "NodeNotReady"
+	ReasonCleanupSucceeded       = "CleanupSucceeded"
+	ReasonReconcileError         = "ReconcileError"
+	ReasonPullingImage           = "PullingImage"
+	ReasonSyncingPackage         = "SyncingPackage"
+	ReasonStarting               = "Starting"
+	ReasonRestarting             = "Restarting"
+	ReasonRestartPending         = "RestartPending"
+	ReasonContainerRunning       = "ContainerRunning"
+	ReasonContainerStopped       = "ContainerStopped"
+	ReasonContainerStillRunning  = "ContainerStillRunning"
+	ReasonContainerNotRunning    = "ContainerNotRunning"
+	ReasonContainerRestarting    = "ContainerRestarting"
+	ReasonContainerStateMissing  = "ContainerStateMissing"
+	ReasonOOMKilled              = "OOMKilled"
+	ReasonPrewarmPending         = "PrewarmPending"
+	ReasonPrewarmRunning         = "PrewarmRunning"
+	ReasonPrewarmSucceeded       = "PrewarmSucceeded"
+	ReasonPrewarmFailed          = "PrewarmFailed"
+	ReasonReconcileSucceeded     = "ReconcileSucceeded"
+	ReasonBackupCleanupFailed    = "BackupCleanupFailed"
+	ReasonRuntimeUnavailable     = "RuntimeUnavailable"
+	ReasonAdmissionDenied        = "AdmissionDenied"
+	ReasonQuotaGranted           = "Granted"
+	ReasonTenantUnavailable      = "TenantUnavailable"
+	ReasonUnschedulable          = "Unschedulable"
+	ReasonCandidateChanged       = "CandidateChanged"
+	ReasonPlacementBound         = "Bound"
+	ReasonChangeCancelled        = "ChangeCancelled"
+	ReasonQuotaDenied            = "QuotaDenied"
+	ReasonNodeDenied             = "NodeDenied"
+	ReasonWaitingQuota           = "WaitingQuota"
+	ReasonWaitingNode            = "WaitingNode"
+	ReasonComputeReleased        = "ComputeReleased"
+	ReasonBudgetGranted          = "BudgetGranted"
+	ReasonResourcesObserved      = "Observed"
 
-	KindPrewarmJob              = "PrewarmJob"
-	KindQuotaPolicyChange       = "QuotaPolicyChange"
-	KindQuotaPolicyChangeList   = "QuotaPolicyChangeList"
-	KindQuotaPolicyVerification = "QuotaPolicyVerification"
+	KindPrewarmJob                   = "PrewarmJob"
+	KindQuotaPolicyChange            = "QuotaPolicyChange"
+	KindQuotaPolicyChangeList        = "QuotaPolicyChangeList"
+	KindQuotaPolicyVerification      = "QuotaPolicyVerification"
+	KindResourcePlan                 = "ResourcePlan"
+	KindResourcePlanList             = "ResourcePlanList"
+	KindQuotaOrder                   = "QuotaOrder"
+	KindQuotaOrderList               = "QuotaOrderList"
+	KindRedeemCode                   = "RedeemCode"
+	KindRedeemCodeList               = "RedeemCodeList"
+	KindRedeemCodeBatch              = "RedeemCodeBatch"
+	KindReclaimTenantResponse        = "ReclaimTenantResponse"
+	KindCreateQuotaOrderRequest      = "CreateQuotaOrderRequest"
+	KindPatchQuotaOrderRequest       = "PatchQuotaOrderRequest"
+	KindCreateRedeemCodeBatchRequest = "CreateRedeemCodeBatchRequest"
+	KindRedeemRequest                = "RedeemRequest"
+	KindRedeemResponse               = "RedeemResponse"
 
-	ResourceTenantQuota = "tenants/quota"
-	SubresourceState    = "state"
+	ResourceTenants             = "tenants"
+	ResourceTenantQuota         = "tenants/quota"
+	ResourceRuntimeClasses      = "runtimeclasses"
+	ResourceApps                = "apps"
+	ResourceNodes               = "nodes"
+	ResourcePrewarmJobs         = "prewarmjobs"
+	ResourceEvents              = "events"
+	ResourceAlerts              = "alerts"
+	ResourceMetering            = "metering"
+	ResourceLogs                = "logs"
+	ResourceQuotaChanges        = "quotachanges"
+	ResourceOrders              = "orders"
+	ResourceInvites             = "invites"
+	SubresourceState            = "state"
+	SubresourceExec             = "exec"
+	SubresourceFiles            = "files"
+	AlertTargetKindSubscription = "subscription"
 
 	AddonInstallModeFlatDir            = "flat_dir"
 	AddonInstallModeTModLatest         = "tmod_latest"
@@ -543,6 +685,7 @@ const (
 	LabelInstancePreset          = "gamepanel.io/preset"
 	AnnotationInstanceAppConfig  = "core.gamepanel.io/app-config"
 	AnnotationInstanceAppVersion = "core.gamepanel.io/app-version"
+	AnnotationInitSaveArchive    = "core.gamepanel.io/init-save-archive"
 	AnnotationAppBuiltInHash     = "core.gamepanel.io/builtin-hash"
 
 	// Runtime container execution identity and metadata labels.
@@ -1078,6 +1221,7 @@ type InstanceFiles struct {
 	OperationID          string                          `json:"operationID,omitempty"`
 	Action               string                          `json:"action,omitempty"`
 	Path                 string                          `json:"path,omitempty"`
+	SaveArchiveName      string                          `json:"saveArchiveName,omitempty"`
 	SourcePath           string                          `json:"sourcePath,omitempty"`
 	TargetPath           string                          `json:"targetPath,omitempty"`
 	ReplaceTarget        *bool                           `json:"replaceTarget,omitempty"`
@@ -1168,10 +1312,264 @@ type InstanceMetrics struct {
 	CustomMetrics   []InstanceCustomMetric `json:"customMetrics,omitempty"`
 }
 
+// Canonical API audit capture levels configured via observability.auditLevel (GP_AUDIT_LEVEL).
 const (
+	AuditLevelMetadata        = "Metadata"
+	AuditLevelRequest         = "Request"
+	AuditLevelRequestResponse = "RequestResponse"
+)
+
+// Canonical structured log levels and query scopes.
+const (
+	LogLevelDebug = "DEBUG"
+	LogLevelInfo  = "INFO"
+	LogLevelWarn  = "WARN"
+	LogLevelError = "ERROR"
+
+	LogScopeAll        = "all"
+	LogScopeInstance   = "instance"
+	LogScopeComponents = "components"
+	LogTenantPlatform  = "_platform"
+
+	DefaultLogBucketCount = 24
+)
+
+// NormalizeAuditLevel returns the canonical AuditLevel* constant for raw, defaulting to AuditLevelRequestResponse.
+func NormalizeAuditLevel(raw string) string {
+	switch {
+	case strings.EqualFold(strings.TrimSpace(raw), AuditLevelMetadata):
+		return AuditLevelMetadata
+	case strings.EqualFold(strings.TrimSpace(raw), AuditLevelRequest):
+		return AuditLevelRequest
+	default:
+		return AuditLevelRequestResponse
+	}
+}
+
+// ParseWindowDuration parses a relative window string (e.g. "15m", "24h", "7d") into a positive time.Duration.
+func ParseWindowDuration(raw string) (time.Duration, bool) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	if strings.HasSuffix(raw, "d") {
+		days, err := strconv.Atoi(strings.TrimSuffix(raw, "d"))
+		if err != nil || days <= 0 {
+			return 0, false
+		}
+		return time.Duration(days) * 24 * time.Hour, true
+	}
+	d, err := time.ParseDuration(raw)
+	return d, err == nil && d > 0
+}
+
+// Event represents an immutable, append-only audit log entry recording a state-mutating action.
+type Event struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Actor           string            `json:"actor"`
+	Verb            string            `json:"verb"`
+	APIGroup        string            `json:"apiGroup,omitempty"`
+	Resource        string            `json:"resource"`
+	Subresource     string            `json:"subresource,omitempty"`
+	ResourceName    string            `json:"resourceName,omitempty"`
+	Action          string            `json:"action,omitempty"`
+	TargetName      string            `json:"targetName,omitempty"`
+	Attributes      map[string]string `json:"attributes,omitempty"`
+	StatusCode      int               `json:"statusCode"`
+	ClientIP        string            `json:"clientIP,omitempty"`
+	RequestID       string            `json:"requestID,omitempty"`
+	Timestamp       time.Time         `json:"timestamp"`
+}
+
+func (in *Event) GetTypeMeta() *metav1.TypeMeta {
+	return &in.TypeMeta
+}
+
+func (in *Event) GetObjectMeta() *metav1.ObjectMeta {
+	return &in.Metadata
+}
+
+func (in *Event) DefaultMeta() {
+	if in.APIVersion == "" {
+		in.APIVersion = GroupVersion
+	}
+	if in.Kind == "" {
+		in.Kind = "Event"
+	}
+}
+
+func (in *Event) Validate() error {
+	return nil
+}
+
+// Alert represents a stateful active alert or resource warning in the cluster or a tenant workspace.
+type Alert struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Title           string            `json:"title"`
+	Summary         string            `json:"summary"`
+	Severity        string            `json:"severity"` // critical | warning
+	State           string            `json:"state"`    // firing | resolved
+	Scope           string            `json:"scope"`    // platform | tenant
+	Resource        string            `json:"resource"`
+	TargetName      string            `json:"targetName"`
+	Value           string            `json:"value,omitempty"`
+	Condition       string            `json:"condition,omitempty"`
+	StartsAt        time.Time         `json:"startsAt"`
+	Silenced        bool              `json:"silenced,omitempty"`
+	SilencedUntil   string            `json:"silencedUntil,omitempty"`
+	SilenceID       string            `json:"silenceID,omitempty"`
+}
+
+func (in *Alert) GetTypeMeta() *metav1.TypeMeta     { return &in.TypeMeta }
+func (in *Alert) GetObjectMeta() *metav1.ObjectMeta { return &in.Metadata }
+func (in *Alert) DefaultMeta() {
+	if in.APIVersion == "" {
+		in.APIVersion = GroupVersion
+	}
+	if in.Kind == "" {
+		in.Kind = "Alert"
+	}
+}
+func (in *Alert) Validate() error {
+	return nil
+}
+
+const (
+	AlertStateNormal     = "normal"
+	AlertStatePending    = "pending"
+	AlertStateFiring     = "firing"
+	AlertStateRecovering = "recovering"
+	AlertStateResolved   = "resolved"
+	AlertStateTest       = "test"
+
+	AlertSeverityCritical = "critical"
+	AlertSeverityWarning  = "warning"
+
+	AlertScopePlatform = "platform"
+	AlertScopeTenant   = "tenant"
+	AlertScopeAll      = "all"
+
+	AlertMetricMemoryUsageRatio     = "memory_usage_ratio"
+	AlertMetricStorageUsageRatio    = "storage_usage_ratio"
+	AlertMetricCPUUsageRatio        = "cpu_usage_ratio"
+	AlertMetricServerTPSLow         = "server_tps_low"
+	AlertMetricOnlinePlayersRatio   = "online_players_ratio"
+	AlertMetricContainerOOMEvents   = "container_oom_events"
+	AlertMetricNodeHeartbeatAge     = "node_heartbeat_age"
+	AlertMetricInstanceNodePhase    = "instance_node_phase"
+	AlertMetricGatewayOffline       = "gateway_offline"
+	AlertMetricAlertmanagerV2       = "alertmanager_v2_alerts"
+	AlertMetricNodeMemoryUsageRatio = "node_memory_usage_ratio"
+	AlertMetricNodeDiskUsageRatio   = "node_disk_usage_ratio"
+
 	CustomMetricIDOnlinePlayers = "online_players"
 	CustomMetricIDServerTPS     = "server_tps"
+
+	ChannelStateHealthy  = "healthy"
+	ChannelStateRetrying = "retrying"
+	ChannelStateFailed   = "failed"
+
+	ChannelTypeFeishu   = "feishu"
+	ChannelTypeDingTalk = "dingtalk"
+	ChannelTypeWeCom    = "wecom"
+	ChannelTypeSlack    = "slack"
+	ChannelTypeWebhook  = "webhook"
+	ChannelTypeShoutrrr = "shoutrrr"
+
+	AnnotationAlertWebhook             = "core.gamepanel.io/alert-webhook"
+	AnnotationAlertChannels            = "core.gamepanel.io/alert-channels"
+	AnnotationAlertWebhookTest         = "core.gamepanel.io/alert-webhook-test"
+	AnnotationAlertSilences            = "core.gamepanel.io/alert-silences"
+	AnnotationPlatformAlertChannels    = "core.gamepanel.io/platform-alert-channels"
+	AnnotationPlatformAlertWebhookTest = "core.gamepanel.io/platform-alert-webhook-test"
+	AnnotationPlatformAlertRules       = "core.gamepanel.io/platform-alert-rules"
+	AnnotationPlatformAlertSilences    = "core.gamepanel.io/platform-alert-silences"
+
+	SilenceTargetInstances = "instances"
+	SilenceTargetNodes     = "nodes"
+	SilenceTargetGateways  = "gateways"
+	SilenceTargetWildcard  = "*"
+
+	AlertActionTransition = "AlertTransition"
+
+	TaskActionFailed      = "TaskFailed"
+	TaskKindBackupArchive = "backup_archive"
+	TaskKindBackupRestore = "backup_restore"
+	TaskKindSchedule      = "schedule"
+
+	WebhookActionPending        = "WebhookPending"
+	WebhookActionSending        = "WebhookSending"
+	WebhookActionRetrying       = "WebhookRetrying"
+	WebhookActionDelivered      = "WebhookDelivered"
+	WebhookActionDeliveryFailed = "WebhookDeliveryFailed"
 )
+
+// AlertRule defines a configurable monitoring & alerting rule evaluated against live cluster/instance metrics.
+type AlertRule struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Metric      string `json:"metric"`
+	Threshold   int    `json:"threshold"`
+	ForSeconds  int    `json:"forSeconds,omitempty"`
+	Severity    string `json:"severity"`
+	Scope       string `json:"scope"`
+	Enabled     bool   `json:"enabled"`
+}
+
+// AlertChannel defines a named notification endpoint bound to a Tenant workspace or platform carrier.
+type AlertChannel struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Type           string `json:"type"`
+	URL            string `json:"url"`
+	Secret         string `json:"secret,omitempty"`
+	ConsoleURL     string `json:"consoleURL,omitempty"`
+	Severity       string `json:"severity,omitempty"`
+	Enabled        bool   `json:"enabled"`
+	State          string `json:"state,omitempty"`
+	RetryCount     int    `json:"retryCount,omitempty"`
+	LastDeliveryAt string `json:"lastDeliveryAt,omitempty"`
+	LastError      string `json:"lastError,omitempty"`
+	NextRetryAt    string `json:"nextRetryAt,omitempty"`
+	PendingTitle   string `json:"pendingTitle,omitempty"`
+	PendingMessage string `json:"pendingMessage,omitempty"`
+}
+
+// AlertSilence defines a time-bounded maintenance window that suppresses alert notifications for matching targets.
+type AlertSilence struct {
+	ID         string `json:"id"`
+	Scope      string `json:"scope,omitempty"`
+	TargetKind string `json:"targetKind"`
+	TargetName string `json:"targetName"`
+	RuleID     string `json:"ruleID,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	CreatedBy  string `json:"createdBy,omitempty"`
+	StartsAt   string `json:"startsAt,omitempty"`
+	ExpiresAt  string `json:"expiresAt"`
+}
+
+// LogEntry represents a structured platform component log entry queried from VictoriaLogs.
+type LogEntry struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Level           string            `json:"level"`
+	Service         string            `json:"service"`
+	Message         string            `json:"message"`
+	Fields          map[string]string `json:"fields,omitempty"`
+	Timestamp       time.Time         `json:"timestamp"`
+}
+
+func (in *LogEntry) GetTypeMeta() *metav1.TypeMeta     { return &in.TypeMeta }
+func (in *LogEntry) GetObjectMeta() *metav1.ObjectMeta { return &in.Metadata }
+func (in *LogEntry) DefaultMeta() {
+	if in.APIVersion == "" {
+		in.APIVersion = GroupVersion
+	}
+	if in.Kind == "" {
+		in.Kind = "LogEntry"
+	}
+}
+func (in *LogEntry) Validate() error { return nil }
 
 const (
 	ConfigFieldTypeString   = "string"
@@ -1491,6 +1889,7 @@ const (
 	PrewarmJobPhasePending   PrewarmJobPhase = "Pending"
 	PrewarmJobPhaseRunning   PrewarmJobPhase = "Running"
 	PrewarmJobPhaseSucceeded PrewarmJobPhase = "Succeeded"
+	PrewarmJobPhaseCancelled PrewarmJobPhase = "Cancelled"
 	PrewarmJobPhaseFailed    PrewarmJobPhase = "Failed"
 )
 
@@ -1555,6 +1954,85 @@ func (p *PrewarmJob) Validate() error {
 	}
 	return nil
 }
+
+// InstanceMeteringItem summarizes cumulative resource usage for a single Instance within a metering window.
+type InstanceMeteringItem struct {
+	Name             string     `json:"name"`
+	Game             string     `json:"game,omitempty"`
+	RuntimeClassName string     `json:"runtimeClassName,omitempty"`
+	NodeName         string     `json:"nodeName,omitempty"`
+	Phase            string     `json:"phase"`
+	CPU              string     `json:"cpu"`
+	Memory           string     `json:"memory"`
+	Storage          string     `json:"storage"`
+	RunningHours     float64    `json:"runningHours"`
+	CPUCoreHours     float64    `json:"cpuCoreHours"`
+	MemoryGiBHours   float64    `json:"memoryGiBHours"`
+	StorageGiBHours  float64    `json:"storageGiBHours"`
+	BackupCount      int        `json:"backupCount"`
+	BackupBytes      int64      `json:"backupBytes"`
+	StartedAt        *time.Time `json:"startedAt,omitempty"`
+}
+
+// MeteringCloudEventRecord represents a recorded CNCF CloudEvents 1.0 usage transition event.
+type MeteringCloudEventRecord struct {
+	ID        string    `json:"id"`
+	Type      string    `json:"type"`
+	Subject   string    `json:"subject"`
+	Timestamp time.Time `json:"timestamp"`
+	Phase     string    `json:"phase,omitempty"`
+	CPU       string    `json:"cpu,omitempty"`
+	Memory    string    `json:"memory,omitempty"`
+	Storage   string    `json:"storage,omitempty"`
+}
+
+// TenantMetering represents cumulative usage metering (CPU core-hours, Memory GiB-hours, Storage GiB-hours) for a Tenant.
+type TenantMetering struct {
+	metav1.TypeMeta    `json:",inline"`
+	Metadata           metav1.ObjectMeta          `json:"metadata"`
+	DisplayName        string                     `json:"displayName"`
+	Type               TenantType                 `json:"type"`
+	Owner              string                     `json:"owner"`
+	Window             string                     `json:"window"` // 24h | 7d | 30d
+	Phase              TenantPhase                `json:"phase"`
+	ActiveInstances    int                        `json:"activeInstances"`
+	TotalInstances     int                        `json:"totalInstances"`
+	AllocatedCPU       string                     `json:"allocatedCPU"`
+	AllocatedMemory    string                     `json:"allocatedMemory"`
+	AllocatedStorage   string                     `json:"allocatedStorage"`
+	QuotaCPU           string                     `json:"quotaCPU"`
+	QuotaMemory        string                     `json:"quotaMemory"`
+	QuotaStorage       string                     `json:"quotaStorage"`
+	CPUCoreHours       float64                    `json:"cpuCoreHours"`
+	MemoryGiBHours     float64                    `json:"memoryGiBHours"`
+	StorageGiBHours    float64                    `json:"storageGiBHours"`
+	BackupCount        int                        `json:"backupCount"`
+	BackupStorageBytes int64                      `json:"backupStorageBytes"`
+	CloudEventsCount   int                        `json:"cloudEventsCount"`
+	Instances          []InstanceMeteringItem     `json:"instances,omitempty"`
+	RecentCloudEvents  []MeteringCloudEventRecord `json:"recentCloudEvents,omitempty"`
+}
+
+func (tm *TenantMetering) GetTypeMeta() *metav1.TypeMeta     { return &tm.TypeMeta }
+func (tm *TenantMetering) GetObjectMeta() *metav1.ObjectMeta { return &tm.Metadata }
+
+func (tm *TenantMetering) DefaultMeta() {
+	if tm.APIVersion == "" {
+		tm.APIVersion = GroupVersion
+	}
+	if tm.Kind == "" {
+		tm.Kind = "TenantMetering"
+	}
+}
+
+func (tm *TenantMetering) Validate() error { return nil }
+
+const (
+	MeteringFormatJSON        = "json"
+	MeteringFormatCloudEvents = "cloudevents"
+	MeteringFormatOpenMeter   = "openmeter"
+	MeteringFormatLago        = "lago"
+)
 
 const (
 	InstanceStagePendingQuota   = "PendingQuota"
@@ -1637,6 +2115,15 @@ func EffectiveInstanceState(inst *Instance) InstanceStateValue {
 		return InstanceStateStopped
 	}
 	return inst.Spec.State
+}
+
+// InstanceComputeApproved reports whether the instance currently holds admitted CPU and memory for execution.
+func InstanceComputeApproved(inst *Instance) bool {
+	if inst == nil || inst.Status.ResourceControl == nil || inst.Status.ResourceControl.ApprovedRevision <= 0 {
+		return false
+	}
+	res, err := ParseResources(inst.Status.ResourceControl.ApprovedResources)
+	return err == nil && res.HasCompute()
 }
 
 // InstanceRuntimeBinding freezes the execution backend independently of mutable RuntimeClass objects.
@@ -1738,3 +2225,302 @@ const (
 
 	InviteActionAccept = "accept"
 )
+
+// TenantBillingMode controls whether tenant quota is managed manually or by subscriptions.
+type TenantBillingMode string
+
+const (
+	TenantBillingModeManual       TenantBillingMode = "Manual"
+	TenantBillingModeSubscription TenantBillingMode = "Subscription"
+
+	SubscriptionStateNone      = "None"
+	SubscriptionStateTrialing  = "Trialing"
+	SubscriptionStateActive    = "Active"
+	SubscriptionStateGrace     = "Grace"
+	SubscriptionStateSuspended = "Suspended"
+
+	PlanKindBase  = "Base"
+	PlanKindAddon = "Addon"
+
+	QuotaOrderKindBasePlan  = "BasePlan"
+	QuotaOrderKindAddonPack = "AddonPack"
+
+	QuotaOrderSourceTrial      = "Trial"
+	QuotaOrderSourceRedeem     = "Redeem"
+	QuotaOrderSourceAdminGrant = "AdminGrant"
+	QuotaOrderSourceCheckout   = "Checkout"
+
+	QuotaOrderStatePending   = "Pending"
+	QuotaOrderStatePaid      = "Paid"
+	QuotaOrderStateCancelled = "Cancelled"
+
+	BuiltInTrialPlanName         = "starter"
+	DefaultSubscriptionTrialDays = 7
+	DefaultSubscriptionGraceDays = 7
+
+	ReasonInstanceSuspendedByTenant = "SuspendedByTenant"
+
+	CloudEventOrderApplied       = "io.gamepanel.subscription.order.applied"
+	CloudEventQuotaPolicyChanged = "io.gamepanel.quota.policy.changed"
+
+	SubscriptionNotifyExpiring3d  = "expiring_3d"
+	SubscriptionNotifyExpiring1d  = "expiring_1d"
+	SubscriptionNotifyExpired0d   = "expired_0d"
+	SubscriptionNotifyGraceLast1d = "grace_last_1d"
+
+	AnnotationSubscriptionExpiresAt = "core.gamepanel.io/subscription-expires-at"
+)
+
+// ReclaimTenantResponse reports instances marked for reclamation on a post-grace suspended tenant.
+type ReclaimTenantResponse struct {
+	metav1.TypeMeta    `json:",inline"`
+	Metadata           metav1.ObjectMeta `json:"metadata"`
+	Tenant             string            `json:"tenant"`
+	ReclaimedCount     int               `json:"reclaimedCount"`
+	ReclaimedInstances []string          `json:"reclaimedInstances,omitempty"`
+}
+
+func (r *ReclaimTenantResponse) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *ReclaimTenantResponse) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *ReclaimTenantResponse) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindReclaimTenantResponse}
+}
+
+// TenantSubscriptionStatus summarizes active plan entitlements and lifecycle state on TenantStatus.
+type TenantSubscriptionStatus struct {
+	PlanName        string       `json:"planName,omitempty"`
+	PlanDisplayName string       `json:"planDisplayName,omitempty"`
+	State           string       `json:"state,omitempty"`
+	ExpiresAt       *time.Time   `json:"expiresAt,omitempty"`
+	GraceUntil      *time.Time   `json:"graceUntil,omitempty"`
+	BaseQuota       ResourceList `json:"baseQuota,omitempty"`
+	AddonQuota      ResourceList `json:"addonQuota,omitempty"`
+	EffectiveQuota  ResourceList `json:"effectiveQuota,omitempty"`
+	ActiveOrderIDs  []string     `json:"activeOrderIDs,omitempty"`
+}
+
+// ResourcePlanPrice defines a selectable billing term and reference price for a ResourcePlan.
+type ResourcePlanPrice struct {
+	Currency     string `json:"currency"`
+	AmountCents  int64  `json:"amountCents"`
+	DurationDays int    `json:"durationDays"`
+}
+
+// ResourcePlan is a cluster-scoped quota package template or add-on pack.
+type ResourcePlan struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta   `json:"metadata"`
+	DisplayName     string              `json:"displayName"`
+	Description     string              `json:"description,omitempty"`
+	PlanKind        string              `json:"planKind"`
+	Quota           ResourceList        `json:"quota"`
+	SortOrder       int                 `json:"sortOrder,omitempty"`
+	Published       bool                `json:"published"`
+	Prices          []ResourcePlanPrice `json:"prices,omitempty"`
+}
+
+func (p *ResourcePlan) GetTypeMeta() *metav1.TypeMeta     { return &p.TypeMeta }
+func (p *ResourcePlan) GetObjectMeta() *metav1.ObjectMeta { return &p.Metadata }
+
+func (p *ResourcePlan) DefaultMeta() {
+	p.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindResourcePlan}
+	if p.PlanKind == "" {
+		p.PlanKind = PlanKindBase
+	}
+	if p.Quota == nil {
+		p.Quota = ResourceList{}
+	}
+}
+
+func (p *ResourcePlan) Validate() error {
+	if err := metav1.ValidateSingleSegmentName("resourceplan metadata.name", p.Metadata.Name); err != nil {
+		return err
+	}
+	if strings.TrimSpace(p.DisplayName) == "" {
+		return errors.New("resourceplan displayName is required")
+	}
+	if p.PlanKind != PlanKindBase && p.PlanKind != PlanKindAddon {
+		return fmt.Errorf("unsupported resourceplan planKind %q", p.PlanKind)
+	}
+	if len(p.Quota) == 0 {
+		return errors.New("resourceplan quota is required")
+	}
+	if err := p.Quota.Validate(); err != nil {
+		return err
+	}
+	for i, pr := range p.Prices {
+		if strings.TrimSpace(pr.Currency) == "" {
+			return fmt.Errorf("resourceplan prices[%d].currency is required", i)
+		}
+		if pr.AmountCents < 0 {
+			return fmt.Errorf("resourceplan prices[%d].amountCents must be non-negative", i)
+		}
+		if pr.DurationDays <= 0 {
+			return fmt.Errorf("resourceplan prices[%d].durationDays must be positive", i)
+		}
+	}
+	return nil
+}
+
+// QuotaOrder records an auditable entitlement event feeding the subscription fold engine.
+type QuotaOrder struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	ID              string            `json:"id"`
+	TenantUID       string            `json:"tenantUID"`
+	TenantName      string            `json:"tenantName,omitempty"`
+	OrderKind       string            `json:"orderKind"`
+	PlanName        string            `json:"planName"`
+	Source          string            `json:"source"`
+	SourceRef       string            `json:"sourceRef,omitempty"`
+	Reason          string            `json:"reason,omitempty"`
+	QuotaDelta      ResourceList      `json:"quotaDelta"`
+	DurationDays    int               `json:"durationDays"`
+	AmountCents     int64             `json:"amountCents"`
+	Currency        string            `json:"currency,omitempty"`
+	State           string            `json:"state"`
+	PaidAt          *time.Time        `json:"paidAt,omitempty"`
+	ExpiresAt       *time.Time        `json:"expiresAt,omitempty"`
+	AppliedAt       *time.Time        `json:"appliedAt,omitempty"`
+	ExportedAt      *time.Time        `json:"exportedAt,omitempty"`
+	PolicyVersion   int64             `json:"policyVersion,omitempty"`
+	CreatedBy       string            `json:"createdBy,omitempty"`
+	CreatedAt       time.Time         `json:"createdAt,omitempty"`
+	UpdatedAt       time.Time         `json:"updatedAt,omitempty"`
+}
+
+func (o *QuotaOrder) GetTypeMeta() *metav1.TypeMeta     { return &o.TypeMeta }
+func (o *QuotaOrder) GetObjectMeta() *metav1.ObjectMeta { return &o.Metadata }
+
+func (o *QuotaOrder) DefaultMeta() {
+	o.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindQuotaOrder}
+}
+
+// CreateQuotaOrderRequest grants an AdminGrant entitlement order to a Tenant.
+type CreateQuotaOrderRequest struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	OrderKind       string            `json:"orderKind,omitempty"`
+	PlanName        string            `json:"planName"`
+	DurationDays    int               `json:"durationDays,omitempty"`
+	Reason          string            `json:"reason"`
+	PaidAt          *time.Time        `json:"paidAt,omitempty"`
+}
+
+func (r *CreateQuotaOrderRequest) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *CreateQuotaOrderRequest) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *CreateQuotaOrderRequest) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindCreateQuotaOrderRequest}
+}
+
+// PatchQuotaOrderRequest updates an existing QuotaOrder state (e.g. Cancelled).
+type PatchQuotaOrderRequest struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	State           string            `json:"state"`
+	Reason          string            `json:"reason,omitempty"`
+}
+
+func (r *PatchQuotaOrderRequest) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *PatchQuotaOrderRequest) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *PatchQuotaOrderRequest) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindPatchQuotaOrderRequest}
+}
+
+// RedeemCode is the masked API representation of a gift/subscription activation code.
+type RedeemCode struct {
+	metav1.TypeMeta     `json:",inline"`
+	Metadata            metav1.ObjectMeta `json:"metadata"`
+	ID                  string            `json:"id"`
+	CodeHint            string            `json:"codeHint"`
+	BatchName           string            `json:"batchName,omitempty"`
+	OrderKind           string            `json:"orderKind"`
+	PlanName            string            `json:"planName"`
+	DurationDays        int               `json:"durationDays"`
+	MaxRedemptions      int               `json:"maxRedemptions"`
+	RedeemedCount       int               `json:"redeemedCount"`
+	RedeemedByTenantUID string            `json:"redeemedByTenantUID,omitempty"`
+	RedeemedOrderID     string            `json:"redeemedOrderID,omitempty"`
+	RedeemedAt          *time.Time        `json:"redeemedAt,omitempty"`
+	Disabled            bool              `json:"disabled"`
+	ExpiresAt           *time.Time        `json:"expiresAt,omitempty"`
+	CreatedBy           string            `json:"createdBy,omitempty"`
+	CreatedAt           time.Time         `json:"createdAt,omitempty"`
+}
+
+func (c *RedeemCode) GetTypeMeta() *metav1.TypeMeta     { return &c.TypeMeta }
+func (c *RedeemCode) GetObjectMeta() *metav1.ObjectMeta { return &c.Metadata }
+
+func (c *RedeemCode) DefaultMeta() {
+	c.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindRedeemCode}
+}
+
+// CreateRedeemCodeBatchRequest generates a batch of single-use activation codes.
+type CreateRedeemCodeBatchRequest struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	BatchName       string            `json:"batchName,omitempty"`
+	PlanName        string            `json:"planName"`
+	DurationDays    int               `json:"durationDays"`
+	Count           int               `json:"count"`
+	MaxRedemptions  int               `json:"maxRedemptions,omitempty"`
+	ExpiresAt       *time.Time        `json:"expiresAt,omitempty"`
+}
+
+func (r *CreateRedeemCodeBatchRequest) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *CreateRedeemCodeBatchRequest) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *CreateRedeemCodeBatchRequest) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindCreateRedeemCodeBatchRequest}
+}
+
+// RedeemCodeIssuedItem carries the one-time plaintext code returned upon batch creation.
+type RedeemCodeIssuedItem struct {
+	ID       string `json:"id"`
+	Code     string `json:"code"`
+	CodeHint string `json:"codeHint"`
+}
+
+// RedeemCodeBatch returns newly created redeem codes including one-time plaintext values.
+type RedeemCodeBatch struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta      `json:"metadata"`
+	BatchName       string                 `json:"batchName,omitempty"`
+	OrderKind       string                 `json:"orderKind"`
+	PlanName        string                 `json:"planName"`
+	DurationDays    int                    `json:"durationDays"`
+	Count           int                    `json:"count"`
+	Codes           []RedeemCodeIssuedItem `json:"codes"`
+}
+
+func (b *RedeemCodeBatch) GetTypeMeta() *metav1.TypeMeta     { return &b.TypeMeta }
+func (b *RedeemCodeBatch) GetObjectMeta() *metav1.ObjectMeta { return &b.Metadata }
+func (b *RedeemCodeBatch) DefaultMeta() {
+	b.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindRedeemCodeBatch}
+}
+
+// RedeemRequest activates a redeem code for the target Tenant.
+type RedeemRequest struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Code            string            `json:"code"`
+}
+
+func (r *RedeemRequest) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *RedeemRequest) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *RedeemRequest) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindRedeemRequest}
+}
+
+// RedeemResponse returns the generated QuotaOrder and current Tenant view.
+type RedeemResponse struct {
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	Order           QuotaOrder        `json:"order"`
+	Tenant          *Tenant           `json:"tenant,omitempty"`
+}
+
+func (r *RedeemResponse) GetTypeMeta() *metav1.TypeMeta     { return &r.TypeMeta }
+func (r *RedeemResponse) GetObjectMeta() *metav1.ObjectMeta { return &r.Metadata }
+func (r *RedeemResponse) DefaultMeta() {
+	r.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindRedeemResponse}
+}

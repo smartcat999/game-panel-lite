@@ -257,6 +257,8 @@ func (o *operator) Files(ctx context.Context, tenant, name string, req *corev1.I
 		return o.handleInspectBackupAction(ctx, existing, &input, maxBytes)
 	case corev1.FileActionRestore:
 		return o.requestRestoreBackupAction(ctx, existing, &input)
+	case corev1.FileActionRestoreSave:
+		return o.requestRestoreSaveAction(ctx, existing, &input)
 	default:
 		return o.directFileTicket(ctx, existing, &input, maxBytes)
 	}
@@ -419,7 +421,7 @@ func (o *operator) directFileTicket(ctx context.Context, inst *corev1.Instance, 
 	if err != nil {
 		return nil, err
 	}
-	directHost, err := o.resolveDirectNodeHost(ctx, claims.NodeName)
+	directBase, err := o.resolveDirectFileBase(ctx, claims.NodeName)
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +440,7 @@ func (o *operator) directFileTicket(ctx context.Context, inst *corev1.Instance, 
 	return &corev1.InstanceFiles{
 		TypeMeta: metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: "InstanceFiles"}, Metadata: inst.Metadata,
 		Action: action, Path: req.Path, TargetPath: req.TargetPath, MaxBytes: maxBytes, RateLimitBytesPerSec: req.RateLimitBytesPerSec,
-		Ticket: ticket, DirectURL: "http://" + directHost + instanceSubresourcePath(inst.Metadata.Tenant, inst.Metadata.Name, "files") + "?" + q.Encode(), ExpiresAt: &expires,
+		Ticket: ticket, DirectURL: directBase + instanceSubresourcePath(inst.Metadata.Tenant, inst.Metadata.Name, "files") + "?" + q.Encode(), ExpiresAt: &expires,
 	}, nil
 }
 
@@ -463,10 +465,15 @@ func validateDirectFilePaths(req *corev1.InstanceFiles) error {
 	return nil
 }
 
-func (o *operator) resolveDirectNodeHost(ctx context.Context, nodeName string) (string, error) {
+// resolveDirectFileBase returns the URL prefix for direct file tickets: empty (same-origin path,
+// proxied by apiserver) for gateway-bound private nodes, else http://<node>:<agentPort>.
+func (o *operator) resolveDirectFileBase(ctx context.Context, nodeName string) (string, error) {
 	node, err := o.nodeDB.Get(ctx, nodeName)
 	if err != nil {
 		return "", err
+	}
+	if node.Spec.GatewayName != "" {
+		return "", nil
 	}
 	directHost := resolveNodePublicOrInternalIP(node)
 	if directHost == "" {
@@ -475,5 +482,5 @@ func (o *operator) resolveDirectNodeHost(ctx context.Context, nodeName string) (
 	if _, _, err := net.SplitHostPort(directHost); err != nil {
 		directHost = net.JoinHostPort(directHost, strconv.Itoa(o.agentPort))
 	}
-	return directHost, nil
+	return "http://" + directHost, nil
 }

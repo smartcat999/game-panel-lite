@@ -13,22 +13,12 @@ const INTERNAL_PORT =
 const APISERVER_URL = new URL(
   process.env.GAMEPANEL_APISERVER_URL || "http://apiserver:8080",
 );
-const NODE_AGENT_URL = new URL(
-  process.env.GAMEPANEL_NODE_AGENT_URL || "http://node-agent:8082",
-);
 const S3_URL = new URL(
   process.env.GAMEPANEL_S3_URL || "http://seaweedfs:8333",
 );
 const S3_BUCKET = (process.env.GP_S3_BUCKET || "gamepanel-backups").replace(/^\/+|\/+$/g, "");
 const TRUST_PROXY = process.env.TRUST_PROXY === "true" || process.env.TRUST_PROXY === "1";
 const INTERNAL_URL = new URL(`http://${INTERNAL_HOST}:${INTERNAL_PORT}`);
-
-function isNodeAgentFileTicket(pathname, forwardPath = "") {
-  if (!pathname.endsWith("/files")) return false;
-  const qIdx = forwardPath.indexOf("?");
-  if (qIdx < 0) return false;
-  return new URLSearchParams(forwardPath.slice(qIdx + 1)).has("ticket");
-}
 
 function hasDotDotSegment(p) {
   return p.split("/").some((seg) => seg === "..");
@@ -70,6 +60,8 @@ export function isBackendPath(pathname) {
   return (
     pathname === "/apis" ||
     pathname.startsWith("/apis/") ||
+    pathname === "/_s3" ||
+    pathname.startsWith("/_s3/") ||
     pathname === "/openapi" ||
     pathname.startsWith("/openapi/") ||
     pathname === "/livez" ||
@@ -77,12 +69,7 @@ export function isBackendPath(pathname) {
   );
 }
 
-export function resolveTargetForPath(
-  pathname,
-  targets = { nodeAgent: NODE_AGENT_URL, s3: S3_URL, api: APISERVER_URL, internal: INTERNAL_URL, bucket: S3_BUCKET },
-  forwardPath = "",
-) {
-  if (targets.nodeAgent && isNodeAgentFileTicket(pathname, forwardPath)) return targets.nodeAgent;
+export function resolveTargetForPath(pathname, targets = { s3: S3_URL, api: APISERVER_URL, internal: INTERNAL_URL, bucket: S3_BUCKET }) {
   if (isS3BucketPath(pathname, targets.bucket)) return targets.s3;
   return isBackendPath(pathname) ? targets.api : targets.internal;
 }
@@ -129,7 +116,7 @@ function writeRawHeaders(statusCode, statusMessage, rawHeaders) {
   return `${head}\r\n`;
 }
 
-export function createProxyServer(targets = { nodeAgent: NODE_AGENT_URL, s3: S3_URL, api: APISERVER_URL, internal: INTERNAL_URL, bucket: S3_BUCKET, trustProxy: TRUST_PROXY }) {
+export function createProxyServer(targets = { s3: S3_URL, api: APISERVER_URL, internal: INTERNAL_URL, bucket: S3_BUCKET, trustProxy: TRUST_PROXY }) {
   const server = http.createServer((req, res) => {
     const safe = sanitizeProxyUrl(req.url);
     if (!safe) {
@@ -138,7 +125,7 @@ export function createProxyServer(targets = { nodeAgent: NODE_AGENT_URL, s3: S3_
       return;
     }
 
-    const target = resolveTargetForPath(safe.pathname, targets, safe.forwardPath);
+    const target = resolveTargetForPath(safe.pathname, targets);
     const client = target.protocol === "https:" ? https : http;
     let activeProxyRes = null;
 
@@ -209,7 +196,7 @@ export function createProxyServer(targets = { nodeAgent: NODE_AGENT_URL, s3: S3_
     socket.setNoDelay(true);
     socket.setKeepAlive(true);
 
-    const target = resolveTargetForPath(safe.pathname, targets, safe.forwardPath);
+    const target = resolveTargetForPath(safe.pathname, targets);
     const client = target.protocol === "https:" ? https : http;
     let upgraded = false;
     const proxyReq = client.request({

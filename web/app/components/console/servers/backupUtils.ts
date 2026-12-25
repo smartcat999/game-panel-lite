@@ -36,31 +36,124 @@ export function buildArchivePath(instanceName: string, customLabel?: string, ext
   return `backups/${instanceName}-${ts}${ext}`;
 }
 
-export function formatBackupDisplayName(rawPath: string, instanceName: string): string {
+export function isDesktopSyncedBackup(rawPath: string): boolean {
+  const base = rawPath.split("/").pop() || rawPath;
+  return /^(?:backup-[0-9a-f]+-)?desktop-/i.test(base);
+}
+
+function formatCompactTimestamp(y: string, m: string, d: string, hh: string, mm: string): string {
+  const curYear = String(new Date().getFullYear());
+  return y === curYear ? `${m}-${d} ${hh}:${mm}` : `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
+function formatCompactIsoTimestamp(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return formatCompactTimestamp(
+    String(d.getFullYear()),
+    p(d.getMonth() + 1),
+    p(d.getDate()),
+    p(d.getHours()),
+    p(d.getMinutes()),
+  );
+}
+
+export function formatBackupDisplayName(rawPath: string, instanceName: string, completedAt?: string): string {
   let stem = rawPath
     .replace(/^backups\//, "")
     .replace(/^tenants\/[^/]+\/instances\/[^/]+\//, "")
-    .replace(/^backup-[0-9a-f]+-/i, "")
+    .replace(/^backup-[0-9a-f]{6,}-/i, "")
     .replace(/\.(tar\.gz|tgz|zip)$/i, "");
-  if (stem.startsWith(`${instanceName}-`)) {
+  if (instanceName && stem.startsWith(`${instanceName}-`)) {
     stem = stem.slice(instanceName.length + 1);
   }
-  const hexMatch = stem.match(/^(?:(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2}))?--([0-9a-f]+)$/i);
+  if (!stem || stem.toLowerCase() === "archive") {
+    const ts = formatCompactIsoTimestamp(completedAt);
+    return ts ? `手动备份 · ${ts}` : "手动备份";
+  }
+  const desktopHexMatch = stem.match(
+    /^desktop-(?:(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?)?--([0-9a-f]+)$/i,
+  );
+  if (desktopHexMatch) {
+    const decoded = decodeLabelHex(desktopHexMatch[7]);
+    if (decoded) return decoded;
+  }
+  const hexMatch = stem.match(
+    /^(?:(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?)?--([0-9a-f]+)$/i,
+  );
   if (hexMatch) {
     const decoded = decodeLabelHex(hexMatch[7]);
     if (decoded) return decoded;
   }
-  const autoMatch = stem.match(/^auto-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/);
+  const prefixedHexMatch = stem.match(
+    /^(.+?)-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?--([0-9a-f]+)$/i,
+  );
+  if (prefixedHexMatch) {
+    const [, prefix, y, m, d, hh, mm, hex] = prefixedHexMatch;
+    const decoded = decodeLabelHex(hex);
+    if (decoded && !/^backup-\d{8}-\d{6}/i.test(decoded)) {
+      return `${prefix} · ${decoded}`;
+    }
+    return `${prefix} · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
+  }
+  const prefixedTsMatch = stem.match(
+    /^(.+?)-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?$/i,
+  );
+  if (prefixedTsMatch && !/^(?:auto|backup)$/i.test(prefixedTsMatch[1])) {
+    const [, prefix, y, m, d, hh, mm] = prefixedTsMatch;
+    return `${prefix} · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
+  }
+  const autoMatch = stem.match(/^auto-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?$/);
   if (autoMatch) {
     const [, y, m, d, hh, mm] = autoMatch;
-    return `自动备份 ${y}-${m}-${d} ${hh}:${mm}`;
+    return `自动备份 · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
   }
-  const tsMatch = stem.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/);
+  const tsMatch = stem.match(/^(?:backup-)?(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?$/i);
   if (tsMatch) {
     const [, y, m, d, hh, mm] = tsMatch;
-    return `存档备份 ${y}-${m}-${d} ${hh}:${mm}`;
+    return `手动备份 · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
   }
   return stem;
+}
+
+export function buildCloudSaveDisplayName(sourceName: string, backupDisplayName: string): string {
+  const src = sourceName.trim();
+  const label = backupDisplayName.trim();
+  if (!label) return src || "云存档";
+  const manualPrefix = label.match(/^(?:手动备份|存档备份)\s*[·\s]\s*(.+)$/);
+  if (manualPrefix) {
+    return src ? `${src} · ${manualPrefix[1].trim()}` : `存档 · ${manualPrefix[1].trim()}`;
+  }
+  const autoPrefix = label.match(/^自动备份\s*[·\s]\s*(.+)$/);
+  if (autoPrefix) {
+    return src ? `${src} · 自动 ${autoPrefix[1].trim()}` : `自动存档 · ${autoPrefix[1].trim()}`;
+  }
+  return src ? `${src} · ${label}` : label;
+}
+
+export function formatSaveArchiveDisplayName(rawDisplayName?: string, sourceName?: string): string {
+  const raw = (rawDisplayName || "").trim();
+  const src = (sourceName || "").trim();
+  if (!raw) return src ? `${src} · 存档` : "未命名存档";
+
+  const splitIdx = raw.indexOf(" · ");
+  if (splitIdx > 0) {
+    const prefix = raw.slice(0, splitIdx).trim();
+    const suffix = raw.slice(splitIdx + 3).trim();
+    const cleanedSuffix = formatBackupDisplayName(suffix, prefix || src);
+    if (cleanedSuffix !== suffix || /^(?:手动备份|存档备份|自动备份)\s*[·\s]/.test(cleanedSuffix)) {
+      return buildCloudSaveDisplayName(prefix, cleanedSuffix);
+    }
+    return raw;
+  }
+
+  const cleaned = formatBackupDisplayName(raw, src);
+  if (cleaned !== raw) {
+    return buildCloudSaveDisplayName(src, cleaned);
+  }
+  return raw;
 }
 
 export function isTerminalBackupPhase(phase?: string): boolean {
@@ -211,10 +304,10 @@ export function formatBackupSaveConfirmationSummary(
 
 export function buildBackupRowMeta(record: InstanceBackupRecord, addonNoun = "模组"): string {
   const parts: string[] = [];
-  const format = formatArchiveFormatLabel(record.path, record.inspection?.archiveFormat);
-  if (format) parts.push(format);
-  const ver = record.snapshot?.serverVersion;
-  if (ver) parts.push(ver);
+  const ver = (record.snapshot?.serverVersion || "").trim();
+  if (ver && ver.toLowerCase() !== "latest") {
+    parts.push(`版本 ${ver}`);
+  }
   const addonCount =
     record.snapshot?.addonCount ?? record.snapshot?.addons?.length ?? record.inspection?.extractedAddons?.length ?? 0;
   if (addonCount > 0) parts.push(`${addonCount} 个${addonNoun}`);

@@ -2,18 +2,20 @@ package config
 
 import "testing"
 
-func TestObservabilityConfigPrometheusURLValidate(t *testing.T) {
+func TestObservabilityConfigAuditLevelDefaultAndValidate(t *testing.T) {
 	cfg := New()
-	if err := cfg.Observability.Validate(); err != nil {
-		t.Fatalf("expected empty prometheusURL to validate cleanly, got %v", err)
+	if cfg.Observability.AuditLevel != "RequestResponse" {
+		t.Fatalf("expected default auditLevel RequestResponse, got %q", cfg.Observability.AuditLevel)
 	}
-	cfg.Observability.PrometheusURL = "http://prometheus:9090"
-	if err := cfg.Observability.Validate(); err != nil {
-		t.Fatalf("expected valid prometheusURL to validate cleanly, got %v", err)
+	for _, valid := range []string{"Metadata", "Request", "RequestResponse"} {
+		cfg.Observability.AuditLevel = valid
+		if err := cfg.Observability.Validate(); err != nil {
+			t.Fatalf("expected %q to validate cleanly, got %v", valid, err)
+		}
 	}
-	cfg.Observability.PrometheusURL = "not-a-url"
+	cfg.Observability.AuditLevel = "InvalidLevel"
 	if err := cfg.Observability.Validate(); err == nil {
-		t.Fatalf("expected invalid prometheusURL to return error")
+		t.Fatalf("expected invalid auditLevel to return error")
 	}
 }
 

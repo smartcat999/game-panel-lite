@@ -74,6 +74,214 @@
   background-color: rgba(255, 255, 255, 0.93) !important;
 }
 
+:root[data-wallpaper="on"] .gp-console-topbar {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+}
+
+:root[data-wallpaper="on"][data-wallpaper-intensity="vivid"] .gp-console-topbar {
+  background-color: rgba(255, 255, 255, 0.66) !important;
+}
+
+@keyframes gpModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gpPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gpToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gpDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes gpFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gpContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gpBarGrow {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes gpIconPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-25deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes gpDotHalo {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
+@keyframes gpCoverDriftUp {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes gpCoverDriftDown {
+  from {
+    transform: translate3d(0, -50%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gp-cover-drift-up {
+  animation: gpCoverDriftUp 56s linear infinite;
+  will-change: transform;
+}
+
+.gp-cover-drift-down {
+  animation: gpCoverDriftDown 64s linear infinite;
+  will-change: transform;
+}
+
+.gp-cover-drift-up-slow {
+  animation: gpCoverDriftUp 60s linear infinite;
+  will-change: transform;
+}
+
+.gp-cover-drift-down-slow {
+  animation: gpCoverDriftDown 68s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-cover-drift-up,
+  .gp-cover-drift-down,
+  .gp-cover-drift-up-slow,
+  .gp-cover-drift-down-slow {
+    animation: none;
+  }
+}
+
+.gp-modal-in {
+  animation: gpModalIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gp-popover-in {
+  animation: gpPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+.gp-toast-in {
+  animation: gpToastIn 180ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+.gp-drawer-in {
+  animation: gpDrawerIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gp-fade-in {
+  animation: gpFadeIn 160ms ease-out both;
+}
+
+.gp-content-in {
+  animation: gpContentIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gp-bar-grow {
+  transform-origin: bottom center;
+  animation: gpBarGrow 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gp-icon-pop {
+  animation: gpIconPop 180ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.gp-dot-halo {
+  animation: gpDotHalo 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-modal-in,
+  .gp-popover-in,
+  .gp-toast-in,
+  .gp-drawer-in,
+  .gp-fade-in,
+  .gp-content-in,
+  .gp-bar-grow,
+  .gp-icon-pop,
+  .gp-dot-halo {
+    animation: none !important;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

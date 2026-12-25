@@ -5,20 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/bsm/redislock"
 	"github.com/cenkalti/backoff/v4"
-	"github.com/redis/go-redis/v9"
 
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/controller/core"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/controller/iam"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/controller/registry"
 	ctrlruntime "github.com/smartcat999/game-panel-cloud/pkg/controller/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/cache"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/log"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/metrics"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
@@ -41,18 +39,15 @@ func Register(r Reconciler) {
 	ctrlruntime.Register(r)
 }
 
-type resyncLease interface {
-	Refresh(context.Context, time.Duration, *redislock.Options) error
-	Release(context.Context) error
-}
+// resyncLeaderLeaseKey names the cache lease that elects the single replica running resync passes.
+const resyncLeaderLeaseKey = "gamepanel:controller:resync:leader"
 
 // Manager coordinates both real-time MQ topic consumers and periodic Resync passes.
 type Manager struct {
 	reg          *repo.Registry
 	cfg          *Config
 	mq           mq.Interface
-	leaseRedis   *redis.Client
-	acquireLease func(context.Context, time.Duration) (resyncLease, error)
+	acquireLease func(context.Context, time.Duration) (cache.Lease, error)
 	workerSlots  sync.Map // controller name -> shared MQ/resync concurrency limit
 	resyncGate   chan struct{}
 	pending      map[string][]mq.Event // guarded by resyncGate; preserves unconsumed cursor-page tails
@@ -60,29 +55,28 @@ type Manager struct {
 	lastResyncOK atomic.Int64
 }
 
-func NewManager(reg *repo.Registry, cfg *Config, bus mq.Interface) *Manager {
+// ManagerOption customizes a Manager.
+type ManagerOption func(*Manager)
+
+// WithLeaseStore elects the resync leader through store's renewable lease (Redis across replicas,
+// in-process for single-process backends). Without it every Manager runs resync unconditionally.
+func WithLeaseStore(store cache.Interface) ManagerOption {
+	return func(m *Manager) {
+		m.acquireLease = func(ctx context.Context, ttl time.Duration) (cache.Lease, error) {
+			return cache.ObtainLease(ctx, store, resyncLeaderLeaseKey, ttl)
+		}
+	}
+}
+
+func NewManager(reg *repo.Registry, cfg *Config, bus mq.Interface, opts ...ManagerOption) *Manager {
 	if cfg == nil {
 		cfg = &config.Get().Controller
 	}
 	controllerCfg := *cfg
 	controllerCfg.Default()
 	m := &Manager{reg: reg, cfg: &controllerCfg, mq: bus, resyncGate: make(chan struct{}, 1), pending: make(map[string][]mq.Event)}
-	cacheCfg := config.Get().Cache
-	if strings.EqualFold(strings.TrimSpace(cacheCfg.Driver), "redis") && strings.TrimSpace(cacheCfg.Addr) != "" {
-		rc := redis.NewClient(&redis.Options{
-			Addr:                  cacheCfg.Addr,
-			Password:              cacheCfg.Password,
-			DB:                    cacheCfg.DB,
-			DialTimeout:           3 * time.Second,
-			ReadTimeout:           3 * time.Second,
-			WriteTimeout:          3 * time.Second,
-			ContextTimeoutEnabled: true,
-		})
-		m.leaseRedis = rc
-		locker := redislock.New(rc)
-		m.acquireLease = func(ctx context.Context, ttl time.Duration) (resyncLease, error) {
-			return locker.Obtain(ctx, "gamepanel:controller:resync:leader", ttl, nil)
-		}
+	for _, opt := range opts {
+		opt(m)
 	}
 	return m
 }
@@ -193,9 +187,6 @@ func (m *Manager) runReconcile(ctx context.Context, r Reconciler, ev mq.Event) e
 // Run starts all MQ topic consumers and runs periodic Resync passes on ResyncPeriod
 // until ctx is cancelled.
 func (m *Manager) Run(ctx context.Context) error {
-	if m.leaseRedis != nil {
-		defer func() { _ = m.leaseRedis.Close() }()
-	}
 	subs, err := m.StartSubscribers(ctx)
 	if err != nil {
 		return err
@@ -224,7 +215,7 @@ func (m *Manager) Run(ctx context.Context) error {
 
 func (m *Manager) resyncAndRecord(ctx context.Context) {
 	if err := m.resyncPass(ctx, m.ReconcileAll); err != nil {
-		if errors.Is(err, redislock.ErrNotObtained) {
+		if errors.Is(err, cache.ErrLeaseNotObtained) {
 			log.Debug("controller resync leadership is held by another replica")
 			return
 		}
@@ -258,7 +249,7 @@ func (m *Manager) resyncPass(ctx context.Context, work func(context.Context) err
 	return nil
 }
 
-func (m *Manager) startResyncLeaseRenewer(passCtx context.Context, cancel context.CancelCauseFunc) (resyncLease, context.CancelFunc, chan struct{}, *error, error) {
+func (m *Manager) startResyncLeaseRenewer(passCtx context.Context, cancel context.CancelCauseFunc) (cache.Lease, context.CancelFunc, chan struct{}, *error, error) {
 	if m.acquireLease == nil {
 		return nil, nil, nil, nil, nil
 	}
@@ -284,7 +275,7 @@ func (m *Manager) startResyncLeaseRenewer(passCtx context.Context, cancel contex
 				return
 			case <-ticker.C:
 				refreshCtx, stopRefresh := context.WithTimeout(renewCtx, min(m.cfg.ResyncLeaseTTL/3, 3*time.Second))
-				err := lease.Refresh(refreshCtx, m.cfg.ResyncLeaseTTL, nil)
+				err := lease.Refresh(refreshCtx, m.cfg.ResyncLeaseTTL)
 				stopRefresh()
 				if err != nil && renewCtx.Err() == nil {
 					renewalErr = fmt.Errorf("controller resync leadership renewal failed: %w", err)
@@ -297,7 +288,7 @@ func (m *Manager) startResyncLeaseRenewer(passCtx context.Context, cancel contex
 	return lease, stopRenew, renewDone, &renewalErr, nil
 }
 
-func (m *Manager) finishResyncLease(ctx context.Context, lease resyncLease, stopRenew context.CancelFunc, renewDone chan struct{}, renewalErrPtr *error) (error, error) {
+func (m *Manager) finishResyncLease(ctx context.Context, lease cache.Lease, stopRenew context.CancelFunc, renewDone chan struct{}, renewalErrPtr *error) (error, error) {
 	if lease == nil {
 		return nil, nil
 	}

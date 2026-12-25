@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Play, RotateCw, Square, Trash2, UserPlus } from "lucide-react";
 import { useConsole } from "../../../../ConsoleProvider";
+import { ServerAlertBellButton } from "../../../../../components/console/AlertSnoozePopover";
 import {
   Button,
   Card,
@@ -12,21 +13,27 @@ import {
   EmptyState,
   LinkButton,
   Mono,
-  Segmented,
+  PageTabs,
   Skeleton,
   StatusPill,
   focusRing,
 } from "../../../../../components/console/ui";
-import { endpointOf, phaseOf } from "../../../../lib/format";
+import { endpointOf, endpointPendingHint, phaseOf } from "../../../../lib/format";
 import { tenantRoute } from "../../../../lib/routes";
-import type { RegistryArtifact } from "../../../../lib/types";
+import { errorMessage } from "../../../../lib/session";
+import { patchUrlParams } from "../../../../lib/urlState";
+import type { AlertItem, RegistryArtifact } from "../../../../lib/types";
 import { subscribeResourceWatch } from "../../../../lib/ws";
+import {
+  type AlertSilenceItem,
+  parseTenantAlertSilences,
+} from "../../../../lib/observability";
 import { DEFAULT_GAME_COVER, resolveRichApp } from "../../../../lib/presets";
 import { ArtifactLogModal, formatArtifactStageLabel } from "../../../../../components/console/admin/ArtifactLogModal";
 import { useServerActions } from "../../../../../components/console/servers/api";
-import { resolveInstanceAlertBanner } from "../../../../../components/console/servers/error-copy";
+import { resolveInstanceAlertBanner, type InstanceAlertBanner } from "../../../../../components/console/servers/error-copy";
 import { addonBindingMeta, DeleteServerDialog, gameOf, MoreMenu } from "../../../../../components/console/servers/shared";
-import { NetworkTab, OverviewTab, SettingsTab } from "../../../../../components/console/servers/InfoTabs";
+import { OverviewTab, SettingsTab } from "../../../../../components/console/servers/InfoTabs";
 import { ConsoleTab } from "../../../../../components/console/servers/ConsoleTab";
 import { FloatingTerminal, type WorkbenchMode } from "../../../../../components/console/servers/FloatingTerminal";
 import { FilesTab } from "../../../../../components/console/servers/FilesTab";
@@ -42,7 +49,6 @@ const TABS = [
   { value: "addons", label: "模组" },
   { value: "backup", label: "备份" },
   { value: "schedules", label: "定时任务" },
-  { value: "network", label: "网络" },
   { value: "settings", label: "设置" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
@@ -53,7 +59,7 @@ function BackLink() {
   return (
     <Link
       href={tenantRoute(tenant)}
-      className={`mb-5 inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
+      className={`mb-5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
       我的服务器
@@ -65,8 +71,8 @@ function DetailSkeleton() {
   return (
     <div>
       <Skeleton className="mb-5 h-5 w-24" />
-      <Skeleton className="h-48 w-full rounded-[20px]" />
-      <Skeleton className="mt-6 h-10 w-full max-w-[460px] rounded-full" />
+      <Skeleton className="h-44 w-full rounded-2xl" />
+      <Skeleton className="mt-5 h-9 w-full max-w-[460px] rounded-lg" />
       <div className="mt-6 grid grid-cols-3 gap-4">
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />
@@ -79,14 +85,17 @@ function DetailSkeleton() {
 function ServerDetail() {
   const params = useParams<{ name: string }>();
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const {
     apiFetch,
     token,
     tenant,
     tenantObj,
+    userName,
+    reload,
+    toast,
     instances,
+    exposures,
     instancesLoading,
     nodes,
     apps,
@@ -99,8 +108,11 @@ function ServerDetail() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [termOpen, setTermOpen] = useState(false);
   const [termMode, setTermMode] = useState<WorkbenchMode>("terminal");
+  const [serverAlerts, setServerAlerts] = useState<AlertItem[]>([]);
+  const [savingSnooze, setSavingSnooze] = useState(false);
   const [startingArtifacts, setStartingArtifacts] = useState<RegistryArtifact[]>([]);
   const [pullLogTarget, setPullLogTarget] = useState<{ artifact: RegistryArtifact; title: string } | null>(null);
+  const [latchedBanner, setLatchedBanner] = useState<{ key: string; banner: InstanceAlertBanner } | null>(null);
 
   let name = params?.name ?? "";
   try {
@@ -131,21 +143,14 @@ function ServerDetail() {
     const savedScrollY = typeof window !== "undefined" ? window.scrollY : 0;
     setTab(t);
     if (typeof window !== "undefined") {
-      const sp = new URLSearchParams(window.location.search);
-      if (t === "overview") sp.delete("tab");
-      else sp.set("tab", t);
-      if (!extra || !("section" in extra)) {
-        sp.delete("section");
-      }
-      if (extra) {
-        for (const [k, v] of Object.entries(extra)) {
-          if (!v) sp.delete(k);
-          else sp.set(k, v);
-        }
-      }
-      const qs = sp.toString();
-      const nextUrl = qs ? `${pathname}?${qs}` : pathname;
-      window.history.replaceState(window.history.state, "", nextUrl);
+      patchUrlParams({
+        tab: t === "overview" ? null : t,
+        section: null,
+        view: null,
+        scope: null,
+        repo: null,
+        ...extra,
+      });
       requestAnimationFrame(() => {
         if (Math.abs(window.scrollY - savedScrollY) > 2) {
           window.scrollTo({ top: savedScrollY, behavior: "instant" as ScrollBehavior });
@@ -153,6 +158,26 @@ function ServerDetail() {
       });
     }
   };
+
+  const workspaceSilences = useMemo(
+    () =>
+      parseTenantAlertSilences(
+        tenantObj?.metadata.annotations,
+        tenantObj?.spec.alertSilences,
+        tenant,
+      ),
+    [tenantObj, tenant],
+  );
+
+  const activeSilence = useMemo(
+    () =>
+      workspaceSilences.find(
+        (s) =>
+          (s.targetKind === "instances" && s.targetName === name) ||
+          s.targetName === "*",
+      ) || null,
+    [workspaceSilences, name],
+  );
 
   const inst = instances.find((i) => i.metadata.name === name);
   const instStopped = inst?.spec.state === "Stopped";
@@ -220,7 +245,127 @@ function ServerDetail() {
     };
   }, [apiFetch, inst, instRunning, instStopped, requiredArtifactKeySig, token]);
 
-  if (!inst) {
+  const loadServerAlerts = useCallback(async () => {
+    if (!tenant || !name) return;
+    try {
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/alerts?limit=100`,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { items?: AlertItem[] };
+        setServerAlerts(data.items || []);
+      }
+    } catch {
+      // Non-blocking background alert check
+    }
+  }, [apiFetch, tenant, name]);
+
+  useEffect(() => {
+    void loadServerAlerts();
+  }, [loadServerAlerts, inst?.metadata.resourceVersion, inst?.metadata.statusVersion, tenantObj?.metadata.resourceVersion]);
+
+  const activeServerAlerts = useMemo(
+    () =>
+      serverAlerts.filter(
+        (a) => a.resource === "instances" && a.targetName === name && a.state !== "resolved",
+      ),
+    [serverAlerts, name],
+  );
+
+  const targetKey = `${tenant}/${name}`;
+  const game = inst ? gameOf(inst, apps) : null;
+  const matchedApp =
+    inst && game
+      ? resolveRichApp(
+          inst.metadata.labels?.["gamepanel.io/preset"] ||
+            inst.metadata.labels?.["gamepanel.io/app"] ||
+            game.id,
+          apps,
+        )
+      : undefined;
+  const hasAddonBinding = Boolean(matchedApp?.addonBinding);
+  const addonTabLabel = addonBindingMeta(matchedApp?.addonBinding).noun;
+  const phase = inst ? phaseOf(inst) : "Pending";
+  const stopped = inst ? inst.spec.state === "Stopped" : false;
+  const running = phase === "Running";
+  const readyCond = inst?.status?.conditions?.find((c) => c.type === "Ready");
+  const schedCond = inst?.status?.conditions?.find((c) => c.type === "Scheduled");
+  const quotaCond = inst?.status?.conditions?.find((c) => c.type === "QuotaReserved");
+  const resizeCond = inst?.status?.conditions?.find((c) => c.type === "ResourcesApproved");
+  const quotaFailed = quotaCond?.status === "False";
+  const schedFailed = schedCond?.status === "False";
+  const resizeFailed = resizeCond?.status === "False";
+  const unschedulable = schedFailed || quotaFailed || resizeFailed;
+  const tenantSuspended = Boolean(
+    tenantObj?.status?.phase === "Suspended" ||
+      inst?.status?.resourceControl?.suspended ||
+      readyCond?.reason === "SuspendedByTenant",
+  );
+  const rawBannerDesc =
+    (quotaFailed ? quotaCond?.message : undefined) ||
+    (schedFailed ? schedCond?.message : undefined) ||
+    (resizeFailed ? resizeCond?.message : undefined) ||
+    readyCond?.message ||
+    inst?.status?.message ||
+    "";
+  const liveAlertBanner = useMemo(
+    () =>
+      inst
+        ? resolveInstanceAlertBanner({
+            inst,
+            matchedApp,
+            addonTabLabel,
+            phase,
+            unschedulable,
+            quotaFailed,
+            schedFailed,
+            resizeFailed,
+            resizeReason: resizeCond?.reason,
+            readyReason: readyCond?.reason,
+            rawBannerDesc,
+            tenantSuspended,
+          })
+        : null,
+    [
+      inst,
+      matchedApp,
+      addonTabLabel,
+      phase,
+      unschedulable,
+      quotaFailed,
+      schedFailed,
+      resizeFailed,
+      resizeCond?.reason,
+      readyCond?.reason,
+      rawBannerDesc,
+      tenantSuspended,
+    ],
+  );
+
+  // Stabilize failure banners across transient crash/restart flaps so the alert card never flickers.
+  useEffect(() => {
+    if (!inst) return;
+    if (liveAlertBanner) {
+      setLatchedBanner({ key: targetKey, banner: liveAlertBanner });
+      return;
+    }
+    if (stopped || phase === "Stopped") {
+      setLatchedBanner((prev) => (prev?.key === targetKey ? null : prev));
+      return;
+    }
+    if (phase === "Running") {
+      const timer = window.setTimeout(() => {
+        setLatchedBanner((prev) => (prev?.key === targetKey ? null : prev));
+      }, 10_000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [inst, liveAlertBanner, stopped, phase, targetKey]);
+
+  const activeLatchedBanner = latchedBanner?.key === targetKey ? latchedBanner.banner : null;
+  const alertBanner = liveAlertBanner ?? activeLatchedBanner;
+  const isRetryingLatchedBanner = !liveAlertBanner && Boolean(activeLatchedBanner);
+
+  if (!inst || !game) {
     if (loading || instancesLoading) return <DetailSkeleton />;
     return (
       <>
@@ -246,52 +391,112 @@ function ServerDetail() {
 
   if (loading && apps.length === 0) return <DetailSkeleton />;
 
-  const game = gameOf(inst, apps);
-  const matchedApp = resolveRichApp(
-    inst.metadata.labels?.["gamepanel.io/preset"] ||
-      inst.metadata.labels?.["gamepanel.io/app"] ||
-      game.id,
-    apps,
-  );
-  const hasAddonBinding = Boolean(matchedApp?.addonBinding);
-  const addonTabLabel = addonBindingMeta(matchedApp?.addonBinding).noun;
-  const phase = phaseOf(inst);
-  const stopped = inst.spec.state === "Stopped";
-  const running = phase === "Running";
-  const endpoint = endpointOf(inst, nodes, apps);
+  const endpoint = endpointOf(inst, nodes, apps, exposures);
+  const pendingHint = endpointPendingHint(inst, nodes, exposures);
   const state = busy[name];
-  const readyCond = inst.status?.conditions?.find((c) => c.type === "Ready");
-  const schedCond = inst.status?.conditions?.find((c) => c.type === "Scheduled");
-  const quotaCond = inst.status?.conditions?.find((c) => c.type === "QuotaReserved");
-  const resizeCond = inst.status?.conditions?.find((c) => c.type === "ResourcesApproved");
-  const unschedulable =
-    schedCond?.status === "False" ||
-    quotaCond?.status === "False" ||
-    resizeCond?.status === "False";
-  const tenantSuspended = Boolean(
-    tenantObj?.status?.phase === "Suspended" ||
-      inst.status?.resourceControl?.suspended ||
-      readyCond?.reason === "SuspendedByTenant",
-  );
-  const rawBannerDesc =
-    (schedCond?.status === "False" ? schedCond?.message : undefined) ||
-    (quotaCond?.status === "False" ? quotaCond?.message : undefined) ||
-    (resizeCond?.status === "False" ? resizeCond?.message : undefined) ||
-    readyCond?.message ||
-    inst.status?.message ||
-    "";
-  const alertBanner = resolveInstanceAlertBanner({
-    inst,
-    matchedApp,
-    addonTabLabel,
-    phase,
-    unschedulable,
-    readyReason: readyCond?.reason,
-    rawBannerDesc,
-    tenantSuspended,
-  });
-  const isArtifactSyncFailure = alertBanner?.kind === "artifact";
+  const isArtifactSyncFailure =
+    alertBanner?.kind === "server_artifact" || alertBanner?.kind === "addon_artifact";
+  const isNodeCapacityIssue = alertBanner?.kind === "node";
   const isQuotaOrOOMIssue = alertBanner?.kind === "quota" || alertBanner?.kind === "oom";
+  const livePullModalArt = pullLogTarget
+    ? (startingArtifacts.find((a) => a.metadata.name === pullLogTarget.artifact.metadata.name) ??
+        pullLogTarget.artifact)
+    : null;
+
+  const openFailedArtifactLog = async () => {
+    const coord = alertBanner?.artifactName;
+    const matched =
+      (coord ? startingArtifacts.find((a) => a.metadata.name === coord) : undefined) ??
+      startingArtifacts.find(
+        (a) => a.status?.phase === "Failed" || a.status?.phase === "Cancelled",
+      );
+    if (matched) {
+      setPullLogTarget({
+        artifact: matched,
+        title: alertBanner?.artifactLabel || matched.spec.package,
+      });
+      return;
+    }
+    if (!coord) return;
+    try {
+      const res = await apiFetch(
+        `/apis/registry.gamepanel.io/v1/artifacts/${encodeURIComponent(coord)}`,
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "加载下载日志失败"));
+      const art = (await res.json()) as RegistryArtifact;
+      setPullLogTarget({
+        artifact: art,
+        title: alertBanner?.artifactLabel || art.spec.package,
+      });
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "加载下载日志失败");
+    }
+  };
+
+  const serverMuted =
+    Boolean(activeSilence) ||
+    (activeServerAlerts.length > 0 && activeServerAlerts.every((a) => Boolean(a.silenced)));
+  const isPlatformMuted =
+    !activeSilence &&
+    activeServerAlerts.some((a) => Boolean(a.silenceID && a.silenceID.startsWith("psil-")));
+  const serverSilencedUntil =
+    activeSilence?.expiresAt || activeServerAlerts.find((a) => a.silencedUntil)?.silencedUntil;
+
+  const toggleServerSilence = async (hours: 1 | 4 | 24 | 0) => {
+    if (!tenant) return;
+    setSavingSnooze(true);
+    try {
+      let next: AlertSilenceItem[];
+      if (hours === 0) {
+        next = workspaceSilences.filter(
+          (s) => !(s.targetKind === "instances" && s.targetName === name),
+        );
+      } else {
+        const now = new Date();
+        const entry: AlertSilenceItem = {
+          id: `sil-${Date.now().toString(36)}`,
+          scope: tenant,
+          targetKind: "instances",
+          targetName: name,
+          reason: "服务器详情页暂停通知",
+          createdBy: userName || undefined,
+          startsAt: now.toISOString(),
+          expiresAt: new Date(now.getTime() + hours * 3600 * 1000).toISOString(),
+        };
+        const rest = workspaceSilences.filter(
+          (s) => !(s.targetKind === "instances" && s.targetName === name && !s.ruleID),
+        );
+        next = [entry, ...rest];
+      }
+      const annotations: Record<string, string> = {
+        ...(tenantObj?.metadata.annotations || {}),
+        "core.gamepanel.io/alert-silences": JSON.stringify(next),
+      };
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            metadata: { annotations },
+            spec: { alertSilences: next },
+          }),
+        },
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "更新通知免打扰失败"));
+      await reload();
+      await loadServerAlerts();
+      toast(
+        "success",
+        hours === 0
+          ? "已恢复当前实例的告警通知"
+          : `已暂停通知 ${hours} 小时，到期或恢复正常后自动解除`,
+      );
+    } catch (e) {
+      toast("error", e instanceof Error ? e.message : "操作失败");
+    } finally {
+      setSavingSnooze(false);
+    }
+  };
 
   const onDelete = async () => {
     const ok = await remove(inst);
@@ -306,8 +511,8 @@ function ServerDetail() {
       <BackLink />
 
       {/* Banner: image is clipped in its own layer so the menu popover is not. */}
-      <section className="relative rounded-[20px] shadow-[0_16px_40px_-28px_rgba(43,58,232,0.6)]">
-        <div className="absolute inset-0 overflow-hidden rounded-[20px]" aria-hidden>
+      <section className="relative rounded-2xl shadow-[0_14px_36px_-24px_rgba(20,22,31,0.55)]">
+        <div className="absolute inset-0 overflow-hidden rounded-2xl" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={game.cover}
@@ -321,26 +526,32 @@ function ServerDetail() {
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#0F1222]/90 via-[#0F1222]/70 to-[#0F1222]/30" />
         </div>
-        <div className="relative flex min-h-[200px] flex-col justify-end gap-5 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative flex min-h-[172px] flex-col justify-end gap-4 p-5 sm:p-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 text-white">
-            <div className="text-sm text-white/75">{game.title}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-3">
-              <h1 className="min-w-0 break-words text-[26px] font-bold leading-tight tracking-tight sm:text-[30px]">
+            <div className="text-xs font-medium text-white/75">{game.title}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="min-w-0 break-words text-[24px] font-bold leading-tight tracking-tight sm:text-[28px]">
                 {name}
               </h1>
-              <StatusPill phase={phase} />
+              <StatusPill phase={phase} surface="dark" />
             </div>
-            <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 py-1 pl-3.5 pr-1 text-sm backdrop-blur">
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/35 py-1 pl-3 pr-1.5 text-[13px] backdrop-blur-sm">
               {endpoint ? (
                 <>
                   <Mono>{endpoint}</Mono>
-                  <span className="rounded-full bg-white">
-                    <CopyButton text={endpoint} label="复制连接地址" />
-                  </span>
+                  <CopyButton
+                    text={endpoint}
+                    label="复制连接地址"
+                    className="h-6 w-6 text-white/75 hover:bg-white/15 hover:text-white"
+                  />
                 </>
               ) : (
-                <span className="py-1 pr-2.5 text-white/80">
-                  {stopped ? "启动后分配连接地址" : phase === "Failed" ? "启动异常，等待重试" : "地址分配中"}
+                <span className="py-0.5 pr-1.5 text-white/80">
+                  {phase === "Failed"
+                    ? "启动异常，等待重试"
+                    : phase === "WaitingResources"
+                      ? "等待资源释放后自动启动"
+                      : pendingHint}
                 </span>
               )}
             </div>
@@ -348,6 +559,7 @@ function ServerDetail() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               icon={<UserPlus className="h-4 w-4" />}
+              className="border-white/20 bg-white/12 text-white backdrop-blur-sm hover:border-white/35 hover:bg-white/20 hover:text-white"
               onClick={() => setInviteOpen(true)}
             >
               邀请好友
@@ -362,6 +574,15 @@ function ServerDetail() {
                   onClick={() => void setState(inst, "Running")}
                 >
                   启动
+                </Button>
+              ) : phase === "WaitingResources" ? (
+                <Button
+                  icon={<Square className="h-3.5 w-3.5" />}
+                  loading={state === "stop"}
+                  disabled={!!state}
+                  onClick={() => void setState(inst, "Stopped")}
+                >
+                  取消启动
                 </Button>
               ) : (
                 <>
@@ -385,9 +606,20 @@ function ServerDetail() {
                 </>
               )
             )}
+            {canManageTenant && activeServerAlerts.length > 0 && (
+              <ServerAlertBellButton
+                alerts={activeServerAlerts}
+                muted={serverMuted}
+                silencedUntil={serverSilencedUntil}
+                readOnly={isPlatformMuted}
+                disabled={savingSnooze}
+                onSnooze={(hrs) => void toggleServerSilence(hrs)}
+                onResume={() => void toggleServerSilence(0)}
+              />
+            )}
             {canManageTenant && (
               <MoreMenu
-                className="h-10 w-10 bg-white"
+                className="h-9 w-9 border border-white/20 bg-white/12 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
                 items={[
                   {
                     label: "删除服务器",
@@ -405,57 +637,123 @@ function ServerDetail() {
       {alertBanner && (
         <div
           role="alert"
-          className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-3.5 text-sm ${
+          className={`mt-4 flex items-center justify-between gap-4 rounded-2xl border px-5 py-3.5 text-sm ${
             alertBanner.isError
               ? "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]"
               : "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]"
           }`}
         >
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">{alertBanner.title}</div>
-            <div className="mt-0.5 text-xs opacity-90">{alertBanner.desc}</div>
-            {alertBanner.detail && (
-              <div className="mt-1 break-all font-mono text-[11px] opacity-75">
-                {alertBanner.detail}
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {canManageTenant && isQuotaOrOOMIssue && tab !== "settings" && (
-              <Button size="sm" variant="secondary" onClick={() => changeTab("settings", { section: "container" })}>
-                前往调整规格
-              </Button>
-            )}
-            {canOperateInstances && alertBanner.kind === "disk" && tab !== "files" && (
-              <Button size="sm" variant="secondary" onClick={() => changeTab("files")}>
-                前往文件清理
-              </Button>
-            )}
-            {canOperateInstances && isArtifactSyncFailure && hasAddonBinding && tab !== "addons" && (
-              <Button size="sm" variant="secondary" onClick={() => changeTab("addons")}>
-                前往{addonTabLabel}管理
-              </Button>
-            )}
-            {alertBanner.kind === "crash" && tab !== "console" && (
-              <Button size="sm" variant="secondary" onClick={() => changeTab("console")}>
-                查看控制台日志
-              </Button>
-            )}
-            {canOperateInstances &&
-              !stopped &&
-              phase === "Failed" &&
-              !isQuotaOrOOMIssue &&
-              !isArtifactSyncFailure && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={state === "restart"}
-                  disabled={!!state}
-                  onClick={() => void restart(inst)}
-                >
-                  重试启动
-                </Button>
+            <div className="flex flex-wrap items-center gap-2 font-semibold leading-snug">
+              <span>{alertBanner.title}</span>
+              {isRetryingLatchedBanner && (
+                <span className="inline-flex items-center rounded-md bg-black/5 px-2 py-0.5 text-[11px] font-medium">
+                  {phase === "Running" ? "已恢复运行，观察中…" : "正在重试启动…"}
+                </span>
               )}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs opacity-90">
+              <span
+                className="truncate"
+                title={alertBanner.copyableDetail || alertBanner.desc}
+              >
+                {alertBanner.desc}
+              </span>
+              {alertBanner.copyableDetail && (
+                <button
+                  type="button"
+                  title="复制完整错误信息"
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium opacity-80 transition hover:bg-black/5 hover:opacity-100 ${focusRing}`}
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(alertBanner.copyableDetail!)
+                      .then(() => toast("success", "已复制错误信息"));
+                  }}
+                >
+                  复制
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {(() => {
+              if (canOperateInstances && phase === "WaitingResources" && !stopped) {
+                return (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={state === "stop"}
+                    disabled={!!state}
+                    onClick={() => void setState(inst, "Stopped")}
+                  >
+                    取消启动
+                  </Button>
+                );
+              }
+              if (alertBanner.kind === "subscription") {
+                return (
+                  <LinkButton
+                    size="sm"
+                    variant="secondary"
+                    href={tenantRoute(tenant, "/usage?tab=subscription")}
+                  >
+                    续期套餐
+                  </LinkButton>
+                );
+              }
+              if (isArtifactSyncFailure) {
+                return (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void openFailedArtifactLog()}
+                  >
+                    查看下载日志
+                  </Button>
+                );
+              }
+              if (alertBanner.kind === "crash" && tab !== "console") {
+                return (
+                  <Button size="sm" variant="secondary" onClick={() => changeTab("console")}>
+                    查看控制台
+                  </Button>
+                );
+              }
+              if (canOperateInstances && alertBanner.kind === "disk" && tab !== "files") {
+                return (
+                  <Button size="sm" variant="secondary" onClick={() => changeTab("files")}>
+                    清理文件
+                  </Button>
+                );
+              }
+              if (
+                canManageTenant &&
+                (isQuotaOrOOMIssue || isNodeCapacityIssue) &&
+                tab !== "settings"
+              ) {
+                return (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => changeTab("settings", { section: "container" })}
+                  >
+                    调整配置
+                  </Button>
+                );
+              }
+              if (isRetryingLatchedBanner) {
+                return (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setLatchedBanner(null)}
+                  >
+                    隐藏
+                  </Button>
+                );
+              }
+              return null;
+            })()}
           </div>
         </div>
       )}
@@ -491,88 +789,77 @@ function ServerDetail() {
             ? `${game.title} 服务端 (${primary.spec.version})`
             : `${addonTabLabel}《${matchedAddonTitle || primary.spec.package}》`;
           const pct = typeof primary.status?.progress === "number" ? primary.status.progress : 0;
-          const livePullModalArt = pullLogTarget
-            ? (startingArtifacts.find((a) => a.metadata.name === pullLogTarget.artifact.metadata.name) ??
-                pullLogTarget.artifact)
-            : null;
           return (
-            <>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE3FA] bg-[#F5F7FF] px-5 py-3.5 text-sm text-[#14161F]">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">正在准备启动文件：{targetLabel}</span>
-                    {pullingList.length > 1 && (
-                      <span className="text-xs text-[#5B6075]">
-                        （共 {pullingList.length} 项待同步）
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <progress
-                      className="gp-progress h-1.5 w-full max-w-xs"
-                      max={100}
-                      {...(pct > 0 ? { value: Math.min(100, pct) } : {})}
-                    />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE3FA] bg-[#F5F7FF] px-5 py-3.5 text-sm text-[#14161F]">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">正在准备启动文件：{targetLabel}</span>
+                  {pullingList.length > 1 && (
                     <span className="text-xs text-[#5B6075]">
-                      {formatArtifactStageLabel(primary)}
-                      {pct > 0 ? ` · ${pct}%` : ""}
+                      （共 {pullingList.length} 项待同步）
                     </span>
-                  </div>
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setPullLogTarget({ artifact: primary, title: targetLabel })}
-                >
-                  查看拉取日志
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <progress
+                    className="gp-progress h-1.5 w-full max-w-xs"
+                    max={100}
+                    {...(pct > 0 ? { value: Math.min(100, pct) } : {})}
+                  />
+                  <span className="text-xs text-[#5B6075]">
+                    {formatArtifactStageLabel(primary)}
+                    {pct > 0 ? ` · ${pct}%` : ""}
+                  </span>
+                </div>
               </div>
-              <ArtifactLogModal
-                open={!!pullLogTarget}
-                onClose={() => setPullLogTarget(null)}
-                artifact={livePullModalArt}
-                title={pullLogTarget?.title}
-                token={token}
-              />
-            </>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setPullLogTarget({ artifact: primary, title: targetLabel })}
+              >
+                查看下载日志
+              </Button>
+            </div>
           );
         })()}
 
-      <div className="mt-6 mb-6 overflow-x-auto">
-        <Segmented<Tab>
-          label="服务器详情"
-          value={tab}
-          onChange={changeTab}
-          items={TABS.filter((t) => {
-            if (t.value === "addons" && !hasAddonBinding) return false;
-            if (
-              !canOperateInstances &&
-              (t.value === "files" || t.value === "addons" || t.value === "backup" || t.value === "schedules")
-            ) {
-              return false;
-            }
-            return true;
-          }).map((t) => (t.value === "addons" ? { ...t, label: addonTabLabel } : t))}
-        />
-      </div>
+      <ArtifactLogModal
+        open={!!pullLogTarget}
+        onClose={() => setPullLogTarget(null)}
+        artifact={livePullModalArt}
+        title={pullLogTarget?.title}
+        token={token}
+        retrying={state === "restart"}
+        onRetry={
+          canOperateInstances
+            ? () => {
+                setPullLogTarget(null);
+                void restart(inst);
+              }
+            : undefined
+        }
+      />
+
+      <PageTabs<Tab>
+        className="mt-5 mb-6"
+        label="服务器详情"
+        value={tab}
+        onChange={changeTab}
+        items={TABS.filter((t) => {
+          if (t.value === "addons" && !hasAddonBinding) return false;
+          if (
+            !canOperateInstances &&
+            (t.value === "files" || t.value === "addons" || t.value === "backup" || t.value === "schedules")
+          ) {
+            return false;
+          }
+          return true;
+        }).map((t) => (t.value === "addons" ? { ...t, label: addonTabLabel } : t))}
+      />
 
       <div role="tabpanel" className="min-h-[560px]" aria-label={tab === "addons" ? addonTabLabel : TABS.find((t) => t.value === tab)?.label}>
         {tab === "overview" && <OverviewTab inst={inst} nodes={nodes} />}
-        {tab === "console" && (
-          <ConsoleTab
-            key={name}
-            name={name}
-            running={running}
-            onOpenTerminal={
-              canOperateInstances
-                ? () => {
-                    setTermMode("terminal");
-                    setTermOpen(true);
-                  }
-                : undefined
-            }
-          />
-        )}
+        {tab === "console" && <ConsoleTab key={name} name={name} running={running} />}
         {tab === "files" && canOperateInstances && <FilesTab key={name} name={name} />}
         {tab === "addons" && canOperateInstances && matchedApp?.addonBinding && (
           <AddonsTab key={name} inst={inst} app={matchedApp} running={!stopped} />
@@ -587,7 +874,6 @@ function ServerDetail() {
           />
         )}
         {tab === "schedules" && canOperateInstances && <ScheduleTab key={name} inst={inst} running={!stopped} />}
-        {tab === "network" && <NetworkTab inst={inst} nodes={nodes} readOnly={!canOperateInstances} />}
         {tab === "settings" && (
           <SettingsTab inst={inst} onDelete={canManageTenant ? () => setConfirmDelete(true) : undefined} readOnly={!canOperateInstances} />
         )}

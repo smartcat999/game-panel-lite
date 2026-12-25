@@ -7,6 +7,7 @@ import (
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	artifactmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/artifact"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 func init() {
@@ -14,7 +15,11 @@ func init() {
 }
 
 func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
-	h := &handler{op: artifactmodel.NewOperator(deps.DB, deps.MQ, deps.Cache), mq: deps.MQ}
+	h := &handler{
+		op:    artifactmodel.NewOperator(deps.DB, deps.MQ, deps.Cache),
+		repos: repositorymodel.NewOperator(deps.DB, deps.MQ),
+		mq:    deps.MQ,
+	}
 	ws := apiruntime.NewWebService(registryv1.GroupVersion, registryv1.KindArtifact)
 
 	ws.Route(ws.GET("/artifacts").To(h.ListArtifacts).Doc("List Registry Artifacts").

@@ -13,18 +13,40 @@ const (
 	GroupVersion = "registry.gamepanel.io/v1"
 
 	KindUpstream          = "Upstream"
+	KindUpstreamProbe     = "UpstreamProbe"
 	KindRepository        = "Repository"
 	KindPackage           = "Package"
 	KindArtifact          = "Artifact"
 	KindArtifactLogChunk  = "ArtifactLogChunk"
+	KindTask              = "Task"
+	KindTaskState         = "TaskState"
+	KindTaskLogChunk      = "TaskLogChunk"
 	KindBlob              = "Blob"
 	KindBlobUpload        = "BlobUpload"
 	KindReplicationPolicy = "ReplicationPolicy"
+	KindToken             = "Token"
+	KindRegistryInfo      = "RegistryInfo"
 
-	SubresourceLog = "log"
+	ResourceUpstreams           = "upstreams"
+	ResourceRepositories        = "repositories"
+	ResourcePackages            = "packages"
+	ResourceArtifacts           = "artifacts"
+	ResourceTasks               = "tasks"
+	ResourceBlobs               = "blobs"
+	ResourceBlobUploads         = "blobuploads"
+	ResourceReplicationPolicies = "replicationpolicies"
+	ResourceTokens              = "tokens"
+	ResourceInfo                = "info"
+
+	SubresourceLog    = "log"
+	SubresourceIcon   = "icon"
+	SubresourceState  = "state"
+	SubresourceStatus = "status"
+	SubresourceProbe  = "probe"
 
 	TopicRepositories = "registry.v1.repositories"
 	TopicArtifacts    = "registry.v1.artifacts"
+	TopicTasks        = "registry.v1.tasks"
 	TopicReplication  = "registry.v1.replicationpolicies"
 
 	FinalizerRepositoryCleanup   = "registry.gamepanel.io/repository-cleanup"
@@ -104,12 +126,13 @@ const (
 	ReplicationModeTopPopular       = "TopPopular"
 	ReplicationModeExplicitPackages = "ExplicitPackages"
 
-	ConditionReasonReady        = "Ready"
-	ConditionReasonPending      = "Pending"
-	ConditionReasonSyncing      = "Syncing"
-	ConditionReasonSyncFailed   = "SyncFailed"
-	ConditionReasonUpstreamDown = "UpstreamDegraded"
-	ConditionReasonDeleting     = "Deleting"
+	ConditionReasonReady         = "Ready"
+	ConditionReasonPending       = "Pending"
+	ConditionReasonSyncing       = "Syncing"
+	ConditionReasonSyncFailed    = "SyncFailed"
+	ConditionReasonSyncCancelled = "SyncCancelled"
+	ConditionReasonUpstreamDown  = "UpstreamDegraded"
+	ConditionReasonDeleting      = "Deleting"
 )
 
 type RepositoryPhase string
@@ -123,11 +146,12 @@ const (
 type ArtifactPhase string
 
 const (
-	ArtifactPhasePending  ArtifactPhase = "Pending"
-	ArtifactPhaseSyncing  ArtifactPhase = "Syncing"
-	ArtifactPhaseReady    ArtifactPhase = "Ready"
-	ArtifactPhaseFailed   ArtifactPhase = "Failed"
-	ArtifactPhaseDeleting ArtifactPhase = "Deleting"
+	ArtifactPhasePending   ArtifactPhase = "Pending"
+	ArtifactPhaseSyncing   ArtifactPhase = "Syncing"
+	ArtifactPhaseReady     ArtifactPhase = "Ready"
+	ArtifactPhaseFailed    ArtifactPhase = "Failed"
+	ArtifactPhaseCancelled ArtifactPhase = "Cancelled"
+	ArtifactPhaseDeleting  ArtifactPhase = "Deleting"
 )
 
 type ArtifactSyncStage string
@@ -140,6 +164,43 @@ const (
 	ArtifactStageUploading   ArtifactSyncStage = "Uploading"
 	ArtifactStageCompleted   ArtifactSyncStage = "Completed"
 	ArtifactStageFailed      ArtifactSyncStage = "Failed"
+	ArtifactStageCancelled   ArtifactSyncStage = "Cancelled"
+)
+
+type TaskKind string
+
+const (
+	TaskKindArtifactSync TaskKind = "ArtifactSync"
+)
+
+type TaskDesiredState string
+
+const (
+	TaskStateActive    TaskDesiredState = "Active"
+	TaskStateCancelled TaskDesiredState = "Cancelled"
+)
+
+type TaskPhase string
+
+const (
+	TaskPhasePending    TaskPhase = "Pending"
+	TaskPhaseRunning    TaskPhase = "Running"
+	TaskPhaseCancelling TaskPhase = "Cancelling"
+	TaskPhaseCancelled  TaskPhase = "Cancelled"
+	TaskPhaseSucceeded  TaskPhase = "Succeeded"
+	TaskPhaseFailed     TaskPhase = "Failed"
+)
+
+const (
+	TaskErrorUpstreamNotFound  = "UpstreamNotFound"
+	TaskErrorUpstreamTimeout   = "UpstreamTimeout"
+	TaskErrorUpstreamNetwork   = "UpstreamNetwork"
+	TaskErrorSteamAuthRequired = "SteamAuthRequired"
+	TaskErrorSteamSyncFailed   = "SteamSyncFailed"
+	TaskErrorStorageFull       = "StorageFull"
+	TaskErrorStorageWrite      = "StorageWrite"
+	TaskErrorCancelled         = "Cancelled"
+	TaskErrorInternal          = "Internal"
 )
 
 type ArtifactLogAction string

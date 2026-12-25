@@ -1,12 +1,14 @@
 "use client";
 
-import { ReactNode, Suspense, useEffect, useMemo, useState } from "react";
+import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Check, ChevronDown, Info, Plus, Search, Trash2 } from "lucide-react";
 import { useConsole } from "../../../ConsoleProvider";
 import { formatCpu, formatGB } from "../../../lib/format";
 import { tenantRoute, tenantServerRoute } from "../../../lib/routes";
 import { localizeApiError } from "../../../lib/session";
+import type { AppConfigField, SaveArchiveConfigItem, SaveArchiveItem } from "../../../lib/types";
+import { patchUrlParams, readUrlParam } from "../../../lib/urlState";
 import {
   DEFAULT_GAME_COVER,
   RESOURCE_PLANS,
@@ -40,9 +42,13 @@ import { Stepper } from "../../../../components/console/wizard/Stepper";
 import {
   advancedFromPreset,
   belowRecommended,
+  defaultPlanId,
   effectivePlanStorage,
   findPlan,
+  formatRegionLabel,
   nextEnvId,
+  planQuotaIssue,
+  planStartWaitWarning,
   recommendedPlanId,
   suggestName,
   validateName,
@@ -53,6 +59,52 @@ import {
 const STEPS = ["选游戏", "选配置", "命名与设置", "确认"];
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
+const trimNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+function normalizeSaveFieldValue(field: AppConfigField, raw: string): string {
+  const trimmed = raw.trim();
+  if (field.type === "boolean") {
+    const low = trimmed.toLowerCase();
+    if (low === "true" || low === "1") return "true";
+    if (low === "false" || low === "0") return "false";
+    return trimmed;
+  }
+  if (field.type === "number") {
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed)) return String(parsed);
+    return trimmed;
+  }
+  if (field.type === "select" && field.options?.length) {
+    const exact = field.options.find((o) => o.value === trimmed);
+    if (exact) return exact.value;
+    const ci = field.options.find((o) => o.value.toLowerCase() === trimmed.toLowerCase());
+    if (ci) return ci.value;
+  }
+  return trimmed;
+}
+
+function extractConfigOverridesFromSave(
+  schema: AppConfigField[] | undefined,
+  items: SaveArchiveConfigItem[] | undefined,
+): Record<string, string> {
+  if (!schema?.length || !items?.length) return {};
+  const byExact = new Map<string, AppConfigField>();
+  const byLower = new Map<string, AppConfigField>();
+  for (const f of schema) {
+    byExact.set(f.name, f);
+    byLower.set(f.name.toLowerCase(), f);
+  }
+  const out: Record<string, string> = {};
+  for (const item of items) {
+    if (item.secret || item.value === undefined || item.value === "") continue;
+    const key = (item.key || "").trim();
+    if (!key) continue;
+    const field = byExact.get(key) || byLower.get(key.toLowerCase());
+    if (!field) continue;
+    out[field.name] = normalizeSaveFieldValue(field, item.value);
+  }
+  return out;
+}
 
 export default function NewServerPage() {
   return (
@@ -84,8 +136,10 @@ function NewServerWizard() {
     tenant,
     tenantObj,
     instances,
+    nodes,
     runtimeClasses,
     apps,
+    quota,
     loading,
     canManageTenant,
     apiFetch,
@@ -94,6 +148,25 @@ function NewServerWizard() {
   } = useConsole();
 
   const [presetId, setPresetId] = useState<string | null>(null);
+  const schedulableNodes = useMemo(
+    () =>
+      (nodes || []).filter(
+        (n) =>
+          n.status?.phase === "Ready" &&
+          !n.spec?.unschedulable &&
+          (!n.spec?.allowedApps?.length || !presetId || n.spec.allowedApps.includes(presetId)),
+      ),
+    [nodes, presetId],
+  );
+  const availableRegions = useMemo(() => {
+    const set = new Set<string>();
+    for (const n of schedulableNodes) {
+      const r = n.metadata.labels?.["topology.gamepanel.io/region"]?.trim();
+      if (r) set.add(r);
+    }
+    return Array.from(set).sort();
+  }, [schedulableNodes]);
+  const showRegionSelect = availableRegions.length >= 2;
 
   const availablePresets = useMemo<GamePreset[]>(
     () => (apps || []).filter((a) => a.published !== false).map(appToPreset),
@@ -110,11 +183,24 @@ function NewServerWizard() {
   const [name, setName] = useState("");
   const [adv, setAdv] = useState<AdvancedSettings | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("all");
+
+  useEffect(() => {
+    const c = readUrlParam("category");
+    if (c) setCategoryFilter(c);
+  }, []);
+
+  const changeCategoryFilter = (next: string) => {
+    setCategoryFilter(next);
+    patchUrlParams({ category: next === "all" ? null : next });
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [hydratedGameParam, setHydratedGameParam] = useState(false);
+
+  const fromSave = (params.get("fromSave") || "").trim();
+  const fromSaveName = (params.get("fromSaveName") || fromSave).trim();
 
   useEffect(() => {
     if (hydratedGameParam) return;
@@ -125,7 +211,11 @@ function NewServerWizard() {
     }
     if (appsLoading) return;
     setHydratedGameParam(true);
-    const matched = availablePresets.find((p) => p.id === gameParam);
+    const norm = (s: string) => s.trim().toLowerCase();
+    const q = norm(gameParam);
+    const matched =
+      availablePresets.find((p) => p.id === gameParam) ||
+      availablePresets.find((p) => norm(p.id).includes(q) || q.includes(norm(p.id)));
     if (!matched) return;
     const planParam = findPlan(params.get("plan"));
     const initStep = planParam ? 2 : 1;
@@ -133,9 +223,10 @@ function NewServerWizard() {
     setPlanChoice(planParam?.id ?? null);
     setName(suggestName(matched));
     setAdv(advancedFromPreset(matched));
+    if (fromSave) setStartAfterCreate(false);
     setStep(initStep);
     setMaxReached(initStep);
-  }, [appsLoading, availablePresets, hydratedGameParam, params]);
+  }, [appsLoading, availablePresets, fromSave, hydratedGameParam, params]);
 
   const categories = useMemo(
     () => sortAppCategories(availablePresets.map((p) => p.category || "survival")),
@@ -145,6 +236,7 @@ function NewServerWizard() {
   useEffect(() => {
     if (categoryFilter !== "all" && categories.length > 0 && !categories.includes(categoryFilter)) {
       setCategoryFilter("all");
+      patchUrlParams({ category: null });
     }
   }, [categories, categoryFilter]);
   const filteredPresets = useMemo(() => {
@@ -169,26 +261,118 @@ function NewServerWizard() {
   const [appVersion, setAppVersion] = useState<string>("");
   const [appConfigValues, setAppConfigValues] = useState<Record<string, string>>({});
   const [startAfterCreate, setStartAfterCreate] = useState<boolean>(true);
+  const [saveConfigStatus, setSaveConfigStatus] = useState<"idle" | "loading" | "applied">("idle");
+  const [saveConfigCount, setSaveConfigCount] = useState<number>(0);
+  const userTouchedConfigKeysRef = useRef<Set<string>>(new Set());
+  const prevAppConfigRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
+    userTouchedConfigKeysRef.current = new Set();
     if (!selectedApp) {
       setAppVersion("");
       setAppConfigValues({});
+      prevAppConfigRef.current = {};
       return;
     }
     const ver = selectedApp.recommendedVersion || selectedApp.versions?.[0] || "";
+    const defaults = defaultAppConfigValues(selectedApp);
     setAppVersion(ver);
-    setAppConfigValues(defaultAppConfigValues(selectedApp));
+    setAppConfigValues(defaults);
+    prevAppConfigRef.current = defaults;
   }, [selectedApp]);
+
+  const handleAppConfigChange = useCallback((next: Record<string, string>) => {
+    const prev = prevAppConfigRef.current;
+    for (const k of Object.keys(next)) {
+      if (next[k] !== prev[k]) {
+        userTouchedConfigKeysRef.current.add(k);
+      }
+    }
+    prevAppConfigRef.current = next;
+    setAppConfigValues(next);
+  }, []);
+
+  useEffect(() => {
+    if (!fromSave || !tenant || !selectedApp) {
+      setSaveConfigStatus("idle");
+      setSaveConfigCount(0);
+      return;
+    }
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setSaveConfigStatus("loading");
+    setSaveConfigCount(0);
+
+    const inspectUrl = `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(
+      tenant,
+    )}/saves/${encodeURIComponent(fromSave)}?inspect=true`;
+
+    const runInspect = async () => {
+      try {
+        const res = await apiFetch(inspectUrl);
+        if (!res.ok || !alive) {
+          if (alive) setSaveConfigStatus("idle");
+          return;
+        }
+        const data = (await res.json()) as SaveArchiveItem;
+        if (!alive) return;
+        if (data.inspection?.phase === "Pending") {
+          timer = setTimeout(() => void runInspect(), 1200);
+          return;
+        }
+        const overrides = extractConfigOverridesFromSave(
+          selectedApp.configSchema,
+          data.inspection?.configItems,
+        );
+        const overrideKeys = Object.keys(overrides);
+        if (overrideKeys.length > 0) {
+          setAppConfigValues((cur) => {
+            const merged = { ...cur };
+            for (const k of overrideKeys) {
+              if (!userTouchedConfigKeysRef.current.has(k)) {
+                merged[k] = overrides[k];
+              }
+            }
+            prevAppConfigRef.current = merged;
+            return merged;
+          });
+          setSaveConfigCount(overrideKeys.length);
+          setSaveConfigStatus("applied");
+        } else {
+          setSaveConfigStatus("idle");
+        }
+      } catch {
+        if (alive) setSaveConfigStatus("idle");
+      }
+    };
+
+    void runInspect();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [apiFetch, fromSave, selectedApp, tenant]);
 
   const preset = resolvePreset(presetId);
 
+  // ------------------------------------------------------------- quota
+  const cpuUsed = Math.max(quota.cpu.used, quota.cpu.reserved ?? 0);
+  const memUsed = Math.max(quota.memory.used, quota.memory.reserved ?? 0);
+  const diskUsed = Math.max(quota.storage.used, quota.storage.reserved ?? 0);
+  const instancesUsed = Math.max(quota.instances.used, quota.instances.reserved ?? 0);
+  const instancesLeft = quota.instances.max - instancesUsed;
+  const instanceQuotaExhausted = !loading && !quota.instances.unlimited && instancesLeft <= 0;
+  const resourceQuotaExhausted =
+    !loading && !instanceQuotaExhausted && RESOURCE_PLANS.every((p) => !!planQuotaIssue(p, quota));
   const noWorkspace = !loading && !tenant;
   const noCreatePerm = !loading && !canManageTenant;
-  const blocked = noWorkspace || noCreatePerm;
+  const isSubscriptionWorkspace = tenantObj?.spec?.billingMode === "Subscription";
+  const subscriptionHref = tenantRoute(tenant, "/usage?tab=subscription");
+  const blocked = instanceQuotaExhausted || resourceQuotaExhausted || noWorkspace || noCreatePerm;
 
   const chosenPlan = findPlan(planChoice);
-  const effectivePlanId = chosenPlan?.id ?? recommendedPlanId(preset) ?? RESOURCE_PLANS[0]?.id ?? "";
+  const effectivePlanId =
+    chosenPlan && !planQuotaIssue(chosenPlan, quota, preset) ? chosenPlan.id : defaultPlanId(preset, quota);
   const plan = findPlan(effectivePlanId);
   const recommendedId = recommendedPlanId(preset);
 
@@ -197,6 +381,12 @@ function NewServerWizard() {
   const runtimeName = selectedApp?.runtimeClassName || defaultRuntime?.metadata.name || "docker";
 
   const isCustomContainer = preset?.category === "custom" || preset?.id === "custom-container";
+
+  useEffect(() => {
+    if (adv?.region && !availableRegions.includes(adv.region)) {
+      setAdv((cur) => (cur ? { ...cur, region: "" } : cur));
+    }
+  }, [adv?.region, availableRegions]);
 
   // -------------------------------------------------------- validation
   const takenNames = useMemo(() => instances.map((i) => i.metadata.name), [instances]);
@@ -274,6 +464,7 @@ function NewServerWizard() {
       const primaryProtocol = isCustomContainer ? adv.protocol : preset.protocol;
       const primaryTargetPort = isCustomContainer ? Number(adv.targetPort) : preset.targetPort;
       const publishedPort = adv.publishedPortMode === "fixed" ? Number(adv.publishedPort) : 0;
+      const effectiveRegion = showRegionSelect ? adv.region.trim() : "";
       const effectiveStorage = effectivePlanStorage(plan, preset);
       const finalEnv = compiled ? compiled.env : baseEnv;
       const finalFiles = compiled && compiled.files.length > 0 ? compiled.files : undefined;
@@ -288,6 +479,15 @@ function NewServerWizard() {
             }))
           : [];
 
+      const annotations: Record<string, string> = {};
+      if (selectedApp) {
+        annotations["core.gamepanel.io/app-config"] = JSON.stringify(appConfigValues);
+        if (appVersion) annotations["core.gamepanel.io/app-version"] = appVersion;
+      }
+      if (fromSave) {
+        annotations["core.gamepanel.io/init-save-archive"] = fromSave;
+      }
+
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/instances`, {
         method: "POST",
         body: JSON.stringify({
@@ -300,17 +500,13 @@ function NewServerWizard() {
               "gamepanel.io/preset": preset.id,
               "gamepanel.io/app": preset.id,
             },
-            ...(selectedApp
-              ? {
-                  annotations: {
-                    "core.gamepanel.io/app-config": JSON.stringify(appConfigValues),
-                    ...(appVersion ? { "core.gamepanel.io/app-version": appVersion } : {}),
-                  },
-                }
-              : {}),
+            ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
           },
           spec: {
             runtimeClassName: runtimeName,
+            ...(effectiveRegion
+              ? { nodeSelector: { "topology.gamepanel.io/region": effectiveRegion } }
+              : {}),
             state: startAfterCreate ? "Running" : "Stopped",
             image: finalImage,
             ...(finalCommand ? { command: finalCommand } : {}),
@@ -355,9 +551,11 @@ function NewServerWizard() {
       }
       toast(
         "success",
-        startAfterCreate
-          ? `服务器 ${serverName} 已创建，正在启动`
-          : `服务器 ${serverName} 已创建（暂未启动），可先安装模组或导入存档后再启动`,
+        fromSave
+          ? `服务器 ${serverName} 已创建，节点就绪后将自动灌入云存档「${fromSaveName}」`
+          : startAfterCreate
+            ? `服务器 ${serverName} 已创建，正在启动`
+            : `服务器 ${serverName} 已创建（暂未启动），可先安装模组或导入存档后再启动`,
       );
       void reloadInstances().catch(() => undefined);
       router.push(tenantServerRoute(tenant, serverName));
@@ -379,6 +577,18 @@ function NewServerWizard() {
         <Stepper steps={STEPS} current={step} maxReached={maxReached} onSelect={goTo} />
       </div>
 
+      {fromSave && (
+        <Notice tone="info" className="mt-6">
+          将基于云存档「{fromSaveName}」创建服务器
+          {saveConfigStatus === "loading"
+            ? "，正在读取存档中的配置参数…"
+            : saveConfigStatus === "applied" && saveConfigCount > 0
+              ? `，已自动载入存档中的 ${saveConfigCount} 项配置参数（可按需调整）`
+              : ""}
+          ；节点就绪后将自动灌入存档（默认创建后先保持停止，存档灌入完成即可启动）。
+        </Notice>
+      )}
+
       {noWorkspace && (
         <Notice tone="warning" className="mt-6">
           你还没有可用的工作区，暂时无法创建服务器。请联系管理员为你开通工作区。
@@ -387,6 +597,42 @@ function NewServerWizard() {
       {!noWorkspace && noCreatePerm && (
         <Notice tone="warning" className="mt-6">
           你在当前工作区「{workspaceLabel}」没有创建服务器的权限。可切换到你自己的工作区，或联系工作区管理员将你设为管理员。
+        </Notice>
+      )}
+      {!noWorkspace && !noCreatePerm && instanceQuotaExhausted && (
+        <Notice tone="warning" className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              当前工作区已有 {instancesUsed} 台服务器，达到上限 {quota.instances.max} 台。
+              {isSubscriptionWorkspace
+                ? "请前往兑换或升级工作区套餐，或先删除不再使用的服务器。"
+                : "请先删除不再使用的服务器，或联系管理员提高配额。"}
+            </span>
+            {isSubscriptionWorkspace && (
+              <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
+                前往兑换或升级套餐
+              </LinkButton>
+            )}
+          </div>
+        </Notice>
+      )}
+      {!noWorkspace && !noCreatePerm && resourceQuotaExhausted && (
+        <Notice tone="warning" className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              当前工作区剩余存储不足或单服配额上限偏低（剩余存储{" "}
+              {trimNum(Math.max(0, quota.storage.max - diskUsed))} GB，工作区上限 CPU {trimNum(quota.cpu.max)} 核 / 内存{" "}
+              {trimNum(quota.memory.max)} GB），无法满足最低创建规格。
+              {isSubscriptionWorkspace
+                ? "可前往兑换或升级工作区套餐扩容，或先删除不再使用的服务器释放存储。"
+                : "请先删除不再使用的服务器释放存储，或联系管理员扩容配额。"}
+            </span>
+            {isSubscriptionWorkspace && (
+              <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
+                前往兑换或升级套餐
+              </LinkButton>
+            )}
+          </div>
         </Notice>
       )}
 
@@ -419,7 +665,7 @@ function NewServerWizard() {
                   <Segmented
                     label="游戏分类"
                     value={categoryFilter}
-                    onChange={setCategoryFilter}
+                    onChange={changeCategoryFilter}
                     items={[
                       { value: "all", label: "全部游戏" },
                       ...categories.map((c) => ({ value: c, label: formatAppCategory(c) })),
@@ -511,46 +757,107 @@ function NewServerWizard() {
             <StepTitle title="选择配置" subtitle="已按该游戏的推荐配置预选，创建后可随时调整" className="mt-4" />
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {RESOURCE_PLANS.map((p) => {
+                const issue = planQuotaIssue(p, quota, preset);
+                const waitWarn = !issue ? planStartWaitWarning(p, quota) : null;
                 const below = belowRecommended(p, preset);
+                const disabled = !!issue;
                 const selected = p.id === effectivePlanId;
                 return (
                   <button
                     key={p.id}
                     type="button"
+                    disabled={disabled}
                     aria-pressed={selected}
                     onClick={() => setPlanChoice(p.id)}
+                    title={
+                      issue === "存储"
+                        ? "存储超出剩余配额"
+                        : issue
+                          ? `${issue}超出工作区上限`
+                          : waitWarn
+                            ? `当前运行中服务器已占满${waitWarn}，创建后需等待或暂不启动`
+                            : undefined
+                    }
                     className={cx(
                       "relative rounded-[20px] border bg-white p-5 text-left transition-[border-color,box-shadow]",
                       selected
                         ? "border-[#2B3AE8] ring-2 ring-[#2B3AE8] shadow-[0_16px_32px_-20px_rgba(43,58,232,0.7)]"
                         : "border-[#E3E6F2] hover:border-[#B8C0E6]",
+                      disabled && "cursor-not-allowed border-[#E3E6F2] bg-[#F7F8FC] hover:border-[#E3E6F2]",
                       focusRing,
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <span className="text-[16px] font-semibold text-[#14161F]">
+                      <span className={cx("text-[16px] font-semibold", disabled ? "text-[#8A90A6]" : "text-[#14161F]")}>
                         {p.label}
                       </span>
-                      {p.id === recommendedId && <Badge tone="accent">推荐</Badge>}
+                      {p.id === recommendedId && !disabled && <Badge tone="accent">推荐</Badge>}
                     </div>
-                    <div className="mt-1.5 text-[17px] font-medium tabular-nums text-[#14161F]">
+                    <div className={cx("mt-1.5 text-[17px] font-medium tabular-nums", disabled ? "text-[#8A90A6]" : "text-[#14161F]")}>
                       {formatCpu(p.cpu)} {formatGB(p.memory)}
                     </div>
-                    <div className="mt-1 text-[13px] text-[#5B6075]">
+                    <div className={cx("mt-1 text-[13px]", disabled ? "text-[#A3A8BA]" : "text-[#5B6075]")}>
                       {formatGB(effectivePlanStorage(p, preset))} 存储
                     </div>
                     <div className="mt-3 flex h-6 items-center gap-2">
-                      {selected && (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2B3AE8] text-white">
-                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                        </span>
+                      {disabled ? (
+                        <Badge tone="warning">{issue === "存储" ? "存储余量不足" : "超出工作区上限"}</Badge>
+                      ) : (
+                        <>
+                          {selected && (
+                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2B3AE8] text-white">
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            </span>
+                          )}
+                          {waitWarn ? (
+                            <span className="text-[13px] text-[#B54708]">当前运行{waitWarn}已满，启动将等待</span>
+                          ) : below ? (
+                            <span className="text-[13px] text-[#B54708]">低于推荐配置，可能卡顿</span>
+                          ) : null}
+                        </>
                       )}
-                      {below && <span className="text-[13px] text-[#B54708]">低于推荐配置，可能卡顿</span>}
                     </div>
                   </button>
                 );
               })}
             </div>
+            <Notice tone="info" className="mt-5">
+              {quota.cpu.unlimited && quota.memory.unlimited && quota.storage.unlimited && quota.instances.unlimited ? (
+                <>
+                  当前工作区不限配额（已用 CPU {trimNum(cpuUsed)} 核 · 内存 {trimNum(memUsed)} GB · 存储{" "}
+                  {trimNum(diskUsed)} GB · 已有 {instancesUsed} 台服务器，已停止服务器不占用 CPU/内存）
+                </>
+              ) : (
+                <>
+                  可用运行算力：CPU{" "}
+                  {quota.cpu.unlimited ? "不限" : `${trimNum(Math.max(0, quota.cpu.max - cpuUsed))} / ${trimNum(quota.cpu.max)} 核`}
+                  ，内存{" "}
+                  {quota.memory.unlimited ? "不限" : `${trimNum(Math.max(0, quota.memory.max - memUsed))} / ${trimNum(quota.memory.max)} GB`}
+                  {" "}· 剩余存储{" "}
+                  {quota.storage.unlimited ? "不限" : `${trimNum(Math.max(0, quota.storage.max - diskUsed))} GB`}
+                  {" "}· 还可创建{" "}
+                  {quota.instances.unlimited ? "不限" : `${Math.max(0, instancesLeft)} 台`}
+                  服务器（已停止的服务器仅保留存储与端口，不占用 CPU/内存）
+                </>
+              )}
+            </Notice>
+            {!plan && !loading && (
+              <Notice tone="warning" className="mt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    剩余配额不足以创建任何配置。
+                    {isSubscriptionWorkspace
+                      ? "请前往兑换或升级工作区套餐，或先停用/删除部分服务器。"
+                      : "请先停用或删除部分服务器，或联系管理员提高配额。"}
+                  </span>
+                  {isSubscriptionWorkspace && (
+                    <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
+                      前往兑换或升级套餐
+                    </LinkButton>
+                  )}
+                </div>
+              </Notice>
+            )}
           </section>
         )}
 
@@ -580,12 +887,35 @@ function NewServerWizard() {
                 />
               </Field>
 
+              {showRegionSelect && (
+                <div className="mt-5">
+                  <Field
+                    label="部署地域"
+                    htmlFor="server-region"
+                    hint="选择就近地域以降低玩家联机延迟，具体节点由系统自动调度"
+                  >
+                    <Select
+                      id="server-region"
+                      value={adv.region}
+                      onChange={(e) => patchAdv({ region: e.target.value })}
+                    >
+                      <option value="">自动（就近推荐）</option>
+                      {availableRegions.map((r) => (
+                        <option key={r} value={r}>
+                          {formatRegionLabel(r)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              )}
+
               {selectedApp && (selectedApp.configSchema?.length || 0) > 0 && (
                 <div className="mt-6 border-t border-[#EEF0F7] pt-5">
                   <GameConfigEditor
                     app={selectedApp}
                     values={appConfigValues}
-                    onChange={setAppConfigValues}
+                    onChange={handleAppConfigChange}
                     version={appVersion}
                     syncUrlParams={false}
                     onVersionChange={setAppVersion}
@@ -655,72 +985,74 @@ function NewServerWizard() {
                 </div>
               )}
 
-              <div className="mt-6 border-t border-[#EEF0F7] pt-4">
-                <button
-                  type="button"
-                  aria-expanded={showAdvanced}
-                  aria-controls="advanced-settings"
-                  onClick={() => setShowAdvanced((v) => !v)}
-                  className={cx(
-                    "flex w-full items-center justify-between rounded-xl py-2 text-left text-sm font-medium text-[#14161F]",
-                    focusRing,
-                  )}
-                >
-                  <span>
-                    高级设置
-                    {advancedInvalid && !showAdvanced && (
-                      <span className="ml-2 text-[13px] font-normal text-[#B42318]">有需要修改的项</span>
+              {isCustomContainer && (
+                <div className="mt-6 border-t border-[#EEF0F7] pt-4">
+                  <button
+                    type="button"
+                    aria-expanded={showAdvanced}
+                    aria-controls="advanced-settings"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    className={cx(
+                      "flex w-full items-center justify-between rounded-xl py-2 text-left text-sm font-medium text-[#14161F]",
+                      focusRing,
                     )}
-                  </span>
-                  <ChevronDown className={cx("h-4 w-4 text-[#5B6075] transition-transform", showAdvanced && "rotate-180")} />
-                </button>
-
-                {showAdvanced && (
-                  <div id="advanced-settings" className="mt-4 space-y-5">
-                    <div>
-                      <div className="mb-1.5 block text-[13px] font-medium text-[#3D4258]">连接端口</div>
-                      <Segmented
-                        size="sm"
-                        label="连接端口分配方式"
-                        value={adv.publishedPortMode}
-                        onChange={(mode) => patchAdv({ publishedPortMode: mode })}
-                        items={[
-                          { value: "auto", label: "自动分配" },
-                          { value: "fixed", label: "指定端口" },
-                        ]}
-                      />
-                      {adv.publishedPortMode === "auto" ? (
-                        <p className="mt-2 text-[13px] text-[#8A90A6]">
-                          启动时自动从节点可用端口池分配空闲端口。
-                        </p>
-                      ) : (
-                        <div className="mt-3">
-                          <Field
-                            label="指定连接端口"
-                            htmlFor="adv-published"
-                            error={publishedPortError}
-                            hint="端口范围 1–65535"
-                          >
-                            <Input
-                              id="adv-published"
-                              type="text"
-                              inputMode="numeric"
-                              autoCorrect="off"
-                              autoCapitalize="none"
-                              spellCheck={false}
-                              aria-invalid={!!publishedPortError}
-                              className="font-mono sm:max-w-[200px]"
-                              value={adv.publishedPort}
-                              onChange={(e) => patchAdv({ publishedPort: e.target.value })}
-                            />
-                          </Field>
-                        </div>
+                  >
+                    <span>
+                      高级设置
+                      {advancedInvalid && !showAdvanced && (
+                        <span className="ml-2 text-[13px] font-normal text-[#B42318]">有需要修改的项</span>
                       )}
+                    </span>
+                    <ChevronDown className={cx("h-4 w-4 text-[#5B6075] transition-transform", showAdvanced && "rotate-180")} />
+                  </button>
+
+                  {showAdvanced && (
+                    <div id="advanced-settings" className="mt-4 space-y-5">
+                      <div>
+                        <div className="mb-1.5 block text-[13px] font-medium text-[#3D4258]">连接端口</div>
+                        <Segmented
+                          size="sm"
+                          label="连接端口分配方式"
+                          value={adv.publishedPortMode}
+                          onChange={(mode) => patchAdv({ publishedPortMode: mode })}
+                          items={[
+                            { value: "auto", label: "自动分配" },
+                            { value: "fixed", label: "指定端口" },
+                          ]}
+                        />
+                        {adv.publishedPortMode === "auto" ? (
+                          <p className="mt-2 text-[13px] text-[#8A90A6]">
+                            启动时自动从节点可用端口池分配空闲端口。
+                          </p>
+                        ) : (
+                          <div className="mt-3">
+                            <Field
+                              label="指定连接端口"
+                              htmlFor="adv-published"
+                              error={publishedPortError}
+                              hint="端口范围 1–65535"
+                            >
+                              <Input
+                                id="adv-published"
+                                type="text"
+                                inputMode="numeric"
+                                autoCorrect="off"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                aria-invalid={!!publishedPortError}
+                                className="font-mono sm:max-w-[200px]"
+                                value={adv.publishedPort}
+                                onChange={(e) => patchAdv({ publishedPort: e.target.value })}
+                              />
+                            </Field>
+                          </div>
+                        )}
+                      </div>
+                      <EnvEditor rows={adv.env} onChange={(env) => patchAdv({ env })} />
                     </div>
-                    <EnvEditor rows={adv.env} onChange={(env) => patchAdv({ env })} />
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
             </Card>
           </section>
         )}
@@ -773,7 +1105,12 @@ function NewServerWizard() {
                   <span className="font-medium text-[#14161F]">{name.trim()}</span>
                 </SummaryRow>
                 <SummaryRow label="工作区">{workspaceLabel}</SummaryRow>
-                {isCustomContainer ? (
+                {showRegionSelect && (
+                  <SummaryRow label="地域">
+                    {adv.region.trim() ? formatRegionLabel(adv.region.trim()) : "自动（就近推荐）"}
+                  </SummaryRow>
+                )}
+                {isCustomContainer && (
                   <SummaryRow label="端口">
                     服务端口 <Mono>{adv.targetPort}/{adv.protocol}</Mono>，
                     {adv.publishedPortMode === "auto" ? (
@@ -781,16 +1118,6 @@ function NewServerWizard() {
                     ) : (
                       <>
                         连接端口固定为 <Mono>{adv.publishedPort.trim()}</Mono>
-                      </>
-                    )}
-                  </SummaryRow>
-                ) : (
-                  <SummaryRow label="连接端口">
-                    {adv.publishedPortMode === "auto" ? (
-                      "自动分配"
-                    ) : (
-                      <>
-                        指定端口 <Mono>{adv.publishedPort.trim()}</Mono>
                       </>
                     )}
                   </SummaryRow>
@@ -802,7 +1129,7 @@ function NewServerWizard() {
                         type="button"
                         onClick={() => setStartAfterCreate(true)}
                         className={cx(
-                          "rounded-full px-3 py-1 text-xs font-medium transition",
+                          "rounded-md px-3 py-1.5 text-xs font-medium transition",
                           startAfterCreate
                             ? "bg-[#2B3AE8] text-white"
                             : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
@@ -814,7 +1141,7 @@ function NewServerWizard() {
                         type="button"
                         onClick={() => setStartAfterCreate(false)}
                         className={cx(
-                          "rounded-full px-3 py-1 text-xs font-medium transition",
+                          "rounded-md px-3 py-1.5 text-xs font-medium transition",
                           !startAfterCreate
                             ? "bg-[#2B3AE8] text-white"
                             : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
@@ -848,7 +1175,7 @@ function NewServerWizard() {
         )}
       </div>
 
-      <div className="sticky bottom-4 z-10 mt-8 flex items-center justify-between gap-3 rounded-full border border-[#E3E6F2] bg-white/90 p-2 shadow-[0_16px_40px_-24px_rgba(20,22,31,0.45)] backdrop-blur">
+      <div className="sticky bottom-4 z-10 mt-8 flex items-center justify-between gap-3 rounded-xl border border-[#E3E6F2] bg-white/95 p-2 shadow-[0_16px_40px_-24px_rgba(20,22,31,0.45)] backdrop-blur">
         {step === 0 ? (
           <LinkButton href={tenantRoute(tenant)} variant="ghost">
             取消
@@ -886,7 +1213,7 @@ function StepTitle({ title, subtitle, className }: { title: string; subtitle: st
 
 function GameChip({ preset, onChange }: { preset: GamePreset; onChange: () => void }) {
   return (
-    <div className="inline-flex items-center gap-2.5 rounded-full border border-[#E3E6F2] bg-white py-1 pl-1 pr-2 shadow-sm">
+    <div className="inline-flex items-center gap-2.5 rounded-lg border border-[#E3E6F2] bg-white py-1 pl-1.5 pr-2 shadow-xs">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={gameCover(preset.id, preset.coverImage)}
@@ -896,13 +1223,13 @@ function GameChip({ preset, onChange }: { preset: GamePreset; onChange: () => vo
           }
         }}
         alt=""
-        className="h-8 w-8 rounded-full object-cover"
+        className="h-7 w-7 rounded-md object-cover"
       />
       <span className="text-sm font-semibold text-[#14161F]">{preset.name}</span>
       <button
         type="button"
         onClick={onChange}
-        className={cx("rounded-full px-2 py-1 text-[13px] font-medium text-[#2B3AE8] hover:bg-[#EEF1FF]", focusRing)}
+        className={cx("rounded-md px-2 py-0.5 text-[13px] font-medium text-[#2B3AE8] hover:bg-[#EEF1FF]", focusRing)}
       >
         更换
       </button>

@@ -3,6 +3,7 @@ package filters
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/authorization"
@@ -33,6 +34,7 @@ func WithAuthorization(handler http.Handler, a authorization.Authorizer) http.Ha
 			Resource:          info.Resource,
 			Subresource:       info.Subresource,
 			Name:              info.Name,
+			HasFileTicket:     strings.TrimSpace(req.URL.Query().Get("ticket")) != "",
 		}
 
 		decision, reason, err := a.Authorize(ctx, attrs)

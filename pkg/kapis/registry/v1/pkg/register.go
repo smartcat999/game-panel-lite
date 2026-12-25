@@ -7,6 +7,7 @@ import (
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	pkgmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/pkg"
+	repositorymodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/repository"
 )
 
 func init() {
@@ -14,7 +15,10 @@ func init() {
 }
 
 func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
-	h := &handler{op: pkgmodel.NewOperator(deps.DB, deps.Cache)}
+	h := &handler{
+		op:    pkgmodel.NewOperator(deps.DB, deps.Cache),
+		repos: repositorymodel.NewOperator(deps.DB, deps.MQ),
+	}
 	ws := apiruntime.NewWebService(registryv1.GroupVersion, registryv1.KindPackage)
 
 	ws.Route(ws.GET("/packages").To(h.ListPackages).Doc("List or search Registry Packages").

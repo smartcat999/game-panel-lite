@@ -1,0 +1,44 @@
+services:
+  envoy-gateway:
+    image: envoyproxy/envoy:v1.32-latest
+    container_name: gamepanel-envoy-gateway
+    restart: unless-stopped
+    # Host networking lets dynamically pushed TCP/UDP listeners (20000-40000) bind directly without
+    # recreating containers or burning thousands of Docker iptables/userland-proxy rules.
+    network_mode: host
+    environment:
+      GATEWAY_NAME: ${GATEWAY_NAME:-edge-shanghai-1}
+      XDS_HOST: ${XDS_HOST:-127.0.0.1}
+      XDS_PORT: ${XDS_PORT:-18000}
+      GP_GATEWAY_ENVOY_XDS_TOKEN: ${GP_GATEWAY_ENVOY_XDS_TOKEN:?set GP_GATEWAY_ENVOY_XDS_TOKEN}
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.template.yaml:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        sed \
+          -e "s|\$${GATEWAY_NAME}|$${GATEWAY_NAME}|g" \
+          -e "s|\$${XDS_HOST}|$${XDS_HOST}|g" \
+          -e "s|\$${XDS_PORT:-18000}|$${XDS_PORT:-18000}|g" \
+          -e "s|\$${GP_GATEWAY_ENVOY_XDS_TOKEN}|$${GP_GATEWAY_ENVOY_XDS_TOKEN}|g" \
+          /etc/envoy/envoy.template.yaml > /tmp/envoy.yaml
+        exec envoy -c /tmp/envoy.yaml --concurrency "${ENVOY_CONCURRENCY:-4}" --component-log-level misc:error
+
+  # Optional Desktop reverse-tunnel relay co-hosted on the same regional gateway node.
+  # Shares the exact same per-gateway token (GP_GATEWAY_ENVOY_XDS_TOKEN) and verifies Desktop tunnel
+  # tickets via apiserver (/apis/core.gamepanel.io/v1/gateways/${GATEWAY_NAME}/relay-verify).
+  # Start together with Envoy via: docker compose --profile relay up -d
+  relay-server:
+    profiles: ["relay"]
+    image: ${GP_RELAY_IMAGE:-registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-relay-server:latest}
+    container_name: gamepanel-relay-server
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GP_RELAY_LISTEN: ${GP_RELAY_LISTEN:-0.0.0.0:18443}
+      GP_RELAY_BIND_HOST: ${GP_RELAY_BIND_HOST:-0.0.0.0}
+      GP_RELAY_CONTROL_PLANE_URL: ${GP_RELAY_CONTROL_PLANE_URL:?set GP_RELAY_CONTROL_PLANE_URL e.g. http://100.88.0.2:28080}
+      GP_RELAY_GATEWAY_NAME: ${GATEWAY_NAME:-edge-shanghai-1}
+      GP_RELAY_GATEWAY_TOKEN: ${GP_GATEWAY_ENVOY_XDS_TOKEN:?set GP_GATEWAY_ENVOY_XDS_TOKEN}
+      GP_LOG_LEVEL: ${GP_LOG_LEVEL:-info}

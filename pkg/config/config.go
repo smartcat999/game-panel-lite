@@ -24,9 +24,21 @@ import (
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 )
 
+// Canonical edition and infrastructure driver names.
+const (
+	EditionCloud         = "cloud"
+	EditionLite          = "lite"
+	CacheDriverRedis     = "redis"
+	CacheDriverMemory    = "memory"
+	MQDriverRedis        = "redis"
+	MQDriverNATS         = "nats"
+	MQDriverNATSEmbedded = "nats-embedded"
+)
+
 // Config is the single unified configuration object managed by pkg/config.
 // All YAML sections and GP_* environment variables are parsed, defaulted, and validated here.
 type Config struct {
+	Edition       string              `yaml:"edition" mapstructure:"edition" env:"GP_EDITION"`
 	Log           LogConfig           `yaml:"log" mapstructure:"log"`
 	Server        ServerConfig        `yaml:"server" mapstructure:"server"`
 	Auth          AuthConfig          `yaml:"auth" mapstructure:"auth"`
@@ -40,8 +52,10 @@ type Config struct {
 	Network       NetworkConfig       `yaml:"network" mapstructure:"network"`
 	S3            S3Config            `yaml:"s3" mapstructure:"s3"`
 	Observability ObservabilityConfig `yaml:"observability" mapstructure:"observability"`
-	AddonMirror   AddonMirrorConfig   `yaml:"addonMirror" mapstructure:"addonMirror"`
 	Registry      RegistryConfig      `yaml:"registry" mapstructure:"registry"`
+	Gateway       GatewayConfig       `yaml:"gateway" mapstructure:"gateway"`
+	Relay         RelayConfig         `yaml:"relay" mapstructure:"relay"`
+	Mail          MailConfig          `yaml:"mail" mapstructure:"mail"`
 }
 
 var (
@@ -91,6 +105,11 @@ func Set(cfg *Config) {
 
 // Default populates default values across all configuration sections.
 func (c *Config) Default() {
+	if strings.TrimSpace(c.Edition) == "" {
+		c.Edition = EditionCloud
+	} else {
+		c.Edition = strings.ToLower(strings.TrimSpace(c.Edition))
+	}
 	if strings.TrimSpace(c.Agent.Token) == "" && strings.TrimSpace(c.Client.Token) != "" {
 		c.Agent.Token = strings.TrimSpace(c.Client.Token)
 	}
@@ -107,13 +126,22 @@ func (c *Config) Default() {
 	c.Network.Default()
 	c.S3.Default()
 	c.Observability.Default()
-	c.AddonMirror.Default()
 	c.Registry.Default()
+	c.Gateway.Default()
+	c.Relay.Default()
+	c.Mail.Default()
 }
 
 // Validate validates all configuration sections and returns any combined errors.
 func (c *Config) Validate() error {
+	var editionErr error
+	switch strings.ToLower(strings.TrimSpace(c.Edition)) {
+	case "", EditionCloud, EditionLite:
+	default:
+		editionErr = fmt.Errorf("edition must be %q or %q, got %q", EditionCloud, EditionLite, c.Edition)
+	}
 	return errors.Join(
+		editionErr,
 		c.Log.Validate(),
 		c.Server.Validate(),
 		c.Auth.Validate(),
@@ -126,8 +154,10 @@ func (c *Config) Validate() error {
 		c.Network.Validate(),
 		c.S3.Validate(),
 		c.Observability.Validate(),
-		c.AddonMirror.Validate(),
 		c.Registry.Validate(),
+		c.Gateway.Validate(),
+		c.Relay.Validate(),
+		c.Mail.Validate(),
 	)
 }
 
@@ -174,6 +204,7 @@ type ServerConfig struct {
 	WriteTimeout       time.Duration `yaml:"writeTimeout" mapstructure:"writeTimeout" env:"GP_SERVER_WRITE_TIMEOUT"`
 	ShutdownTimeout    time.Duration `yaml:"shutdownTimeout" mapstructure:"shutdownTimeout" env:"GP_SERVER_SHUTDOWN_TIMEOUT"`
 	EnableController   bool          `yaml:"enableController" mapstructure:"enableController" env:"GP_SERVER_ENABLE_CONTROLLER"`
+	ConfigUILocked     bool          `yaml:"configUILocked" mapstructure:"configUILocked" env:"GP_CONFIG_UI_LOCKED"`
 	AppVersion         string        `yaml:"appVersion" mapstructure:"appVersion" env:"GP_SERVER_APP_VERSION"`
 	DisableUpdateCheck bool          `yaml:"disableUpdateCheck" mapstructure:"disableUpdateCheck" env:"GP_SERVER_DISABLE_UPDATE_CHECK"`
 	UpdateManifestURL  string        `yaml:"updateManifestURL" mapstructure:"updateManifestURL" env:"GP_SERVER_UPDATE_MANIFEST_URL"`
@@ -199,7 +230,7 @@ func (c *ServerConfig) Default() {
 		c.ShutdownTimeout = 15 * time.Second
 	}
 	if strings.TrimSpace(c.AppVersion) == "" {
-		c.AppVersion = "2.2.2"
+		c.AppVersion = "2.2.1"
 	}
 	if strings.TrimSpace(c.UpdateManifestURL) == "" {
 		c.UpdateManifestURL = "https://gamepanel.site/api/releases/lite.json"
@@ -216,10 +247,11 @@ func (c *ServerConfig) Validate() error {
 	return nil
 }
 
-// AuthConfig configures session JWT signing and token TTL.
+// AuthConfig configures session JWT signing, token TTL, and secret encryption key derivation.
 type AuthConfig struct {
-	JWTSecret string        `yaml:"jwtSecret" mapstructure:"jwtSecret" env:"GP_AUTH_JWT_SECRET"`
-	TokenTTL  time.Duration `yaml:"tokenTTL" mapstructure:"tokenTTL" env:"GP_AUTH_TOKEN_TTL"`
+	JWTSecret           string        `yaml:"jwtSecret" mapstructure:"jwtSecret" env:"GP_AUTH_JWT_SECRET"`
+	TokenTTL            time.Duration `yaml:"tokenTTL" mapstructure:"tokenTTL" env:"GP_AUTH_TOKEN_TTL"`
+	ConfigEncryptionKey string        `yaml:"configEncryptionKey" mapstructure:"configEncryptionKey" env:"GP_CONFIG_ENCRYPTION_KEY"`
 }
 
 func NewAuthConfig() *AuthConfig {
@@ -228,9 +260,11 @@ func NewAuthConfig() *AuthConfig {
 	return c
 }
 
+const DefaultJWTSecret = "dev-secret-change-me"
+
 func (c *AuthConfig) Default() {
 	if c.JWTSecret == "" {
-		c.JWTSecret = "dev-secret-change-me"
+		c.JWTSecret = DefaultJWTSecret
 	}
 	if c.TokenTTL <= 0 {
 		c.TokenTTL = 24 * time.Hour
@@ -283,12 +317,13 @@ func (c *DatabaseConfig) Validate() error {
 	return nil
 }
 
-// CacheConfig configures the key-value cache backend ("redis").
+// CacheConfig configures the key-value cache backend ("redis" or "memory").
 type CacheConfig struct {
-	Driver   string `yaml:"driver" mapstructure:"driver" env:"GP_CACHE_DRIVER"`
-	Addr     string `yaml:"addr" mapstructure:"addr" env:"GP_CACHE_ADDR"`
-	Password string `yaml:"password" mapstructure:"password" env:"GP_CACHE_PASSWORD"`
-	DB       int    `yaml:"db" mapstructure:"db" env:"GP_CACHE_DB"`
+	Driver     string `yaml:"driver" mapstructure:"driver" env:"GP_CACHE_DRIVER"`
+	Addr       string `yaml:"addr" mapstructure:"addr" env:"GP_CACHE_ADDR"`
+	Password   string `yaml:"password" mapstructure:"password" env:"GP_CACHE_PASSWORD"`
+	DB         int    `yaml:"db" mapstructure:"db" env:"GP_CACHE_DB"`
+	MaxEntries int    `yaml:"maxEntries" mapstructure:"maxEntries" env:"GP_CACHE_MAX_ENTRIES"`
 }
 
 func NewCacheConfig() *CacheConfig {
@@ -299,34 +334,45 @@ func NewCacheConfig() *CacheConfig {
 
 func (c *CacheConfig) Default() {
 	// Driver is intentionally not defaulted to prevent silent fallback.
+	if c.MaxEntries < 0 {
+		c.MaxEntries = 0
+	}
 }
 
 func (c *CacheConfig) Validate() error {
 	driver := strings.ToLower(strings.TrimSpace(c.Driver))
 	if driver == "" {
 		if strings.TrimSpace(c.Addr) != "" || strings.TrimSpace(c.Password) != "" || c.DB != 0 {
-			return errors.New("cache.driver is required when cache settings are specified (expected 'redis')")
+			return errors.New("cache.driver is required when cache settings are specified (expected 'redis' or 'memory')")
 		}
 		return nil
 	}
 	switch driver {
-	case "redis":
+	case CacheDriverRedis:
 		if strings.TrimSpace(c.Addr) == "" {
 			return errors.New("cache.addr is required when cache.driver=redis")
 		}
 		return nil
+	case CacheDriverMemory:
+		if c.MaxEntries < 0 {
+			return errors.New("cache.maxEntries must not be negative")
+		}
+		return nil
 	default:
-		return fmt.Errorf("unsupported cache.driver: %s (expected 'redis')", c.Driver)
+		return fmt.Errorf("unsupported cache.driver: %s (expected 'redis' or 'memory')", c.Driver)
 	}
 }
 
-// MQConfig configures the message queue backend ("redis" or "nats").
+// MQConfig configures the message queue backend ("redis", "nats", or "nats-embedded").
 type MQConfig struct {
-	Driver   string `yaml:"driver" mapstructure:"driver" env:"GP_MQ_DRIVER"`
-	Addr     string `yaml:"addr" mapstructure:"addr" env:"GP_MQ_ADDR"`
-	Password string `yaml:"password" mapstructure:"password" env:"GP_MQ_PASSWORD"`
-	DB       int    `yaml:"db" mapstructure:"db" env:"GP_MQ_DB"`
-	Group    string `yaml:"group" mapstructure:"group" env:"GP_MQ_GROUP"`
+	Driver         string `yaml:"driver" mapstructure:"driver" env:"GP_MQ_DRIVER"`
+	Addr           string `yaml:"addr" mapstructure:"addr" env:"GP_MQ_ADDR"`
+	Password       string `yaml:"password" mapstructure:"password" env:"GP_MQ_PASSWORD"`
+	DB             int    `yaml:"db" mapstructure:"db" env:"GP_MQ_DB"`
+	Group          string `yaml:"group" mapstructure:"group" env:"GP_MQ_GROUP"`
+	StoreDir       string `yaml:"storeDir" mapstructure:"storeDir" env:"GP_MQ_STORE_DIR"`
+	MaxMemoryBytes int64  `yaml:"maxMemoryBytes" mapstructure:"maxMemoryBytes" env:"GP_MQ_MAX_MEMORY_BYTES"`
+	MaxStoreBytes  int64  `yaml:"maxStoreBytes" mapstructure:"maxStoreBytes" env:"GP_MQ_MAX_STORE_BYTES"`
 }
 
 func NewMQConfig() *MQConfig {
@@ -346,28 +392,36 @@ func (c *MQConfig) Validate() error {
 	driver := strings.ToLower(strings.TrimSpace(c.Driver))
 	if driver == "" {
 		if strings.TrimSpace(c.Addr) != "" || strings.TrimSpace(c.Password) != "" || c.DB != 0 {
-			return errors.New("mq.driver is required when mq settings are specified (expected 'redis' or 'nats')")
+			return errors.New("mq.driver is required when mq settings are specified (expected 'redis', 'nats', or 'nats-embedded')")
 		}
 		return nil
 	}
-	if driver != "redis" && driver != "nats" {
-		return fmt.Errorf("mq.driver must be 'redis' or 'nats', got %q", c.Driver)
+	switch driver {
+	case MQDriverRedis, MQDriverNATS:
+		if strings.TrimSpace(c.Addr) == "" {
+			return fmt.Errorf("mq.addr is required when mq.driver=%s", driver)
+		}
+		return nil
+	case MQDriverNATSEmbedded:
+		if c.MaxMemoryBytes < 0 || c.MaxStoreBytes < 0 {
+			return errors.New("mq embedded limits must not be negative")
+		}
+		return nil
+	default:
+		return fmt.Errorf("mq.driver must be 'redis', 'nats', or 'nats-embedded', got %q", c.Driver)
 	}
-	if strings.TrimSpace(c.Addr) == "" {
-		return fmt.Errorf("mq.addr is required when mq.driver=%s", driver)
-	}
-	return nil
 }
 
 // ControllerConfig configures the asynchronous controller manager and resync loop.
 type ControllerConfig struct {
-	Workers           int           `yaml:"workers" mapstructure:"workers" env:"GP_CONTROLLER_WORKERS"`
-	ResyncPeriod      time.Duration `yaml:"resyncPeriod" mapstructure:"resyncPeriod" env:"GP_CONTROLLER_RESYNC_PERIOD"`
-	ResyncPages       int           `yaml:"resyncPages" mapstructure:"resyncPages" env:"GP_CONTROLLER_RESYNC_PAGES"`
-	ResyncEventBudget int           `yaml:"resyncEventBudget" mapstructure:"resyncEventBudget" env:"GP_CONTROLLER_RESYNC_EVENT_BUDGET"`
-	ResyncTimeout     time.Duration `yaml:"resyncTimeout" mapstructure:"resyncTimeout" env:"GP_CONTROLLER_RESYNC_TIMEOUT"`
-	ResyncLeaseTTL    time.Duration `yaml:"resyncLeaseTTL" mapstructure:"resyncLeaseTTL" env:"GP_CONTROLLER_RESYNC_LEASE_TTL"`
-	NodeGraceDuration time.Duration `yaml:"nodeGraceDuration" mapstructure:"nodeGraceDuration" env:"GP_CONTROLLER_NODE_GRACE_DURATION"`
+	Workers                 int           `yaml:"workers" mapstructure:"workers" env:"GP_CONTROLLER_WORKERS"`
+	ResyncPeriod            time.Duration `yaml:"resyncPeriod" mapstructure:"resyncPeriod" env:"GP_CONTROLLER_RESYNC_PERIOD"`
+	ResyncPages             int           `yaml:"resyncPages" mapstructure:"resyncPages" env:"GP_CONTROLLER_RESYNC_PAGES"`
+	ResyncEventBudget       int           `yaml:"resyncEventBudget" mapstructure:"resyncEventBudget" env:"GP_CONTROLLER_RESYNC_EVENT_BUDGET"`
+	ResyncTimeout           time.Duration `yaml:"resyncTimeout" mapstructure:"resyncTimeout" env:"GP_CONTROLLER_RESYNC_TIMEOUT"`
+	ResyncLeaseTTL          time.Duration `yaml:"resyncLeaseTTL" mapstructure:"resyncLeaseTTL" env:"GP_CONTROLLER_RESYNC_LEASE_TTL"`
+	NodeGraceDuration       time.Duration `yaml:"nodeGraceDuration" mapstructure:"nodeGraceDuration" env:"GP_CONTROLLER_NODE_GRACE_DURATION"`
+	SubscriptionGracePeriod time.Duration `yaml:"subscriptionGracePeriod" mapstructure:"subscriptionGracePeriod" env:"GP_CONTROLLER_SUBSCRIPTION_GRACE_PERIOD"`
 	// Addr serves /livez, /readyz and /metrics for the controller-manager ("" disables it).
 	Addr string `yaml:"addr" mapstructure:"addr" env:"GP_CONTROLLER_ADDR"`
 }
@@ -399,6 +453,9 @@ func (c *ControllerConfig) Default() {
 	}
 	if c.NodeGraceDuration <= 0 {
 		c.NodeGraceDuration = 40 * time.Second
+	}
+	if c.SubscriptionGracePeriod <= 0 {
+		c.SubscriptionGracePeriod = 7 * 24 * time.Hour
 	}
 	if c.Addr == "" {
 		c.Addr = "0.0.0.0:8083"
@@ -441,12 +498,6 @@ type AgentConfig struct {
 	ReservedStorage              string                    `yaml:"reservedStorage" mapstructure:"reservedStorage" env:"GP_AGENT_RESERVED_STORAGE"`
 	ReservedResources            *AgentResourceReservation `yaml:"-" mapstructure:"-"`
 	PerInstancePrometheusMetrics bool                      `yaml:"perInstancePrometheusMetrics" mapstructure:"perInstancePrometheusMetrics" env:"GP_AGENT_PER_INSTANCE_PROMETHEUS_METRICS"`
-	// DownloadProxy routes version package downloads through an HTTP proxy (e.g. a local Dragonfly
-	// dfdaemon) for P2P distribution across large fleets. Empty means direct S3 download.
-	DownloadProxy string `yaml:"downloadProxy" mapstructure:"downloadProxy" env:"GP_AGENT_DOWNLOAD_PROXY"`
-	// UpstreamProxy is the egress proxy builder nodes use to reach upstream sources (GitHub, PaperMC,
-	// Steam) only; platform S3 and apiserver traffic never goes through it.
-	UpstreamProxy string `yaml:"upstreamProxy" mapstructure:"upstreamProxy" env:"GP_AGENT_UPSTREAM_PROXY"`
 	// CacheMaxBytes bounds the node-local .app-cache size (0 = bounded only by CacheMinFreePercent).
 	CacheMaxBytes int64 `yaml:"cacheMaxBytes" mapstructure:"cacheMaxBytes" env:"GP_AGENT_CACHE_MAX_BYTES"`
 	// CacheMinFreePercent evicts least-recently-used cached packages while the work-dir filesystem
@@ -710,6 +761,9 @@ type S3Config struct {
 	SecretKey      string        `yaml:"secretKey" mapstructure:"secretKey" env:"GP_S3_SECRET_KEY"`
 	UsePathStyle   bool          `yaml:"usePathStyle" mapstructure:"usePathStyle" env:"GP_S3_USE_PATH_STYLE"`
 	PresignTTL     time.Duration `yaml:"presignTTL" mapstructure:"presignTTL" env:"GP_S3_PRESIGN_TTL"`
+	Embedded       bool          `yaml:"embedded" mapstructure:"embedded" env:"GP_S3_EMBEDDED"`
+	EmbeddedAddr   string        `yaml:"embeddedAddr" mapstructure:"embeddedAddr" env:"GP_S3_EMBEDDED_ADDR"`
+	EmbeddedDir    string        `yaml:"embeddedDir" mapstructure:"embeddedDir" env:"GP_S3_EMBEDDED_DIR"`
 }
 
 func NewS3Config() *S3Config {
@@ -728,11 +782,17 @@ func (c *S3Config) Default() {
 	if c.PresignTTL == 0 {
 		c.PresignTTL = 15 * time.Minute
 	}
+	if c.Embedded && strings.TrimSpace(c.EmbeddedAddr) == "" {
+		c.EmbeddedAddr = "127.0.0.1:8333"
+	}
 }
 
 func (c *S3Config) Validate() error {
 	if c.PresignTTL < 0 {
 		return errors.New("s3.presignTTL must not be negative")
+	}
+	if c.Embedded && strings.TrimSpace(c.EmbeddedDir) == "" {
+		return errors.New("s3.embeddedDir is required when s3.embedded=true")
 	}
 	return nil
 }
@@ -744,78 +804,48 @@ func (c *S3Config) IsConfigured() bool {
 		strings.TrimSpace(c.SecretKey) != ""
 }
 
-// ObservabilityConfig configures external Prometheus TSDB queries.
+// ObservabilityConfig configures external Prometheus, Alertmanager, VictoriaLogs endpoints,
+// embedded local metrics storage, and API audit level.
 type ObservabilityConfig struct {
-	PrometheusURL string `yaml:"prometheusURL" mapstructure:"prometheusURL" env:"GP_PROMETHEUS_URL"`
+	PrometheusURL         string        `yaml:"prometheusURL" mapstructure:"prometheusURL" env:"GP_PROMETHEUS_URL"`
+	AlertmanagerURL       string        `yaml:"alertmanagerURL" mapstructure:"alertmanagerURL" env:"GP_ALERTMANAGER_URL"`
+	VictoriaLogsURL       string        `yaml:"victoriaLogsURL" mapstructure:"victoriaLogsURL" env:"GP_VICTORIALOGS_URL"`
+	AuditLevel            string        `yaml:"auditLevel" mapstructure:"auditLevel" env:"GP_AUDIT_LEVEL"`
+	LocalMetricsDir       string        `yaml:"localMetricsDir" mapstructure:"localMetricsDir" env:"GP_LOCAL_METRICS_DIR"`
+	LocalMetricsRetention time.Duration `yaml:"localMetricsRetention" mapstructure:"localMetricsRetention" env:"GP_LOCAL_METRICS_RETENTION"`
 }
 
-func (c *ObservabilityConfig) Default() {}
+func (c *ObservabilityConfig) Default() {
+	if strings.TrimSpace(c.AuditLevel) == "" {
+		c.AuditLevel = corev1.AuditLevelRequestResponse
+	}
+	if c.LocalMetricsRetention == 0 {
+		c.LocalMetricsRetention = 7 * 24 * time.Hour
+	}
+}
 
 func (c *ObservabilityConfig) Validate() error {
-	trimmed := strings.TrimSpace(c.PrometheusURL)
-	if trimmed == "" {
-		return nil
-	}
-	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return fmt.Errorf("observability.prometheusURL %q must be a valid http(s) URL", c.PrometheusURL)
-	}
-	return nil
-}
-
-// AddonMirrorConfig configures the pull-through game mod & plugin mirror catalog (Steam Workshop & Modrinth).
-type AddonMirrorConfig struct {
-	SteamWebAPIKey    string        `yaml:"steamWebAPIKey" mapstructure:"steamWebAPIKey" env:"GP_ADDON_MIRROR_STEAM_WEB_API_KEY"`
-	ModIOAPIKey       string        `yaml:"modioApiKey" mapstructure:"modioApiKey" env:"GP_ADDON_MIRROR_MODIO_API_KEY"`
-	FactorioModsAuth  string        `yaml:"factorioModsAuth" mapstructure:"factorioModsAuth" env:"GP_ADDON_MIRROR_FACTORIO_MODS_AUTH"`
-	UpstreamProxyURL  string        `yaml:"upstreamProxyURL" mapstructure:"upstreamProxyURL" env:"GP_ADDON_MIRROR_UPSTREAM_PROXY_URL"`
-	ExternalEndpoint  string        `yaml:"externalEndpoint" mapstructure:"externalEndpoint" env:"GP_ADDON_MIRROR_EXTERNAL_ENDPOINT"`
-	ImageHostMirrors  []string      `yaml:"imageHostMirrors" mapstructure:"imageHostMirrors" env:"GP_ADDON_MIRROR_IMAGE_HOST_MIRRORS" envSeparator:","`
-	AllowedImageHosts []string      `yaml:"allowedImageHosts" mapstructure:"allowedImageHosts" env:"GP_ADDON_MIRROR_ALLOWED_IMAGE_HOSTS" envSeparator:","`
-	CacheTTL          time.Duration `yaml:"cacheTTL" mapstructure:"cacheTTL" env:"GP_ADDON_MIRROR_CACHE_TTL"`
-	Timeout           time.Duration `yaml:"timeout" mapstructure:"timeout" env:"GP_ADDON_MIRROR_TIMEOUT"`
-}
-
-func (c *AddonMirrorConfig) Default() {
-	if strings.TrimSpace(c.SteamWebAPIKey) == "" {
-		c.SteamWebAPIKey = strings.TrimSpace(os.Getenv("STEAM_WEB_API_KEY"))
-	}
-	if strings.TrimSpace(c.ModIOAPIKey) == "" {
-		c.ModIOAPIKey = strings.TrimSpace(os.Getenv("MODIO_API_KEY"))
-	}
-	if strings.TrimSpace(c.FactorioModsAuth) == "" {
-		c.FactorioModsAuth = strings.TrimSpace(os.Getenv("FACTORIO_MODS_AUTH"))
-	}
-	if c.CacheTTL <= 0 {
-		c.CacheTTL = 15 * time.Minute
-	}
-	if c.Timeout <= 0 {
-		c.Timeout = 15 * time.Second
-	}
-}
-
-func (c *AddonMirrorConfig) Validate() error {
-	if raw := strings.TrimSpace(c.UpstreamProxyURL); raw != "" {
-		u, err := url.Parse(raw)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5" && u.Scheme != "socks5h") || u.Host == "" {
-			return fmt.Errorf("addonMirror.upstreamProxyURL %q must be a valid http(s)/socks5 URL", raw)
+	for name, raw := range map[string]string{
+		"observability.prometheusURL":   c.PrometheusURL,
+		"observability.alertmanagerURL": c.AlertmanagerURL,
+		"observability.victoriaLogsURL": c.VictoriaLogsURL,
+	} {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
 		}
-	}
-	if raw := strings.TrimSpace(c.ExternalEndpoint); raw != "" {
-		u, err := url.Parse(raw)
+		u, err := url.Parse(trimmed)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("addonMirror.externalEndpoint %q must be a valid http(s) URL", raw)
+			return fmt.Errorf("%s %q must be a valid http(s) URL", name, raw)
 		}
 	}
-	for _, entry := range c.ImageHostMirrors {
-		if err := validateImageHostMirrorEntry(entry); err != nil {
-			return err
-		}
+	if c.LocalMetricsRetention < 0 {
+		return errors.New("observability.localMetricsRetention must not be negative")
 	}
-	for _, pattern := range c.AllowedImageHosts {
-		if err := validateImageHostPattern(pattern, "addonMirror.allowedImageHosts"); err != nil {
-			return err
-		}
+	switch strings.TrimSpace(c.AuditLevel) {
+	case "", corev1.AuditLevelMetadata, corev1.AuditLevelRequest, corev1.AuditLevelRequestResponse:
+	default:
+		return fmt.Errorf("observability.auditLevel must be one of %s|%s|%s, got %q", corev1.AuditLevelMetadata, corev1.AuditLevelRequest, corev1.AuditLevelRequestResponse, c.AuditLevel)
 	}
 	return nil
 }
@@ -828,20 +858,20 @@ func validateImageHostMirrorEntry(raw string) error {
 	source, target, ok := strings.Cut(trimmed, "=")
 	source, target = strings.TrimSpace(source), strings.TrimSpace(target)
 	if !ok || source == "" || target == "" {
-		return fmt.Errorf("addonMirror.imageHostMirrors entry %q must use source=target format", raw)
+		return fmt.Errorf("registry.imageHostMirrors entry %q must use source=target format", raw)
 	}
-	if err := validateImageHostPattern(source, "addonMirror.imageHostMirrors source"); err != nil {
+	if err := validateImageHostPattern(source, "registry.imageHostMirrors source"); err != nil {
 		return err
 	}
 	if strings.Contains(target, "://") {
 		u, err := url.Parse(target)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-			return fmt.Errorf("addonMirror.imageHostMirrors target %q must be a valid http(s) base URL", target)
+			return fmt.Errorf("registry.imageHostMirrors target %q must be a valid http(s) base URL", target)
 		}
 		return nil
 	}
 	if strings.ContainsAny(target, "/?# \t\r\n") {
-		return fmt.Errorf("addonMirror.imageHostMirrors target %q must be a valid hostname or http(s) base URL", target)
+		return fmt.Errorf("registry.imageHostMirrors target %q must be a valid hostname or http(s) base URL", target)
 	}
 	return nil
 }
@@ -857,29 +887,37 @@ func validateImageHostPattern(raw, field string) error {
 	return nil
 }
 
-// RegistryConfig configures the Harbor-style unified artifact & addon registry (registry.gamepanel.io/v1).
+// RegistryConfig configures the Harbor-style unified artifact & addon registry (registry.gamepanel.io/v1)
+// as well as upstream catalog/mirror access (Steam Workshop, Modrinth, mod.io, Factorio, image proxy).
 type RegistryConfig struct {
-	Endpoint           string        `yaml:"endpoint" mapstructure:"endpoint" env:"GP_REGISTRY_ENDPOINT"`
-	Token              string        `yaml:"token" mapstructure:"token" env:"GP_REGISTRY_TOKEN"`
-	WorkerToken        string        `yaml:"workerToken" mapstructure:"workerToken" env:"GP_REGISTRY_WORKER_TOKEN"`
-	WorkerAddr         string        `yaml:"workerAddr" mapstructure:"workerAddr" env:"GP_REGISTRY_WORKER_ADDR"`
-	WorkerWorkDir      string        `yaml:"workerWorkDir" mapstructure:"workerWorkDir" env:"GP_REGISTRY_WORKER_WORK_DIR"`
-	WorkerPollInterval time.Duration `yaml:"workerPollInterval" mapstructure:"workerPollInterval" env:"GP_REGISTRY_WORKER_POLL_INTERVAL"`
-	WorkerLeaseTTL     time.Duration `yaml:"workerLeaseTTL" mapstructure:"workerLeaseTTL" env:"GP_REGISTRY_WORKER_LEASE_TTL"`
-	WorkerConcurrency  int           `yaml:"workerConcurrency" mapstructure:"workerConcurrency" env:"GP_REGISTRY_WORKER_CONCURRENCY"`
-	SteamCMDBin        string        `yaml:"steamcmdBin" mapstructure:"steamcmdBin" env:"GP_REGISTRY_STEAMCMD_BIN"`
-	SteamCMDUsername   string        `yaml:"steamcmdUsername" mapstructure:"steamcmdUsername" env:"GP_REGISTRY_STEAMCMD_USERNAME"`
-	SteamCMDPassword   string        `yaml:"steamcmdPassword" mapstructure:"steamcmdPassword" env:"GP_REGISTRY_STEAMCMD_PASSWORD"`
-	SteamWebAPIKey     string        `yaml:"steamWebAPIKey" mapstructure:"steamWebAPIKey" env:"GP_REGISTRY_STEAM_WEB_API_KEY"`
-	ModIOAPIKey        string        `yaml:"modioApiKey" mapstructure:"modioApiKey" env:"GP_REGISTRY_MODIO_API_KEY"`
-	FactorioModsAuth   string        `yaml:"factorioModsAuth" mapstructure:"factorioModsAuth" env:"GP_REGISTRY_FACTORIO_MODS_AUTH"`
-	UpstreamProxyURL   string        `yaml:"upstreamProxyURL" mapstructure:"upstreamProxyURL" env:"GP_REGISTRY_UPSTREAM_PROXY_URL"`
-	CatalogCacheTTL    time.Duration `yaml:"catalogCacheTTL" mapstructure:"catalogCacheTTL" env:"GP_REGISTRY_CATALOG_CACHE_TTL"`
-	BlobPresignTTL     time.Duration `yaml:"blobPresignTTL" mapstructure:"blobPresignTTL" env:"GP_REGISTRY_BLOB_PRESIGN_TTL"`
-	Timeout            time.Duration `yaml:"timeout" mapstructure:"timeout" env:"GP_REGISTRY_TIMEOUT"`
+	Mode                     string        `yaml:"mode" mapstructure:"mode" env:"GP_REGISTRY_MODE"`
+	Endpoint                 string        `yaml:"endpoint" mapstructure:"endpoint" env:"GP_REGISTRY_ENDPOINT"`
+	AuthMode                 string        `yaml:"authMode" mapstructure:"authMode" env:"GP_REGISTRY_AUTH_MODE"`
+	Token                    string        `yaml:"token" mapstructure:"token" env:"GP_REGISTRY_TOKEN"`
+	AnonymousAccess          string        `yaml:"anonymousAccess" mapstructure:"anonymousAccess" env:"GP_REGISTRY_ANONYMOUS_ACCESS"`
+	AuthenticatedPullThrough string        `yaml:"authenticatedPullThrough" mapstructure:"authenticatedPullThrough" env:"GP_REGISTRY_AUTHENTICATED_PULL_THROUGH"`
+	WorkerToken              string        `yaml:"workerToken" mapstructure:"workerToken" env:"GP_REGISTRY_WORKER_TOKEN"`
+	WorkerAddr               string        `yaml:"workerAddr" mapstructure:"workerAddr" env:"GP_REGISTRY_WORKER_ADDR"`
+	WorkerWorkDir            string        `yaml:"workerWorkDir" mapstructure:"workerWorkDir" env:"GP_REGISTRY_WORKER_WORK_DIR"`
+	WorkerPollInterval       time.Duration `yaml:"workerPollInterval" mapstructure:"workerPollInterval" env:"GP_REGISTRY_WORKER_POLL_INTERVAL"`
+	WorkerLeaseTTL           time.Duration `yaml:"workerLeaseTTL" mapstructure:"workerLeaseTTL" env:"GP_REGISTRY_WORKER_LEASE_TTL"`
+	WorkerConcurrency        int           `yaml:"workerConcurrency" mapstructure:"workerConcurrency" env:"GP_REGISTRY_WORKER_CONCURRENCY"`
+	SteamCMDBin              string        `yaml:"steamcmdBin" mapstructure:"steamcmdBin" env:"GP_REGISTRY_STEAMCMD_BIN"`
+	SteamCMDUsername         string        `yaml:"steamcmdUsername" mapstructure:"steamcmdUsername" env:"GP_REGISTRY_STEAMCMD_USERNAME"`
+	SteamCMDPassword         string        `yaml:"steamcmdPassword" mapstructure:"steamcmdPassword" env:"GP_REGISTRY_STEAMCMD_PASSWORD"`
+	SteamWebAPIKey           string        `yaml:"steamWebAPIKey" mapstructure:"steamWebAPIKey" env:"GP_REGISTRY_STEAM_WEB_API_KEY"`
+	ModIOAPIKey              string        `yaml:"modioApiKey" mapstructure:"modioApiKey" env:"GP_REGISTRY_MODIO_API_KEY"`
+	FactorioModsAuth         string        `yaml:"factorioModsAuth" mapstructure:"factorioModsAuth" env:"GP_REGISTRY_FACTORIO_MODS_AUTH"`
+	UpstreamProxyURL         string        `yaml:"upstreamProxyURL" mapstructure:"upstreamProxyURL" env:"GP_REGISTRY_UPSTREAM_PROXY_URL"`
+	ImageHostMirrors         []string      `yaml:"imageHostMirrors" mapstructure:"imageHostMirrors" env:"GP_REGISTRY_IMAGE_HOST_MIRRORS" envSeparator:","`
+	AllowedImageHosts        []string      `yaml:"allowedImageHosts" mapstructure:"allowedImageHosts" env:"GP_REGISTRY_ALLOWED_IMAGE_HOSTS" envSeparator:","`
+	CatalogCacheTTL          time.Duration `yaml:"catalogCacheTTL" mapstructure:"catalogCacheTTL" env:"GP_REGISTRY_CATALOG_CACHE_TTL"`
+	BlobPresignTTL           time.Duration `yaml:"blobPresignTTL" mapstructure:"blobPresignTTL" env:"GP_REGISTRY_BLOB_PRESIGN_TTL"`
+	Timeout                  time.Duration `yaml:"timeout" mapstructure:"timeout" env:"GP_REGISTRY_TIMEOUT"`
 }
 
 func (c *RegistryConfig) Default() {
+	c.defaultAccessPolicy()
 	if strings.TrimSpace(c.WorkerToken) == "" {
 		c.WorkerToken = "dev-registry-worker-token"
 	}
@@ -921,7 +959,68 @@ func (c *RegistryConfig) Default() {
 	}
 }
 
+const (
+	RegistryModeEmbedded = corev1.RegistryModeEmbedded
+	RegistryModeExternal = corev1.RegistryModeExternal
+
+	RegistryAuthModeNone         = corev1.RegistryAuthModeNone
+	RegistryAuthModeToken        = corev1.RegistryAuthModeToken
+	RegistryAuthModeCloudBinding = corev1.RegistryAuthModeCloudBinding
+
+	RegistryAnonymousDisabled    = corev1.RegistryAnonymousDisabled
+	RegistryAnonymousCacheOnly   = corev1.RegistryAnonymousCacheOnly
+	RegistryAnonymousPullThrough = corev1.RegistryAnonymousPullThrough
+
+	RegistryPullThroughEnabled   = corev1.RegistryPullThroughEnabled
+	RegistryPullThroughCacheOnly = corev1.RegistryPullThroughCacheOnly
+)
+
+func (c *RegistryConfig) defaultAccessPolicy() {
+	c.Mode = strings.ToLower(strings.TrimSpace(c.Mode))
+	if c.Mode == "" {
+		if strings.TrimSpace(c.Endpoint) != "" {
+			c.Mode = RegistryModeExternal
+		} else {
+			c.Mode = RegistryModeEmbedded
+		}
+	}
+	c.AuthMode = strings.TrimSpace(c.AuthMode)
+	if c.AuthMode == "" {
+		if strings.TrimSpace(c.Token) != "" {
+			c.AuthMode = RegistryAuthModeToken
+		} else {
+			c.AuthMode = RegistryAuthModeNone
+		}
+	}
+	if strings.TrimSpace(c.AnonymousAccess) == "" {
+		c.AnonymousAccess = RegistryAnonymousDisabled
+	}
+	if strings.TrimSpace(c.AuthenticatedPullThrough) == "" {
+		c.AuthenticatedPullThrough = RegistryPullThroughEnabled
+	}
+}
+
 func (c *RegistryConfig) Validate() error {
+	switch strings.ToLower(strings.TrimSpace(c.Mode)) {
+	case "", RegistryModeEmbedded, RegistryModeExternal:
+	default:
+		return fmt.Errorf("registry.mode must be %s|%s, got %q", RegistryModeEmbedded, RegistryModeExternal, c.Mode)
+	}
+	switch strings.TrimSpace(c.AuthMode) {
+	case "", RegistryAuthModeNone, RegistryAuthModeToken, RegistryAuthModeCloudBinding:
+	default:
+		return fmt.Errorf("registry.authMode must be %s|%s|%s, got %q", RegistryAuthModeNone, RegistryAuthModeToken, RegistryAuthModeCloudBinding, c.AuthMode)
+	}
+	switch strings.TrimSpace(c.AnonymousAccess) {
+	case "", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough:
+	default:
+		return fmt.Errorf("registry.anonymousAccess must be %s|%s|%s, got %q", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough, c.AnonymousAccess)
+	}
+	switch strings.TrimSpace(c.AuthenticatedPullThrough) {
+	case "", RegistryPullThroughEnabled, RegistryPullThroughCacheOnly:
+	default:
+		return fmt.Errorf("registry.authenticatedPullThrough must be %s|%s, got %q", RegistryPullThroughEnabled, RegistryPullThroughCacheOnly, c.AuthenticatedPullThrough)
+	}
 	if raw := strings.TrimSpace(c.Endpoint); raw != "" {
 		u, err := url.Parse(raw)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -934,7 +1033,219 @@ func (c *RegistryConfig) Validate() error {
 			return fmt.Errorf("registry.upstreamProxyURL %q must be a valid http(s)/socks5 URL", raw)
 		}
 	}
+	for _, entry := range c.ImageHostMirrors {
+		if err := validateImageHostMirrorEntry(entry); err != nil {
+			return err
+		}
+	}
+	for _, pattern := range c.AllowedImageHosts {
+		if err := validateImageHostPattern(pattern, "registry.allowedImageHosts"); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// RelayConfig holds unified settings for unilateral public game relay (both apiserver ticket signing and relay-server data plane).
+type RelayConfig struct {
+	ListenAddr      string        `yaml:"listenAddr" mapstructure:"listenAddr" env:"GP_RELAY_LISTEN"`
+	BindHost        string        `yaml:"bindHost" mapstructure:"bindHost" env:"GP_RELAY_BIND_HOST"`
+	Host            string        `yaml:"host" mapstructure:"host" env:"GP_RELAY_HOST"`
+	Endpoint        string        `yaml:"endpoint" mapstructure:"endpoint" env:"GP_RELAY_ENDPOINT"`
+	PortMin         int           `yaml:"portMin" mapstructure:"portMin" env:"GP_RELAY_PORT_MIN"`
+	PortMax         int           `yaml:"portMax" mapstructure:"portMax" env:"GP_RELAY_PORT_MAX"`
+	Secret          string        `yaml:"secret" mapstructure:"secret" env:"GP_RELAY_SECRET"`
+	ControlPlaneURL string        `yaml:"controlPlaneURL" mapstructure:"controlPlaneURL" env:"GP_RELAY_CONTROL_PLANE_URL"`
+	GatewayName     string        `yaml:"gatewayName" mapstructure:"gatewayName" env:"GP_RELAY_GATEWAY_NAME"`
+	GatewayToken    string        `yaml:"gatewayToken" mapstructure:"gatewayToken" env:"GP_RELAY_GATEWAY_TOKEN"`
+	LeaseTTL        time.Duration `yaml:"leaseTTL" mapstructure:"leaseTTL" env:"GP_RELAY_LEASE_TTL"`
+}
+
+func (c *RelayConfig) Default() {
+	c.ListenAddr = strings.TrimSpace(c.ListenAddr)
+	if c.ListenAddr == "" {
+		c.ListenAddr = ":8443"
+	}
+	c.BindHost = strings.TrimSpace(c.BindHost)
+	c.Host = strings.TrimSpace(c.Host)
+	if c.Host == "" {
+		c.Host = "127.0.0.1"
+	}
+	c.Endpoint = strings.TrimSpace(c.Endpoint)
+	if c.Endpoint == "" {
+		c.Endpoint = "ws://" + c.Host + ":8443/relay/v1/connect"
+	}
+	if c.PortMin <= 0 {
+		c.PortMin = corev1.DefaultRelayPortMin
+	}
+	if c.PortMax <= 0 {
+		c.PortMax = corev1.DefaultRelayPortMax
+	}
+	c.Secret = strings.TrimSpace(c.Secret)
+	c.ControlPlaneURL = strings.TrimRight(strings.TrimSpace(c.ControlPlaneURL), "/")
+	c.GatewayName = strings.TrimSpace(c.GatewayName)
+	c.GatewayToken = strings.TrimSpace(c.GatewayToken)
+	if c.LeaseTTL <= 0 {
+		c.LeaseTTL = 24 * time.Hour
+	}
+}
+
+func (c *RelayConfig) Validate() error {
+	if c.PortMin < 1 || c.PortMax > 65535 || c.PortMin > c.PortMax {
+		return fmt.Errorf("relay port range [%d, %d] is invalid", c.PortMin, c.PortMax)
+	}
+	return nil
+}
+
+// GatewayEnvoyConfig configures the built-in Envoy xDS v3 gRPC control plane.
+type GatewayEnvoyConfig struct {
+	XDSAddr  string `yaml:"xdsAddr" mapstructure:"xdsAddr" env:"GP_GATEWAY_ENVOY_XDS_ADDR"`
+	XDSToken string `yaml:"xdsToken" mapstructure:"xdsToken" env:"GP_GATEWAY_ENVOY_XDS_TOKEN"`
+}
+
+// GatewayTencentCLBConfig configures Tencent Cloud CLB credentials for tencent-clb gateways.
+type GatewayTencentCLBConfig struct {
+	SecretID  string `yaml:"secretId" mapstructure:"secretId" env:"GP_GATEWAY_TENCENT_SECRET_ID"`
+	SecretKey string `yaml:"secretKey" mapstructure:"secretKey" env:"GP_GATEWAY_TENCENT_SECRET_KEY"`
+	Endpoint  string `yaml:"endpoint" mapstructure:"endpoint" env:"GP_GATEWAY_TENCENT_CLB_ENDPOINT"`
+}
+
+// GatewayAliyunNLBConfig configures Alibaba Cloud NLB credentials for aliyun-nlb gateways.
+type GatewayAliyunNLBConfig struct {
+	AccessKeyID     string `yaml:"accessKeyId" mapstructure:"accessKeyId" env:"GP_GATEWAY_ALIYUN_ACCESS_KEY_ID"`
+	AccessKeySecret string `yaml:"accessKeySecret" mapstructure:"accessKeySecret" env:"GP_GATEWAY_ALIYUN_ACCESS_KEY_SECRET"`
+	Endpoint        string `yaml:"endpoint" mapstructure:"endpoint" env:"GP_GATEWAY_ALIYUN_NLB_ENDPOINT"`
+}
+
+// GatewayDNSConfig configures automatic per-instance hostname provisioning (dnspod|alidns|cloudflare).
+type GatewayDNSConfig struct {
+	Provider           string `yaml:"provider" mapstructure:"provider" env:"GP_GATEWAY_DNS_PROVIDER"`
+	Zone               string `yaml:"zone" mapstructure:"zone" env:"GP_GATEWAY_DNS_ZONE"`
+	RecordSuffix       string `yaml:"recordSuffix" mapstructure:"recordSuffix" env:"GP_GATEWAY_DNS_RECORD_SUFFIX"`
+	TTL                int    `yaml:"ttl" mapstructure:"ttl" env:"GP_GATEWAY_DNS_TTL"`
+	EnableMinecraftSRV bool   `yaml:"enableMinecraftSRV" mapstructure:"enableMinecraftSRV" env:"GP_GATEWAY_DNS_ENABLE_MINECRAFT_SRV"`
+	DNSPodSecretID     string `yaml:"dnspodSecretId" mapstructure:"dnspodSecretId" env:"GP_GATEWAY_DNS_DNSPOD_SECRET_ID"`
+	DNSPodSecretKey    string `yaml:"dnspodSecretKey" mapstructure:"dnspodSecretKey" env:"GP_GATEWAY_DNS_DNSPOD_SECRET_KEY"`
+	DNSPodEndpoint     string `yaml:"dnspodEndpoint" mapstructure:"dnspodEndpoint" env:"GP_GATEWAY_DNS_DNSPOD_ENDPOINT"`
+	AliDNSAccessKeyID  string `yaml:"alidnsAccessKeyId" mapstructure:"alidnsAccessKeyId" env:"GP_GATEWAY_DNS_ALIDNS_ACCESS_KEY_ID"`
+	AliDNSAccessSecret string `yaml:"alidnsAccessKeySecret" mapstructure:"alidnsAccessKeySecret" env:"GP_GATEWAY_DNS_ALIDNS_ACCESS_KEY_SECRET"`
+	AliDNSEndpoint     string `yaml:"alidnsEndpoint" mapstructure:"alidnsEndpoint" env:"GP_GATEWAY_DNS_ALIDNS_ENDPOINT"`
+	CloudflareAPIToken string `yaml:"cloudflareApiToken" mapstructure:"cloudflareApiToken" env:"GP_GATEWAY_DNS_CLOUDFLARE_API_TOKEN"`
+	CloudflareZoneID   string `yaml:"cloudflareZoneId" mapstructure:"cloudflareZoneId" env:"GP_GATEWAY_DNS_CLOUDFLARE_ZONE_ID"`
+	CloudflareEndpoint string `yaml:"cloudflareEndpoint" mapstructure:"cloudflareEndpoint" env:"GP_GATEWAY_DNS_CLOUDFLARE_ENDPOINT"`
+}
+
+// GatewayConfig holds controller-manager-only settings for ingress Gateway providers.
+type GatewayConfig struct {
+	Envoy      GatewayEnvoyConfig      `yaml:"envoy" mapstructure:"envoy"`
+	TencentCLB GatewayTencentCLBConfig `yaml:"tencentCLB" mapstructure:"tencentCLB"`
+	AliyunNLB  GatewayAliyunNLBConfig  `yaml:"aliyunNLB" mapstructure:"aliyunNLB"`
+	DNS        GatewayDNSConfig        `yaml:"dns" mapstructure:"dns"`
+}
+
+func (c *GatewayConfig) Default() {
+	c.Envoy.XDSAddr = strings.TrimSpace(c.Envoy.XDSAddr)
+	c.Envoy.XDSToken = strings.TrimSpace(c.Envoy.XDSToken)
+	c.TencentCLB.SecretID = strings.TrimSpace(c.TencentCLB.SecretID)
+	c.TencentCLB.SecretKey = strings.TrimSpace(c.TencentCLB.SecretKey)
+	c.TencentCLB.Endpoint = strings.TrimSpace(c.TencentCLB.Endpoint)
+	c.AliyunNLB.AccessKeyID = strings.TrimSpace(c.AliyunNLB.AccessKeyID)
+	c.AliyunNLB.AccessKeySecret = strings.TrimSpace(c.AliyunNLB.AccessKeySecret)
+	c.AliyunNLB.Endpoint = strings.TrimSpace(c.AliyunNLB.Endpoint)
+	c.DNS.defaultFields()
+}
+
+func (d *GatewayDNSConfig) defaultFields() {
+	d.Provider = strings.ToLower(strings.TrimSpace(d.Provider))
+	d.Zone = strings.Trim(strings.TrimSpace(strings.ToLower(d.Zone)), ".")
+	d.RecordSuffix = strings.Trim(strings.TrimSpace(strings.ToLower(d.RecordSuffix)), ".")
+	if d.TTL <= 0 {
+		d.TTL = 60
+	}
+	d.DNSPodSecretID = strings.TrimSpace(d.DNSPodSecretID)
+	d.DNSPodSecretKey = strings.TrimSpace(d.DNSPodSecretKey)
+	d.DNSPodEndpoint = strings.TrimSpace(d.DNSPodEndpoint)
+	d.AliDNSAccessKeyID = strings.TrimSpace(d.AliDNSAccessKeyID)
+	d.AliDNSAccessSecret = strings.TrimSpace(d.AliDNSAccessSecret)
+	d.AliDNSEndpoint = strings.TrimSpace(d.AliDNSEndpoint)
+	d.CloudflareAPIToken = strings.TrimSpace(d.CloudflareAPIToken)
+	d.CloudflareZoneID = strings.TrimSpace(d.CloudflareZoneID)
+	d.CloudflareEndpoint = strings.TrimSpace(d.CloudflareEndpoint)
+}
+
+func (c *GatewayConfig) Validate() error {
+	if (c.TencentCLB.SecretID == "") != (c.TencentCLB.SecretKey == "") {
+		return errors.New("gateway.tencentCLB.secretId and secretKey must be set together")
+	}
+	if (c.AliyunNLB.AccessKeyID == "") != (c.AliyunNLB.AccessKeySecret == "") {
+		return errors.New("gateway.aliyunNLB.accessKeyId and accessKeySecret must be set together")
+	}
+	return c.DNS.validateFields()
+}
+
+func (d *GatewayDNSConfig) validateFields() error {
+	if d.Provider == "" {
+		return nil
+	}
+	switch corev1.DNSProvider(d.Provider) {
+	case corev1.DNSProviderDNSPod, corev1.DNSProviderAliDNS, corev1.DNSProviderCloudflare:
+	default:
+		return fmt.Errorf("gateway.dns.provider %q must be dnspod, alidns or cloudflare", d.Provider)
+	}
+	if d.Zone == "" {
+		return errors.New("gateway.dns.zone is required when gateway.dns.provider is set")
+	}
+	if d.TTL < 1 || d.TTL > 86400 {
+		return errors.New("gateway.dns.ttl must be between 1 and 86400")
+	}
+	return nil
+}
+
+// ProviderSettings builds the per-provider configuration map injected into gateway drivers.
+func (c *GatewayConfig) ProviderSettings() map[corev1.GatewayProvider]map[string]string {
+	out := map[corev1.GatewayProvider]map[string]string{}
+	if c.Envoy.XDSAddr != "" || c.Envoy.XDSToken != "" {
+		out[corev1.GatewayProviderEnvoy] = map[string]string{"xdsAddr": c.Envoy.XDSAddr, "xdsToken": c.Envoy.XDSToken}
+	}
+	if c.TencentCLB.SecretID != "" || c.TencentCLB.SecretKey != "" || c.TencentCLB.Endpoint != "" {
+		out[corev1.GatewayProviderTencentCLB] = map[string]string{
+			"secretId": c.TencentCLB.SecretID, "secretKey": c.TencentCLB.SecretKey, "endpoint": c.TencentCLB.Endpoint,
+		}
+	}
+	if c.AliyunNLB.AccessKeyID != "" || c.AliyunNLB.AccessKeySecret != "" || c.AliyunNLB.Endpoint != "" {
+		out[corev1.GatewayProviderAliyunNLB] = map[string]string{
+			"accessKeyId": c.AliyunNLB.AccessKeyID, "accessKeySecret": c.AliyunNLB.AccessKeySecret, "endpoint": c.AliyunNLB.Endpoint,
+		}
+	}
+	return out
+}
+
+// DNSProviderSettings builds per-DNS-provider credential maps injected into the DNS registry.
+func (c *GatewayConfig) DNSProviderSettings() map[corev1.DNSProvider]map[string]string {
+	return map[corev1.DNSProvider]map[string]string{
+		corev1.DNSProviderDNSPod: {
+			"secretId":  firstNonEmptyString(c.DNS.DNSPodSecretID, c.TencentCLB.SecretID),
+			"secretKey": firstNonEmptyString(c.DNS.DNSPodSecretKey, c.TencentCLB.SecretKey),
+			"endpoint":  c.DNS.DNSPodEndpoint,
+		},
+		corev1.DNSProviderAliDNS: {
+			"accessKeyId":     firstNonEmptyString(c.DNS.AliDNSAccessKeyID, c.AliyunNLB.AccessKeyID),
+			"accessKeySecret": firstNonEmptyString(c.DNS.AliDNSAccessSecret, c.AliyunNLB.AccessKeySecret),
+			"endpoint":        c.DNS.AliDNSEndpoint,
+		},
+		corev1.DNSProviderCloudflare: {
+			"apiToken": c.DNS.CloudflareAPIToken,
+			"zoneId":   c.DNS.CloudflareZoneID,
+			"endpoint": c.DNS.CloudflareEndpoint,
+		},
+	}
+}
+
+func firstNonEmptyString(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 var envPlaceholderPattern = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}`)

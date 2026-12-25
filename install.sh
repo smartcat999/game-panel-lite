@@ -78,31 +78,19 @@ port_in_use() {
     ' && return 0
   elif command -v lsof >/dev/null 2>&1; then
     lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1 && return 0
-  elif command -v netstat >/dev/null 2>&1; then
-    netstat -tuln 2>/dev/null | awk -v p="$p" '
-      {
-        col=$4; n=length(p); l=length(col)
-        if (l > n && (substr(col, l-n) == ":" p || substr(col, l-n) == "." p)) found=1
-      }
-      END { exit !found }
-    ' && return 0
   fi
   return 1
 }
 
-USED_PORTS=""
 pick_free_port() {
-  default_port="$1"
-  fallback_port="$2"
-  candidate="$default_port"
-  if port_in_use "$candidate" || printf '%s\n' "$USED_PORTS" | grep -qx "$candidate"; then
-    candidate="$fallback_port"
+  candidate="$1"
+  fallback="$2"
+  if port_in_use "$candidate"; then
+    candidate="$fallback"
   fi
-  while port_in_use "$candidate" || printf '%s\n' "$USED_PORTS" | grep -qx "$candidate"; do
+  while port_in_use "$candidate"; do
     candidate=$((candidate + 1))
   done
-  USED_PORTS="${USED_PORTS}
-${candidate}"
   printf '%s' "$candidate"
 }
 
@@ -112,56 +100,16 @@ work_dir_in_use() {
   [ -z "$running_ids" ] && return 1
   # shellcheck disable=SC2086
   docker inspect --format '{{.Name}} {{range .Mounts}}{{.Source}} {{end}}' $running_ids 2>/dev/null \
-    | awk -v dir=" ${target_dir} " '!/^\/gamepanel-lite-/ && index($0, dir) > 0 { found=1 } END { exit !found }'
-}
-
-apply_port_defaults() {
-  port_specs="
-GP_WEB_PORT:3000:3001
-GP_APISERVER_PORT:8080:38080
-GP_AGENT_PORT:8082:18086
-GP_POSTGRES_PORT:5432:15432
-GP_REDIS_PORT:6379:16380
-GP_NATS_PORT:4222:14222
-GP_NATS_MONITOR_PORT:8222:18222
-GP_SEAWEEDFS_S3_PORT:8333:18333
-GP_SEAWEEDFS_MASTER_PORT:9333:19333
-GP_SEAWEEDFS_ADMIN_PORT:23646:33646
-GP_PROMETHEUS_PORT:9090:19090
-"
-  for spec in $port_specs; do
-    key="${spec%%:*}"
-    rest="${spec#*:}"
-    def_port="${rest%%:*}"
-    alt_port="${rest#*:}"
-    caller_val="$(printenv "$key" 2>/dev/null || true)"
-    if [ -n "$caller_val" ]; then
-      chosen="$caller_val"
-      USED_PORTS="${USED_PORTS}
-${chosen}"
-    else
-      chosen="$(pick_free_port "$def_port" "$alt_port")"
-      if [ "$chosen" != "$def_port" ]; then
-        info "Port ${def_port} is busy, using ${key}=${chosen}"
-      fi
-    fi
-    upsert_env_val "$key" "$chosen"
-  done
+    | awk -v dir=" ${target_dir} " '!/^\/gamepanel-lite/ && index($0, dir) > 0 { found=1 } END { exit !found }'
 }
 
 apply_caller_overrides() {
-  override_keys="
-GP_WEB_BIND_IP GP_BIND_IP GP_BOOTSTRAP_ADMIN GP_BOOTSTRAP_EMAIL GP_BOOTSTRAP_PASSWORD
-GP_AUTH_JWT_SECRET GP_AGENT_TOKEN GP_REGISTRY_WORKER_TOKEN
-POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB
-GP_S3_ACCESS_KEY GP_S3_SECRET_KEY GP_S3_BUCKET GP_S3_PUBLIC_ENDPOINT SEAWEEDFS_ADMIN_PASSWORD
-GP_NODE_NAME GP_AGENT_REGION GP_AGENT_EXTERNAL_IP GP_AGENT_INTERNAL_IP
-GP_NETWORK_PORT_RANGE_MIN GP_NETWORK_PORT_RANGE_MAX GP_AGENT_WORK_DIR
-GP_AGENT_RESERVED_CPU GP_AGENT_RESERVED_MEMORY
-STEAM_WEB_API_KEY GP_AGENT_UPSTREAM_PROXY GP_AGENT_DOWNLOAD_PROXY
-GP_ADDON_MIRROR_IMAGE_HOST_MIRRORS GP_IMAGE_REGISTRY GP_IMAGE_TAG
-"
-  for key in $override_keys; do
+  for key in \
+    GP_WEB_BIND_IP GP_WEB_PORT GP_BOOTSTRAP_ADMIN GP_BOOTSTRAP_EMAIL GP_BOOTSTRAP_PASSWORD \
+    GP_AUTH_JWT_SECRET POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
+    GP_AGENT_NODE_NAME GP_AGENT_EXTERNAL_IP GP_AGENT_WORK_DIR \
+    GP_NETWORK_PORT_RANGE_MIN GP_NETWORK_PORT_RANGE_MAX \
+    GP_IMAGE_REGISTRY GP_IMAGE_TAG; do
     val="$(printenv "$key" 2>/dev/null || true)"
     if [ -n "$val" ]; then
       upsert_env_val "$key" "$val"
@@ -191,17 +139,17 @@ wait_for_web() {
     i=$((i + 1))
     sleep 2
   done
-  info "Web console is still initializing; inspect logs with: docker compose logs -f web apiserver"
+  info "Web console is still initializing; inspect logs with: docker compose logs -f web gamepanel-lite"
 }
 
 command -v docker >/dev/null 2>&1 || fail "Docker is not installed. Please install Docker first: https://docs.docker.com/engine/install/"
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required ('docker compose version' failed)."
 
-if [ ! -f "docker-compose.yaml" ] || [ ! -f "configs/prometheus.yaml" ] || [ ! -f "deploy/seaweedfs/s3.json" ]; then
+if [ ! -f "docker-compose.yaml" ] || [ ! -f ".env.example" ]; then
   info "Preparing deployment files in ./${INSTALL_DIR} ..."
   mkdir -p "$INSTALL_DIR"
   cd "$INSTALL_DIR"
-  for f in docker-compose.yaml .env.example configs/prometheus.yaml deploy/seaweedfs/s3.json; do
+  for f in docker-compose.yaml .env.example; do
     if [ ! -f "$f" ]; then
       download_file "$f"
     fi
@@ -211,17 +159,20 @@ fi
 created_env=0
 if [ ! -f ".env" ]; then
   created_env=1
-  info "Generating .env with randomized secrets and conflict-free host ports ..."
+  info "Generating .env with randomized secrets ..."
   cp .env.example .env
 
   upsert_env_val "GP_BOOTSTRAP_PASSWORD" "$(rand_pass 12)"
   upsert_env_val "GP_AUTH_JWT_SECRET" "$(rand_hex 32)"
-  upsert_env_val "GP_AGENT_TOKEN" "$(rand_hex 24)"
-  upsert_env_val "GP_REGISTRY_WORKER_TOKEN" "$(rand_hex 24)"
   upsert_env_val "POSTGRES_PASSWORD" "$(rand_hex 16)"
-  upsert_env_val "SEAWEEDFS_ADMIN_PASSWORD" "$(rand_hex 16)"
 
-  apply_port_defaults
+  if [ -z "${GP_WEB_PORT:-}" ]; then
+    chosen_port="$(pick_free_port 3000 3001)"
+    if [ "$chosen_port" != "3000" ]; then
+      info "Port 3000 is busy, using GP_WEB_PORT=${chosen_port}"
+    fi
+    upsert_env_val "GP_WEB_PORT" "$chosen_port"
+  fi
 
   if [ -z "${GP_AGENT_WORK_DIR:-}" ] && work_dir_in_use "/var/lib/gamepanel/instances"; then
     info "/var/lib/gamepanel/instances is already mounted by another container, using /var/lib/gamepanel-lite/instances"
@@ -237,7 +188,10 @@ else
   info "Using existing .env configuration."
 fi
 
-info "Pulling images and starting GamePanel Lite containers ..."
+work_dir="$(get_env_val GP_AGENT_WORK_DIR /var/lib/gamepanel/instances)"
+mkdir -p "$work_dir" 2>/dev/null || sudo mkdir -p "$work_dir" 2>/dev/null || true
+
+info "Pulling images and starting GamePanel Lite (3-container stack) ..."
 docker compose -f docker-compose.yaml up -d
 
 web_port="$(get_env_val GP_WEB_PORT 3000)"
@@ -249,7 +203,7 @@ wait_for_web "$probe_ip" "$web_port"
 port_min="$(get_env_val GP_NETWORK_PORT_RANGE_MIN 20000)"
 port_max="$(get_env_val GP_NETWORK_PORT_RANGE_MAX 29999)"
 admin_user="$(get_env_val GP_BOOTSTRAP_ADMIN admin)"
-admin_pass="$(get_env_val GP_BOOTSTRAP_PASSWORD ChangeMe!2026)"
+admin_pass="$(get_env_val GP_BOOTSTRAP_PASSWORD ChangeMe2026)"
 
 host_ip=""
 if command -v hostname >/dev/null 2>&1; then
@@ -265,5 +219,6 @@ if [ "$created_env" -eq 1 ]; then
   printf ' Admin Password : %s\n' "$admin_pass"
   printf ' Config File    : %s/.env (saved)\n' "$(pwd)"
 fi
+printf ' Reset Password : docker exec gamepanel-lite gamepanel-lite reset-password --user admin\n'
 printf ' Firewall Ports : %s/tcp (Web), %s-%s/tcp+udp (Games)\n' "$web_port" "$port_min" "$port_max"
 printf '==============================================================\n'

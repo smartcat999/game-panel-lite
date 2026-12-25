@@ -13,10 +13,16 @@ const (
 // It lives in the API layer so business operators (pkg/models) can read the caller identity
 // without importing the HTTP transport layer (pkg/apiserver).
 type UserInfo struct {
-	SessionID string
-	Kind      string // SubjectKindUser, SubjectKindNode, or SubjectKindSystem
-	Name      string
-	Groups    []string
+	SessionID           string
+	Kind                string // SubjectKindUser, SubjectKindNode, SubjectKindEdgeNode, SubjectKindRegistryToken, or SubjectKindSystem
+	Name                string
+	Tenant              string // Bound tenant for SubjectKindEdgeNode principals
+	UID                 string // Bound resource UID for SubjectKindEdgeNode/RegistryToken principals
+	OwnerUser           string // Approving IAM username for SubjectKindEdgeNode principals
+	Groups              []string
+	RegistryScopes      []string // Scopes granted to SubjectKindRegistryToken principals
+	RegistryRepos       []string // Optional repository allowlist for SubjectKindRegistryToken principals
+	RegistryPullThrough *bool    // Optional pull-through override for SubjectKindRegistryToken principals
 }
 
 // IsAnonymous reports whether the caller is unauthenticated.

@@ -9,7 +9,8 @@ import { useCallback, useState } from "react";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { errorMessage, localizeApiError } from "../../../console/lib/session";
 import { buildWsUrl } from "../../../console/lib/ws";
-import type { FileEntry, InstanceItem, NodeItem } from "../../../console/lib/types";
+import type { ExposureItem, FileEntry, InstanceItem, NodeItem } from "../../../console/lib/types";
+import { exposureFor } from "../../../console/lib/format";
 
 export function instancePath(tenant: string, name: string) {
   return `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/instances/${encodeURIComponent(name)}`;
@@ -64,8 +65,9 @@ function isPrivateOrDockerHost(host: string): boolean {
   return false;
 }
 
-function toSameOriginDirectURL(rawUrl: string): URL {
-  const url = new URL(rawUrl);
+export function toSameOriginDirectURL(rawUrl: string): URL {
+  const base = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1";
+  const url = new URL(rawUrl, base);
   if (typeof window === "undefined") return url;
   if (url.pathname.endsWith("/files") && url.searchParams.has("ticket")) {
     if (
@@ -801,11 +803,16 @@ export function useServerFiles(name: string) {
   return { list, read, write, mkdir, rename, rm, upload, download, inspectBackup, archive, deleteBackup, downloadBackup, uploadArchive };
 }
 
-/** Public host for a server: endpoint hostIP, else the node's External/Internal IP. */
-export function hostOf(inst: InstanceItem, nodes: NodeItem[]): string {
+/** Public host for a server: Programmed Exposure host, else endpoint hostIP or the node's External/Internal IP. */
+export function hostOf(inst: InstanceItem, nodes: NodeItem[], exposures?: ExposureItem[]): string {
+  const exp = exposureFor(inst, exposures);
+  if (exp) {
+    return exp.status?.phase === "Programmed" ? exp.status?.host?.trim() || "" : "";
+  }
+  const node = inst.spec.nodeName ? nodes.find((n) => n.metadata.name === inst.spec.nodeName) : undefined;
+  if (node?.spec?.gatewayName) return "";
   if (inst.status?.endpoint?.hostIP) return inst.status.endpoint.hostIP;
   if (!inst.spec.nodeName) return "";
-  const node = nodes.find((n) => n.metadata.name === inst.spec.nodeName);
   return (
     node?.status?.addresses?.find((a) => a.type === "ExternalIP")?.address ||
     node?.status?.addresses?.find((a) => a.type === "InternalIP")?.address ||

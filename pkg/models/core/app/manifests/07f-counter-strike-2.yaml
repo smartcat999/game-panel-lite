@@ -317,7 +317,7 @@ configPresets:
 fileTemplates:
 - path: game/csgo/cfg/server.cfg
   content: |
-    // Managed by GamePanel Lite (preset={{gameModePreset}} | startMap={{startMap}} | maxPlayers={{maxPlayers}} | gslt={{gsltToken}})
+    // Managed by GamePanel Cloud (preset={{gameModePreset}} | startMap={{startMap}} | maxPlayers={{maxPlayers}} | gslt={{gsltToken}})
     hostname "{{hostname}}"
     sv_password "{{svPassword}}"
     rcon_password "{{rconPassword}}"

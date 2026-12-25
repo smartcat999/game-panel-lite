@@ -31,6 +31,8 @@ import (
 	nodedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/node"
 	quotadb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/quota"
 	runtimeclassdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/runtimeclass"
+	savearchivedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/savearchive"
+	taskdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/task"
 	tenantdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/tenant"
 )
 
@@ -51,26 +53,16 @@ type Operator interface {
 	Exec(ctx context.Context, tenant, name string, req *corev1.InstanceExec) (*corev1.InstanceExec, error)
 	OpenExecTTY(ctx context.Context, tenant, name string, req drvruntime.InteractiveExecRequest) (drvruntime.InteractiveExecSession, error)
 	Files(ctx context.Context, tenant, name string, req *corev1.InstanceFiles) (*corev1.InstanceFiles, error)
+	ResolveFileTicketTarget(ctx context.Context, tenant, name, ticket string) (string, error)
 	ReconcileBackups(ctx context.Context, inst *corev1.Instance) error
 }
 
 const (
-	CachePrefixInstanceMeta = "inst:meta"
 	CachePrefixAppSpec      = "app:spec"
-	DefaultInstanceMetaTTL  = 5 * time.Minute
 	DefaultAppSpecCacheTTL  = 30 * time.Second
 	DefaultAlertEvalTimeout = 5 * time.Second
 	DefaultAgentListenPort  = 8082
 )
-
-type cachedInstanceMeta struct {
-	Metadata      metav1.ObjectMeta             `json:"metadata"`
-	CustomMetrics []corev1.InstanceCustomMetric `json:"customMetrics,omitempty"`
-}
-
-func instanceMetaCacheKey(tenant, name string) string {
-	return fmt.Sprintf("%s:%s/%s", CachePrefixInstanceMeta, tenant, name)
-}
 
 func appSpecCacheKey(appName string) string {
 	return CachePrefixAppSpec + ":" + appName
@@ -84,6 +76,8 @@ type operator struct {
 	nodeDB        *nodedb.DB
 	quotaDB       *quotadb.DB
 	backupDB      *backupdb.DB
+	saveArchiveDB *savearchivedb.DB
+	taskDB        *taskdb.DB
 	reg           *repo.Registry
 	drivers       *drvruntime.Registry
 	mq            mq.Interface
@@ -162,6 +156,8 @@ func NewOperator(reg *repo.Registry, drivers *drvruntime.Registry, bus mq.Interf
 		nodeDB:        nodedb.NewDB(reg.Pool()),
 		quotaDB:       quotadb.NewDB(reg.Pool()),
 		backupDB:      backupdb.NewDB(reg.Pool()),
+		saveArchiveDB: savearchivedb.NewDB(reg.Pool()),
+		taskDB:        taskdb.NewDB(reg.Pool()),
 		reg:           reg,
 		drivers:       drivers,
 		mq:            bus,
@@ -361,12 +357,27 @@ func (o *operator) UpdateState(ctx context.Context, tenant, name string, req *co
 			return nil, fmt.Errorf("%w: workspace subscription is suspended; renew subscription before starting instances", models.ErrConflict)
 		}
 	}
+	markUnboundRebudgetIfStateChanged(existing, target)
 	updated, err := o.db.Update(ctx, target)
 	if err != nil {
 		return nil, err
 	}
 	o.publishInstanceEvent(ctx, mq.EventStateChanged, updated)
 	return updated, nil
+}
+
+func markUnboundRebudgetIfStateChanged(existing, target *corev1.Instance) {
+	c := target.Status.ResourceControl
+	if c == nil || c.ApprovedRevision != 0 || (c.Stage != string(StagePendingQuota) && c.Stage != string(StageScheduling)) {
+		return
+	}
+	if corev1.EffectiveInstanceState(existing) == corev1.EffectiveInstanceState(target) {
+		return
+	}
+	c.Rebudgeting = true
+	if c.CurrentAttempt != nil && c.CurrentAttempt.Phase == AttemptPending {
+		c.CurrentAttempt.Phase = AttemptClosing
+	}
 }
 
 func applyStateTransition(existing *corev1.Instance, req *corev1.InstanceState, now time.Time) (*corev1.Instance, error) {
@@ -459,9 +470,13 @@ func (o *operator) Create(ctx context.Context, tenant string, in *corev1.Instanc
 		return nil, err
 	}
 	RemoveFinalizer(&inst.Metadata, corev1.FinalizerInstanceCleanup)
+	held := budget
+	if corev1.EffectiveInstanceState(inst) == corev1.InstanceStateStopped {
+		held = budget.WithoutCompute()
+	}
 	inst.Status = corev1.InstanceStatus{
 		Phase:           corev1.InstancePhasePending,
-		ResourceControl: &corev1.InstanceResourceControl{TenantUID: parent.Metadata.UID, InitialResources: corev1.CanonicalResources(budget)},
+		ResourceControl: &corev1.InstanceResourceControl{TenantUID: parent.Metadata.UID, InitialResources: corev1.CanonicalResources(held)},
 	}
 	created, err := CreateIntent(ctx, o.db, inst)
 	if err != nil {
@@ -661,7 +676,7 @@ func planResourceChangeIfNeeded(current, incoming *corev1.Instance) error {
 		return err
 	}
 	if target != previous {
-		if err := applyResourceIntentDelta(current, control, target); err != nil {
+		if err := applyResourceIntentDelta(current, incoming, control, target); err != nil {
 			return err
 		}
 	}
@@ -671,7 +686,7 @@ func planResourceChangeIfNeeded(current, incoming *corev1.Instance) error {
 	return nil
 }
 
-func applyResourceIntentDelta(current *corev1.Instance, control *corev1.InstanceResourceControl, target corev1.Resources) error {
+func applyResourceIntentDelta(current, incoming *corev1.Instance, control *corev1.InstanceResourceControl, target corev1.Resources) error {
 	if current.Metadata.DeletionTimestamp != nil {
 		return fmt.Errorf("%w: wait for the current resource intent to settle", models.ErrConflict)
 	}
@@ -692,13 +707,30 @@ func applyResourceIntentDelta(current *corev1.Instance, control *corev1.Instance
 		}
 		return fmt.Errorf("%w: wait for the current resource intent to settle", models.ErrConflict)
 	}
+	approved, err := snapshot(control.ApprovedResources)
+	if err != nil {
+		return err
+	}
+	targetHeld := target
+	if corev1.EffectiveInstanceState(incoming) == corev1.InstanceStateStopped {
+		targetHeld = target.WithoutCompute()
+	}
+	if !targetHeld.HasCompute() && approved.HasCompute() {
+		if targetHeld.StorageBytes == approved.StorageBytes {
+			return nil
+		}
+		return fmt.Errorf("%w: wait for the instance to finish stopping before changing storage", models.ErrConflict)
+	}
+	if targetHeld == approved {
+		return nil
+	}
 	if control.ApprovedRevision == math.MaxInt64 {
 		return fmt.Errorf("%w: resource revision overflow", corev1.InvariantViolation)
 	}
 	control.DesiredRevision = control.ApprovedRevision + 1
 	control.Change = &corev1.InstanceResourceChange{
 		ID: "change:" + db.NewUID(), FromRevision: control.ApprovedRevision, ToRevision: control.DesiredRevision,
-		OldResources: control.ApprovedResources, TargetResources: corev1.CanonicalResources(target), Phase: ChangeBudgeting,
+		OldResources: control.ApprovedResources, TargetResources: corev1.CanonicalResources(targetHeld), Phase: ChangeBudgeting,
 	}
 	return nil
 }

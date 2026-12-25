@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
 	globalrolebindingmodel "github.com/smartcat999/game-panel-cloud/pkg/models/iam/globalrolebinding"
@@ -44,6 +45,22 @@ func (h *handler) ListGlobalRoleBindings(w http.ResponseWriter, r *http.Request)
 	apiruntime.WriteJSON(w, http.StatusOK, list)
 }
 
+func recordGlobalBindingAudit(r *http.Request, b *iamv1.GlobalRoleBinding) {
+	if b == nil {
+		return
+	}
+	request.SetAuditResourceName(r.Context(), b.Metadata.Name)
+	var subject string
+	if len(b.Subjects) > 0 {
+		subject = b.Subjects[0].Name
+	}
+	var attrs map[string]string
+	if b.RoleRef.Name != "" {
+		attrs = map[string]string{"role": b.RoleRef.Name}
+	}
+	request.SetAuditTarget(r.Context(), "", subject, attrs)
+}
+
 func (h *handler) CreateGlobalRoleBinding(w http.ResponseWriter, r *http.Request) {
 	var binding iamv1.GlobalRoleBinding
 	if err := json.NewDecoder(r.Body).Decode(&binding); err != nil {
@@ -55,6 +72,7 @@ func (h *handler) CreateGlobalRoleBinding(w http.ResponseWriter, r *http.Request
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	recordGlobalBindingAudit(r, created)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
@@ -78,6 +96,7 @@ func (h *handler) UpdateGlobalRoleBinding(w http.ResponseWriter, r *http.Request
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	recordGlobalBindingAudit(r, updated)
 	apiruntime.WriteJSON(w, http.StatusOK, updated)
 }
 
@@ -98,13 +117,17 @@ func (h *handler) PatchGlobalRoleBinding(w http.ResponseWriter, r *http.Request)
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	recordGlobalBindingAudit(r, updated)
 	apiruntime.WriteJSON(w, http.StatusOK, updated)
 }
 
 func (h *handler) DeleteGlobalRoleBinding(w http.ResponseWriter, r *http.Request) {
-	if err := h.op.Delete(r.Context(), r.PathValue("name")); err != nil {
+	name := r.PathValue("name")
+	existing, _ := h.op.Get(r.Context(), name)
+	if err := h.op.Delete(r.Context(), name); err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	recordGlobalBindingAudit(r, existing)
 	w.WriteHeader(http.StatusNoContent)
 }

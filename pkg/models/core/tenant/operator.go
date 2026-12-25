@@ -38,6 +38,13 @@ type Operator interface {
 	Update(ctx context.Context, name string, tenant *corev1.Tenant) (*corev1.Tenant, error)
 	UpdateStatus(ctx context.Context, name string, tenant *corev1.Tenant) (*corev1.Tenant, error)
 	Delete(ctx context.Context, name string) error
+	ListQuotaChanges(ctx context.Context, tenantName string, opts db.ListOptions) (*metav1.List[*corev1.QuotaPolicyChange], error)
+	VerifyQuotaChanges(ctx context.Context, tenantName string) (*corev1.QuotaPolicyVerification, error)
+	Redeem(ctx context.Context, tenantName string, req corev1.RedeemRequest) (*corev1.RedeemResponse, error)
+	ListOrders(ctx context.Context, tenantName string, opts db.ListOptions) (*metav1.List[corev1.QuotaOrder], error)
+	CreateOrder(ctx context.Context, tenantName string, req corev1.CreateQuotaOrderRequest) (*corev1.QuotaOrder, error)
+	CancelOrder(ctx context.Context, tenantName, orderID string, req corev1.PatchQuotaOrderRequest) (*corev1.QuotaOrder, error)
+	ReclaimExpired(ctx context.Context, tenantName string) (*corev1.ReclaimTenantResponse, error)
 }
 
 type operator struct {
@@ -300,6 +307,7 @@ func (o *operator) Update(ctx context.Context, name string, tenant *corev1.Tenan
 			_ = o.mq.Publish(ctx, mq.TopicPrewarmJob, wake)
 		}
 	}
+	access.NotifyTenantQuotaUpdated(ctx, o.reg, current, updated)
 	return updated, nil
 }
 
@@ -381,6 +389,9 @@ func (o *operator) authorizeTenantCreate(ctx context.Context, tenant *corev1.Ten
 			return err
 		}
 	}
+	if len(tenant.Spec.UnlimitedQuota) > 0 && tenant.Spec.BillingMode == corev1.TenantBillingModeSubscription {
+		return fmt.Errorf("%w: subscription billing mode cannot use unlimitedQuota", models.ErrBadRequest)
+	}
 	if _, err := corev1.NormalizeLimits(tenant.Spec.Quota, tenant.Spec.UnlimitedQuota); err != nil {
 		return fmt.Errorf("%w: invalid tenant quota: %v", models.ErrBadRequest, err)
 	}
@@ -391,28 +402,66 @@ func (o *operator) authorizeTenantCreate(ctx context.Context, tenant *corev1.Ten
 	if !isAdmin {
 		return authorizeNonAdminTenantCreate(tenant)
 	}
-	return nil
+	return authorizeAdminTenantCreate(tenant)
 }
 
 func authorizeNonAdminTenantCreate(tenant *corev1.Tenant) error {
 	if tenant.Spec.Type == corev1.TenantTypePersonal {
 		return fmt.Errorf("%w: personal workspaces are provisioned automatically", models.ErrForbidden)
 	}
+	if tenant.Spec.BillingMode == "" {
+		tenant.Spec.BillingMode = corev1.TenantBillingModeSubscription
+	}
+	if tenant.Spec.BillingMode != corev1.TenantBillingModeSubscription {
+		return fmt.Errorf("%w: creating a Manual billingMode tenant requires global tenants/quota permission", models.ErrForbidden)
+	}
+	if len(tenant.Spec.UnlimitedQuota) > 0 {
+		return fmt.Errorf("%w: changing tenant quota requires global tenants/quota update permission", models.ErrForbidden)
+	}
 	limits, err := effectiveTenantLimits(tenant.Spec)
 	if err != nil {
 		return fmt.Errorf("%w: invalid tenant quota: %v", models.ErrBadRequest, err)
 	}
-	defLimits, err := effectiveTenantLimits(corev1.TenantSpec{})
+	zeroLimits, err := effectiveTenantLimits(corev1.TenantSpec{BillingMode: corev1.TenantBillingModeSubscription})
 	if err != nil {
 		return err
 	}
-	if limits != defLimits {
+	if limits != zeroLimits {
 		return fmt.Errorf("%w: changing tenant quota requires global tenants/quota update permission", models.ErrForbidden)
 	}
+	tenant.Spec.Quota = corev1.ZeroQuotaResourceList()
+	return nil
+}
+
+func authorizeAdminTenantCreate(tenant *corev1.Tenant) error {
+	if tenant.Spec.BillingMode != corev1.TenantBillingModeSubscription {
+		return nil
+	}
+	if len(tenant.Spec.UnlimitedQuota) > 0 {
+		return fmt.Errorf("%w: subscription tenant cannot use unlimitedQuota", models.ErrBadRequest)
+	}
+	limits, err := effectiveTenantLimits(tenant.Spec)
+	if err != nil {
+		return fmt.Errorf("%w: invalid tenant quota: %v", models.ErrBadRequest, err)
+	}
+	zeroLimits, err := effectiveTenantLimits(corev1.TenantSpec{BillingMode: corev1.TenantBillingModeSubscription})
+	if err != nil {
+		return err
+	}
+	if limits != zeroLimits {
+		return fmt.Errorf("%w: subscription tenant quota must start at zero and be granted via orders", models.ErrConflict)
+	}
+	tenant.Spec.Quota = corev1.ZeroQuotaResourceList()
 	return nil
 }
 
 func (o *operator) authorizeTenantUpdate(ctx context.Context, current, tenant *corev1.Tenant) error {
+	if tenant.Spec.BillingMode == "" {
+		tenant.Spec.BillingMode = current.Spec.BillingMode
+		if tenant.Spec.BillingMode == "" {
+			tenant.Spec.BillingMode = corev1.TenantBillingModeManual
+		}
+	}
 	before, err := effectiveTenantLimits(current.Spec)
 	if err != nil {
 		return err
@@ -421,10 +470,17 @@ func (o *operator) authorizeTenantUpdate(ctx context.Context, current, tenant *c
 	if err != nil {
 		return fmt.Errorf("%w: invalid tenant quota: %v", models.ErrBadRequest, err)
 	}
-	return o.authorizeTenantUpdateIdentityAndQuota(ctx, current, tenant, before != after)
+	curMode := current.Spec.BillingMode
+	if curMode == "" {
+		curMode = corev1.TenantBillingModeManual
+	}
+	if curMode == corev1.TenantBillingModeSubscription && tenant.Spec.BillingMode == corev1.TenantBillingModeSubscription && before != after {
+		return fmt.Errorf("%w: quota of Subscription tenant %s cannot be edited directly", models.ErrConflict, current.Metadata.Name)
+	}
+	return o.authorizeTenantUpdateIdentityAndQuota(ctx, current, tenant, curMode, before != after)
 }
 
-func (o *operator) authorizeTenantUpdateIdentityAndQuota(ctx context.Context, current, tenant *corev1.Tenant, quotaChanged bool) error {
+func (o *operator) authorizeTenantUpdateIdentityAndQuota(ctx context.Context, current, tenant *corev1.Tenant, curMode corev1.TenantBillingMode, quotaChanged bool) error {
 	user, explicit := iamv1.UserFrom(ctx)
 	if !explicit || (user.Kind == iamv1.SubjectKindSystem && !user.IsAnonymous()) {
 		return nil
@@ -437,7 +493,7 @@ func (o *operator) authorizeTenantUpdateIdentityAndQuota(ctx context.Context, cu
 			return err
 		}
 	}
-	if quotaChanged {
+	if quotaChanged || tenant.Spec.BillingMode != curMode {
 		return o.requireGlobalTenantPrivilege(ctx, user, corev1.ResourceTenantQuota, current.Metadata.Name, current.Metadata.Labels)
 	}
 	return nil

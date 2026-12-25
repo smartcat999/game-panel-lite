@@ -108,3 +108,26 @@ type TenantRoleBindingRecord struct {
 }
 
 func (TenantRoleBindingRecord) TableName() string { return "tenant_role_bindings" }
+
+// FriendshipRecord is the GORM table model for mutual friendships (canonical user_a < user_b).
+type FriendshipRecord struct {
+	Name      string    `gorm:"column:name;primaryKey"`
+	UserA     string    `gorm:"column:user_a;not null;uniqueIndex:idx_friendship_pair"`
+	UserB     string    `gorm:"column:user_b;not null;uniqueIndex:idx_friendship_pair"`
+	CreatedAt time.Time `gorm:"column:created_at;not null"`
+}
+
+func (FriendshipRecord) TableName() string { return "friendships" }
+
+// FriendRequestRecord is the GORM table model for pending/resolved friend requests.
+type FriendRequestRecord struct {
+	Name      string    `gorm:"column:name;primaryKey"`
+	FromUser  string    `gorm:"column:from_user;not null;index"`
+	ToUser    string    `gorm:"column:to_user;not null;index"`
+	Note      string    `gorm:"column:note;not null;default:''"`
+	Status    string    `gorm:"column:status;not null;default:'Pending'"`
+	CreatedAt time.Time `gorm:"column:created_at;not null"`
+	UpdatedAt time.Time `gorm:"column:updated_at;not null"`
+}
+
+func (FriendRequestRecord) TableName() string { return "friend_requests" }

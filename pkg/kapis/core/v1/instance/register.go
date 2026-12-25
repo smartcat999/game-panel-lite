@@ -19,6 +19,7 @@ func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
 	registerInstanceCRUDRoutes(ws, h)
 	registerInstanceSubresourceRoutes(ws, h)
 	registerInstanceActionRoutes(ws, h)
+	registerInstanceFileProxyRoutes(ws, h)
 	c.Add(ws)
 }
 
@@ -118,4 +119,21 @@ func registerInstanceActionRoutes(ws *apiruntime.WebService, h *handler) {
 		Param(ws.PathParameter("tenant", "Tenant name")).Param(ws.PathParameter("name", "Instance name")).
 		Param(ws.QueryParameter("window", "Time window duration (e.g. 5m, 15m, 1h)")).
 		Writes(corev1.InstanceMetrics{}).Returns(http.StatusOK, "OK", corev1.InstanceMetrics{}))
+}
+
+// registerInstanceFileProxyRoutes serves same-origin file requests carrying a signed ticket by
+// streaming them to the hosting node-agent (used for gateway-bound private nodes and the console proxy).
+func registerInstanceFileProxyRoutes(ws *apiruntime.WebService, h *handler) {
+	for _, route := range []*apiruntime.RouteBuilder{
+		ws.GET("/tenants/{tenant}/instances/{name}/files"),
+		ws.PUT("/tenants/{tenant}/instances/{name}/files"),
+		ws.DELETE("/tenants/{tenant}/instances/{name}/files"),
+	} {
+		ws.Route(route.To(h.ProxyInstanceFiles).
+			Doc("Stream a signed-ticket file request to the node-agent hosting the Instance").
+			Param(ws.PathParameter("tenant", "Tenant name")).Param(ws.PathParameter("name", "Instance name")).
+			Param(ws.QueryParameter("ticket", "Signed file ticket issued by POST .../files")).
+			Param(ws.QueryParameter("path", "Workspace-relative file path")).
+			Returns(http.StatusOK, "OK", ""))
+	}
 }

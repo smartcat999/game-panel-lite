@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, v2, lite]
+    branches: [main]
   pull_request:
-    branches: [main, v2, lite]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Go Backend
+    name: Go Backend (Lite)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -46,16 +46,16 @@ jobs:
           go-version: ${{ steps.go-version.outputs.version }}
           check-latest: true
           cache-dependency-path: go.sum
-      - name: Run backend verification and architecture guards
-        env:
-          VERIFY_GOLANGCI_LINT: '1'
-        run: ./hack/verify-all.sh
-      - name: Test packages
+      - name: Verify formatting and Lite boundary
+        run: |
+          ./hack/verify-gofmt.sh
+          ./hack/verify-lite.sh
+      - name: Test Lite packages
         env:
           GP_TEST_POSTGRES_DSN: postgres://postgres:platform_ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/gamepanel_test?sslmode=disable
-        run: go test -timeout=10m -count=1 ./cmd/... ./pkg/... ./tests/...
-      - name: Build all packages and commands
-        run: go build ./cmd/... ./pkg/...
+        run: go test -tags lite -timeout=10m -count=1 ./cmd/... ./pkg/...
+      - name: Build Lite binary
+        run: go build -tags lite -o /dev/null ./cmd/gamepanel-lite
 
   web:
     name: Web Console
@@ -72,7 +72,7 @@ jobs:
         with:
           package_json_file: package.json
           run_install: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: pnpm

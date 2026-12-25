@@ -14,6 +14,7 @@ CHECKS=(
   "hack/verify-govet.sh"
   "hack/verify-imports.sh"
   "hack/verify-rules.sh"
+  "hack/verify-lite.sh"
 )
 
 if [[ "${VERIFY_GOLANGCI_LINT:-0}" == "1" ]]; then

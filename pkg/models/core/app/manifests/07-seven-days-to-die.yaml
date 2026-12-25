@@ -73,7 +73,7 @@ configSchema:
 - name: serverDescription
   label: 服务器描述
   type: text
-  default: Powered by GamePanel Lite
+  default: Powered by GamePanel Cloud
   group: 基础设置
   help: 在游戏服务器浏览器详情面板显示的简介
   fileTarget: serverconfig.xml

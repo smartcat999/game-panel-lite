@@ -244,7 +244,7 @@ func parenDeltaOutsideQuotes(s string) int {
 }
 
 func isIgnoredConfigLine(line string) bool {
-	if strings.HasPrefix(line, "# Managed by GamePanel ") || strings.HasPrefix(line, "// Managed by GamePanel ") {
+	if strings.HasPrefix(line, "# Managed by GamePanel Cloud (") || strings.HasPrefix(line, "// Managed by GamePanel Cloud (") {
 		return false
 	}
 	return line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") ||
@@ -356,7 +356,7 @@ func findMultiPlaceholderInlineBody(line string) (string, bool) {
 		closeCh = '}'
 	}
 	body, ok := driver.SliceBalancedDelimBody(line[openIdx+1:], openCh, closeCh)
-	managedHeader := strings.HasPrefix(line, "# Managed by GamePanel ") || strings.HasPrefix(line, "// Managed by GamePanel ")
+	managedHeader := strings.HasPrefix(line, "# Managed by GamePanel Cloud (") || strings.HasPrefix(line, "// Managed by GamePanel Cloud (")
 	if !ok || (len(templateActionRe.FindAllStringIndex(body, -1)) < 2 && !managedHeader) {
 		return "", false
 	}

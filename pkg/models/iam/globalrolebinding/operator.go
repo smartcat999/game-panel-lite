@@ -90,6 +90,7 @@ func (o *operator) Create(ctx context.Context, binding *iamv1.GlobalRoleBinding)
 		return nil, err
 	}
 	o.publish(ctx, mq.EventCreated, "", created.Metadata.Name, created.Metadata.Generation, created.Metadata.ResourceVersion)
+	access.NotifyGlobalBindingChanged(ctx, o.reg, created.RoleRef.Name, created.Subjects, "created")
 	return created, nil
 }
 
@@ -136,9 +137,13 @@ func (o *operator) Delete(ctx context.Context, name string) error {
 	if name == "system-node-agents" || name == "system-authenticated-users" || name == adminBinding {
 		return fmt.Errorf("%w: cannot delete built-in globalrolebinding %q", models.ErrConflict, name)
 	}
+	current, _ := o.db.Get(ctx, name)
 	if err := o.db.Delete(ctx, name); err != nil {
 		return err
 	}
 	o.publish(ctx, mq.EventDeleted, "", name, 0, "")
+	if current != nil {
+		access.NotifyGlobalBindingChanged(ctx, o.reg, current.RoleRef.Name, current.Subjects, "deleted")
+	}
 	return nil
 }

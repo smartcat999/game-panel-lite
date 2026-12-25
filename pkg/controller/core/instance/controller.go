@@ -20,6 +20,7 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/log"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
+	alertmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/alert"
 	appmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/app"
 	instancemodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/instance"
 	"github.com/smartcat999/game-panel-cloud/pkg/repo"
@@ -229,8 +230,11 @@ func (c *Controller) releaseAndPublish(ctx context.Context, bus mq.Interface, pr
 
 func (c *Controller) Reconcile(ctx context.Context, reg *repo.Registry, bus mq.Interface, _ *ctrlruntime.Config, event mq.Event) (reconcileErr error) {
 	if event.Type == mq.EventDeleted {
+		alertmodel.ClearInstanceAlerts(ctx, reg, event.Tenant, event.Name)
+		alertmodel.RefreshAlertSnapshotAsync(reg)
 		if bus != nil && event.Tenant != "" {
 			_ = bus.Publish(ctx, mq.TopicTenant, mq.NewEvent(mq.EventReconcile, corev1.GroupVersion, "Tenant", "", event.Tenant, 0, ""))
+			wakeWaitingPeers(ctx, reg, bus, event.Tenant, event.Attributes["nodeName"], event.Attributes["uid"])
 		}
 		return nil
 	}
@@ -265,6 +269,11 @@ func (c *Controller) Reconcile(ctx context.Context, reg *repo.Registry, bus mq.I
 		return nil
 	}
 	if statusOnly {
+		prevPhase := corev1.InstancePhase(event.Attributes["prevPhase"])
+		if prevPhase != prevInst.Status.Phase || event.Attributes["hasUsage"] == "true" {
+			alertmodel.EvaluateInstanceAlerts(ctx, reg, bus, prevPhase, prevInst)
+			alertmodel.RefreshAlertSnapshotAsync(reg)
+		}
 		if !needsReconcile(prevInst) && !scheduleStatusesNeedPrune(prevInst) {
 			return nil
 		}
@@ -295,7 +304,67 @@ func (c *Controller) runStageReconcileStep(ctx context.Context, reg *repo.Regist
 	}
 	progress := inst != nil && !reflect.DeepEqual(previousControl, inst.Status.ResourceControl)
 	publishConditionChange(ctx, bus, previous, inst)
+	if bus != nil && computeCapacityFreed(previous, inst) {
+		wakeWaitingPeers(ctx, reg, bus, tenant, previous.Spec.NodeName, previous.Metadata.UID)
+	}
 	return inst, progress, nil
+}
+
+func computeCapacityFreed(previous, current *corev1.Instance) bool {
+	if previous == nil {
+		return false
+	}
+	if current == nil {
+		return corev1.InstanceComputeApproved(previous)
+	}
+	return corev1.InstanceComputeApproved(previous) && !corev1.InstanceComputeApproved(current)
+}
+
+func isWaitingForResources(inst *corev1.Instance) bool {
+	if inst == nil || inst.Metadata.DeletionTimestamp != nil || inst.Status.ResourceControl == nil {
+		return false
+	}
+	c := inst.Status.ResourceControl
+	if c.Stage == corev1.InstanceStagePendingQuota || c.Stage == corev1.InstanceStageScheduling {
+		return true
+	}
+	return c.Stage == corev1.InstanceStageActive && c.Change != nil && c.Change.Phase == corev1.ResourceChangePhaseBudgeting
+}
+
+func wakeWaitingPeers(ctx context.Context, reg *repo.Registry, bus mq.Interface, tenant, nodeName, excludeUID string) {
+	if bus == nil || reg == nil {
+		return
+	}
+	instDB := instancedb.NewDB(reg.Pool())
+	seen := map[string]struct{}{}
+	wakeList := func(list *metav1.List[*corev1.Instance]) {
+		if list == nil {
+			return
+		}
+		for _, peer := range list.Items {
+			if peer == nil || peer.Metadata.UID == excludeUID || !isWaitingForResources(peer) {
+				continue
+			}
+			key := peer.Metadata.Tenant + "/" + peer.Metadata.Name
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			ev := mq.NewEvent(mq.EventReconcile, corev1.GroupVersion, "Instance", peer.Metadata.Tenant, peer.Metadata.Name, peer.Metadata.Generation, peer.Metadata.ResourceVersion)
+			ev.Topic = mq.TopicInstance
+			_ = bus.Publish(ctx, mq.TopicInstance, ev)
+		}
+	}
+	if tenant != "" {
+		if list, err := instDB.List(ctx, db.ListOptions{Tenant: tenant, Limit: instanceResyncBatchSize, SkipTotalCount: true}); err == nil {
+			wakeList(list)
+		}
+	}
+	if nodeName != "" {
+		if list, err := instDB.List(ctx, db.ListOptions{FieldSelector: map[string]string{"spec.nodeName": nodeName}, Limit: instanceResyncBatchSize, SkipTotalCount: true}); err == nil {
+			wakeList(list)
+		}
+	}
 }
 
 func (c *Controller) reconcileActiveNodeAndSchedules(ctx context.Context, reg *repo.Registry, bus mq.Interface, inst *corev1.Instance) error {
@@ -306,12 +375,16 @@ func (c *Controller) reconcileActiveNodeAndSchedules(ctx context.Context, reg *r
 	}
 	if errors.Is(nodeErr, db.ErrNotFound) || node != nil && node.Status.Phase == corev1.NodePhaseNotReady {
 		if inst.Status.Phase != corev1.InstancePhaseUnknown {
+			previousPhase := inst.Status.Phase
 			inst.Status.Phase = corev1.InstancePhaseUnknown
 			inst.Status.Endpoint = corev1.InstanceEndpoint{}
 			metav1.SetCondition(&inst.Status.Conditions, metav1.Condition{Type: metav1.ConditionTypeReady, Status: metav1.ConditionUnknown, ObservedGeneration: inst.Metadata.Generation, Reason: corev1.ReasonNodeNotReady, Message: "Node " + inst.Spec.NodeName + " is not reporting; instance state is unknown"})
-			if _, err := instDB.UpdateObservation(ctx, inst); err != nil {
+			updated, err := instDB.UpdateObservation(ctx, inst)
+			if err != nil {
 				return err
 			}
+			alertmodel.EvaluateInstanceAlerts(ctx, reg, bus, previousPhase, updated)
+			alertmodel.RefreshAlertSnapshotAsync(reg)
 		}
 		return nil
 	}
@@ -362,6 +435,17 @@ func (c *Controller) maybeRunAutoBackup(ctx context.Context, reg *repo.Registry,
 	})
 	if backupErr != nil {
 		log.S().Warnw("auto-backup execution failed", "tenant", inst.Metadata.Tenant, "instance", inst.Metadata.Name, "err", backupErr)
+		instancemodel.RecordTaskFailure(ctx, reg, instancemodel.TaskFailureNotice{
+			DedupKey:     "autobak:" + opID,
+			Tenant:       inst.Metadata.Tenant,
+			InstanceName: inst.Metadata.Name,
+			InstanceUID:  inst.Metadata.UID,
+			TaskKind:     corev1.TaskKindBackupArchive,
+			TaskName:     instancemodel.FormatBackupDisplayName(inst.Metadata.Name, archivePath, ""),
+			OperationID:  opID,
+			Path:         archivePath,
+			Err:          backupErr,
+		})
 	}
 	return backupErr
 }
@@ -431,6 +515,9 @@ func needsReconcile(inst *corev1.Instance) bool {
 	if control.ObservedRevision != control.ApprovedRevision {
 		return true
 	}
+	if computeHoldingNeedsSync(inst) {
+		return true
+	}
 	if inst.Spec.NodeName == "" {
 		return true
 	}
@@ -443,6 +530,17 @@ func needsReconcile(inst *corev1.Instance) bool {
 		}
 	}
 	return hasDueSchedules(inst, time.Now())
+}
+
+func computeHoldingNeedsSync(inst *corev1.Instance) bool {
+	if inst == nil || inst.Status.ResourceControl == nil || inst.Status.ResourceControl.Stage != corev1.InstanceStageActive {
+		return false
+	}
+	hasCompute := corev1.InstanceComputeApproved(inst)
+	if corev1.EffectiveInstanceState(inst) == corev1.InstanceStateRunning {
+		return !hasCompute
+	}
+	return hasCompute && inst.Status.Phase == corev1.InstancePhaseStopped
 }
 
 func hasPendingBackupWork(inst *corev1.Instance) bool {

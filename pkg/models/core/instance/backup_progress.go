@@ -109,6 +109,7 @@ func (o *operator) updateBackupProgress(ctx context.Context, inst *corev1.Instan
 	if inst == nil || strings.TrimSpace(opID) == "" {
 		return
 	}
+	UpdateCoreTaskProgress(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, stage, pct, processed, total, speed, msg)
 	_ = o.mutateBackups(ctx, inst.Metadata.Tenant, inst.Metadata.Name, inst.Metadata.UID, func(items []corev1.InstanceBackupRecord) []corev1.InstanceBackupRecord {
 		for i := range items {
 			if items[i].OperationID != opID {
@@ -124,6 +125,7 @@ func (o *operator) updateRestoreProgress(ctx context.Context, inst *corev1.Insta
 	if inst == nil || strings.TrimSpace(key) == "" {
 		return
 	}
+	UpdateCoreTaskProgress(ctx, o.taskDB, o.mq, inst.Metadata.Tenant, taskID, stage, pct, processed, total, speed, msg)
 	_ = o.mutateBackups(ctx, inst.Metadata.Tenant, inst.Metadata.Name, inst.Metadata.UID, func(items []corev1.InstanceBackupRecord) []corev1.InstanceBackupRecord {
 		for i := range items {
 			if items[i].Path != key || items[i].Phase != corev1.BackupPhaseRestoring {

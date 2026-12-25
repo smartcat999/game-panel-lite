@@ -1,2 +1,4 @@
 packages:
   - "web"
+  - "miniprogram"
+  - "desktop/frontend"

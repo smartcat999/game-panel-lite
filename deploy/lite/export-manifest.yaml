@@ -1,0 +1,77 @@
+# Declarative export manifest for syncing game-panel-cloud -> smartcat999/game-panel-lite (Apache-2.0).
+# Consumed by hack/sync-lite.sh.
+
+exclude_paths:
+  # Non-Lite top-level subprojects & commercial artifacts
+  - .codex-attachments
+  - .pnpm-store
+  - bin
+  - output
+  - desktop
+  - miniprogram
+  - extensions
+  - docs/research
+  - tests
+
+  # Cloud-only data plane & entrypoints
+  - pkg/relay
+  - cmd/apiserver
+  - cmd/controller-manager
+  - cmd/node-agent
+  - cmd/registry-worker
+  - cmd/relay-server
+  - build/apiserver
+  - build/controller-manager
+  - build/node-agent
+  - build/registry-worker
+  - build/relay-server
+
+  # Cloud-only kapis handlers
+  - pkg/kapis/core/v1/edgenode
+  - pkg/kapis/core/v1/gateway
+  - pkg/kapis/core/v1/lobbyroom
+  - pkg/kapis/core/v1/metering
+  - pkg/kapis/core/v1/prewarmjob
+  - pkg/kapis/core/v1/redeemcode
+  - pkg/kapis/core/v1/relaylease
+  - pkg/kapis/core/v1/resourceplan
+  - pkg/kapis/iam/v1/deviceauth
+  - pkg/kapis/iam/v1/friend
+
+  # Cloud-only controllers
+  - pkg/controller/core/exposure
+  - pkg/controller/core/gateway
+  - pkg/controller/core/metering
+  - pkg/controller/core/prewarmjob
+
+  # Cloud-only models
+  - pkg/models/core/edgenode
+  - pkg/models/core/gateway
+  - pkg/models/core/lobbyroom
+  - pkg/models/core/metering
+  - pkg/models/core/prewarmjob
+  - pkg/models/core/relaylease
+  - pkg/models/core/resourceplan
+  - pkg/models/core/subscription
+  - pkg/models/iam/deviceauth
+  - pkg/models/iam/friend
+
+  # Cloud-only repositories
+  - pkg/repo/core/edgenode
+  - pkg/repo/core/gateway
+  - pkg/repo/core/lobbyroom
+  - pkg/repo/core/prewarmjob
+  - pkg/repo/core/relaylease
+  - pkg/repo/core/resourceplan
+  - pkg/repo/iam/friend
+
+exclude_globs:
+  - "*_cloud.go"
+  - "pkg/models/core/tenant/orders.go"
+  - "pkg/models/core/alert/gateway.go"
+
+root_mappings:
+  - src: deploy/lite/README.md
+    dst: README.md
+  - src: deploy/lite/docker-compose.yaml
+    dst: docker-compose.yaml

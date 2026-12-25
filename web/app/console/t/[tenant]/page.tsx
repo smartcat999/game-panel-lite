@@ -20,8 +20,10 @@ type StatusFilter = "all" | "running" | "stopped";
 type ViewMode = "cards" | "table";
 const VIEW_KEY = "gp_console_server_view";
 
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 export default function ServersPage() {
-  const { tenant, instances, instancesLoading, nodes, apps, live, loading, canManageTenant, canOperateInstances } = useConsole();
+  const { tenant, instances, instancesLoading, nodes, apps, quota, loading, canManageTenant, canOperateInstances } = useConsole();
   const { busy, setState, remove } = useServerActions();
 
   const [query, setQuery] = useState("");
@@ -104,18 +106,28 @@ export default function ServersPage() {
   const description = initialLoading ? (
     "正在读取服务器列表…"
   ) : (
-    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span>
-        {instances.length === 0
-          ? "创建并管理当前工作区的游戏服务器实例。"
-          : `${running} 台运行中 · 共 ${instances.length} 台`}
-      </span>
-      {live && (
-        <span className="inline-flex items-center gap-1.5 text-[13px] text-[#1F9D55]" title="状态实时更新中">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
-          实时
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+      {instances.length === 0 ? (
+        <span>暂无服务器</span>
+      ) : (
+        <span>
+          运行中 <strong className="font-semibold text-[#14161F]">{running}</strong>
+          <span className="text-[#8A90A6]"> / {instances.length} 台</span>
         </span>
       )}
+      <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden />
+      <span className="text-[#8A90A6]">
+        CPU <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.cpu.used)}</strong>
+        {quota.cpu.unlimited ? " 核" : `/${fmt(quota.cpu.max)} 核`}
+      </span>
+      <span className="text-[#8A90A6]">
+        内存 <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.memory.used)}</strong>
+        {quota.memory.unlimited ? " GB" : `/${fmt(quota.memory.max)} GB`}
+      </span>
+      <span className="text-[#8A90A6]">
+        存储 <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.storage.used)}</strong>
+        {quota.storage.unlimited ? " GB" : `/${fmt(quota.storage.max)} GB`}
+      </span>
     </span>
   );
 

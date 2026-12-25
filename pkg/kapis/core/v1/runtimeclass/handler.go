@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
 	runtimeclassmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/runtimeclass"
@@ -55,6 +56,7 @@ func (h *handler) CreateRuntimeClass(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 

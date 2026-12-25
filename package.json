@@ -8,6 +8,7 @@
     "dev": "pnpm --dir web dev",
     "e2e": "pnpm --dir web test:e2e",
     "lint": "pnpm --dir web lint",
-    "typecheck": "pnpm --dir web typecheck"
+    "typecheck": "pnpm --dir web typecheck",
+    "mini:check": "pnpm --dir miniprogram check"
   }
 }

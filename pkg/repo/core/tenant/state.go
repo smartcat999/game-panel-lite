@@ -54,6 +54,11 @@ func (s *DB) commitSpecUpdate(ctx context.Context, cp *corev1.Tenant, oldRV, new
 	rec, _ := toRecords(cp, newRV, 1)
 	quotaJSON, _ := pgutil.MarshalJSONCol(rec.Quota)
 	unlimJSON, _ := pgutil.MarshalJSONCol(rec.UnlimitedQuota)
+	rulesJSON, _ := pgutil.MarshalJSONCol(rec.AlertRules)
+	chJSON, _ := pgutil.MarshalJSONCol(rec.AlertChannels)
+	platChJSON, _ := pgutil.MarshalJSONCol(rec.PlatformAlertChannels)
+	silJSON, _ := pgutil.MarshalJSONCol(rec.AlertSilences)
+	platSilJSON, _ := pgutil.MarshalJSONCol(rec.PlatformAlertSilences)
 	finJSON, _ := pgutil.MarshalJSONCol(rec.Finalizers)
 	lblJSON, _ := pgutil.MarshalJSONCol(rec.Labels)
 	annJSON, _ := pgutil.MarshalJSONCol(rec.Annotations)
@@ -62,8 +67,10 @@ func (s *DB) commitSpecUpdate(ctx context.Context, cp *corev1.Tenant, oldRV, new
 		tx = tx.Where("resource_version = ?", oldRV)
 	}
 	res := tx.Updates(map[string]any{
-		"display_name": rec.DisplayName, "type": rec.Type, "owner": rec.Owner,
-		"quota": quotaJSON, "unlimited_quota": unlimJSON,
+		"display_name": rec.DisplayName, "type": rec.Type, "owner": rec.Owner, "billing_mode": rec.BillingMode,
+		"quota": quotaJSON, "unlimited_quota": unlimJSON, "alert_rules": rulesJSON,
+		"alert_channels": chJSON, "platform_alert_channels": platChJSON,
+		"alert_silences": silJSON, "platform_alert_silences": platSilJSON,
 		"resource_version": newRV, "generation": rec.Generation, "deleted_at": rec.DeletedAt,
 		"finalizers": finJSON, "labels": lblJSON, "annotations": annJSON,
 	})
@@ -97,6 +104,10 @@ func (s *DB) UpdateStatus(ctx context.Context, in *corev1.Tenant) (*corev1.Tenan
 	}
 	usageJSON, _ := pgutil.MarshalJSONCol(nonNilResourceList(in.Status.Usage))
 	condsJSON, _ := pgutil.MarshalJSONCol(pgutil.NonNilConditions(in.Status.Conditions))
+	var subVal any
+	if in.Status.Subscription != nil {
+		subVal, _ = pgutil.MarshalJSONCol(in.Status.Subscription)
+	}
 	tx := s.orm.WithContext(ctx).Model(&corev1.TenantStateRecord{}).Where("tenant_uid = ?", existing.Metadata.UID)
 	if in.Metadata.StatusVersion != "" {
 		tx = tx.Where("version = ?", oldSV)
@@ -106,6 +117,7 @@ func (s *DB) UpdateStatus(ctx context.Context, in *corev1.Tenant) (*corev1.Tenan
 		"observed_generation": in.Status.ObservedGeneration,
 		"phase":               string(phase),
 		"usage":               usageJSON,
+		"subscription":        subVal,
 		"conditions":          condsJSON,
 		"updated_at":          time.Now().UTC(),
 	})

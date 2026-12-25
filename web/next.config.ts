@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/apis/:path*", destination: `${apiserverOrigin}/apis/:path*` },
+      { source: "/_s3/:path*", destination: `${apiserverOrigin}/_s3/:path*` },
       { source: "/openapi/:path*", destination: `${apiserverOrigin}/openapi/:path*` },
       { source: "/livez", destination: `${apiserverOrigin}/livez` },
       { source: "/readyz", destination: `${apiserverOrigin}/readyz` },

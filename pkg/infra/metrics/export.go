@@ -6,17 +6,18 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
-	"github.com/smartcat999/game-panel-cloud/pkg/config"
 )
 
-// SampleRecorder is an optional hook registered by pkg/infra/prometheus so
-// infrastructure metric exports can also update read-through latest-sample cache
-// without pkg/infra/metrics depending on pkg/client.
+// SampleRecorder is the single control-plane sink for usage samples. The control plane calls it
+// when it accepts a status report; node-agents never call it. pkg/infra/prometheus registers the
+// default implementation so pkg/infra/metrics does not depend on any history backend.
 type SampleRecorder interface {
-	RecordLatestInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage)
-	InvalidateInstance(ctx context.Context, tenant, instance string)
-	RecordLatestNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage)
-	InvalidateNode(ctx context.Context, nodeName string)
+	RecordInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage)
+	ForgetInstance(ctx context.Context, tenant, instance string)
+	RecordNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage)
+	ForgetNode(ctx context.Context, nodeName string)
+	RecordLatestGatewaySample(ctx context.Context, gatewayName string, sum *corev1.GatewayRuntimeSummary)
+	InvalidateGateway(ctx context.Context, gatewayName string)
 }
 
 var (
@@ -24,7 +25,7 @@ var (
 	sampleRecorder SampleRecorder
 )
 
-// RegisterSampleRecorder binds an optional SampleRecorder for latest-sample cache synchronization.
+// RegisterSampleRecorder binds the control-plane SampleRecorder.
 func RegisterSampleRecorder(r SampleRecorder) {
 	recorderMu.Lock()
 	sampleRecorder = r
@@ -107,39 +108,30 @@ func exportInstanceUsagePrometheus(tenant, instance, node string, usage *corev1.
 	}
 }
 
-// ExportInstanceUsage always records the latest API/cache point. Per-instance
-// Prometheus series are opt-in through the unified Agent configuration.
-func ExportInstanceUsage(ctx context.Context, tenant, instance, nodeLabel string, usage *corev1.InstanceUsage) {
+// RecordInstanceSample forwards an accepted instance usage observation to the control-plane
+// SampleRecorder. It never writes Prometheus Gauges: node-agents own per-instance series.
+func RecordInstanceSample(ctx context.Context, tenant, instance string, usage *corev1.InstanceUsage) {
 	if tenant == "" || instance == "" || usage == nil {
 		return
 	}
-	if nodeLabel == "" {
-		nodeLabel = DefaultControlPlaneNodeLabel
-	}
-	if config.Get().Agent.PerInstancePrometheusMetrics {
-		exportInstanceUsagePrometheus(tenant, instance, nodeLabel, usage)
-	} else {
-		DeleteInstanceSeries(tenant, instance, nodeLabel)
-	}
 	if rec := currentRecorder(); rec != nil {
-		rec.RecordLatestInstanceSample(ctx, tenant, instance, usage)
+		rec.RecordInstanceSample(ctx, tenant, instance, usage)
 	}
 }
 
-// DeleteInstanceMetrics removes all Prometheus Gauge series and cached query entries for a deleted instance.
-func DeleteInstanceMetrics(ctx context.Context, tenant, instance, nodeLabel string) {
+// ForgetInstanceSamples drops recorded samples for a physically deleted instance.
+func ForgetInstanceSamples(ctx context.Context, tenant, instance string) {
 	if tenant == "" || instance == "" {
 		return
 	}
-	DeleteInstanceSeries(tenant, instance, "")
 	if rec := currentRecorder(); rec != nil {
-		rec.InvalidateInstance(ctx, tenant, instance)
+		rec.ForgetInstance(ctx, tenant, instance)
 	}
 }
 
-// ExportNodeUsage updates the standard Prometheus Gauges for a compute Node and records
-// the latest point in the client cache so Prometheus TSDB scrapes it on its next cycle.
-func ExportNodeUsage(ctx context.Context, nodeName string, usage *corev1.NodeUsage) {
+// ExportNodePrometheus updates the node-agent's Prometheus Gauges for its own compute Node.
+// Only node-agents call it, so each Node has exactly one series with its real node label.
+func ExportNodePrometheus(nodeName string, usage *corev1.NodeUsage) {
 	if nodeName == "" || usage == nil {
 		return
 	}
@@ -148,23 +140,68 @@ func ExportNodeUsage(ctx context.Context, nodeName string, usage *corev1.NodeUsa
 	NodeDiskBytes.WithLabelValues(nodeName).Set(float64(usage.StorageBytes))
 	NodeNetworkRxBytesPerSec.WithLabelValues(nodeName).Set(float64(usage.NetworkRxBytesPerSec))
 	NodeNetworkTxBytesPerSec.WithLabelValues(nodeName).Set(float64(usage.NetworkTxBytesPerSec))
+}
+
+// RecordNodeSample forwards an accepted Node heartbeat usage to the control-plane SampleRecorder.
+func RecordNodeSample(ctx context.Context, nodeName string, usage *corev1.NodeUsage) {
+	if nodeName == "" || usage == nil {
+		return
+	}
 	if rec := currentRecorder(); rec != nil {
-		rec.RecordLatestNodeSample(ctx, nodeName, usage)
+		rec.RecordNodeSample(ctx, nodeName, usage)
 	}
 }
 
-// DeleteNodeMetrics removes all Prometheus Gauge series and cached query entries for a deleted Node.
-func DeleteNodeMetrics(ctx context.Context, nodeName string) {
+// ForgetNodeSamples drops recorded samples for a deleted Node.
+func ForgetNodeSamples(ctx context.Context, nodeName string) {
 	if nodeName == "" {
 		return
 	}
-	NodeCPUPercent.DeleteLabelValues(nodeName)
-	NodeMemoryBytes.DeleteLabelValues(nodeName)
-	NodeDiskBytes.DeleteLabelValues(nodeName)
-	NodeNetworkRxBytesPerSec.DeleteLabelValues(nodeName)
-	NodeNetworkTxBytesPerSec.DeleteLabelValues(nodeName)
-	deleteInstanceSeries(map[string]string{LabelNode: nodeName})
 	if rec := currentRecorder(); rec != nil {
-		rec.InvalidateNode(ctx, nodeName)
+		rec.ForgetNode(ctx, nodeName)
+	}
+}
+
+// RecordGatewayMetrics updates Prometheus Gauges for an ingress Gateway and caches the latest sample.
+func RecordGatewayMetrics(ctx context.Context, gatewayName string, sum *corev1.GatewayRuntimeSummary) {
+	if gatewayName == "" || sum == nil {
+		return
+	}
+	GatewayConnectedReplicas.WithLabelValues(gatewayName).Set(float64(sum.ConnectedReplicas))
+	GatewayNetworkRxBytesPerSec.WithLabelValues(gatewayName).Set(float64(sum.NetworkRxBytesPerSec))
+	GatewayNetworkTxBytesPerSec.WithLabelValues(gatewayName).Set(float64(sum.NetworkTxBytesPerSec))
+	GatewayActiveTCPConnections.WithLabelValues(gatewayName).Set(float64(sum.ActiveTCPConnections))
+	GatewayActiveUDPSessions.WithLabelValues(gatewayName).Set(float64(sum.ActiveUDPSessions))
+	GatewayUDPDroppedDatagrams.WithLabelValues(gatewayName).Set(float64(sum.UDPDroppedDatagrams))
+	GatewayUpstreamConnectFailures.WithLabelValues(gatewayName).Set(float64(sum.UpstreamConnectFailures))
+	if sum.Relay != nil {
+		connected := 0.0
+		if sum.Relay.State == corev1.GatewayStateConnected {
+			connected = 1.0
+		}
+		GatewayRelayConnected.WithLabelValues(gatewayName).Set(connected)
+		GatewayRelayActiveLeases.WithLabelValues(gatewayName).Set(float64(sum.Relay.ActiveLeases))
+	}
+	if rec := currentRecorder(); rec != nil {
+		rec.RecordLatestGatewaySample(ctx, gatewayName, sum)
+	}
+}
+
+// DeleteGatewayMetrics removes all Prometheus Gauge series and cached query entries for a deleted Gateway.
+func DeleteGatewayMetrics(ctx context.Context, gatewayName string) {
+	if gatewayName == "" {
+		return
+	}
+	GatewayConnectedReplicas.DeleteLabelValues(gatewayName)
+	GatewayRelayConnected.DeleteLabelValues(gatewayName)
+	GatewayRelayActiveLeases.DeleteLabelValues(gatewayName)
+	GatewayNetworkRxBytesPerSec.DeleteLabelValues(gatewayName)
+	GatewayNetworkTxBytesPerSec.DeleteLabelValues(gatewayName)
+	GatewayActiveTCPConnections.DeleteLabelValues(gatewayName)
+	GatewayActiveUDPSessions.DeleteLabelValues(gatewayName)
+	GatewayUDPDroppedDatagrams.DeleteLabelValues(gatewayName)
+	GatewayUpstreamConnectFailures.DeleteLabelValues(gatewayName)
+	if rec := currentRecorder(); rec != nil {
+		rec.InvalidateGateway(ctx, gatewayName)
 	}
 }

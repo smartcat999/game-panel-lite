@@ -91,7 +91,7 @@ configSchema:
   name: serverName
   required: true
   type: text
-- default: 由 GamePanel Lite 驱动的幻兽帕鲁联机服
+- default: 由 GamePanel Cloud 驱动的幻兽帕鲁联机服
   envKey: SERVER_DESCRIPTION
   fileTarget: Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
   group: 基础设置

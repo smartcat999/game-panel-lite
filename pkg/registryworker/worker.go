@@ -52,6 +52,7 @@ type Worker struct {
 	steamExec        SteamExecutor
 	uploadHC         *http.Client
 	uploadRetryDelay time.Duration
+	cancelPoll       time.Duration
 }
 
 // New constructs a stateless registry Worker.
@@ -137,6 +138,9 @@ func (w *Worker) leaseTTL() time.Duration {
 
 // SyncOnce claims and processes Pending Artifacts and expired Syncing leases up to WorkerConcurrency in parallel.
 func (w *Worker) SyncOnce(ctx context.Context) (int, error) {
+	if strings.EqualFold(strings.TrimSpace(config.Get().Registry.Mode), registryv1.ModeExternal) {
+		return 0, nil
+	}
 	if err := os.MkdirAll(w.cfg.Registry.WorkerWorkDir, 0o755); err != nil {
 		return 0, err
 	}
@@ -227,10 +231,21 @@ func (w *Worker) claimAndSync(ctx context.Context, candidate *registryv1.Artifac
 	syncCtx, abortSync := w.startLeaseRenewal(ctx, claimed.Metadata.Name)
 	defer abortSync(nil)
 
+	taskObj, alreadyCancelled := w.ensureSyncTask(syncCtx, claimed)
 	rep := newSyncReporter(syncCtx, w.cli, claimed, abortSync)
+	rep.SetTask(taskObj)
 	rep.SetSecrets(w.reporterSecrets()...)
+	if alreadyCancelled {
+		w.markCancelled(ctx, rep, claimed)
+		return true
+	}
+	w.startTaskCancelWatcher(syncCtx, rep.taskID(), abortSync)
 	rep.ResetLogs()
-	rep.Logf("开始同步资源 %s (Worker: %s)", claimed.Metadata.Name, w.workerID)
+	if tid := rep.taskID(); tid != "" {
+		rep.Logf("开始同步资源 %s (Task: %s, Worker: %s)", claimed.Metadata.Name, tid, w.workerID)
+	} else {
+		rep.Logf("开始同步资源 %s (Worker: %s)", claimed.Metadata.Name, w.workerID)
+	}
 	rep.Stage(registryv1.ArtifactStageResolving, 2, "正在准备上游同步")
 	tmpDir, err := os.MkdirTemp(w.cfg.Registry.WorkerWorkDir, "sync-*")
 	if err != nil {
@@ -240,19 +255,28 @@ func (w *Worker) claimAndSync(ctx context.Context, candidate *registryv1.Artifac
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	err = w.processClaimedArtifact(syncCtx, rep, claimed, tmpDir)
+	cause := context.Cause(syncCtx)
 	abortSync(nil)
-	if err != nil {
-		if ctx.Err() != nil {
-			w.releaseClaimOnShutdown(ctx, rep, claimed)
-			return false
-		}
-		if errors.Is(context.Cause(syncCtx), driver.ErrArtifactAborted) {
-			log.Info("artifact sync aborted", "artifact", claimed.Metadata.Name)
-			return false
-		}
-		w.markFailed(ctx, rep, claimed, err)
+	return w.finalizeClaimedSync(ctx, rep, claimed, err, cause)
+}
+
+func (w *Worker) finalizeClaimedSync(ctx context.Context, rep *syncReporter, claimed *registryv1.Artifact, err, cause error) bool {
+	if err == nil {
 		return true
 	}
+	if errors.Is(cause, driver.ErrTaskCancelled) {
+		w.markCancelled(ctx, rep, claimed)
+		return true
+	}
+	if ctx.Err() != nil {
+		w.releaseClaimOnShutdown(ctx, rep, claimed)
+		return false
+	}
+	if errors.Is(cause, driver.ErrArtifactAborted) {
+		log.Info("artifact sync aborted", "artifact", claimed.Metadata.Name)
+		return false
+	}
+	w.markFailed(ctx, rep, claimed, err)
 	return true
 }
 
@@ -387,9 +411,11 @@ func (w *Worker) markFailed(ctx context.Context, rep *syncReporter, art *registr
 	if rep != nil {
 		errMsg = rep.Redact(errMsg)
 	}
-	log.Warn("artifact sync failed", "artifact", art.Metadata.Name, "error", errMsg)
+	errCode, summary := registryv1.ClassifySyncError(errMsg)
+	log.Warn("artifact sync failed", "artifact", art.Metadata.Name, "task", rep.taskID(), "code", errCode, "error", errMsg)
 	statusCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
+	w.markTaskFailed(statusCtx, rep, errCode, summary, errMsg)
 	cur, err := w.cli.RegistryV1().Artifacts().Get(statusCtx, art.Metadata.Name)
 	if shouldAbortSyncLease(cur, err, w.workerID) {
 		return
@@ -401,12 +427,17 @@ func (w *Worker) markFailed(ctx context.Context, rep *syncReporter, art *registr
 	cur.Status.Phase = registryv1.ArtifactPhaseFailed
 	cur.Status.Stage = registryv1.ArtifactStageFailed
 	cur.Status.SpeedBytesPerSec = 0
-	cur.Status.Message = errMsg
+	cur.Status.ActiveTaskID = ""
+	if tid := rep.taskID(); tid != "" {
+		cur.Status.LatestTaskID = tid
+	}
+	cur.Status.Message = summary
+	cur.Status.ErrorDetail = errMsg
 	cur.Status.Conditions = []metav1.Condition{{
 		Type:               metav1.ConditionTypeReady,
 		Status:             metav1.ConditionFalse,
 		Reason:             registryv1.ConditionReasonSyncFailed,
-		Message:            errMsg,
+		Message:            summary,
 		LastTransitionTime: time.Now().UTC(),
 	}}
 	_, _ = w.cli.RegistryV1().Artifacts().UpdateStatus(statusCtx, cur)

@@ -6,6 +6,7 @@ import (
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/models/iam/authcode"
 	usermodel "github.com/smartcat999/game-panel-cloud/pkg/models/iam/user"
 )
 
@@ -14,7 +15,8 @@ func init() {
 }
 
 func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
-	h := newHandler(usermodel.NewOperatorWithRevoker(deps.DB, deps.Sessions, deps.MQ), deps.MQ)
+	ac := authcode.NewOperator(deps.DB, deps.Cache, deps.Sessions, deps.MQ)
+	h := newHandler(usermodel.NewOperatorWithRevoker(deps.DB, deps.Sessions, deps.MQ), ac, deps.MQ)
 	ws := apiruntime.NewWebService(iamv1.GroupVersion, "User")
 
 	ws.Route(ws.GET("/users").To(h.ListUsers).Doc("List all platform Users").
@@ -50,6 +52,14 @@ func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
 	ws.Route(ws.PATCH("/users/{name}/status").To(h.UpdateUserStatus).Doc("Patch a User status subresource").
 		Param(ws.PathParameter("name", "User name")).Reads(iamv1.User{}).Writes(iamv1.User{}).
 		Returns(http.StatusOK, "OK", iamv1.User{}))
+
+	ws.Route(ws.GET("/users/{name}/messages").To(h.ListUserMessages).Doc("List in-app messages (站内信) for a User").
+		Param(ws.PathParameter("name", "User name")).Writes(metav1.List[*iamv1.UserMessage]{}).
+		Returns(http.StatusOK, "OK", metav1.List[*iamv1.UserMessage]{}))
+
+	ws.Route(ws.POST("/users/{name}/messages").To(h.MutateUserMessages).Doc("Mark in-app messages as read or send an in-app message").
+		Param(ws.PathParameter("name", "User name")).Reads(iamv1.UserMessageAction{}).Writes(metav1.List[*iamv1.UserMessage]{}).
+		Returns(http.StatusOK, "OK", metav1.List[*iamv1.UserMessage]{}))
 
 	c.Add(ws)
 }

@@ -56,12 +56,15 @@ func approvedInstance(in *corev1.Instance, nodeName, nodeUID string) (*corev1.In
 	if err != nil {
 		return nil, err
 	}
-	if err := resources.ValidateInstance(); err != nil {
+	if err := resources.ValidateInstanceHolding(); err != nil {
 		return nil, err
 	}
 	out.Spec.Resources = corev1.InstanceRequirements(resources)
 	out.Spec.Ports = append([]corev1.InstancePort(nil), c.ApprovedPorts...)
 	out.Spec.State = corev1.EffectiveInstanceState(in)
+	if !resources.HasCompute() {
+		out.Spec.State = corev1.InstanceStateStopped
+	}
 	return &out, nil
 }
 
@@ -109,8 +112,12 @@ func verifiedObservation(inst *corev1.Instance, obs *runtime.RuntimeObservation,
 	if obs == nil || obs.ObservedAt == nil || obs.ObservedAt.IsZero() || obs.ObservedAt.Before(started) || obs.ObservedAt.After(time.Now().Add(time.Second)) {
 		return fmt.Errorf("runtime returned no fresh execution receipt")
 	}
+	approved, err := corev1.ParseResources(inst.Status.ResourceControl.ApprovedResources)
+	if err != nil {
+		return fmt.Errorf("invalid approved resources: %w", err)
+	}
 	wanted := corev1.InstancePhaseRunning
-	if corev1.EffectiveInstanceState(inst) == corev1.InstanceStateStopped {
+	if corev1.EffectiveInstanceState(inst) == corev1.InstanceStateStopped || !approved.HasCompute() {
 		wanted = corev1.InstancePhaseStopped
 	}
 	if obs.Phase != wanted {
@@ -120,11 +127,10 @@ func verifiedObservation(inst *corev1.Instance, obs *runtime.RuntimeObservation,
 	if err != nil {
 		return fmt.Errorf("invalid applied resources: %w", err)
 	}
-	if err := applied.ValidateInstance(); err != nil {
+	if err := applied.ValidateInstanceHolding(); err != nil {
 		return fmt.Errorf("incomplete applied resources: %w", err)
 	}
-	approved, err := corev1.ParseResources(inst.Status.ResourceControl.ApprovedResources)
-	if err != nil || applied != approved {
+	if applied != approved {
 		return fmt.Errorf("runtime applied resources do not match the approved budget")
 	}
 	if !reflect.DeepEqual(canonicalObservedPorts(obs.AppliedPorts), canonicalObservedPorts(inst.Status.ResourceControl.ApprovedPorts)) {

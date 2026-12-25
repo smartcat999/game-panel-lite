@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/smartcat999/game-panel-cloud/pkg/agent/driver"
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
@@ -32,8 +33,10 @@ type addonsManifest = driver.AddonsManifest
 
 // BlobWorkspaceMaterializer implements runtime.WorkspaceMaterializer backed by <WorkDir>/.blob-cache.
 type BlobWorkspaceMaterializer struct {
-	WorkDir  string
-	ClientFn func() (client.Interface, error)
+	WorkDir            string
+	ClientFn           func() (client.Interface, error)
+	AsyncDownload      bool
+	OnDownloadComplete func()
 }
 
 func (m *BlobWorkspaceMaterializer) Prepare(ctx context.Context, in *corev1.Instance) (string, error) {
@@ -48,9 +51,10 @@ func (m *BlobWorkspaceMaterializer) Prepare(ctx context.Context, in *corev1.Inst
 	if err != nil {
 		return "", fmt.Errorf("connect registry API: %w", err)
 	}
+	retryAfter := parseRestartRequestedAt(in)
 	firstSyncMsg := ""
 	for _, coord := range coords {
-		syncMsg, _, err := EnsureArtifactCached(ctx, m.WorkDir, cli, coord)
+		syncMsg, err := m.prepareOneArtifact(ctx, cli, coord, retryAfter)
 		if err != nil {
 			return "", err
 		}
@@ -59,6 +63,60 @@ func (m *BlobWorkspaceMaterializer) Prepare(ctx context.Context, in *corev1.Inst
 		}
 	}
 	return firstSyncMsg, nil
+}
+
+func (m *BlobWorkspaceMaterializer) prepareOneArtifact(ctx context.Context, cli client.Interface, coord string, retryAfter time.Time) (string, error) {
+	if !m.AsyncDownload {
+		syncMsg, _, err := EnsureArtifactCachedWithRetry(ctx, m.WorkDir, cli, coord, retryAfter)
+		return syncMsg, err
+	}
+	art, err := cli.RegistryV1().Artifacts().GetWithRetryAfter(ctx, coord, retryAfter)
+	if err != nil {
+		if isOfflineFallbackEligible(err) {
+			if _, ok := tryOfflineCachedArtifact(m.WorkDir, coord); ok {
+				return "", nil
+			}
+		}
+		return "", fmt.Errorf("artifact %s unavailable: %w", coord, err)
+	}
+	switch art.Status.Phase {
+	case registryv1.ArtifactPhasePending, registryv1.ArtifactPhaseSyncing:
+		return formatRemoteSyncProgress(coord, art), nil
+	case registryv1.ArtifactPhaseReady:
+	default:
+		msg := strings.TrimSpace(art.Status.Message)
+		if msg == "" {
+			msg = string(art.Status.Phase)
+		}
+		return "", fmt.Errorf("artifact %s failed in registry: %s", coord, msg)
+	}
+	meta, err := buildCachedArtifactMeta(coord, art)
+	if err != nil {
+		return "", err
+	}
+	return ensureArtifactCachedNonBlocking(ctx, m.WorkDir, cli, meta, m.OnDownloadComplete)
+}
+
+func formatRemoteSyncProgress(coord string, art *registryv1.Artifact) string {
+	if art != nil && art.Status.Progress > 0 && art.Status.Progress < 100 {
+		return fmt.Sprintf("正在从镜像站拉取 %s (%d%%)", coord, art.Status.Progress)
+	}
+	return fmt.Sprintf("正在从镜像站拉取 %s", coord)
+}
+
+func parseRestartRequestedAt(in *corev1.Instance) time.Time {
+	if in == nil {
+		return time.Time{}
+	}
+	raw := strings.TrimSpace(in.Metadata.Annotations[corev1.AnnotationRestartRequestedAt])
+	if raw == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 func (m *BlobWorkspaceMaterializer) Materialize(ctx context.Context, hostDir string, in *corev1.Instance) error {

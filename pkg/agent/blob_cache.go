@@ -23,6 +23,7 @@ import (
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/client"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/log"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/volume"
 )
 
@@ -80,14 +81,26 @@ func parseSHA256Hex(digest string) (string, error) {
 // EnsureArtifactCached verifies that coord is Ready in the Artifact Registry, downloads & verifies its
 // content-addressed blob into <workDir>/.blob-cache/sha256/<hex>, and extracts archives once.
 func EnsureArtifactCached(ctx context.Context, workDir string, cli client.Interface, coord string) (string, *CachedArtifactMeta, error) {
+	return EnsureArtifactCachedWithRetry(ctx, workDir, cli, coord, time.Time{})
+}
+
+// EnsureArtifactCachedWithRetry behaves like EnsureArtifactCached, additionally requesting an idempotent
+// proxy re-sync when the artifact is Failed/Cancelled and retryAfter is newer than its failure time.
+func EnsureArtifactCachedWithRetry(ctx context.Context, workDir string, cli client.Interface, coord string, retryAfter time.Time) (string, *CachedArtifactMeta, error) {
 	if strings.TrimSpace(workDir) == "" {
 		return "", nil, errors.New("agent workDir is required for blob cache")
 	}
 	if cli == nil {
 		return "", nil, errors.New("registry API client is unavailable")
 	}
-	art, err := cli.RegistryV1().Artifacts().Get(ctx, coord)
+	art, err := cli.RegistryV1().Artifacts().GetWithRetryAfter(ctx, coord, retryAfter)
 	if err != nil {
+		if isOfflineFallbackEligible(err) {
+			if cachedMeta, ok := tryOfflineCachedArtifact(workDir, coord); ok {
+				log.Warn("registry unreachable, falling back to verified local blob cache", "coord", coord, "error", err)
+				return "", cachedMeta, nil
+			}
+		}
 		return "", nil, fmt.Errorf("artifact %s unavailable: %w", coord, err)
 	}
 	switch art.Status.Phase {
@@ -229,6 +242,10 @@ func readonlyCachePerm(mode os.FileMode) os.FileMode {
 }
 
 func downloadAndVerifyBlob(ctx context.Context, cli client.Interface, digest, expectedHex string, expectedSize int64, dstPath string) error {
+	return downloadAndVerifyBlobWithProgress(ctx, cli, digest, expectedHex, expectedSize, dstPath, nil)
+}
+
+func downloadAndVerifyBlobWithProgress(ctx context.Context, cli client.Interface, digest, expectedHex string, expectedSize int64, dstPath string, onBytes func(int64)) error {
 	if err := os.MkdirAll(filepath.Dir(dstPath), 0o755); err != nil {
 		return err
 	}
@@ -244,7 +261,11 @@ func downloadAndVerifyBlob(ctx context.Context, cli client.Interface, digest, ex
 	}
 	tmpName := tmpFile.Name()
 	hasher := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(tmpFile, hasher), rc)
+	var src io.Reader = rc
+	if onBytes != nil {
+		src = &blobProgressReader{r: rc, onFn: onBytes}
+	}
+	written, copyErr := io.Copy(io.MultiWriter(tmpFile, hasher), src)
 	closeErr := tmpFile.Close()
 	if copyErr != nil || closeErr != nil {
 		_ = os.Remove(tmpName)

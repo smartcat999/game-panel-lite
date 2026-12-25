@@ -12,6 +12,7 @@ import (
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/metrics"
 	instancedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/instance"
 )
 
@@ -71,9 +72,20 @@ func clone(i *corev1.Instance) (*corev1.Instance, error) {
 func snapshot(list corev1.ResourceList) (corev1.Resources, error) {
 	q, err := corev1.ParseResources(list)
 	if err == nil {
-		err = q.ValidateInstance()
+		err = q.ValidateInstanceHolding()
 	}
 	return q, err
+}
+
+func desiredHeldResources(in *corev1.Instance) (corev1.Resources, error) {
+	full, err := corev1.NormalizeInstanceResources(in.Spec.Resources, nil)
+	if err != nil {
+		return corev1.Resources{}, err
+	}
+	if corev1.EffectiveInstanceState(in) == corev1.InstanceStateStopped {
+		return full.WithoutCompute(), nil
+	}
+	return full, nil
 }
 
 func CreateIntent(ctx context.Context, d *instancedb.DB, input *corev1.Instance) (*corev1.Instance, error) {
@@ -96,6 +108,10 @@ func CreateIntent(ctx context.Context, d *instancedb.DB, input *corev1.Instance)
 	if err != nil {
 		return nil, err
 	}
+	held := q
+	if corev1.EffectiveInstanceState(i) == corev1.InstanceStateStopped {
+		held = q.WithoutCompute()
+	}
 	canonical, err := canonicalPorts(i.Spec.Ports)
 	if err != nil {
 		return nil, err
@@ -106,7 +122,7 @@ func CreateIntent(ctx context.Context, d *instancedb.DB, input *corev1.Instance)
 		if err != nil {
 			return nil, err
 		}
-		if initial != q {
+		if initial != held {
 			return nil, conflict("initial resources must equal normalized desired resources")
 		}
 	}
@@ -114,7 +130,7 @@ func CreateIntent(ctx context.Context, d *instancedb.DB, input *corev1.Instance)
 	i.Metadata.UID = uid
 	i.Metadata.ResourceVersion = ""
 	i.Metadata.DeletionTimestamp = nil
-	i.Status = corev1.InstanceStatus{Phase: corev1.InstancePhasePending, ResourceControl: &corev1.InstanceResourceControl{TenantUID: tenantUID, AllocationID: db.NewUID(), Stage: string(StagePendingQuota), InitialResources: corev1.CanonicalResources(q), DesiredRevision: 1}}
+	i.Status = corev1.InstanceStatus{Phase: corev1.InstancePhasePending, ResourceControl: &corev1.InstanceResourceControl{TenantUID: tenantUID, AllocationID: db.NewUID(), Stage: string(StagePendingQuota), InitialResources: corev1.CanonicalResources(held), DesiredRevision: 1}}
 	i.Metadata.Finalizers = nil
 	AddFinalizer(&i.Metadata, FinalizerResources)
 	return d.Create(ctx, i)
@@ -234,7 +250,15 @@ func DeleteInstanceIfUID(ctx context.Context, d *instancedb.DB, tenant, name, ui
 	if i.Metadata.UID != uid || i.Metadata.ResourceVersion == "" || len(i.Metadata.Finalizers) != 0 || i.Metadata.DeletionTimestamp == nil || GetStage(i) != StageReleasingQuota {
 		return conflict("physical delete requires matching UID, resourceVersion, and completed finalizers")
 	}
-	return d.DeleteIfUIDAndRV(ctx, tenant, name, uid, i.Metadata.ResourceVersion)
+	return forgetDeletedInstanceSamples(ctx, tenant, name, d.DeleteIfUIDAndRV(ctx, tenant, name, uid, i.Metadata.ResourceVersion))
+}
+
+// forgetDeletedInstanceSamples releases recorded usage samples once the row is physically gone.
+func forgetDeletedInstanceSamples(ctx context.Context, tenant, name string, deleteErr error) error {
+	if deleteErr == nil {
+		metrics.ForgetInstanceSamples(ctx, tenant, name)
+	}
+	return deleteErr
 }
 
 func validateTransition(old, next *corev1.Instance) error {
@@ -305,7 +329,7 @@ func validateRebudgetAndStage(next *corev1.Instance, a, b *corev1.InstanceResour
 		if (b.CurrentAttempt != nil && b.CurrentAttempt.Phase != AttemptClosed) || b.AllocationID == a.AllocationID {
 			return conflict("rebudget rotation requires closed candidate and fresh allocation")
 		}
-		desired, err := corev1.NormalizeInstanceResources(next.Spec.Resources, nil)
+		desired, err := desiredHeldResources(next)
 		if err != nil {
 			return err
 		}
@@ -502,7 +526,7 @@ func validateChange(a, b *corev1.InstanceResourceControl, old, next *corev1.Inst
 	if b.Rebudgeting && b.ApprovedRevision == 0 {
 		return nil
 	}
-	desired, err := corev1.NormalizeInstanceResources(next.Spec.Resources, nil)
+	desired, err := desiredHeldResources(next)
 	if err != nil {
 		return err
 	}
@@ -515,6 +539,9 @@ func validateChange(a, b *corev1.InstanceResourceControl, old, next *corev1.Inst
 		return err
 	}
 	if desired != approved {
+		if b.ApprovedRevision > 0 && approved.StorageBytes == desired.StorageBytes && approved.InstanceCount == desired.InstanceCount && approved.HasCompute() != desired.HasCompute() {
+			return nil
+		}
 		return conflict("resources changed without a frozen plan")
 	}
 	return nil
@@ -571,11 +598,11 @@ func validateActiveChangePayload(b *corev1.InstanceResourceControl, next *corev1
 	if err != nil {
 		return err
 	}
-	desired, err := corev1.NormalizeInstanceResources(next.Spec.Resources, nil)
+	desired, err := desiredHeldResources(next)
 	if err != nil {
 		return err
 	}
-	if before == target || b.DesiredRevision != y.ToRevision || (y.Phase != ChangeCancelling && target != desired) {
+	if before == target || b.DesiredRevision != y.ToRevision || (y.Phase == ChangeBudgeting && target != desired) {
 		return conflict("change target differs from declared resources or revision")
 	}
 	switch y.Phase {

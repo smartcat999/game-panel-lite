@@ -3,8 +3,10 @@ package blobupload
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	blobuploadmodel "github.com/smartcat999/game-panel-cloud/pkg/models/registry/blobupload"
 )
@@ -38,6 +40,7 @@ func (h *handler) CreateBlobUpload(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditResourceName(r.Context(), created.Metadata.Name)
 	apiruntime.WriteJSON(w, http.StatusCreated, created)
 }
 
@@ -56,6 +59,8 @@ func (h *handler) CompleteBlobUpload(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Minute))
 	completed, err := h.op.Complete(r.Context(), r.PathValue("name"), &in)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)

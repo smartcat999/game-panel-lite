@@ -43,8 +43,11 @@ func toNodeRecords(in *corev1.Node, rv, sv int64) (corev1.NodeRecord, corev1.Nod
 		Name:            in.Metadata.Name,
 		UID:             in.Metadata.UID,
 		Unschedulable:   in.Spec.Unschedulable,
+		InternalIP:      in.Spec.InternalIP,
 		ExternalIP:      in.Spec.ExternalIP,
 		AllowedApps:     pgutil.NonNilStrings(in.Spec.AllowedApps),
+		GatewayName:     in.Spec.GatewayName,
+		Reserved:        nonNilResourceMap(in.Spec.Reserved),
 		ResourceVersion: rv,
 		Generation:      in.Metadata.Generation,
 		CreatedAt:       in.Metadata.CreationTimestamp,
@@ -85,7 +88,7 @@ func fromNodeRecords(rec corev1.NodeRecord, hb corev1.NodeHeartbeatRecord, hasHB
 			CreationTimestamp: rec.CreatedAt,
 			DeletionTimestamp: rec.DeletedAt,
 		},
-		Spec:   corev1.NodeSpec{Unschedulable: rec.Unschedulable, ExternalIP: rec.ExternalIP},
+		Spec:   corev1.NodeSpec{Unschedulable: rec.Unschedulable, InternalIP: rec.InternalIP, ExternalIP: rec.ExternalIP, GatewayName: rec.GatewayName},
 		Status: corev1.NodeStatus{Phase: corev1.NodePhaseReady},
 	}
 	if hasHB {
@@ -120,6 +123,9 @@ func fromNodeRecords(rec corev1.NodeRecord, hb corev1.NodeHeartbeatRecord, hasHB
 	}
 	if len(rec.AllowedApps) > 0 {
 		out.Spec.AllowedApps = append([]string(nil), rec.AllowedApps...)
+	}
+	if len(rec.Reserved) > 0 {
+		out.Spec.Reserved = nonNilResourceMap(rec.Reserved)
 	}
 	return out
 }
@@ -194,6 +200,8 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*corev
 				return nil, fmt.Errorf("invalid boolean fieldSelector %s=%q", field, val)
 			}
 			tx = tx.Where("nodes.unschedulable = ?", b)
+		case "spec.gatewayName":
+			tx = tx.Where("nodes.gateway_name = ?", val)
 		case "status.phase":
 			tx = tx.Joins("JOIN node_heartbeats ON node_heartbeats.node_uid = nodes.uid").Where("node_heartbeats.phase = ?", val)
 		default:

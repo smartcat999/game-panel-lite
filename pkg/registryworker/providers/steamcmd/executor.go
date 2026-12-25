@@ -65,7 +65,7 @@ func (r *execSteamRunner) Run(ctx context.Context, installDir string, args []str
 	}
 	cmd := exec.CommandContext(ctx, r.bin, fullArgs...)
 	configureProcessGroup(cmd)
-	cmd.Env = r.buildCmdEnv(homeDir, runtimeDir)
+	cmd.Env = r.buildCmdEnv(homeDir, runtimeDir, hooks.ProxyURL)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -198,14 +198,18 @@ func (r *execSteamRunner) redactOutputLine(line string) string {
 	return strings.ReplaceAll(line, r.password, "[REDACTED]")
 }
 
-func (r *execSteamRunner) buildCmdEnv(homeDir, runtimeDir string) []string {
+func (r *execSteamRunner) buildCmdEnv(homeDir, runtimeDir, overrideProxy string) []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + homeDir,
 		"STEAMCMD_RUNTIME_DIR=" + runtimeDir,
 		"STEAMCMD_HOME_DIR=" + homeDir,
 	}
-	if p := strings.TrimSpace(r.proxyURL); p != "" {
+	p := strings.TrimSpace(overrideProxy)
+	if p == "" {
+		p = strings.TrimSpace(r.proxyURL)
+	}
+	if p != "" {
 		env = append(env, "HTTP_PROXY="+p, "HTTPS_PROXY="+p, "http_proxy="+p, "https_proxy="+p)
 	}
 	return env

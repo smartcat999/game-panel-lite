@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
-import { ExternalLink, RotateCcw, Search, Sparkles } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ExternalLink, Search, Sparkles, Undo2 } from "lucide-react";
 import { Badge, Button, Input, Mono, Segmented, Select, Switch, focusRing } from "../ui";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
@@ -202,6 +202,20 @@ export function GameConfigEditor({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "modified">("all");
   const [activePresetId, setActivePresetId] = useState<string>("");
+  const resultsWrapRef = useRef<HTMLDivElement>(null);
+  const [lockedResultsMinHeight, setLockedResultsMinHeight] = useState<number | null>(null);
+
+  function handleQueryChange(next: string) {
+    const hadQuery = query.trim().length > 0;
+    const hasNext = next.trim().length > 0;
+    if (!hadQuery && hasNext && resultsWrapRef.current) {
+      const measured = Math.ceil(resultsWrapRef.current.getBoundingClientRect().height);
+      setLockedResultsMinHeight(Math.max(measured, 420));
+    } else if (!hasNext) {
+      setLockedResultsMinHeight(null);
+    }
+    setQuery(next);
+  }
 
   const isDst = app.metadata.name === "dont-starve-together";
   const cavesEnabled =
@@ -394,7 +408,7 @@ export function GameConfigEditor({
                     title={p.description ? `${p.name} — ${p.description}` : p.name}
                     onClick={() => applyPreset(p.id)}
                     className={cx(
-                      "h-8 rounded-full border px-3 text-xs font-medium transition",
+                      "h-7 rounded-md border px-2.5 text-xs font-medium transition",
                       active
                         ? "border-[#2B3AE8] bg-[#EEF1FF] font-semibold text-[#2B3AE8]"
                         : "border-[#E3E6F2] bg-white text-[#5B6075] hover:border-[#B8C0E6] hover:text-[#14161F]",
@@ -424,7 +438,7 @@ export function GameConfigEditor({
                     title={upgradeAvailable ? `有新版本 ${newestVersion}，选择后保存即可升级` : undefined}
                     value={version && versions.includes(version) ? version : defaultVersion}
                     onChange={(e) => onVersionChange(e.target.value)}
-                    className="h-8 w-auto rounded-full border-[#E3E6F2] pl-3 font-mono text-xs font-semibold"
+                    className="h-7 w-auto rounded-lg border-[#D5DAEE] pl-2.5 font-mono text-xs font-semibold"
                   >
                     {versions.map((ver) => {
                       const isNewest = ver === newestVersion && !isFloatingVersionAlias(ver);
@@ -445,7 +459,7 @@ export function GameConfigEditor({
                   )}
                 </div>
               ) : (
-                <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-medium text-[#5B6075] ring-1 ring-[#E3E6F2]">
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-white px-2.5 text-xs font-medium text-[#5B6075] ring-1 ring-[#E3E6F2]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" />
                   <span>游戏版本</span>
                   <Mono className="font-semibold text-[#14161F]">
@@ -513,7 +527,7 @@ export function GameConfigEditor({
               variant="ghost"
               disabled={activeModifiedCount === 0}
               title={restoreButtonTitle}
-              icon={<RotateCcw className="h-3.5 w-3.5" />}
+              icon={<Undo2 className="h-3.5 w-3.5" />}
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#3D4258]"
               onClick={restoreActiveDefaults}
             >
@@ -597,7 +611,7 @@ export function GameConfigEditor({
                     label="参数分类"
                     value={normalizedQuery ? "" : activeCategory}
                     onChange={(cat) => {
-                      setQuery("");
+                      handleQueryChange("");
                       setActiveCategory(cat);
                     }}
                     items={categories.map((cat) => ({ value: cat, label: cat }))}
@@ -607,7 +621,7 @@ export function GameConfigEditor({
                     aria-label="参数分类"
                     value={activeCategory}
                     onChange={(e) => {
-                      setQuery("");
+                      handleQueryChange("");
                       setActiveCategory(e.target.value);
                     }}
                     className="h-8 w-auto min-w-[168px] text-xs"
@@ -627,7 +641,7 @@ export function GameConfigEditor({
                 <Input
                   placeholder="搜索参数..."
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => handleQueryChange(e.target.value)}
                   className="h-8 bg-white pl-8 text-xs"
                 />
               </div>
@@ -660,7 +674,7 @@ export function GameConfigEditor({
           </div>
 
           <div className="space-y-3">
-            <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs text-[#8A90A6]">
+            <div className="flex min-h-6 flex-wrap items-center gap-2 text-xs text-[#8A90A6]">
               {showSingleWorldGenBadge && <Badge tone="warning">仅新世界生效</Badge>}
               <span className="tabular-nums">
                 共 {matchedAdvancedFields.length} 项
@@ -668,7 +682,11 @@ export function GameConfigEditor({
               </span>
             </div>
 
-            <div className="space-y-5">
+            <div
+              ref={resultsWrapRef}
+              style={lockedResultsMinHeight ? { minHeight: `${lockedResultsMinHeight}px` } : undefined}
+              className="min-h-[420px] space-y-5 [overflow-anchor:none]"
+            >
               {visibleCategories.map((cat) => {
                 const groupFields = matchedAdvancedFields.filter(
                   (f) => parseGroupParts(f.group).category === cat,
@@ -764,7 +782,7 @@ function ConfigFieldControl({
             {f.label}
             {f.required && <span className="ml-1 text-[#D92D20]">*</span>}
           </label>
-          {modified && <span className="shrink-0 text-[11px] font-medium text-[#2B3AE8]">已改</span>}
+          {modified && <span className="shrink-0 text-[11px] font-medium text-[var(--gp-accent)]">已改</span>}
         </div>
 
         {isKleiToken ? (
@@ -772,13 +790,13 @@ function ConfigFieldControl({
             href={KLEI_TOKEN_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#2B3AE8] hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--gp-accent)] hover:underline"
           >
             获取 Klei 令牌
             <ExternalLink className="h-3 w-3" />
           </a>
         ) : isSlider ? (
-          <Mono className="text-xs font-semibold text-[#2B3AE8]">{rawVal}</Mono>
+          <Mono className="text-xs font-semibold text-[var(--gp-accent)]">{rawVal}</Mono>
         ) : null}
       </div>
 
@@ -807,9 +825,8 @@ function ConfigFieldControl({
           ))}
         </Select>
       ) : isSlider ? (
-        <div className="flex h-10 items-center gap-3">
-          <span className="font-mono text-xs tabular-nums text-[#8A90A6]">{min}</span>
-          <div className="relative flex flex-1 items-center">
+        <div className="pt-1.5">
+          <div className="relative flex h-5 items-center">
             <input
               id={id}
               type="range"
@@ -819,13 +836,16 @@ function ConfigFieldControl({
               disabled={disabled}
               value={numVal}
               onChange={(e) => onUpdate(e.target.value)}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#E3E6F2] accent-[#2B3AE8]"
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#E3E6F2] accent-[var(--gp-accent)]"
               style={{
-                background: `linear-gradient(to right, #2B3AE8 0%, #2B3AE8 ${pct}%, #E3E6F2 ${pct}%, #E3E6F2 100%)`,
+                background: `linear-gradient(to right, var(--gp-accent) 0%, var(--gp-accent) ${pct}%, #E3E6F2 ${pct}%, #E3E6F2 100%)`,
               }}
             />
           </div>
-          <span className="font-mono text-xs tabular-nums text-[#8A90A6]">{max}</span>
+          <div className="mt-1 flex items-center justify-between font-mono text-[11px] tabular-nums text-[#8A90A6]">
+            <span>{min}</span>
+            <span>{max}</span>
+          </div>
         </div>
       ) : (
         <Input

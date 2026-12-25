@@ -99,6 +99,7 @@ func normalizeInviteRole(role string) (string, error) {
 }
 
 func (h *handler) CreateTenantInvite(w http.ResponseWriter, r *http.Request) {
+	request.SkipAudit(r.Context())
 	tenantName := r.PathValue("tenant")
 	var req corev1.TenantInvite
 	if r.Body != nil {
@@ -116,6 +117,10 @@ func (h *handler) CreateTenantInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if tenantObj.Metadata.DeletionTimestamp != nil {
 		apiruntime.WriteError(w, http.StatusConflict, "tenant is terminating")
+		return
+	}
+	if tenantObj.Spec.Type == corev1.TenantTypePersonal {
+		apiruntime.WriteError(w, http.StatusConflict, "personal workspace does not support inviting members; use an Organization workspace instead")
 		return
 	}
 	userInfo, _ := request.UserFrom(r.Context())
@@ -183,11 +188,14 @@ func (h *handler) GetTenantInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) AcceptTenantInvite(w http.ResponseWriter, r *http.Request) {
+	request.SetAuditTarget(r.Context(), corev1.InviteActionAccept, r.PathValue("tenant"), nil)
 	tenantObj, claims, err := h.verifyTenantInviteRequest(r)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	auditAttrs := map[string]string{"role": claims.Role, "inviter": claims.Inviter}
+	request.SetAuditTarget(r.Context(), corev1.InviteActionAccept, tenantObj.Metadata.Name, auditAttrs)
 	var req corev1.TenantInvite
 	if r.Body != nil {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req)
@@ -197,6 +205,9 @@ func (h *handler) AcceptTenantInvite(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	request.SetAuditActor(r.Context(), username)
+	request.SetAuditResourceName(r.Context(), "member-"+username)
+	request.SetAuditTarget(r.Context(), corev1.InviteActionAccept, username, auditAttrs)
 	if err := h.ensureInvitedMemberBinding(r.Context(), tenantObj, username, claims.Role); err != nil {
 		apiruntime.WriteModelError(w, err)
 		return

@@ -1,10 +1,13 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, CheckCircle2, ChevronDown, ChevronUp, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { Ban, Bell, CheckCircle2, Cpu, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
+import { isSameDisplayIdentifier } from "../../lib/format";
 import { errorMessage } from "../../lib/session";
-import type { PolicyRule, UserItem } from "../../lib/types";
+import type { GlobalRoleItem, PolicyRule, UserItem } from "../../lib/types";
 import { validateEmail, validateName } from "../../../components/console/admin/validation";
 import { Avatar } from "../../../components/console/TopBar";
 import {
@@ -17,72 +20,70 @@ import {
   IconButton,
   Input,
   Modal,
-  Mono,
   MoreMenu,
   PageHeader,
+  PageTabs,
   Segmented,
   Select,
   Skeleton,
+  Textarea,
 } from "../../../components/console/ui";
 
-const ROLE_META: Record<string, { title: string; desc: string }> = {
+type RoleCategory = "human" | "system";
+
+const ROLE_META: Record<string, { title: string; desc: string; category: RoleCategory }> = {
   "platform-admin": {
     title: "平台管理员",
     desc: "拥有平台内所有集群级与工作区级资源的完整管理权限",
+    category: "human",
+  },
+  "authenticated-user": {
+    title: "平台认证用户",
+    desc: "所有已登录账号的基础权限，允许查看所属工作区、应用市场与制品目录",
+    category: "human",
   },
   "node-agent": {
     title: "计算节点代理",
-    desc: "供宿主机节点代理使用，用于上报节点状态、执行预热任务并同步调度到本节点的服务器",
+    desc: "供宿主机节点代理使用，上报节点状态、执行预热任务并同步调度到本节点的服务器",
+    category: "system",
   },
   "registry-worker": {
     title: "制品同步代理",
     desc: "供无状态制品同步工作节点使用，负责拉取游戏服务端与创意工坊模组并写入对象存储",
+    category: "system",
   },
-  "authenticated-user": {
-    title: "平台认证用户",
-    desc: "所有已登录账号的基础权限，允许查看所属工作区列表、应用市场与制品仓库目录",
+  "gateway-agent": {
+    title: "边缘网关代理",
+    desc: "供公网转发网关节点使用，同步转发配置并上报实时流量指标",
+    category: "system",
   },
 };
 
-const REMOVED_LITE_RESOURCES = new Set([
-  "events",
-  "alerts",
-  "metering",
-  "quotachanges",
-  "resourceplans",
-  "redeemcodes",
-  "orders",
-  "redeem",
-  "reclaim",
-  "logs",
-  "users/messages",
-]);
-
-const RESOURCE_LABELS: Record<string, string> = {
+const BASE_RESOURCE_LABELS: Record<string, string> = {
   "*": "全部资源",
   nodes: "计算节点",
-  "nodes/status": "节点状态",
-  "nodes/metrics": "节点监控指标",
-  "nodes/exec": "节点终端",
+  gateways: "网络接入",
+  exposures: "端口映射",
   prewarmjobs: "节点预热任务",
-  "prewarmjobs/status": "预热任务状态",
+  tasks: "后台任务",
   runtimeclasses: "运行环境",
   apps: "应用市场",
-  cloudbindings: "云端连接",
-  "cloudbindings/status": "云端连接状态",
   tenants: "工作区",
-  "tenants/status": "工作区状态",
-  "tenants/invites": "工作区邀请",
   instances: "游戏服务器",
-  "instances/*": "服务器全部子资源",
-  "instances/status": "服务器状态",
-  "instances/state": "服务器启停控制",
-  "instances/exec": "服务器终端命令",
-  "instances/log": "服务器与任务日志",
-  "instances/files": "服务器文件与备份",
-  "instances/metrics": "服务器监控指标",
+  edgenodes: "本地设备",
+  saves: "云存档",
+  savearchives: "云存档",
+  events: "操作审计",
+  alerts: "监控告警",
+  metering: "用量计量",
+  quotachanges: "配额变更记录",
+  resourceplans: "套餐规格",
+  redeemcodes: "订阅兑换码",
+  orders: "权益订单",
+  redeem: "兑换激活",
+  reclaim: "回收过期资源",
+  logs: "运行日志",
   users: "平台用户",
-  "users/status": "用户状态",
   sessions: "登录会话",
   globalroles: "全局角色",
   globalrolebindings: "全局角色绑定",
@@ -90,49 +91,133 @@ const RESOURCE_LABELS: Record<string, string> = {
   tenantrolebindings: "工作区成员绑定",
   upstreams: "上游镜像源",
   repositories: "制品仓库",
-  "repositories/status": "仓库状态",
   packages: "制品包目录",
-  "packages/icon": "制品图标",
   artifacts: "制品版本",
-  "artifacts/status": "制品状态",
-  "artifacts/log": "制品同步日志",
   blobs: "对象存储块",
   blobuploads: "对象上传会话",
   replicationpolicies: "同步策略",
 };
 
-function filterLiteRules(rules?: PolicyRule[]): PolicyRule[] {
-  return (rules || [])
-    .map((rule) => ({
-      ...rule,
-      resources: (rule.resources || []).filter((resKey) => !REMOVED_LITE_RESOURCES.has(resKey)),
-    }))
-    .filter((rule) => (rule.resources || []).length > 0);
-}
-
-const VERB_META: Record<string, { label: string; kind: "read" | "write" | "full" }> = {
-  "*": { label: "全部操作", kind: "full" },
-  get: { label: "读取详情", kind: "read" },
-  list: { label: "列表查询", kind: "read" },
-  watch: { label: "实时监听", kind: "read" },
-  create: { label: "创建", kind: "write" },
-  update: { label: "全量更新", kind: "write" },
-  patch: { label: "局部更新", kind: "write" },
-  delete: { label: "删除", kind: "full" },
+const SUBRESOURCE_LABELS: Record<string, string> = {
+  "*": "全部子资源",
+  status: "状态",
+  metrics: "监控指标",
+  exec: "终端",
+  log: "日志",
+  files: "文件与备份",
+  state: "启停控制",
+  invites: "邀请",
+  messages: "站内信",
+  icon: "图标",
+  "relay-metrics": "转发指标",
 };
 
-function classifyRuleAccess(verbs?: string[]): {
-  label: string;
-  tone: "accent" | "neutral" | "warning";
-} {
+type CapabilityLabel = "完全控制" | "查看" | "创建" | "修改" | "删除";
+
+interface GroupedModulePermission {
+  key: string;
+  module: string;
+  subText: string;
+  caps: CapabilityLabel[];
+}
+
+function verbsToCapabilities(verbs?: string[]): CapabilityLabel[] {
   const list = verbs || [];
-  if (list.includes("*")) {
-    return { label: "完全控制", tone: "accent" };
+  if (list.includes("*")) return ["完全控制"];
+  const caps: CapabilityLabel[] = [];
+  if (list.some((v) => v === "get" || v === "list" || v === "watch")) caps.push("查看");
+  if (list.includes("create")) caps.push("创建");
+  if (list.some((v) => v === "update" || v === "patch")) caps.push("修改");
+  if (list.includes("delete")) caps.push("删除");
+  return caps.length > 0 ? caps : ["查看"];
+}
+
+function mergeCapabilities(a: CapabilityLabel[], b: CapabilityLabel[]): CapabilityLabel[] {
+  if (a.includes("完全控制") || b.includes("完全控制")) return ["完全控制"];
+  const set = new Set<CapabilityLabel>([...a, ...b]);
+  const order: CapabilityLabel[] = ["查看", "创建", "修改", "删除"];
+  return order.filter((c) => set.has(c));
+}
+
+function groupRoleRulesByModule(rules?: PolicyRule[]): GroupedModulePermission[] {
+  const list = rules || [];
+  const map = new Map<
+    string,
+    { module: string; subs: Set<string>; scopedNames: Set<string>; caps: CapabilityLabel[] }
+  >();
+
+  for (const rule of list) {
+    const caps = verbsToCapabilities(rule.verbs);
+    const scoped = (rule.resourceNames || []).filter(Boolean);
+    for (const rawRes of rule.resources || []) {
+      if (!rawRes) continue;
+      if (rawRes === "*") {
+        const apiLabel =
+          !rule.apiGroups || rule.apiGroups.includes("*")
+            ? "全平台全部资源"
+            : rule.apiGroups.includes("registry.gamepanel.io")
+              ? "制品仓库全部资源"
+              : "全部资源";
+        const key = `*:${apiLabel}`;
+        const prev = map.get(key) || {
+          module: apiLabel,
+          subs: new Set<string>(),
+          scopedNames: new Set<string>(),
+          caps: [],
+        };
+        prev.caps = mergeCapabilities(prev.caps, caps);
+        map.set(key, prev);
+        continue;
+      }
+      const [base, sub] = rawRes.split("/", 2);
+      const moduleName = BASE_RESOURCE_LABELS[base] || base;
+      const prev = map.get(base) || {
+        module: moduleName,
+        subs: new Set<string>(),
+        scopedNames: new Set<string>(),
+        caps: [],
+      };
+      if (sub) {
+        prev.subs.add(SUBRESOURCE_LABELS[sub] || sub);
+      }
+      for (const n of scoped) prev.scopedNames.add(n);
+      prev.caps = mergeCapabilities(prev.caps, caps);
+      map.set(base, prev);
+    }
   }
-  if (list.some((v) => v === "create" || v === "update" || v === "patch" || v === "delete")) {
-    return { label: "读写变更", tone: "accent" };
+
+  return Array.from(map.entries()).map(([key, item]) => {
+    const parts: string[] = [];
+    if (item.subs.size > 0) parts.push(`含${Array.from(item.subs).join("、")}`);
+    if (item.scopedNames.size > 0) parts.push(`仅限 ${Array.from(item.scopedNames).join(", ")}`);
+    return {
+      key,
+      module: item.module,
+      subText: parts.join(" · "),
+      caps: item.caps,
+    };
+  });
+}
+
+function classifyRoleAccess(rules?: PolicyRule[]): {
+  label: string;
+  tone: "accent" | "warning" | "neutral";
+} {
+  const allVerbs = (rules || []).flatMap((r) => r.verbs || []);
+  if (allVerbs.includes("*")) return { label: "完全控制", tone: "accent" };
+  if (allVerbs.some((v) => v === "create" || v === "update" || v === "patch" || v === "delete")) {
+    return { label: "读写变更", tone: "warning" };
   }
   return { label: "只读访问", tone: "neutral" };
+}
+
+function summarizeRoleScope(rules?: PolicyRule[]): string {
+  const grouped = groupRoleRulesByModule(rules);
+  if (grouped.length === 0) return "无权限策略";
+  if (grouped.some((g) => g.key.startsWith("*:"))) {
+    return grouped[0].module === "全平台全部资源" ? "全部资源" : grouped[0].module;
+  }
+  return `覆盖 ${grouped.length} 个模块`;
 }
 
 const USER_STATE: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -141,19 +226,195 @@ const USER_STATE: Record<string, { label: string; tone: "success" | "warning" | 
   Locked: { label: "已锁定", tone: "danger" },
 };
 
-function summarizeRoleRules(rules?: PolicyRule[]): string {
-  const list = filterLiteRules(rules);
-  if (list.length === 0) return "0 条权限策略";
-  const allResources = list.flatMap((r) => r.resources || []).filter(Boolean);
-  if (allResources.includes("*")) {
-    return `${list.length} 条策略 · 全部资源`;
-  }
-  const uniqueCount = new Set(allResources).size;
-  return `${list.length} 条策略 · 覆盖 ${uniqueCount} 类资源`;
+function RolePolicyDrawer({
+  role,
+  onClose,
+}: {
+  role: GlobalRoleItem | null;
+  onClose: () => void;
+}) {
+  const [mode, setMode] = useState<"readable" | "raw">("readable");
+
+  useEffect(() => {
+    if (!role) return;
+    setMode("readable");
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [role, onClose]);
+
+  if (!role || typeof document === "undefined") return null;
+
+  const meta = ROLE_META[role.metadata.name];
+  const category: RoleCategory =
+    meta?.category || (role.metadata.name.includes("agent") || role.metadata.name.includes("worker") ? "system" : "human");
+  const rules = role.rules || [];
+  const grouped = groupRoleRulesByModule(rules);
+  const scopeText = summarizeRoleScope(rules);
+
+  const capBadgeCls = (cap: CapabilityLabel) => {
+    if (cap === "完全控制") return "border-[#C7D2FE] bg-[#EEF1FF] text-[#2B3AE8]";
+    if (cap === "创建" || cap === "修改") return "border-[#DCE2FF] bg-[#EEF1FF]/75 text-[#2B3AE8]";
+    if (cap === "删除") return "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]";
+    return "border-[#E3E6F2] bg-[#F4F6FB] text-[#4B556B]";
+  };
+
+  return createPortal(
+    <div
+      className="gp-fade-in fixed inset-0 z-50 flex justify-end bg-[#14161F]/22 backdrop-blur-[1px]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={meta?.title || role.metadata.name}
+        onClick={(e) => e.stopPropagation()}
+        className="gp-drawer-in flex h-full w-[min(480px,100vw)] flex-col border-l border-[#E3E6F2] bg-[#FAFBFD] shadow-2xl"
+      >
+        <div className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[#E6E8F0] bg-white px-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="truncate text-sm font-semibold text-[#14161F]">
+              {meta?.title || role.metadata.name}
+            </h3>
+            <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 font-mono text-[11px] text-[#5B6075]">
+              {role.metadata.name}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label="关闭角色详情"
+            onClick={onClose}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+          <div className="rounded-xl border border-[#EEF0F7] bg-white p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+                  category === "human"
+                    ? "bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
+                    : "bg-[#F1F5F9] text-[#475569]"
+                }`}
+              >
+                {category === "human" ? "用户角色" : "系统组件"}
+              </span>
+              <span className="rounded bg-[#F4F6FB] px-1.5 py-0.5 text-[11px] font-medium text-[#5B6075]">
+                系统内置 · 只读
+              </span>
+              <span className="ml-auto tabular-nums text-[#8A90A6]">{scopeText}</span>
+            </div>
+            <p className="mt-2.5 leading-relaxed text-[#4B556B]">
+              {meta?.desc || role.description || "暂无角色用途说明。"}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[#3D4258]">权限明细</span>
+            <div className="inline-flex rounded-lg bg-[#EEF0F7]/90 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setMode("readable")}
+                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  mode === "readable"
+                    ? "bg-white text-[#14161F] shadow-xs"
+                    : "text-[#697089] hover:text-[#14161F]"
+                }`}
+              >
+                按模块视图
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("raw")}
+                className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                  mode === "raw"
+                    ? "bg-white text-[#14161F] shadow-xs"
+                    : "text-[#697089] hover:text-[#14161F]"
+                }`}
+              >
+                原始 RBAC
+              </button>
+            </div>
+          </div>
+
+          {rules.length === 0 ? (
+            <div className="rounded-xl border border-[#EEF0F7] bg-white p-6 text-center text-[#8A90A6]">
+              该角色暂未配置任何权限策略
+            </div>
+          ) : mode === "readable" ? (
+            <div className="divide-y divide-[#EEF0F7] overflow-hidden rounded-xl border border-[#EEF0F7] bg-white">
+              {grouped.map((g) => (
+                <div
+                  key={g.key}
+                  className="flex items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium text-[#14161F]">{g.module}</div>
+                    {g.subText && (
+                      <div className="mt-0.5 truncate text-[11.5px] text-[#8A90A6]">
+                        {g.subText}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                    {g.caps.map((cap) => (
+                      <span
+                        key={cap}
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${capBadgeCls(cap)}`}
+                      >
+                        {cap}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {rules.map((r, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-[#EEF0F7] bg-white p-3.5 font-mono text-[11.5px]"
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-[#8A90A6]">
+                    <span>Rule #{idx + 1}</span>
+                    <span>{(r.apiGroups || ["*"]).join(", ")}</span>
+                  </div>
+                  <div className="break-words text-[#14161F]">
+                    <span className="text-[#8A90A6]">resources: </span>
+                    {(r.resources || []).join(", ") || "*"}
+                  </div>
+                  <div className="mt-1 break-words text-[var(--gp-accent)]">
+                    <span className="text-[#8A90A6]">verbs: </span>
+                    {(r.verbs || []).join(", ") || "*"}
+                  </div>
+                  {r.resourceNames && r.resourceNames.length > 0 && (
+                    <div className="mt-1 break-words text-[#5B6075]">
+                      <span className="text-[#8A90A6]">resourceNames: </span>
+                      {r.resourceNames.join(", ")}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 export default function AdminUsersPage() {
-  const { users, globalRoles, globalRoleBindings, userName, loading, apiFetch, toast, reload } = useConsole();
+  const { users, globalRoles, globalRoleBindings, userName, loading, apiFetch, toast, reload, capabilities } = useConsole();
+  const router = useRouter();
+  const hasMultiTenant = Boolean(capabilities.features.multiTenant);
+  const hasAlerts = Boolean(capabilities.features.alerts);
   const [activeTab, setActiveTab] = useState<"users" | "roles">("users");
 
   useEffect(() => {
@@ -163,7 +424,8 @@ export default function AdminUsersPage() {
   }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "member">("all");
-  const [expandedRole, setExpandedRole] = useState<string | null>("node-agent");
+  const [roleCategoryFilter, setRoleCategoryFilter] = useState<"all" | RoleCategory>("all");
+  const [selectedRole, setSelectedRole] = useState<GlobalRoleItem | null>(null);
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -183,13 +445,110 @@ export default function AdminUsersPage() {
   const [editTouched, setEditTouched] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
 
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [notifyTarget, setNotifyTarget] = useState<string>("*");
+  const [notifyCategory, setNotifyCategory] = useState<string>("system");
+  const [notifyTitle, setNotifyTitle] = useState("");
+  const [notifyContent, setNotifyContent] = useState("");
+  const [notifyActionUrl, setNotifyActionUrl] = useState("");
+  const [notifyBusy, setNotifyBusy] = useState(false);
+
+  function openSendNotify(targetUser = "*") {
+    setNotifyTarget(targetUser);
+    setNotifyCategory("system");
+    setNotifyTitle("");
+    setNotifyContent("");
+    setNotifyActionUrl("");
+    setNotifyOpen(true);
+  }
+
+  function closeSendNotify() {
+    if (notifyBusy) return;
+    setNotifyOpen(false);
+  }
+
+  async function submitSendNotify(e: FormEvent) {
+    e.preventDefault();
+    const title = notifyTitle.trim();
+    const content = notifyContent.trim();
+    if (!title || !content) {
+      toast("error", "请填写通知标题与通知内容");
+      return;
+    }
+    setNotifyBusy(true);
+    try {
+      const endpointUser = notifyTarget === "*" ? userName || "admin" : notifyTarget;
+      const actionLabelMap: Record<string, string> = {
+        "/console": "前往服务器列表",
+        "/console?to=usage": "查看用量配额",
+        "/console?to=events": "查看审计告警",
+        "/console/settings": "前往个人设置",
+      };
+      const res = await apiFetch(
+        `/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(endpointUser)}/messages`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            action: "send",
+            ids: notifyTarget === "*" ? ["*"] : [notifyTarget],
+            category: notifyCategory,
+            title,
+            content,
+            actionUrl: notifyActionUrl || undefined,
+            actionLabel: notifyActionUrl ? actionLabelMap[notifyActionUrl] || "前往查看" : undefined,
+          }),
+        },
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "发送消息通知失败"));
+      toast("success", notifyTarget === "*" ? "已向全体用户发送消息通知" : `已向用户 ${notifyTarget} 发送消息通知`);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("gp:messages-updated"));
+      }
+      setNotifyBusy(false);
+      setNotifyOpen(false);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "发送消息通知失败");
+      setNotifyBusy(false);
+    }
+  }
+
   const editEmailError = validateEmail(editEmail);
   const editPasswordError = editNewPassword && editNewPassword.length < 8 ? "新密码至少 8 位" : "";
 
-  const visibleRoles = useMemo(
-    () => globalRoles.filter((r) => !r.metadata.name.startsWith("user-self-")),
-    [globalRoles],
-  );
+  const visibleRoles = useMemo(() => {
+    const order = ["platform-admin", "authenticated-user", "node-agent", "registry-worker", "gateway-agent"];
+    return globalRoles
+      .filter((r) => !r.metadata.name.startsWith("user-self-"))
+      .sort((a, b) => {
+        const ia = order.indexOf(a.metadata.name);
+        const ib = order.indexOf(b.metadata.name);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.metadata.name.localeCompare(b.metadata.name);
+      });
+  }, [globalRoles]);
+
+  const filteredRoles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleRoles.filter((r) => {
+      const meta = ROLE_META[r.metadata.name];
+      const cat: RoleCategory =
+        meta?.category ||
+        (r.metadata.name.includes("agent") || r.metadata.name.includes("worker")
+          ? "system"
+          : "human");
+      if (roleCategoryFilter !== "all" && cat !== roleCategoryFilter) return false;
+      if (!q) return true;
+      const title = (meta?.title || "").toLowerCase();
+      const desc = (meta?.desc || r.description || "").toLowerCase();
+      return (
+        r.metadata.name.toLowerCase().includes(q) ||
+        title.includes(q) ||
+        desc.includes(q)
+      );
+    });
+  }, [visibleRoles, roleCategoryFilter, searchQuery]);
 
   const adminBindingsByUser = useCallback(
     (uname: string) =>
@@ -406,83 +765,139 @@ export default function AdminUsersPage() {
 
   return (
     <div>
+      {/* Locked PageHeader: exact same structure across both tabs */}
       <PageHeader
-        title="用户权限"
-        description={users.length > 0 ? `共 ${users.length} 个平台账号` : undefined}
+        title={hasMultiTenant ? "用户与组织" : "用户权限"}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            <span>
+              平台账号 <strong className="font-semibold text-[#14161F]">{users.length}</strong>
+            </span>
+            <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
+            <span>
+              全局角色{" "}
+              <strong className="font-semibold text-[#14161F]">{visibleRoles.length}</strong>
+            </span>
+          </span>
+        }
         actions={
-          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
-            新建用户
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasAlerts && (
+              <Button variant="secondary" icon={<Bell className="h-4 w-4" />} onClick={() => openSendNotify("*")}>
+                发送通知
+              </Button>
+            )}
+            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+              新建用户
+            </Button>
+          </div>
         }
       />
 
-      <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label="用户权限视图切换"
-          value={activeTab}
-          onChange={(t) => {
-            setActiveTab(t);
-            if (typeof window !== "undefined") {
-              const sp = new URLSearchParams(window.location.search);
-              if (t === "users") sp.delete("tab");
-              else sp.set("tab", t);
-              const qs = sp.toString();
-              window.history.replaceState(
-                window.history.state,
-                "",
-                qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
-              );
-            }
-          }}
-          items={[
-            { value: "users", label: "平台用户" },
-            { value: "roles", label: "全局角色" },
-          ]}
-        />
+      <PageTabs<"users" | "roles" | "tenants" | "metering">
+        className="mb-5"
+        label="用户与组织视图切换"
+        value={activeTab}
+        onChange={(t) => {
+          if (t === "tenants") {
+            router.push("/console/admin/tenants");
+            return;
+          }
+          if (t === "metering") {
+            router.push("/console/admin/tenants?tab=metering");
+            return;
+          }
+          setActiveTab(t);
+          setSearchQuery("");
+          if (typeof window !== "undefined") {
+            const sp = new URLSearchParams(window.location.search);
+            if (t === "users") sp.delete("tab");
+            else sp.set("tab", t);
+            const qs = sp.toString();
+            window.history.replaceState(
+              window.history.state,
+              "",
+              qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+            );
+          }
+        }}
+        items={[
+          { value: "users", label: "平台用户" },
+          { value: "roles", label: "全局角色" },
+          ...(hasMultiTenant
+            ? [
+                { value: "tenants" as const, label: "工作区" },
+                { value: "metering" as const, label: "用量计量" },
+              ]
+            : []),
+        ]}
+      />
 
-        {activeTab === "users" && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-64 shrink-0 sm:w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索用户名、显示名或邮箱..."
-                className="pl-9"
-              />
-            </div>
-            <div className="w-36 shrink-0">
-              <Select
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value as "all" | "admin" | "member")}
-                aria-label="按平台角色筛选"
-              >
-                <option value="all">全部角色</option>
-                <option value="admin">平台管理员</option>
-                <option value="member">普通用户</option>
-              </Select>
-            </div>
-          </div>
+      <search aria-label="用户与角色筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
+        {activeTab === "users" ? (
+          <Segmented
+            label="按角色筛选用户"
+            value={roleFilter}
+            onChange={(v) => setRoleFilter(v as "all" | "admin" | "member")}
+            items={[
+              { value: "all", label: "全部" },
+              { value: "admin", label: "平台管理员" },
+              { value: "member", label: "普通用户" },
+            ]}
+          />
+        ) : (
+          <Segmented
+            label="按分类筛选角色"
+            value={roleCategoryFilter}
+            onChange={(v) => setRoleCategoryFilter(v as "all" | RoleCategory)}
+            items={[
+              { value: "all", label: "全部" },
+              { value: "human", label: "用户角色" },
+              { value: "system", label: "系统组件" },
+            ]}
+          />
         )}
-      </div>
 
-      {activeTab === "users" ? (
-        <Card>
-          {loading && users.length === 0 ? (
+        <div className="relative w-64 sm:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              activeTab === "users"
+                ? "搜索用户名、显示名或邮箱..."
+                : "搜索角色名称、标识或用途..."
+            }
+            className="pl-10"
+          />
+        </div>
+      </search>
+
+      <Card className="flex min-h-[460px] flex-col overflow-hidden">
+
+        {activeTab === "users" ? (
+          loading && users.length === 0 ? (
             <div className="space-y-3 p-6">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-14" />
               ))}
             </div>
           ) : filteredUsers.length === 0 ? (
-            <EmptyState
-              image={null}
-              title={users.length === 0 ? "还没有用户" : "没有匹配的用户"}
-              body={users.length === 0 ? "创建账号后，用户即可登录控制台。" : "请尝试调整搜索关键词或角色筛选条件。"}
-            />
+            <div className="flex flex-1 min-h-[380px] items-center justify-center">
+              <EmptyState
+                image={null}
+                title={users.length === 0 ? "还没有用户" : "没有匹配的用户"}
+                body={
+                  users.length === 0
+                    ? "创建账号后，用户即可登录控制台。"
+                    : "请尝试调整搜索关键词或角色筛选条件。"
+                }
+              />
+            </div>
           ) : (
-            <div>
-              <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD] px-6 py-3 text-[12px] font-medium text-[#8A90A6] md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_120px_220px] md:items-center md:gap-4">
+            <div className="gp-content-in flex-1">
+              <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_220px] md:items-center md:gap-4">
                 <span>账号信息</span>
                 <span>平台角色</span>
                 <span>状态</span>
@@ -502,25 +917,30 @@ export default function AdminUsersPage() {
                   return (
                     <li
                       key={u.metadata.name}
-                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_120px_220px]"
+                      className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#FAFBFD] md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_220px]"
                     >
                       <div className="flex min-w-0 items-center gap-3.5">
                         <Avatar name={u.metadata.name} size={38} round />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-baseline gap-1.5">
-                            <span className="truncate text-[14px] font-semibold text-[#14161F]">
-                              {u.spec?.displayName ? `${u.spec.displayName} (${u.metadata.name})` : u.metadata.name}
+                            <span className="truncate text-[13.5px] font-semibold text-[#14161F]">
+                              {u.spec?.displayName?.trim() &&
+                              !isSameDisplayIdentifier(u.spec.displayName, u.metadata.name)
+                                ? `${u.spec.displayName.trim()} (${u.metadata.name})`
+                                : u.spec?.displayName?.trim() || u.metadata.name}
                             </span>
-                            {isSelf && <span className="text-[12px] text-[#8A90A6]">· 当前账号</span>}
+                            {isSelf && <span className="text-xs text-[#8A90A6]">· 当前账号</span>}
                           </div>
-                          <div className="truncate text-[13px] text-[#8A90A6]">{u.spec?.email || "未填写邮箱"}</div>
+                          <div className="truncate text-xs text-[#8A90A6]">
+                            {u.spec?.email || "未填写邮箱"}
+                          </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 text-[13px]">
                         {isPlatformAdmin ? (
                           <>
-                            <ShieldCheck className="h-4 w-4 shrink-0 text-[#2B3AE8]" />
+                            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gp-accent)]" />
                             <span className="font-medium text-[#14161F]">
                               {isBuiltInAdmin ? "内置管理员" : "平台管理员"}
                             </span>
@@ -551,184 +971,136 @@ export default function AdminUsersPage() {
                         >
                           <Pencil className="h-4 w-4" />
                         </IconButton>
-                        {!isSelf && !isBuiltInAdmin && (
-                          <MoreMenu
-                            label={`更多操作 (${u.metadata.name})`}
-                            items={[
-                              {
-                                label: disabled ? "启用账号" : "停用账号",
-                                icon: disabled ? (
-                                  <CheckCircle2 className="h-4 w-4 text-[#1F9D55]" />
-                                ) : (
-                                  <Ban className="h-4 w-4" />
-                                ),
-                                disabled: stateBusy === u.metadata.name,
-                                onSelect: () => void toggleUserState(u),
-                              },
-                              {
-                                label: "删除用户",
-                                icon: <Trash2 className="h-4 w-4" />,
-                                danger: true,
-                                onSelect: () => setDeleteTarget(u),
-                              },
-                            ]}
-                          />
-                        )}
+                        <MoreMenu
+                          label={`更多操作 (${u.metadata.name})`}
+                          items={[
+                            {
+                              label: "发送消息通知",
+                              icon: <Bell className="h-4 w-4" />,
+                              onSelect: () => openSendNotify(u.metadata.name),
+                            },
+                            ...(!isSelf && !isBuiltInAdmin
+                              ? [
+                                  {
+                                    label: disabled ? "启用账号" : "停用账号",
+                                    icon: disabled ? (
+                                      <CheckCircle2 className="h-4 w-4 text-[#1F9D55]" />
+                                    ) : (
+                                      <Ban className="h-4 w-4" />
+                                    ),
+                                    disabled: stateBusy === u.metadata.name,
+                                    onSelect: () => void toggleUserState(u),
+                                  },
+                                  {
+                                    label: "删除用户",
+                                    icon: <Trash2 className="h-4 w-4" />,
+                                    danger: true,
+                                    onSelect: () => setDeleteTarget(u),
+                                  },
+                                ]
+                              : []),
+                          ]}
+                        />
                       </div>
                     </li>
                   );
                 })}
               </ul>
             </div>
-          )}
-        </Card>
-      ) : (
-        <Card>
-          {loading && visibleRoles.length === 0 ? (
-            <div className="space-y-3 p-6">
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-20" />
-              ))}
+          )
+        ) : loading && visibleRoles.length === 0 ? (
+          <div className="space-y-3 p-6">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-16" />
+            ))}
+          </div>
+        ) : filteredRoles.length === 0 ? (
+          <div className="flex flex-1 min-h-[380px] items-center justify-center">
+            <EmptyState
+              image={null}
+              title={visibleRoles.length === 0 ? "还没有全局角色" : "没有匹配的全局角色"}
+              body="请尝试切换身份类型筛选或更换搜索关键词。"
+            />
+          </div>
+        ) : (
+          <div className="gp-content-in flex-1">
+            <div className="hidden grid-cols-[minmax(0,1.9fr)_100px_104px_124px_72px] items-center gap-4 border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] lg:grid">
+              <span>角色名称</span>
+              <span>身份类型</span>
+              <span>最高权限</span>
+              <span>覆盖范围</span>
+              <span className="text-right">操作</span>
             </div>
-          ) : visibleRoles.length === 0 ? (
-            <EmptyState image={null} title="还没有全局角色" />
-          ) : (
-            <ul className="divide-y divide-[#EEF0F7]">
-              {visibleRoles.map((r) => {
-                const isBuiltIn =
-                  r.metadata.name === "platform-admin" ||
-                  r.metadata.name === "node-agent" ||
-                  r.metadata.name === "registry-worker" ||
-                  r.metadata.name === "authenticated-user";
+            <div className="divide-y divide-[#EEF0F7]">
+              {filteredRoles.map((r) => {
                 const meta = ROLE_META[r.metadata.name];
-                const isExpanded = expandedRole === r.metadata.name;
-                const rules = filterLiteRules(r.rules);
+                const category: RoleCategory =
+                  meta?.category ||
+                  (r.metadata.name.includes("agent") || r.metadata.name.includes("worker")
+                    ? "system"
+                    : "human");
+                const access = classifyRoleAccess(r.rules);
+                const scopeSummary = summarizeRoleScope(r.rules);
 
                 return (
-                  <li key={r.metadata.name} className="px-6 py-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div className="flex min-w-0 items-start gap-3.5">
-                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
+                  <div
+                    key={r.metadata.name}
+                    onClick={() => setSelectedRole(r)}
+                    className="group grid cursor-pointer grid-cols-1 items-center gap-3 px-5 py-4 transition-colors hover:bg-[#FAFBFD] lg:grid-cols-[minmax(0,1.9fr)_100px_104px_124px_72px] lg:gap-4"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          category === "human"
+                            ? "bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
+                            : "bg-[#F1F5F9] text-[#475569]"
+                        }`}
+                      >
+                        {category === "human" ? (
                           <ShieldCheck className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[15px] font-semibold text-[#14161F]">
-                              {meta?.title || r.metadata.name}
-                            </span>
-                            <Mono className="text-xs text-[#8A90A6]">{r.metadata.name}</Mono>
-                            {isBuiltIn && <Badge tone="neutral">系统内置</Badge>}
-                          </div>
-                          <p className="mt-0.5 text-[13px] text-[#5B6075]">
-                            {meta?.desc || r.description || "暂无描述"}
-                          </p>
+                        ) : (
+                          <Cpu className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-[13.5px] font-semibold text-[#14161F]">
+                            {meta?.title || r.metadata.name}
+                          </span>
+                          <span className="shrink-0 font-mono text-xs text-[#8A90A6]">
+                            {r.metadata.name}
+                          </span>
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="text-[13px] text-[#5B6075]">
-                          {summarizeRoleRules(rules)}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setExpandedRole(isExpanded ? null : r.metadata.name)}
-                          icon={
-                            isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />
-                          }
-                        >
-                          {isExpanded ? "收起策略" : "查看策略"}
-                        </Button>
+                        <p className="mt-0.5 truncate text-xs text-[#697089]">
+                          {meta?.desc || r.description || "暂无描述"}
+                        </p>
                       </div>
                     </div>
 
-                    {isExpanded && (
-                      <div className="mt-3.5 overflow-hidden rounded-xl bg-[#F7F8FC]">
-                        {rules.length === 0 ? (
-                          <div className="px-4 py-3 text-[13px] text-[#8A90A6]">没有任何权限策略</div>
-                        ) : (
-                          <dl className="divide-y divide-[#EEF0F7]">
-                            <div className="hidden bg-[#F1F3FA] px-4 py-2 text-[11.5px] font-medium text-[#5B6075] sm:grid sm:grid-cols-[minmax(0,1.25fr)_110px_minmax(0,1.45fr)] sm:items-center sm:gap-4">
-                              <span>受控资源范围</span>
-                              <span>权限级别</span>
-                              <span>允许操作动作</span>
-                            </div>
-                            {rules.map((rule, idx) => {
-                              const resources = rule.resources || [];
-                              const verbs = rule.verbs || [];
-                              const access = classifyRuleAccess(verbs);
-                              const scopedNames =
-                                rule.resourceNames && rule.resourceNames.length > 0
-                                  ? rule.resourceNames.join(", ")
-                                  : "";
-                              return (
-                                <div
-                                  key={idx}
-                                  className="grid grid-cols-1 gap-2.5 px-4 py-3 text-xs sm:grid-cols-[minmax(0,1.25fr)_110px_minmax(0,1.45fr)] sm:items-center sm:gap-4"
-                                >
-                                  <dt className="flex flex-wrap items-center gap-1.5">
-                                    {resources.map((resKey) => {
-                                      const zh = RESOURCE_LABELS[resKey];
-                                      return (
-                                        <span
-                                          key={resKey}
-                                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs"
-                                        >
-                                          <span className="font-medium text-[#14161F]">
-                                            {zh || resKey}
-                                          </span>
-                                          <Mono className="text-[11px] text-[#8A90A6]">{resKey}</Mono>
-                                        </span>
-                                      );
-                                    })}
-                                    {scopedNames && (
-                                      <span className="rounded bg-[#EFF2F8] px-2 py-0.5 text-[11px] text-[#5B6075]">
-                                        仅限: <Mono>{scopedNames}</Mono>
-                                      </span>
-                                    )}
-                                  </dt>
+                    <div className="hidden whitespace-nowrap text-xs text-[#4B556B] lg:block">
+                      {category === "human" ? "用户角色" : "系统组件"}
+                    </div>
 
-                                  <dd>
-                                    <Badge tone={access.tone}>{access.label}</Badge>
-                                  </dd>
+                    <div className="hidden lg:block">
+                      <Badge tone={access.tone}>{access.label}</Badge>
+                    </div>
 
-                                  <dd className="flex flex-wrap items-center gap-1.5">
-                                    {verbs.map((verbKey) => {
-                                      const vMeta = VERB_META[verbKey] || {
-                                        label: verbKey,
-                                        kind: "read" as const,
-                                      };
-                                      const chipCls =
-                                        vMeta.kind === "full"
-                                          ? "bg-[#EEF1FF] text-[#2B3AE8] font-medium"
-                                          : vMeta.kind === "write"
-                                            ? "bg-[#F2F5FF] text-[#2B3AE8]"
-                                            : "bg-white text-[#3D4258]";
-                                      return (
-                                        <span
-                                          key={verbKey}
-                                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs ${chipCls}`}
-                                        >
-                                          <span>{vMeta.label}</span>
-                                          <Mono className="text-[10.5px] opacity-75">{verbKey}</Mono>
-                                        </span>
-                                      );
-                                    })}
-                                  </dd>
-                                </div>
-                              );
-                            })}
-                          </dl>
-                        )}
-                      </div>
-                    )}
-                  </li>
+                    <div className="hidden whitespace-nowrap text-xs tabular-nums text-[#5B6075] lg:block">
+                      {scopeSummary}
+                    </div>
+
+                    <div className="text-right text-xs font-medium text-[#697089] transition-colors group-hover:text-[var(--gp-accent)]">
+                      详情 →
+                    </div>
+                  </div>
                 );
               })}
-            </ul>
-          )}
-        </Card>
-      )}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <RolePolicyDrawer role={selectedRole} onClose={() => setSelectedRole(null)} />
 
       <Modal
         open={open}
@@ -835,6 +1207,80 @@ export default function AdminUsersPage() {
               placeholder="留空不修改密码"
               autoComplete="new-password"
             />
+          </Field>
+        </form>
+      </Modal>
+
+      <Modal
+        open={notifyOpen}
+        onClose={closeSendNotify}
+        title="发送消息通知"
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeSendNotify} disabled={notifyBusy}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              form="send-notify-form"
+              loading={notifyBusy}
+              disabled={notifyBusy || !notifyTitle.trim() || !notifyContent.trim()}
+            >
+              立即发送
+            </Button>
+          </>
+        }
+      >
+        <form id="send-notify-form" onSubmit={(e) => void submitSendNotify(e)} noValidate className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="接收对象" htmlFor="sn-target">
+              <Select id="sn-target" value={notifyTarget} onChange={(e) => setNotifyTarget(e.target.value)}>
+                <option value="*">全体用户（全员广播）</option>
+                {users.map((u) => (
+                  <option key={u.metadata.name} value={u.metadata.name}>
+                    {u.spec?.displayName?.trim() && !isSameDisplayIdentifier(u.spec.displayName, u.metadata.name)
+  ? `${u.spec.displayName.trim()} (${u.metadata.name})`
+  : u.spec?.displayName?.trim() || u.metadata.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="通知类型" htmlFor="sn-category">
+              <Select id="sn-category" value={notifyCategory} onChange={(e) => setNotifyCategory(e.target.value)}>
+                <option value="system">系统通知</option>
+                <option value="quota">配额通知</option>
+                <option value="member">成员权限</option>
+                <option value="backup">备份任务</option>
+              </Select>
+            </Field>
+          </div>
+          <Field label="通知标题" htmlFor="sn-title">
+            <Input
+              id="sn-title"
+              value={notifyTitle}
+              onChange={(e) => setNotifyTitle(e.target.value)}
+              placeholder="例如：今晚 23:00 节点例行维护通知"
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="通知内容" htmlFor="sn-content">
+            <Textarea
+              id="sn-content"
+              rows={3}
+              value={notifyContent}
+              onChange={(e) => setNotifyContent(e.target.value)}
+              placeholder="请填写需要告知用户的详细说明..."
+            />
+          </Field>
+          <Field label="引导跳转页面（选填）" htmlFor="sn-url">
+            <Select id="sn-url" value={notifyActionUrl} onChange={(e) => setNotifyActionUrl(e.target.value)}>
+              <option value="">不设置跳转按钮</option>
+              <option value="/console">前往服务器列表 (/console)</option>
+              <option value="/console?to=usage">查看用量配额 (/console?to=usage)</option>
+              <option value="/console?to=events">查看审计告警 (/console?to=events)</option>
+              <option value="/console/settings">前往个人设置 (/console/settings)</option>
+            </Select>
           </Field>
         </form>
       </Modal>

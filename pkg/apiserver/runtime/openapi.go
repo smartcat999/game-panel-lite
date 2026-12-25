@@ -26,7 +26,7 @@ func (c *Container) BuildOpenAPISpec() map[string]any {
 	}
 	return map[string]any{
 		"openapi":    "3.0.3",
-		"info":       map[string]any{"title": "GamePanel Lite Declarative API", "version": "v1"},
+		"info":       map[string]any{"title": "GamePanel Cloud Declarative API", "version": "v1"},
 		"paths":      paths,
 		"components": map[string]any{"schemas": schemas},
 	}

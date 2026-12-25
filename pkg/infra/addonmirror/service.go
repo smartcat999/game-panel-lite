@@ -117,7 +117,7 @@ func (s *Service) SteamAPIKey() string {
 	if strings.TrimSpace(s.opts.SteamWebAPIKey) != "" {
 		return strings.TrimSpace(s.opts.SteamWebAPIKey)
 	}
-	return strings.TrimSpace(config.Get().AddonMirror.SteamWebAPIKey)
+	return strings.TrimSpace(config.Get().Registry.SteamWebAPIKey)
 }
 
 // ModIOAPIKey returns the configured mod.io API key.
@@ -125,7 +125,7 @@ func (s *Service) ModIOAPIKey() string {
 	if strings.TrimSpace(s.opts.ModIOAPIKey) != "" {
 		return strings.TrimSpace(s.opts.ModIOAPIKey)
 	}
-	return strings.TrimSpace(config.Get().AddonMirror.ModIOAPIKey)
+	return strings.TrimSpace(config.Get().Registry.ModIOAPIKey)
 }
 
 // FactorioModsAuth returns the configured Factorio Mod Portal credentials (username:token).
@@ -133,7 +133,7 @@ func (s *Service) FactorioModsAuth() string {
 	if strings.TrimSpace(s.opts.FactorioModsAuth) != "" {
 		return strings.TrimSpace(s.opts.FactorioModsAuth)
 	}
-	return strings.TrimSpace(config.Get().AddonMirror.FactorioModsAuth)
+	return strings.TrimSpace(config.Get().Registry.FactorioModsAuth)
 }
 
 func (s *Service) signingSecret() string {
@@ -170,7 +170,7 @@ func (s *Service) cacheTTL() time.Duration {
 	if s.opts.CacheTTL > 0 {
 		return s.opts.CacheTTL
 	}
-	if ttl := config.Get().AddonMirror.CacheTTL; ttl > 0 {
+	if ttl := config.Get().Registry.CatalogCacheTTL; ttl > 0 {
 		return ttl
 	}
 	return 15 * time.Minute
@@ -180,12 +180,12 @@ func (s *Service) imageHostMirrors() []string {
 	if len(s.opts.ImageHostMirrors) > 0 {
 		return s.opts.ImageHostMirrors
 	}
-	return config.Get().AddonMirror.ImageHostMirrors
+	return config.Get().Registry.ImageHostMirrors
 }
 
 func (s *Service) extraAllowedImageHosts() []string {
 	var out []string
-	out = append(out, config.Get().AddonMirror.AllowedImageHosts...)
+	out = append(out, config.Get().Registry.AllowedImageHosts...)
 	out = append(out, s.opts.AllowedImageHosts...)
 	for _, rule := range parseImageHostMirrors(s.imageHostMirrors()) {
 		if host := extractMirrorTargetHost(rule.target); host != "" {
@@ -196,10 +196,10 @@ func (s *Service) extraAllowedImageHosts() []string {
 }
 
 func (s *Service) ensureClients() (*http.Client, *http.Client) {
-	proxyStr := driver.FirstNonEmpty(s.opts.UpstreamProxyURL, config.Get().AddonMirror.UpstreamProxyURL)
+	proxyStr := driver.FirstNonEmpty(s.opts.UpstreamProxyURL, config.Get().Registry.UpstreamProxyURL)
 	to := s.opts.Timeout
 	if to <= 0 {
-		to = config.Get().AddonMirror.Timeout
+		to = config.Get().Registry.Timeout
 	}
 	if to <= 0 {
 		to = 15 * time.Second
@@ -250,7 +250,6 @@ func (s *Service) DownloadHTTPClient() *http.Client {
 	proxyStr := driver.FirstNonEmpty(
 		s.opts.UpstreamProxyURL,
 		config.Get().Registry.UpstreamProxyURL,
-		config.Get().AddonMirror.UpstreamProxyURL,
 	)
 	tr := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,

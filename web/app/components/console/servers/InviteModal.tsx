@@ -3,7 +3,7 @@
 import { FormEvent, ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
-import { endpointOf, phaseLabel, phaseOf } from "../../../console/lib/format";
+import { endpointOf, endpointPendingHint, phaseLabel, phaseOf } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
 import type { InstanceItem, NodeItem } from "../../../console/lib/types";
 import { gameOf } from "./shared";
@@ -14,7 +14,7 @@ type InviteRole = "instance-operator" | "tenant-viewer" | "tenant-admin";
 const INVITE_ROLES: ReadonlyArray<{ value: InviteRole; label: string; desc: string }> = [
   { value: "instance-operator", label: "运维", desc: "可操作服务器启停、终端、文件、模组、备份、定时任务与配置，不可创建或删除服务器" },
   { value: "tenant-viewer", label: "只读", desc: "仅可查看服务器状态、监控、日志与连接地址" },
-  { value: "tenant-admin", label: "管理员", desc: "拥有工作区全部权限，包括创建/删除服务器与成员管理" },
+  { value: "tenant-admin", label: "管理员", desc: "拥有工作区全部权限，包括创建/删除服务器、告警通知与成员管理" },
 ];
 
 const USERNAME_RE = /^[a-z0-9]([a-z0-9._-]{0,61}[a-z0-9])?$/;
@@ -216,10 +216,11 @@ function PlayView({
   canCollaborate: boolean;
   onCollaborate: () => void;
 }) {
-  const { apps, toast } = useConsole();
+  const { apps, exposures, toast } = useConsole();
   const [copied, flash] = useFlash();
   const game = gameOf(inst, apps);
-  const endpoint = endpointOf(inst, nodes, apps);
+  const endpoint = endpointOf(inst, nodes, apps, exposures);
+  const pendingHint = endpointPendingHint(inst, nodes, exposures);
   const phase = phaseOf(inst);
   const steps = joinStepsForGame(game.id, endpoint);
 
@@ -245,7 +246,7 @@ function PlayView({
           {endpoint ? (
             <span className="min-w-0 break-all font-mono text-[19px] font-semibold leading-snug tracking-tight text-[#14161F] sm:text-[24px]">{endpoint}</span>
           ) : (
-            <span className="text-lg font-medium text-[#8A90A6]">启动服务器后自动分配</span>
+            <span className="text-lg font-medium text-[#8A90A6]">{pendingHint}</span>
           )}
           {endpoint && <CopyButton text={endpoint} label="复制服务器地址" />}
         </div>
@@ -412,7 +413,7 @@ export function InviteModal({
 }) {
   const { tenant, tenantObj, canManageTenant } = useConsole();
   const [view, setView] = useState<"play" | "collaborate">(inst ? "play" : "collaborate");
-  const isPersonal = false;
+  const isPersonal = tenantObj?.spec.type === "Personal";
   const canCollaborate = canManageTenant && !isPersonal;
   const workspaceTitle = tenantObj?.spec.displayName || tenant;
 
@@ -429,7 +430,7 @@ export function InviteModal({
             type="button"
             aria-label="返回"
             onClick={() => setView("play")}
-            className="-ml-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5B6075] hover:bg-[#F4F5FA] hover:text-[#14161F]"
+            className="-ml-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6075] hover:bg-[#F4F5FA] hover:text-[#14161F]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>

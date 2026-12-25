@@ -1,4 +1,4 @@
-import type { AppItem, InstanceItem, InstancePort, NodeItem } from "./types";
+import type { AppItem, ExposureItem, InstanceItem, InstancePort, NodeItem } from "./types";
 
 export function parseNumericQuantity(val?: string): number {
   if (!val) return 0;
@@ -15,6 +15,18 @@ export function parseNumericQuantity(val?: string): number {
 }
 
 const trimNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+/** True when a display name and a slug/identifier are visually identical (ignoring case and punctuation like '.' vs '-'). */
+export function isSameDisplayIdentifier(a?: string, b?: string): boolean {
+  const norm = (s?: string) =>
+    (s || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "");
+  const na = norm(a);
+  const nb = norm(b);
+  return Boolean(na && nb && na === nb);
+}
 
 /** "4" -> "4 核", "500m" -> "0.5 核" */
 export function formatCpu(val?: string): string {
@@ -50,7 +62,26 @@ export function formatRateBytes(bytesPerSec?: number): string {
   return `${(mb / 1024).toFixed(2)} GB/s`;
 }
 
-export type ServerPhase = "Running" | "Stopped" | "Pending" | "Failed" | string;
+export type ServerPhase = "Running" | "Stopped" | "Pending" | "WaitingResources" | "Failed" | string;
+
+/** True when the instance currently holds CPU/Memory budget (either approved or unbound Running). */
+export function instanceHoldsCompute(inst: InstanceItem): boolean {
+  if (inst.metadata.deletionTimestamp || inst.status?.phase === "Terminating") return false;
+  const rc = inst.status?.resourceControl;
+  if (rc?.approvedResources && Object.keys(rc.approvedResources).length > 0) {
+    return (
+      parseNumericQuantity(rc.approvedResources.cpu || "0") > 0 ||
+      parseNumericQuantity(rc.approvedResources.memory || "0") > 0
+    );
+  }
+  if (rc?.initialResources && Object.keys(rc.initialResources).length > 0) {
+    return (
+      parseNumericQuantity(rc.initialResources.cpu || "0") > 0 ||
+      parseNumericQuantity(rc.initialResources.memory || "0") > 0
+    );
+  }
+  return inst.spec.state !== "Stopped" || inst.status?.phase === "Running";
+}
 
 export function phaseOf(inst: InstanceItem): ServerPhase {
   if (inst.metadata.deletionTimestamp) return "Terminating";
@@ -78,9 +109,28 @@ export function phaseOf(inst: InstanceItem): ServerPhase {
   ) {
     return "Restarting";
   }
+  if (inst.spec.state === "Running" && p !== "Running" && p !== "Failed") {
+    const conds = inst.status?.conditions || [];
+    const resizeCond = conds.find((c) => c.type === "ResourcesApproved");
+    if (
+      resizeCond?.status === "False" &&
+      (resizeCond.reason === "WaitingQuota" || resizeCond.reason === "WaitingNode")
+    ) {
+      return "WaitingResources";
+    }
+    const stage = inst.status?.resourceControl?.stage;
+    const quotaCond = conds.find((c) => c.type === "QuotaReserved");
+    const schedCond = conds.find((c) => c.type === "Scheduled");
+    if (stage === "PendingQuota" && quotaCond?.status === "False") {
+      return "WaitingResources";
+    }
+    if (stage === "Scheduling" && schedCond?.status === "False" && schedCond.reason !== "RuntimeUnavailable") {
+      return "WaitingResources";
+    }
+  }
   if (p === "Stopped" && inst.spec.state === "Running") return "Pending";
   if (p === "Running" && inst.spec.state === "Stopped") return "Stopping";
-  if (inst.spec.state === "Stopped" && (p === "Pending" || p === "Scheduled" || !p)) return "Stopped";
+  if (inst.spec.state === "Stopped" && (p === "Pending" || p === "Scheduled" || p === "Starting" || !p)) return "Stopped";
   return p || (inst.spec.state === "Stopped" ? "Stopped" : "Pending");
 }
 
@@ -89,6 +139,7 @@ export const PHASE_LABEL: Record<string, string> = {
   Stopped: "已停止",
   Pending: "启动中",
   Starting: "启动中",
+  WaitingResources: "等待资源",
   Restarting: "重启中",
   Scheduled: "启动中",
   Stopping: "停止中",
@@ -104,15 +155,39 @@ export function phaseLabel(phase: string) {
   return PHASE_LABEL[phase] ?? phase;
 }
 
+export function exposureFor(inst: InstanceItem, exposures?: ExposureItem[]): ExposureItem | undefined {
+  if (!exposures?.length) return undefined;
+  return exposures.find(
+    (e) =>
+      e.metadata.name === inst.metadata.name &&
+      (!inst.metadata.tenant || !e.metadata.tenant || e.metadata.tenant === inst.metadata.tenant) &&
+      (!e.spec?.instanceUID || !inst.metadata.uid || e.spec.instanceUID === inst.metadata.uid),
+  );
+}
+
 /**
- * Spec ports merged with published ports reported in status.endpoint,
+ * Spec ports merged with published ports reported in Programmed Exposure (if any) or status.endpoint,
  * placing the primary port defined first in the game App YAML (`app.ports[0]`) at index 0.
  */
-export function portsOf(inst: InstanceItem, apps?: AppItem[]): InstancePort[] {
+export function portsOf(inst: InstanceItem, apps?: AppItem[], exposures?: ExposureItem[]): InstancePort[] {
   const reported = inst.status?.endpoint?.ports || [];
   const base = inst.spec.ports?.length ? inst.spec.ports : reported;
+  const exp = exposureFor(inst, exposures);
+  const expPorts = exp?.status?.phase === "Programmed" ? exp.spec?.ports || [] : [];
   const merged = base.map((p) => {
     const proto = (p.protocol || "TCP").toUpperCase();
+    if (exp) {
+      if (exp.status?.phase !== "Programmed") {
+        return { ...p, publishedPort: 0 };
+      }
+      const ep = expPorts.find(
+        (x) =>
+          (p.name && x.name === p.name) ||
+          (x.targetPort === p.targetPort && (!x.protocol || x.protocol.toUpperCase() === proto)),
+      );
+      const pub = ep?.publishedPort || 0;
+      return { ...p, publishedPort: pub > 0 ? pub : 0 };
+    }
     const r = reported.find(
       (x) =>
         (p.name && x.name === p.name) ||
@@ -148,9 +223,25 @@ function isPrivateOrLoopbackHost(host: string): boolean {
   return false;
 }
 
-export function endpointOf(inst: InstanceItem, nodes: NodeItem[], apps?: AppItem[]): string | null {
-  const ep = inst.status?.endpoint;
+export function endpointOf(
+  inst: InstanceItem,
+  nodes: NodeItem[],
+  apps?: AppItem[],
+  exposures?: ExposureItem[],
+): string | null {
   const node = inst.spec.nodeName ? nodes.find((n) => n.metadata.name === inst.spec.nodeName) : undefined;
+  const exp = exposureFor(inst, exposures);
+  if (exp) {
+    if (exp.status?.phase !== "Programmed") return null;
+    const expHost = exp.status?.host?.trim();
+    const ports = portsOf(inst, apps, exposures);
+    const pub = ports[0]?.publishedPort && ports[0].publishedPort > 0 ? ports[0].publishedPort : null;
+    return expHost && pub ? `${expHost}:${pub}` : null;
+  }
+  if (node?.spec?.gatewayName) {
+    return null;
+  }
+  const ep = inst.status?.endpoint;
   const nodeExternalIP =
     node?.spec?.externalIP?.trim() ||
     node?.status?.addresses?.find((a) => a.type === "ExternalIP")?.address?.trim() ||
@@ -158,7 +249,7 @@ export function endpointOf(inst: InstanceItem, nodes: NodeItem[], apps?: AppItem
   const nodeInternalIP =
     node?.status?.addresses?.find((a) => a.type === "InternalIP")?.address?.trim() || "";
   let host = node ? nodeExternalIP || nodeInternalIP || ep?.hostIP || "" : ep?.hostIP || "";
-  const hasExternalIP = Boolean(nodeExternalIP) && !isPrivateOrLoopbackHost(nodeExternalIP);
+  const hasExternalIP = Boolean(nodeExternalIP);
   if (
     !hasExternalIP &&
     isPrivateOrLoopbackHost(host) &&
@@ -175,6 +266,22 @@ export function endpointOf(inst: InstanceItem, nodes: NodeItem[], apps?: AppItem
   const pub = p.publishedPort && p.publishedPort > 0 ? p.publishedPort : null;
   if (!pub) return null;
   return `${host}:${pub}`;
+}
+
+export function endpointPendingHint(
+  inst: InstanceItem,
+  nodes: NodeItem[],
+  exposures?: ExposureItem[],
+): string {
+  if (inst.spec.state === "Stopped" || phaseOf(inst) === "Stopped") {
+    return "启动后分配连接地址";
+  }
+  const exp = exposureFor(inst, exposures);
+  const node = inst.spec.nodeName ? nodes.find((n) => n.metadata.name === inst.spec.nodeName) : undefined;
+  if ((exp && exp.status?.phase !== "Programmed") || node?.spec?.gatewayName) {
+    return "入口配置中";
+  }
+  return "地址分配中";
 }
 
 export function resourceOf(inst: InstanceItem, key: "cpu" | "memory" | "storage") {
