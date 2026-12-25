@@ -331,3 +331,65 @@ func (s *DB) Delete(ctx context.Context, name string) error {
 	}
 	return tx.Commit().Error
 }
+
+// Credentials holds sensitive Cloud bridge secrets persisted encrypted in cloud_binding_states
+// and intentionally omitted from public CloudBinding API responses.
+type Credentials struct {
+	EdgeToken  string
+	DeviceCode string
+}
+
+// SaveCredentials encrypts and stores the edge token and temporary device code for a binding UID.
+func (s *DB) SaveCredentials(ctx context.Context, bindingUID, secret string, creds Credentials) error {
+	if s == nil || s.orm == nil {
+		return errors.New("db is nil")
+	}
+	tokenEnc, err := SealSecret(secret, creds.EdgeToken)
+	if err != nil {
+		return err
+	}
+	codeEnc, err := SealSecret(secret, creds.DeviceCode)
+	if err != nil {
+		return err
+	}
+	res := s.orm.WithContext(ctx).Model(&corev1.CloudBindingStateRecord{}).
+		Where("binding_uid = ?", bindingUID).
+		Updates(map[string]any{
+			"edge_token_enc":  tokenEnc,
+			"device_code_enc": codeEnc,
+			"updated_at":      time.Now().UTC(),
+		})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return db.ErrNotFound
+	}
+	return nil
+}
+
+// LoadCredentials fetches and decrypts stored credentials for a binding UID.
+func (s *DB) LoadCredentials(ctx context.Context, bindingUID, secret string) (Credentials, error) {
+	if s == nil || s.orm == nil {
+		return Credentials{}, errors.New("db is nil")
+	}
+	var st corev1.CloudBindingStateRecord
+	if err := s.orm.WithContext(ctx).
+		Select("edge_token_enc", "device_code_enc").
+		Where("binding_uid = ?", bindingUID).
+		Take(&st).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return Credentials{}, db.ErrNotFound
+		}
+		return Credentials{}, err
+	}
+	token, err := OpenSecret(secret, st.EdgeTokenEnc)
+	if err != nil {
+		return Credentials{}, err
+	}
+	code, err := OpenSecret(secret, st.DeviceCodeEnc)
+	if err != nil {
+		return Credentials{}, err
+	}
+	return Credentials{EdgeToken: token, DeviceCode: code}, nil
+}

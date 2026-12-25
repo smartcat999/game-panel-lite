@@ -15,6 +15,33 @@ export interface KubeList<T> {
   items?: T[];
 }
 
+export type CloudBindingPhase = "Pending" | "Authorizing" | "Connected" | "Degraded" | "Disconnected";
+
+export interface CloudBinding {
+  metadata: ObjectMeta;
+  spec: {
+    cloudUrl: string;
+    deviceName?: string;
+    allowRemoteControl?: boolean;
+    allowRelay?: boolean;
+    allowLobby?: boolean;
+  };
+  status?: {
+    observedGeneration?: number;
+    phase?: CloudBindingPhase;
+    edgeNodeUid?: string;
+    edgeNodeName?: string;
+    tenant?: string;
+    username?: string;
+    verificationUri?: string;
+    verificationUriComplete?: string;
+    userCode?: string;
+    expiresAt?: string;
+    lastHeartbeatAt?: string;
+    message?: string;
+  };
+}
+
 export interface TenantQuota {
   cpu?: string;
   memory?: string;

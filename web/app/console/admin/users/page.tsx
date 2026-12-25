@@ -68,6 +68,8 @@ const RESOURCE_LABELS: Record<string, string> = {
   "prewarmjobs/status": "预热任务状态",
   runtimeclasses: "运行环境",
   apps: "应用市场",
+  cloudbindings: "云端连接",
+  "cloudbindings/status": "云端连接状态",
   tenants: "工作区",
   "tenants/status": "工作区状态",
   "tenants/invites": "工作区邀请",

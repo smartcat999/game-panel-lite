@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Box,
   Check,
+  Cloud,
   Copy,
   Cpu,
   Globe,
@@ -97,6 +98,7 @@ const ADMIN_SECTIONS: Array<{
   { href: "/console/admin/registry", label: "镜像站" },
   { href: "/console/admin/runtimes", label: "应用市场" },
   { href: "/console/admin/users", label: "用户权限" },
+  { href: "/console/admin/cloud", label: "云端连接" },
 ];
 
 // ------------------------------------------------------------ command menu
@@ -165,6 +167,7 @@ function CommandMenu({
         { id: "a-registry", group: "平台管理", label: "镜像站", icon: <Globe className="h-4 w-4" />, href: "/console/admin/registry" },
         { id: "a-rt", group: "平台管理", label: "应用市场", icon: <LayoutGrid className="h-4 w-4" />, href: "/console/admin/runtimes" },
         { id: "a-users", group: "平台管理", label: "用户权限", icon: <Users className="h-4 w-4" />, href: "/console/admin/users" },
+        { id: "a-cloud", group: "平台管理", label: "云端连接", icon: <Cloud className="h-4 w-4" />, href: "/console/admin/cloud" },
       );
     }
     return list;
