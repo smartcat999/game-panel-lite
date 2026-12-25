@@ -548,6 +548,24 @@ preStartCommand: |
       sed -i 's/RCONPort=25575/RCONPort=25575,RESTAPIEnabled=True,RESTAPIPort=8212/g' /data/Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
     fi
   fi
+  GUS="/data/Pal/Saved/Config/LinuxServer/GameUserSettings.ini"
+  W_GUS="/data/Pal/Saved/Config/WindowsServer/GameUserSettings.ini"
+  CUR_ID=$(grep -i '^DedicatedServerName=' "$GUS" 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\r"')
+  if [ -z "$CUR_ID" ] || [ ! -f "/data/Pal/Saved/SaveGames/0/$CUR_ID/Level.sav" ]; then
+    ALT_ID=$(grep -i '^DedicatedServerName=' "$W_GUS" 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\r"')
+    if [ -n "$ALT_ID" ] && [ -f "/data/Pal/Saved/SaveGames/0/$ALT_ID/Level.sav" ]; then
+      TARGET_ID="$ALT_ID"
+    else
+      TARGET_ID=$(ls -1t /data/Pal/Saved/SaveGames/0/*/Level.sav 2>/dev/null | head -n1 | xargs -r dirname | xargs -r basename)
+    fi
+    if [ -n "$TARGET_ID" ]; then
+      if [ -f "$GUS" ] && grep -qi '^DedicatedServerName=' "$GUS"; then
+        sed -i "s/^DedicatedServerName=.*/DedicatedServerName=$TARGET_ID/I" "$GUS"
+      else
+        printf '[/Script/Pal.PalGameLocalSettings]\nDedicatedServerName=%s\n' "$TARGET_ID" > "$GUS"
+      fi
+    fi
+  fi
   chown 1000:1000 /data /data/Pal /data/Pal/Binaries /data/Pal/Binaries/Linux
   mkdir -p /data/Pal/Content/Paks/~mods /data/Pal/Content/Paks/LogicMods /data/Pal/Binaries/Linux/Mods
   chown -R 1000:1000 /data/Pal/Saved /data/.steam /data/Pal/Content/Paks/~mods /data/Pal/Content/Paks/LogicMods /data/Pal/Binaries/Linux/Mods

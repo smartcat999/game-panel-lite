@@ -6,12 +6,15 @@ import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "re
 import {
   ArrowUpRight,
   Box,
+  Check,
+  Copy,
   Cpu,
   Globe,
   Info,
   LayoutGrid,
   LogOut,
   Plus,
+  RefreshCw,
   Search,
   Server,
   Settings,
@@ -23,6 +26,7 @@ import LogoMark from "../landing/LogoMark";
 import { useConsole } from "../../console/ConsoleProvider";
 import { phaseLabel, phaseOf } from "../../console/lib/format";
 import { parseTenantSubpath, tenantRoute, tenantServerRoute } from "../../console/lib/routes";
+import { readToken } from "../../console/lib/session";
 import type { Tenant } from "../../console/lib/types";
 import { Badge, IconButton, Input, Mono, buttonClass, focusRing } from "./ui";
 
@@ -251,7 +255,33 @@ function CommandMenu({
 }
 
 // -------------------------------------------------------------- about modal
-function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+interface LiteVersionInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  title?: string;
+  summary?: string;
+  highlights?: string[];
+  upgradeCommand?: string;
+  changelogUrl?: string;
+  publishedAt?: string;
+}
+
+function AboutModal({
+  open,
+  onClose,
+  versionInfo,
+  checking,
+  onRefreshVersion,
+}: {
+  open: boolean;
+  onClose: () => void;
+  versionInfo: LiteVersionInfo | null;
+  checking: boolean;
+  onRefreshVersion: () => void;
+}) {
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -263,6 +293,23 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   if (!open) return null;
 
+  const currentVer = versionInfo?.currentVersion || "2.2.2";
+  const latestVer = versionInfo?.latestVersion || currentVer;
+  const hasUpdate = Boolean(versionInfo?.hasUpdate);
+  const changelogUrl = versionInfo?.changelogUrl || "https://gamepanel.site/changelog";
+  const upgradeCmd =
+    versionInfo?.upgradeCommand || `GP_IMAGE_TAG=v${latestVer} docker compose pull && docker compose up -d`;
+
+  const copyUpgrade = async () => {
+    try {
+      await navigator.clipboard.writeText(upgradeCmd);
+      setCopiedCmd(true);
+      window.setTimeout(() => setCopiedCmd(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[#14161F]/35 backdrop-blur-[3px]" onClick={onClose} />
@@ -270,7 +317,7 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-gamepanel-title"
-        className="relative w-full max-w-[456px] rounded-[24px] border border-[#E3E6F2] bg-white p-6 shadow-[0_40px_80px_-30px_rgba(20,22,31,0.45)] sm:p-7"
+        className="relative w-full max-w-[490px] rounded-[24px] border border-[#E3E6F2] bg-white p-6 shadow-[0_40px_80px_-30px_rgba(20,22,31,0.45)] sm:p-7"
       >
         <IconButton
           label="关闭"
@@ -290,7 +337,7 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 GamePanel Lite
               </h2>
               <Badge tone="accent">
-                <Mono>v2.2.2</Mono>
+                <Mono>v{currentVer}</Mono>
               </Badge>
               <Badge tone="neutral">开源版</Badge>
             </div>
@@ -302,12 +349,60 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         <div className="my-5 divide-y divide-[#EEF0F7] overflow-hidden rounded-2xl border border-[#EEF0F7] bg-[#F7F8FC]">
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">发行版本</span>
-            <Mono className="truncate font-medium text-[#14161F]">v2.2.2 (core.gamepanel.io/v1)</Mono>
+            <span className="shrink-0 text-[#5B6075]">版本状态</span>
+            <div className="flex items-center gap-2">
+              {hasUpdate ? (
+                <Badge tone="accent">发现新版本 v{latestVer}</Badge>
+              ) : (
+                <Mono className="text-[12.5px] font-medium text-[#059669]">已是最新版本</Mono>
+              )}
+              <button
+                type="button"
+                disabled={checking}
+                onClick={onRefreshVersion}
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[#5B6075] hover:bg-[#EAEEFA] hover:text-[#14161F] disabled:opacity-50"
+              >
+                <RefreshCw className={cx("h-3 w-3", checking && "animate-spin")} />
+                <span>检查</span>
+              </button>
+            </div>
           </div>
+
+          {hasUpdate && versionInfo?.highlights && versionInfo.highlights.length > 0 && (
+            <div className="space-y-1.5 px-4 py-3 text-[12.5px] text-[#3D4258]">
+              <div className="font-semibold text-[#14161F]">
+                v{latestVer} 更新要点{versionInfo.title ? ` · ${versionInfo.title}` : ""}
+              </div>
+              <ul className="list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-[#5B6075]">
+                {versionInfo.highlights.slice(0, 4).map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-[#14161F] px-3 py-2 text-[11.5px] text-[#EEF1FA]">
+                <code className="truncate font-mono">{upgradeCmd}</code>
+                <button
+                  type="button"
+                  onClick={() => void copyUpgrade()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded bg-white/10 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-white/20"
+                >
+                  {copiedCmd ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                  <span>{copiedCmd ? "已复制" : "复制升级命令"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">开源协议</span>
-            <Mono className="truncate font-medium text-[#14161F]">Apache License 2.0</Mono>
+            <span className="shrink-0 text-[#5B6075]">更新日志</span>
+            <a
+              href={changelogUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[#2B3AE8] hover:underline"
+            >
+              查看完整版本记录
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </a>
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
             <span className="shrink-0 text-[#5B6075]">接口规范</span>
@@ -322,8 +417,8 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             </a>
           </div>
           <div className="flex items-center justify-between gap-4 px-4 py-2.5 text-[13px]">
-            <span className="shrink-0 text-[#5B6075]">运行形态</span>
-            <Mono className="truncate font-medium text-[#14161F]">声明式控制面 · 零侵入容器运行时</Mono>
+            <span className="shrink-0 text-[#5B6075]">开源协议</span>
+            <Mono className="truncate font-medium text-[#14161F]">Apache License 2.0</Mono>
           </div>
         </div>
 
@@ -354,7 +449,7 @@ function AboutModal({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 // --------------------------------------------------------------- user menu
-function UserMenu({ onOpenAbout }: { onOpenAbout: () => void }) {
+function UserMenu({ onOpenAbout, hasUpdate }: { onOpenAbout: () => void; hasUpdate?: boolean }) {
   const { userName, me, isAdmin, tenant, logout } = useConsole();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -413,7 +508,12 @@ function UserMenu({ onOpenAbout }: { onOpenAbout: () => void }) {
             className={item}
           >
             <Info className="h-4 w-4 text-[#5B6075]" />
-            关于 GamePanel
+            <span className="flex-1">关于 GamePanel</span>
+            {hasUpdate && (
+              <span className="rounded bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-semibold text-[#2B3AE8]">
+                新版本
+              </span>
+            )}
           </button>
           <div className="my-1 h-px bg-[#EEF0F7]" />
           <button role="menuitem" type="button" onClick={() => void logout()} className={cx(item, "text-[#B42318]")}>
@@ -429,10 +529,32 @@ function UserMenu({ onOpenAbout }: { onOpenAbout: () => void }) {
 // ------------------------------------------------------------------ topbar
 export default function TopBar() {
   const pathname = usePathname() || "";
-  const { tenant } = useConsole();
+  const { tenant, isAdmin } = useConsole();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [versionInfo, setVersionInfo] = useState<LiteVersionInfo | null>(null);
+  const [checkingVersion, setCheckingVersion] = useState(false);
   const inAdmin = pathname.startsWith("/console/admin");
+
+  const fetchVersion = useCallback((refresh = false) => {
+    setCheckingVersion(true);
+    const token = readToken();
+    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const url = refresh
+      ? "/apis/core.gamepanel.io/v1/releases/latest?refresh=true"
+      : "/apis/core.gamepanel.io/v1/releases/latest";
+    fetch(url, { headers })
+      .then((res) => (res.ok ? (res.json() as Promise<LiteVersionInfo>) : null))
+      .then((data) => {
+        if (data) setVersionInfo(data);
+      })
+      .catch(() => {})
+      .finally(() => setCheckingVersion(false));
+  }, []);
+
+  useEffect(() => {
+    fetchVersion(false);
+  }, [fetchVersion]);
 
   const workspaceSections = useMemo(
     () => [
@@ -550,12 +672,18 @@ export default function TopBar() {
               </kbd>
             </button>
 
-            <UserMenu onOpenAbout={() => setAboutOpen(true)} />
+            <UserMenu onOpenAbout={() => setAboutOpen(true)} hasUpdate={isAdmin && Boolean(versionInfo?.hasUpdate)} />
           </div>
         </div>
       </header>
       <CommandMenu open={cmdOpen} onClose={() => setCmdOpen(false)} onOpenAbout={() => setAboutOpen(true)} />
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <AboutModal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        versionInfo={versionInfo}
+        checking={checkingVersion}
+        onRefreshVersion={() => fetchVersion(true)}
+      />
     </>
   );
 }

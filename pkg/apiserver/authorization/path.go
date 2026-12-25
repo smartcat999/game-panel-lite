@@ -61,6 +61,12 @@ func (p *PathAuthorizer) Authorize(_ context.Context, a AttributesRecord) (Decis
 		return DecisionAllow, "public workspace invite token verification", nil
 	}
 
+	// Authenticated users may read platform release metadata (GET /apis/core.gamepanel.io/v1/releases/{name}).
+	if !a.User.IsAnonymous() && a.APIGroup == corev1.GroupName && a.Resource == corev1.ResourceReleases &&
+		a.Subresource == "" && a.Verb == iamv1.VerbGet {
+		return DecisionAllow, "authenticated release metadata read", nil
+	}
+
 	// Authenticated users can always list, inspect, or revoke their own active sessions.
 	if !a.User.IsAnonymous() && a.User.Kind == iamv1.SubjectKindUser &&
 		a.APIGroup == iamv1.GroupName && a.Resource == "sessions" && a.Subresource == "" {

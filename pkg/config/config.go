@@ -169,11 +169,14 @@ func (c *LogConfig) Validate() error {
 
 // ServerConfig configures the HTTP API server.
 type ServerConfig struct {
-	Addr             string        `yaml:"addr" mapstructure:"addr" env:"GP_SERVER_ADDR"`
-	ReadTimeout      time.Duration `yaml:"readTimeout" mapstructure:"readTimeout" env:"GP_SERVER_READ_TIMEOUT"`
-	WriteTimeout     time.Duration `yaml:"writeTimeout" mapstructure:"writeTimeout" env:"GP_SERVER_WRITE_TIMEOUT"`
-	ShutdownTimeout  time.Duration `yaml:"shutdownTimeout" mapstructure:"shutdownTimeout" env:"GP_SERVER_SHUTDOWN_TIMEOUT"`
-	EnableController bool          `yaml:"enableController" mapstructure:"enableController" env:"GP_SERVER_ENABLE_CONTROLLER"`
+	Addr               string        `yaml:"addr" mapstructure:"addr" env:"GP_SERVER_ADDR"`
+	ReadTimeout        time.Duration `yaml:"readTimeout" mapstructure:"readTimeout" env:"GP_SERVER_READ_TIMEOUT"`
+	WriteTimeout       time.Duration `yaml:"writeTimeout" mapstructure:"writeTimeout" env:"GP_SERVER_WRITE_TIMEOUT"`
+	ShutdownTimeout    time.Duration `yaml:"shutdownTimeout" mapstructure:"shutdownTimeout" env:"GP_SERVER_SHUTDOWN_TIMEOUT"`
+	EnableController   bool          `yaml:"enableController" mapstructure:"enableController" env:"GP_SERVER_ENABLE_CONTROLLER"`
+	AppVersion         string        `yaml:"appVersion" mapstructure:"appVersion" env:"GP_SERVER_APP_VERSION"`
+	DisableUpdateCheck bool          `yaml:"disableUpdateCheck" mapstructure:"disableUpdateCheck" env:"GP_SERVER_DISABLE_UPDATE_CHECK"`
+	UpdateManifestURL  string        `yaml:"updateManifestURL" mapstructure:"updateManifestURL" env:"GP_SERVER_UPDATE_MANIFEST_URL"`
 }
 
 func NewServerConfig() *ServerConfig {
@@ -194,6 +197,12 @@ func (c *ServerConfig) Default() {
 	}
 	if c.ShutdownTimeout <= 0 {
 		c.ShutdownTimeout = 15 * time.Second
+	}
+	if strings.TrimSpace(c.AppVersion) == "" {
+		c.AppVersion = "2.2.2"
+	}
+	if strings.TrimSpace(c.UpdateManifestURL) == "" {
+		c.UpdateManifestURL = "https://gamepanel.site/api/releases/lite.json"
 	}
 }
 
