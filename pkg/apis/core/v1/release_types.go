@@ -10,9 +10,9 @@ const (
 
 // Release describes the running GamePanel Lite build and latest upstream release metadata.
 type Release struct {
-	metav1.TypeMeta   `json:",inline"`
-	metav1.ObjectMeta `json:"metadata"`
-	CurrentVersion    string   `json:"currentVersion"`
+	metav1.TypeMeta `json:",inline"`
+	Metadata        metav1.ObjectMeta `json:"metadata"`
+	CurrentVersion  string            `json:"currentVersion"`
 	LatestVersion     string   `json:"latestVersion"`
 	HasUpdate         bool     `json:"hasUpdate"`
 	Title             string   `json:"title,omitempty"`

@@ -13,9 +13,65 @@
   --brand-primary: #09090b;
   --brand-primary-hover: #27272a;
   --accent-blue: #2563eb;
+  --gp-accent: #2b3ae8;
+  --gp-accent-hover: #2230d0;
+  --gp-accent-soft: #eef1ff;
+  --gp-brand-light: #7c87f2;
+  --gp-brand-dark: #1e2bc4;
   --status-success: #059669;
   --status-warning: #d97706;
   --status-danger: #dc2626;
+}
+
+:root[data-skin="emerald"] {
+  --gp-accent: #15803d;
+  --gp-accent-hover: #166534;
+  --gp-accent-soft: #ecfdf3;
+  --gp-brand-light: #4ade80;
+  --gp-brand-dark: #14532d;
+}
+
+:root[data-skin="amber"] {
+  --gp-accent: #c2410c;
+  --gp-accent-hover: #9a3412;
+  --gp-accent-soft: #fff7ed;
+  --gp-brand-light: #fb923c;
+  --gp-brand-dark: #9a3412;
+}
+
+:root[data-skin="rose"] {
+  --gp-accent: #be123c;
+  --gp-accent-hover: #9f1239;
+  --gp-accent-soft: #fff1f2;
+  --gp-brand-light: #fb7185;
+  --gp-brand-dark: #881337;
+}
+
+:root[data-skin="slate"] {
+  --gp-accent: #334155;
+  --gp-accent-hover: #1e293b;
+  --gp-accent-soft: #f1f5f9;
+  --gp-brand-light: #94a3b8;
+  --gp-brand-dark: #1e293b;
+}
+
+/* Character wallpaper translucent glass surfaces */
+:root[data-wallpaper="on"] .gp-console-shell {
+  background-color: transparent !important;
+}
+
+:root[data-wallpaper="on"] .gp-console-card {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+:root[data-wallpaper="on"][data-wallpaper-intensity="vivid"] .gp-console-card {
+  background-color: rgba(255, 255, 255, 0.75) !important;
+}
+
+:root[data-wallpaper="on"][data-wallpaper-intensity="subtle"] .gp-console-card {
+  background-color: rgba(255, 255, 255, 0.93) !important;
 }
 
 * {

@@ -1,9 +1,17 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Laptop, LogOut, RefreshCw, ShieldOff, Smartphone } from "lucide-react";
+import { ImagePlus, Laptop, LogOut, RefreshCw, ShieldOff, Smartphone, X } from "lucide-react";
+import {
+  WEB_EFFECT_OPTIONS,
+  WEB_SKIN_OPTIONS,
+  WEB_WALLPAPER_INTENSITY_OPTIONS,
+  WEB_WALLPAPER_PRESETS,
+  useAppearance,
+} from "../../components/console/AppearanceProvider";
 import { useConsole } from "../ConsoleProvider";
+import { patchUrlParams, readUrlParam } from "../lib/urlState";
 import { clearSession, errorMessage } from "../lib/session";
 import { formatDateTime, relativeTime } from "../lib/format";
 import { Avatar } from "../../components/console/TopBar";
@@ -53,27 +61,31 @@ function describeUserAgent(ua?: string): { label: string; isMobile: boolean } {
 export default function SettingsPage() {
   const router = useRouter();
   const { me, userName, loading, apiFetch, toast, reload, logout } = useConsole();
-  const [tab, setTab] = useState<"profile" | "password" | "sessions">("profile");
+  const {
+    skin,
+    setSkin,
+    ambientEffect,
+    setAmbientEffect,
+    wallpaper,
+    setWallpaper,
+    wallpaperIntensity,
+    setWallpaperIntensity,
+    customWallpaperUrl,
+    uploadCustomWallpaper,
+    clearCustomWallpaper,
+  } = useAppearance();
+  const wallpaperInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingWallpaper, setUploadingWallpaper] = useState(false);
+  const [tab, setTab] = useState<"profile" | "appearance" | "password" | "sessions">("profile");
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const t = sp.get("tab");
-    if (t === "password" || t === "sessions") setTab(t);
+    const t = readUrlParam("tab");
+    if (t === "appearance" || t === "password" || t === "sessions") setTab(t);
   }, []);
 
-  function changeTab(next: "profile" | "password" | "sessions") {
+  function changeTab(next: "profile" | "appearance" | "password" | "sessions") {
     setTab(next);
-    if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    if (next === "profile") sp.delete("tab");
-    else sp.set("tab", next);
-    const qs = sp.toString();
-    window.history.replaceState(
-      window.history.state,
-      "",
-      qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
-    );
+    patchUrlParams({ tab: next === "profile" ? null : next });
   }
 
   const [displayName, setDisplayName] = useState("");
@@ -255,12 +267,13 @@ export default function SettingsPage() {
         description={username ? `当前账号：${username}` : undefined}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Segmented<"profile" | "password" | "sessions">
+            <Segmented<"profile" | "appearance" | "password" | "sessions">
               label="账号设置分类"
               value={tab}
               onChange={changeTab}
               items={[
                 { value: "profile", label: "基本资料" },
+                { value: "appearance", label: "外观" },
                 { value: "password", label: "修改密码" },
                 { value: "sessions", label: "登录设备" },
               ]}
@@ -277,7 +290,196 @@ export default function SettingsPage() {
         }
       />
 
-      {tab === "profile" ? (
+      {tab === "appearance" ? (
+        <Card>
+          <div className="divide-y divide-[#EEF0F7]">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+              <span className="text-sm font-medium text-[#14161F]">主题配色</span>
+              <div role="radiogroup" aria-label="主题配色" className="flex flex-wrap items-center gap-2">
+                {WEB_SKIN_OPTIONS.map(({ key, label, swatch }) => {
+                  const active = skin === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setSkin(key)}
+                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all active:scale-[0.97] ${
+                        active
+                          ? "border-[var(--gp-accent)] bg-[var(--gp-accent-soft)] text-[#14161F]"
+                          : "border-[#D5DAEE] bg-white text-[#5B6075] hover:text-[#14161F]"
+                      }`}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: swatch }} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3.5 px-6 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm font-medium text-[#14161F]">背景壁纸</span>
+                {wallpaper !== "none" && (
+                  <Segmented
+                    size="sm"
+                    label="壁纸质感"
+                    value={wallpaperIntensity}
+                    onChange={setWallpaperIntensity}
+                    items={WEB_WALLPAPER_INTENSITY_OPTIONS.map((o) => ({
+                      value: o.key,
+                      label: o.label,
+                    }))}
+                  />
+                )}
+              </div>
+
+              <input
+                ref={wallpaperInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setUploadingWallpaper(true);
+                  void uploadCustomWallpaper(file)
+                    .then(() => toast("success", "已更新自定义壁纸"))
+                    .catch((err) =>
+                      toast("error", err instanceof Error ? err.message : "上传壁纸失败"),
+                    )
+                    .finally(() => setUploadingWallpaper(false));
+                }}
+              />
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {WEB_WALLPAPER_PRESETS.map((item) => {
+                  const active = wallpaper === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setWallpaper(item.key)}
+                      className={`group overflow-hidden rounded-xl border text-left transition-all active:scale-[0.98] ${
+                        active
+                          ? "border-[var(--gp-accent)] ring-2 ring-[var(--gp-accent-soft)]"
+                          : "border-[#E3E6F2] hover:border-[#B8C0E6]"
+                      }`}
+                    >
+                      <div className="h-20 w-full overflow-hidden bg-[#F5F7FD]">
+                        {item.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.url}
+                            alt={item.label}
+                            className="h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-xs text-[#8A90A6]">
+                            纯色画布
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between bg-white px-2.5 py-1.5 text-xs font-medium text-[#3D4258]">
+                        <span className="truncate">{item.label}</span>
+                        {active && (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gp-accent)]" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+
+                <div
+                  className={`group relative overflow-hidden rounded-xl border text-left transition-all ${
+                    wallpaper === "custom" && customWallpaperUrl
+                      ? "border-[var(--gp-accent)] ring-2 ring-[var(--gp-accent-soft)]"
+                      : "border-[#E3E6F2] hover:border-[#B8C0E6]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={uploadingWallpaper}
+                    onClick={() => {
+                      if (customWallpaperUrl && wallpaper !== "custom") {
+                        setWallpaper("custom");
+                      } else {
+                        wallpaperInputRef.current?.click();
+                      }
+                    }}
+                    className="block w-full text-left"
+                  >
+                    <div className="h-20 w-full overflow-hidden bg-[#F5F7FD]">
+                      {customWallpaperUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={customWallpaperUrl}
+                          alt="自定义壁纸"
+                          className="h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-xs text-[#697089]">
+                          <ImagePlus className="h-4 w-4" />
+                          <span>{uploadingWallpaper ? "处理中..." : "上传人物图"}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between bg-white px-2.5 py-1.5 text-xs font-medium text-[#3D4258]">
+                      <span className="truncate">
+                        {customWallpaperUrl ? "自定义壁纸" : "本地上传"}
+                      </span>
+                      {customWallpaperUrl && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            wallpaperInputRef.current?.click();
+                          }}
+                          onKeyDown={(ev) => {
+                            if (ev.key === "Enter" || ev.key === " ") {
+                              ev.preventDefault();
+                              ev.stopPropagation();
+                              wallpaperInputRef.current?.click();
+                            }
+                          }}
+                          className="text-[11px] font-normal text-[var(--gp-accent)] hover:underline"
+                        >
+                          更换
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                  {customWallpaperUrl && (
+                    <button
+                      type="button"
+                      aria-label="清除自定义壁纸"
+                      onClick={() => void clearCustomWallpaper()}
+                      className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+              <span className="text-sm font-medium text-[#14161F]">季节氛围</span>
+              <Segmented
+                size="sm"
+                label="季节氛围"
+                value={ambientEffect}
+                onChange={setAmbientEffect}
+                items={WEB_EFFECT_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+              />
+            </div>
+          </div>
+        </Card>
+      ) : tab === "profile" ? (
         <Card>
           <CardHeader title="基本资料" />
           <div className="px-6 py-5">

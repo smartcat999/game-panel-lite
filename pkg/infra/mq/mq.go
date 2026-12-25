@@ -22,6 +22,7 @@ const (
 	TopicRuntimeClass      = "core.v1.runtimeclasses"
 	TopicApp               = "core.v1.apps"
 	TopicPrewarmJob        = "core.v1.prewarmjobs"
+	TopicCloudBinding      = "core.v1.cloudbindings"
 	TopicUser              = "iam.v1.users"
 	TopicGlobalRole        = "iam.v1.globalroles"
 	TopicGlobalRoleBinding = "iam.v1.globalrolebindings"

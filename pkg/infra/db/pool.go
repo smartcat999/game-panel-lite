@@ -91,6 +91,8 @@ func autoMigrateTables(orm *gorm.DB) error {
 		&corev1.AppRecord{},
 		&corev1.PrewarmJobRecord{},
 		&corev1.PrewarmJobStateRecord{},
+		&corev1.CloudBindingRecord{},
+		&corev1.CloudBindingStateRecord{},
 		&corev1.NodeRecord{},
 		&corev1.NodeHeartbeatRecord{},
 		&corev1.InstanceRecord{},

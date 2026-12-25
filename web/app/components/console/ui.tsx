@@ -136,7 +136,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cx(
-        "rounded-[20px] border border-[#E3E6F2] bg-white shadow-[0_12px_32px_-24px_rgba(43,58,232,0.35)]",
+        "gp-console-card rounded-[20px] border border-[#E3E6F2] bg-white shadow-[0_12px_32px_-24px_rgba(43,58,232,0.35)]",
         className,
       )}
     >

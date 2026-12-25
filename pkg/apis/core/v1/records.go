@@ -444,3 +444,47 @@ type NodePortRecord struct {
 }
 
 func (NodePortRecord) TableName() string { return "node_ports" }
+
+// CloudBindingRecord is the strongly-typed GORM model for declarative CloudBinding specs (cloud_bindings).
+type CloudBindingRecord struct {
+	Name               string            `gorm:"column:name;primaryKey"`
+	UID                string            `gorm:"column:uid;unique;not null"`
+	CloudURL           string            `gorm:"column:cloud_url;not null"`
+	DeviceName         string            `gorm:"column:device_name;not null;default:''"`
+	AllowRemoteControl bool              `gorm:"column:allow_remote_control;not null;default:false"`
+	AllowRelay         bool              `gorm:"column:allow_relay;not null;default:false"`
+	AllowLobby         bool              `gorm:"column:allow_lobby;not null;default:false"`
+	ResourceVersion    int64             `gorm:"column:resource_version;not null;default:1"`
+	Generation         int64             `gorm:"column:generation;not null;default:1"`
+	CreatedAt          time.Time         `gorm:"column:created_at;not null"`
+	DeletedAt          *time.Time        `gorm:"column:deleted_at"`
+	Finalizers         []string          `gorm:"column:finalizers;serializer:json;type:jsonb;not null"`
+	Labels             map[string]string `gorm:"column:labels;serializer:json;type:jsonb;not null"`
+	Annotations        map[string]string `gorm:"column:annotations;serializer:json;type:jsonb;not null"`
+}
+
+func (CloudBindingRecord) TableName() string { return "cloud_bindings" }
+
+// CloudBindingStateRecord stores dynamic CloudBinding connection status and AES-256-GCM encrypted credentials.
+type CloudBindingStateRecord struct {
+	BindingUID              string             `gorm:"column:binding_uid;primaryKey"`
+	Version                 int64              `gorm:"column:version;not null;default:1"`
+	ObservedGeneration      int64              `gorm:"column:observed_generation;not null;default:0"`
+	Phase                   string             `gorm:"column:phase;not null;default:'Pending'"`
+	EdgeNodeUID             string             `gorm:"column:edge_node_uid;not null;default:''"`
+	EdgeNodeName            string             `gorm:"column:edge_node_name;not null;default:''"`
+	Tenant                  string             `gorm:"column:tenant;not null;default:''"`
+	Username                string             `gorm:"column:username;not null;default:''"`
+	VerificationURI         string             `gorm:"column:verification_uri;not null;default:''"`
+	VerificationURIComplete string             `gorm:"column:verification_uri_complete;not null;default:''"`
+	UserCode                string             `gorm:"column:user_code;not null;default:''"`
+	ExpiresAt               *time.Time         `gorm:"column:expires_at"`
+	LastHeartbeatAt         *time.Time         `gorm:"column:last_heartbeat_at"`
+	Message                 string             `gorm:"column:message;not null;default:''"`
+	EdgeTokenEnc            string             `gorm:"column:edge_token_enc;not null;default:''"`
+	DeviceCodeEnc           string             `gorm:"column:device_code_enc;not null;default:''"`
+	Conditions              []metav1.Condition `gorm:"column:conditions;serializer:json;type:jsonb;not null"`
+	UpdatedAt               time.Time          `gorm:"column:updated_at;not null"`
+}
+
+func (CloudBindingStateRecord) TableName() string { return "cloud_binding_states" }

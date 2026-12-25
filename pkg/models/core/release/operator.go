@@ -94,7 +94,7 @@ func (o *operator) Get(ctx context.Context, name string, forceRefresh bool) (*co
 func (o *operator) baseRelease() *corev1.Release {
 	return &corev1.Release{
 		TypeMeta:       metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: corev1.KindRelease},
-		ObjectMeta:     metav1.ObjectMeta{Name: corev1.DefaultReleaseName},
+		Metadata:       metav1.ObjectMeta{Name: corev1.DefaultReleaseName},
 		CurrentVersion: o.currentVersion,
 		LatestVersion:  o.currentVersion,
 		ChangelogURL:   defaultChangelogURL,
@@ -141,7 +141,7 @@ func (o *operator) buildRelease(m manifestPayload) *corev1.Release {
 	}
 	return &corev1.Release{
 		TypeMeta:       metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: corev1.KindRelease},
-		ObjectMeta:     metav1.ObjectMeta{Name: corev1.DefaultReleaseName},
+		Metadata:       metav1.ObjectMeta{Name: corev1.DefaultReleaseName},
 		CurrentVersion: o.currentVersion,
 		LatestVersion:  latest,
 		HasUpdate:      corev1.CompareSemanticSegmentsDesc(latest, o.currentVersion) < 0,
