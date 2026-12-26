@@ -15,7 +15,7 @@ cleanup() {
 trap cleanup EXIT
 
 VERSION="$(sed -n 's/^[[:space:]]*appVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$DESKTOP_DIR/cmd/desktop/diagnostics.go" | head -n1)"
-VERSION="${VERSION:-0.2.1}"
+VERSION="${VERSION:-2.3.0}"
 
 if [[ -n "$GP_CLOUD_URL" ]]; then
   printf '%s' "$GP_CLOUD_URL" > "$CLOUD_URL_EMBED_FILE"

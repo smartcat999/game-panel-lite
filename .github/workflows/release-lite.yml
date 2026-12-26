@@ -75,6 +75,27 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      - name: Compute image tag lists
+        id: tags
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
+        run: |
+          LOWER_OWNER="$(echo "${OWNER}" | tr '[:upper:]' '[:lower:]')"
+          LITE_TAGS="ghcr.io/${LOWER_OWNER}/gamepanel-lite:${TAG},ghcr.io/${LOWER_OWNER}/gamepanel-lite:latest"
+          WEB_TAGS="ghcr.io/${LOWER_OWNER}/gamepanel-lite-web:${TAG},ghcr.io/${LOWER_OWNER}/gamepanel-lite-web:latest"
+          HAS_ACR="false"
+          if [ -n "${ACR_USERNAME}" ] && [ -n "${ACR_PASSWORD}" ]; then
+            HAS_ACR="true"
+            LITE_TAGS="${LITE_TAGS},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite:${TAG},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite:latest"
+            WEB_TAGS="${WEB_TAGS},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-web:${TAG},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-web:latest"
+          fi
+          echo "has_acr=${HAS_ACR}" >> "$GITHUB_OUTPUT"
+          echo "lite=${LITE_TAGS}" >> "$GITHUB_OUTPUT"
+          echo "web=${WEB_TAGS}" >> "$GITHUB_OUTPUT"
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -83,29 +104,12 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Log in to Aliyun ACR (optional)
-        if: ${{ secrets.ACR_USERNAME != '' && secrets.ACR_PASSWORD != '' }}
+        if: steps.tags.outputs.has_acr == 'true'
         uses: docker/login-action@v3
         with:
           registry: registry.cn-hangzhou.aliyuncs.com
           username: ${{ secrets.ACR_USERNAME }}
           password: ${{ secrets.ACR_PASSWORD }}
-
-      - name: Compute image tag lists
-        id: tags
-        env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          OWNER: ${{ github.repository_owner }}
-          HAS_ACR: ${{ secrets.ACR_USERNAME != '' && secrets.ACR_PASSWORD != '' }}
-        run: |
-          LOWER_OWNER="$(echo "${OWNER}" | tr '[:upper:]' '[:lower:]')"
-          LITE_TAGS="ghcr.io/${LOWER_OWNER}/gamepanel-lite:${TAG},ghcr.io/${LOWER_OWNER}/gamepanel-lite:latest"
-          WEB_TAGS="ghcr.io/${LOWER_OWNER}/gamepanel-lite-web:${TAG},ghcr.io/${LOWER_OWNER}/gamepanel-lite-web:latest"
-          if [ "${HAS_ACR}" = "true" ]; then
-            LITE_TAGS="${LITE_TAGS},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite:${TAG},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite:latest"
-            WEB_TAGS="${WEB_TAGS},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-web:${TAG},registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-lite-web:latest"
-          fi
-          echo "lite=${LITE_TAGS}" >> "$GITHUB_OUTPUT"
-          echo "web=${WEB_TAGS}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push gamepanel-lite
         uses: docker/build-push-action@v6
