@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"mime"
 	"net"
@@ -42,6 +43,11 @@ func (s *smtpSender) Send(ctx context.Context, msg Message) error {
 	if err := validateMessage(msg); err != nil {
 		return err
 	}
+	rcptAddr, err := parseEmailAddress("recipient email", msg.To)
+	if err != nil {
+		return err
+	}
+	msg.To = rcptAddr
 	client, err := s.dial(ctx)
 	if err != nil {
 		return err
@@ -56,7 +62,7 @@ func (s *smtpSender) Send(ctx context.Context, msg Message) error {
 	if err := client.Mail(s.fromEmail); err != nil {
 		return fmt.Errorf("smtp MAIL FROM failed: %w", err)
 	}
-	if err := client.Rcpt(strings.TrimSpace(msg.To)); err != nil {
+	if err := client.Rcpt(rcptAddr); err != nil {
 		return fmt.Errorf("smtp RCPT TO failed: %w", err)
 	}
 	return writeSMTPData(client, buildMIMEMessage(s.fromName, s.fromEmail, msg))
@@ -88,11 +94,14 @@ func (s *smtpSender) dial(ctx context.Context) (*smtp.Client, error) {
 		return nil, err
 	}
 	if s.tlsMode == corev1.MailTLSModeStartTLS {
-		if ok, _ := client.Extension("STARTTLS"); ok {
-			if err := client.StartTLS(tlsCfg); err != nil {
-				_ = client.Close()
-				return nil, fmt.Errorf("smtp starttls: %w", err)
-			}
+		ok, _ := client.Extension("STARTTLS")
+		if !ok {
+			_ = client.Close()
+			return nil, errors.New("smtp server does not support STARTTLS")
+		}
+		if err := client.StartTLS(tlsCfg); err != nil {
+			_ = client.Close()
+			return nil, fmt.Errorf("smtp starttls: %w", err)
 		}
 	}
 	return client, nil

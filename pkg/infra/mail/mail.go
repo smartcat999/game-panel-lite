@@ -37,6 +37,9 @@ func NewSender(cfg *config.MailConfig) (Sender, error) {
 	if !cp.IsConfigured() {
 		return nil, errors.New("mail service is not configured")
 	}
+	if err := validateSenderIdentity(&cp); err != nil {
+		return nil, err
+	}
 	switch cp.Provider {
 	case corev1.MailProviderResend:
 		return newResendSender(&cp), nil
@@ -47,16 +50,24 @@ func NewSender(cfg *config.MailConfig) (Sender, error) {
 	}
 }
 
+func validateSenderIdentity(cfg *config.MailConfig) error {
+	if containsCRLF(cfg.FromName) {
+		return errors.New("mail.fromName must not contain CR or LF characters")
+	}
+	fromAddr, err := parseEmailAddress("mail.fromEmail", cfg.FromEmail)
+	if err != nil {
+		return err
+	}
+	cfg.FromEmail = fromAddr
+	return nil
+}
+
 func validateMessage(msg Message) error {
-	to := strings.TrimSpace(msg.To)
-	if to == "" || !strings.Contains(to, "@") {
-		return errors.New("recipient email address is invalid")
+	if _, err := parseEmailAddress("recipient email", msg.To); err != nil {
+		return err
 	}
-	if _, err := mail.ParseAddress(to); err != nil {
-		return fmt.Errorf("recipient email address is invalid: %w", err)
-	}
-	if strings.TrimSpace(msg.Subject) == "" {
-		return errors.New("email subject is required")
+	if strings.TrimSpace(msg.Subject) == "" || containsCRLF(msg.Subject) {
+		return errors.New("email subject is invalid")
 	}
 	if strings.TrimSpace(msg.HTML) == "" && strings.TrimSpace(msg.Text) == "" {
 		return errors.New("email body is required")
@@ -64,8 +75,26 @@ func validateMessage(msg Message) error {
 	return nil
 }
 
+func parseEmailAddress(field, raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || !strings.Contains(trimmed, "@") || containsCRLF(trimmed) {
+		return "", fmt.Errorf("%s address is invalid", field)
+	}
+	addr, err := mail.ParseAddress(trimmed)
+	if err != nil || strings.TrimSpace(addr.Address) == "" || containsCRLF(addr.Address) {
+		return "", fmt.Errorf("%s address is invalid", field)
+	}
+	return addr.Address, nil
+}
+
+func containsCRLF(s string) bool {
+	return strings.ContainsAny(s, "\r\n")
+}
+
 func formatFromAddress(name, email string) string {
-	addr := mail.Address{Name: strings.TrimSpace(name), Address: strings.TrimSpace(email)}
+	cleanName := strings.NewReplacer("\r", "", "\n", "").Replace(strings.TrimSpace(name))
+	cleanEmail := strings.NewReplacer("\r", "", "\n", "").Replace(strings.TrimSpace(email))
+	addr := mail.Address{Name: cleanName, Address: cleanEmail}
 	if addr.Name == "" {
 		return addr.Address
 	}

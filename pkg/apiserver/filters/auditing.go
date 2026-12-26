@@ -549,7 +549,7 @@ func isSensitiveAuditKey(key string) bool {
 	k := strings.ToLower(strings.TrimSpace(key))
 	switch k {
 	case "password", "adminpassword", "oldpassword", "newpassword", "currentpassword",
-		"confirmpassword", "passwordhash", "secret", "secretkey", "accesskey",
+		"confirmpassword", "passwordhash", "verificationcode", "secret", "secretkey", "accesskey",
 		"jwtsecret", "apikey", "steamwebapikey", "token", "accesstoken",
 		"refreshtoken", "idtoken", "sessiontoken", "authorization", "webhookurl",
 		"credentials", "credential", "privatekey", "kubeconfig",

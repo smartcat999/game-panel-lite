@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
@@ -111,5 +113,58 @@ func TestTooManyWrongAttemptsInvalidatesCode(t *testing.T) {
 	}
 	if err := op.VerifyAndConsume(ctx, iamv1.VerificationPurposeRegister, "retry@example.com", code); err == nil {
 		t.Fatalf("expected code to be invalidated after %d wrong attempts", maxVerifyAttempts)
+	}
+}
+
+func TestConcurrentVerifyConsumesCodeOnce(t *testing.T) {
+	op, sender := setupTestAuthCode(t)
+	ctx := context.Background()
+	if _, err := op.SendCode(ctx, &iamv1.VerificationCode{
+		Email:   "race@example.com",
+		Purpose: iamv1.VerificationPurposeRegister,
+	}, "127.0.0.3"); err != nil {
+		t.Fatalf("SendCode failed: %v", err)
+	}
+	code := sixDigitRe.FindStringSubmatch(sender.sent[0].Text)[1]
+
+	var successes atomic.Int32
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := op.VerifyAndConsume(ctx, iamv1.VerificationPurposeRegister, "race@example.com", code); err == nil {
+				successes.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := successes.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 concurrent VerifyAndConsume success, got %d", got)
+	}
+}
+
+func TestResetPasswordRateLimitAndNilStoreSafety(t *testing.T) {
+	op, _ := setupTestAuthCode(t)
+	ctx := context.Background()
+	resp, err := op.SendCode(ctx, &iamv1.VerificationCode{
+		Email:   "unknown@example.com",
+		Purpose: iamv1.VerificationPurposeResetPassword,
+	}, "127.0.0.4")
+	if err != nil || !resp.Sent || resp.Message != resetSentMessage {
+		t.Fatalf("unexpected anti-enumeration reset response: resp=%+v err=%v", resp, err)
+	}
+	if _, err := op.SendCode(ctx, &iamv1.VerificationCode{
+		Email:   "unknown@example.com",
+		Purpose: iamv1.VerificationPurposeResetPassword,
+	}, "127.0.0.4"); !errors.Is(err, models.ErrTooManyRequests) {
+		t.Fatalf("expected cooldown rate limit even for non-existent email, got %v", err)
+	}
+	if _, err := op.ResetPassword(ctx, &iamv1.PasswordReset{
+		Email:            "unknown@example.com",
+		VerificationCode: "123456",
+		NewPassword:      "NewPass1234",
+	}); !errors.Is(err, models.ErrBadGateway) {
+		t.Fatalf("expected ErrBadGateway when user store is nil, got %v", err)
 	}
 }

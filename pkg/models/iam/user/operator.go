@@ -60,7 +60,7 @@ type Operator interface {
 }
 
 // MinPasswordLength is the minimum accepted length for a self-service password change.
-const MinPasswordLength = 8
+const MinPasswordLength = iamv1.MinPasswordLength
 
 var (
 	ErrPasswordRequired     = fmt.Errorf("%w: currentPassword and newPassword are required", models.ErrBadRequest)

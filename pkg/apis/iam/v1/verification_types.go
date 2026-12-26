@@ -17,6 +17,8 @@ const (
 
 	VerificationPurposeRegister      = "register"
 	VerificationPurposeResetPassword = "reset_password"
+
+	MinPasswordLength = 8
 )
 
 // VerificationCode represents a one-time email verification code issuance request and response.
@@ -81,8 +83,8 @@ func (p *PasswordReset) Validate() error {
 	if strings.TrimSpace(p.VerificationCode) == "" {
 		return errors.New("verificationCode is required")
 	}
-	if len(p.NewPassword) < 8 {
-		return errors.New("newPassword must be at least 8 characters")
+	if len(p.NewPassword) < MinPasswordLength {
+		return fmt.Errorf("newPassword must be at least %d characters", MinPasswordLength)
 	}
 	return nil
 }

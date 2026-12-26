@@ -74,9 +74,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-[#14161F]">GamePanel Lite</h2>
-            <Badge tone="neutral">
-              <Mono>v{currentVer}</Mono>
-            </Badge>
+            <Mono className="text-sm font-medium text-[#5B6075]">v{currentVer}</Mono>
             {releaseInfo &&
               (hasUpdate ? (
                 <Badge tone="accent">可升级至 v{latestVer}</Badge>
@@ -123,7 +121,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
               自动拉取最新镜像并平滑重启容器，保留全部实例数据与面板配置。
             </div>
           </div>
-          <div className="flex max-w-full items-center gap-2 rounded-xl border border-[#DDE1EE] bg-white px-3 py-1.5">
+          <div className="flex max-w-full items-center gap-2 rounded-lg bg-white/85 px-3 py-1.5">
             <Mono className="truncate text-xs text-[#14161F]">{upgradeCmd}</Mono>
             <CopyButton text={upgradeCmd} label="复制命令" />
           </div>
@@ -140,7 +138,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
         </div>
 
         {entries.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#DDE1EE] px-4 py-8 text-center text-xs text-[#8A90A6]">
+          <div className="py-8 text-center text-xs text-[#8A90A6]">
             暂未获取到版本更新记录，可点击右上角「检查更新」重试或前往官网查看。
           </div>
         ) : (
@@ -158,8 +156,11 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Mono className="text-sm font-semibold text-[#14161F]">v{ver}</Mono>
-                    {isLatest && hasUpdate && <Badge tone="accent">最新</Badge>}
-                    {isCurrent && <Badge tone="neutral">当前</Badge>}
+                    {isLatest && hasUpdate ? (
+                      <Badge tone="accent">最新</Badge>
+                    ) : isCurrent ? (
+                      <Badge tone="neutral">当前</Badge>
+                    ) : null}
                     {entry.date && (
                       <span className="text-xs text-[#8A90A6]">{entry.date.slice(0, 10)}</span>
                     )}

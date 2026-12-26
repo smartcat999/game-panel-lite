@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
+	"github.com/smartcat999/game-panel-cloud/pkg/models"
 	"github.com/smartcat999/game-panel-cloud/pkg/models/iam/authcode"
 	usermodel "github.com/smartcat999/game-panel-cloud/pkg/models/iam/user"
 )
@@ -88,6 +90,9 @@ func (h *handler) prepareAnonymousSelfRegister(ctx context.Context, user *iamv1.
 	}
 	if err := user.Validate(); err != nil {
 		return err
+	}
+	if existing, err := h.op.Get(ctx, user.Metadata.Name); err == nil && existing != nil {
+		return fmt.Errorf("%w: username %q is already taken", models.ErrConflict, user.Metadata.Name)
 	}
 	if cfg.Mail.IsConfigured() {
 		if h.authCode == nil {

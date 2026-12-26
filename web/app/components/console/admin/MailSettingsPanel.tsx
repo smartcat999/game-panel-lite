@@ -1,7 +1,7 @@
 "use client";
 
 import { Send } from "lucide-react";
-import { Button, Field, Input, Select, Switch } from "../ui";
+import { Button, Field, Input, Segmented, Select, Switch } from "../ui";
 import type { MailSettingSpec, PlatformSettingItem } from "../../../console/lib/types";
 
 type MailProvider = "disabled" | "resend" | "smtp";
@@ -74,34 +74,18 @@ export function MailSettingsPanel({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-4">
+      <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
         <div>
           <span className="text-sm font-medium text-[#14161F]">邮件发信通道</span>
           <span className="ml-2.5 text-xs text-[#8A90A6]">用于注册验证码与找回密码</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="邮件发信通道">
-          {PROVIDER_OPTIONS.map((opt) => {
-            const active = provider === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                disabled={locked}
-                onClick={() => handleProviderChange(opt.value)}
-                className={
-                  "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed " +
-                  (active
-                    ? "bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
-                    : "text-[#5B6075] hover:bg-[#F4F5FA] hover:text-[#14161F]")
-                }
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <Segmented
+          size="sm"
+          label="邮件发信通道"
+          value={provider}
+          onChange={(next) => handleProviderChange(next as MailProvider)}
+          items={PROVIDER_OPTIONS}
+        />
       </div>
 
       {provider === "disabled" ? (
@@ -272,11 +256,14 @@ export function MailSettingsPanel({
       )}
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF0F7] px-6 py-4">
-        <div>
+        <div className="flex items-center gap-3">
           {item?.source === "database" && !locked && (
             <Button variant="ghost" size="sm" onClick={onRequestReset}>
               恢复默认
             </Button>
+          )}
+          {dirty && !locked && (
+            <span className="text-xs text-[#B54708]">有未保存的更改</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
