@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -228,6 +228,8 @@ interface AuthFormProps {
   password: string;
   showPassword: boolean;
   loading: boolean;
+  demoUser: string | null;
+  demoLoading: boolean;
   sendingCode: boolean;
   cooldown: number;
   error: string | null;
@@ -240,6 +242,7 @@ interface AuthFormProps {
   onPasswordChange: (v: string) => void;
   onTogglePassword: () => void;
   onSendCode: () => void;
+  onDemoLogin: () => void;
   onSubmit: (e: FormEvent) => void;
 }
 
@@ -257,6 +260,8 @@ function AuthForm({
   password,
   showPassword,
   loading,
+  demoUser,
+  demoLoading,
   sendingCode,
   cooldown,
   error,
@@ -269,6 +274,7 @@ function AuthForm({
   onPasswordChange,
   onTogglePassword,
   onSendCode,
+  onDemoLogin,
   onSubmit,
 }: AuthFormProps) {
   const inputCls = dark
@@ -536,15 +542,32 @@ function AuthForm({
           </div>
         )}
 
-        <div className="pt-5">
+        <div className="space-y-2.5 pt-5">
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || demoLoading}
             className="relative inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-b from-[#3446F5] to-[#2635DF] text-[14px] font-medium text-white shadow-[0_14px_30px_-12px_rgba(43,58,232,0.78),inset_0_1px_0_rgba(255,255,255,0.28)] transition hover:from-[#3D4FFF] hover:to-[#2B3AE8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>{submitLabel}</span>
           </button>
+
+          {mode === "login" && demoUser && (
+            <button
+              type="button"
+              onClick={onDemoLogin}
+              disabled={loading || demoLoading}
+              className={
+                "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border text-[14px] font-medium transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 " +
+                (dark
+                  ? "border-white/14 bg-white/[0.05] text-[#DCE3FF] hover:border-[#6F82FF]/60 hover:bg-white/[0.09]"
+                  : "border-[#D4DAEE] bg-white/90 text-[#2B3AE8] hover:border-[#2B3AE8]/45 hover:bg-[#F3F5FE]")
+              }
+            >
+              {demoLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{demoLoading ? "正在进入演示…" : "游客体验"}</span>
+            </button>
+          )}
         </div>
 
         {/* Scheme A: Symmetrical bottom action line */}
@@ -691,6 +714,9 @@ export default function AuthPortal() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [demoUser, setDemoUser] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const autoDemoTriggeredRef = useRef(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -755,6 +781,56 @@ export default function AuthPortal() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [cooldown]);
+
+  const handleDemoLogin = useCallback(async () => {
+    setError(null);
+    setNotice(null);
+    setDemoLoading(true);
+    try {
+      const res = await fetch("/api/demo-login", { method: "POST", cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.token) {
+        setError(
+          typeof body?.message === "string" && body.message
+            ? body.message
+            : "演示账号登录失败，请稍后重试",
+        );
+        return;
+      }
+      saveSession({
+        token: body.token,
+        sessionName: typeof body?.sessionName === "string" ? body.sessionName : undefined,
+        userName: typeof body?.userName === "string" && body.userName ? body.userName : "viewer",
+      });
+      router.replace(safeNextTarget());
+    } catch {
+      setError("网络连接失败，请检查网络后重试");
+    } finally {
+      setDemoLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (checkingAuth) return;
+    let cancelled = false;
+    fetch("/api/demo-login", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ enabled?: boolean; username?: string }>) : null))
+      .then((data) => {
+        if (cancelled || !data?.enabled || !data.username) return;
+        setDemoUser(data.username);
+        const wantsAutoDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+        if (wantsAutoDemo && !autoDemoTriggeredRef.current) {
+          autoDemoTriggeredRef.current = true;
+          void handleDemoLogin();
+        }
+      })
+      .catch(() => {
+        // Optional demo login probe; ignored on self-hosted setups.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkingAuth, handleDemoLogin]);
 
   const switchMode = (next: PortalMode) => {
     setMode(next);
@@ -1057,6 +1133,8 @@ export default function AuthPortal() {
               password={password}
               showPassword={showPassword}
               loading={loading}
+              demoUser={demoUser}
+              demoLoading={demoLoading}
               sendingCode={sendingCode}
               cooldown={cooldown}
               error={error}
@@ -1069,6 +1147,7 @@ export default function AuthPortal() {
               onPasswordChange={setPassword}
               onTogglePassword={() => setShowPassword((v) => !v)}
               onSendCode={() => void handleSendCode()}
+              onDemoLogin={() => void handleDemoLogin()}
               onSubmit={handleSubmit}
             />
           </div>
@@ -1186,6 +1265,8 @@ export default function AuthPortal() {
             password={password}
             showPassword={showPassword}
             loading={loading}
+            demoUser={demoUser}
+            demoLoading={demoLoading}
             sendingCode={sendingCode}
             cooldown={cooldown}
             error={error}
@@ -1198,6 +1279,7 @@ export default function AuthPortal() {
             onPasswordChange={setPassword}
             onTogglePassword={() => setShowPassword((v) => !v)}
             onSendCode={() => void handleSendCode()}
+            onDemoLogin={() => void handleDemoLogin()}
             onSubmit={handleSubmit}
           />
         </main>
