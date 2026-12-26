@@ -118,6 +118,8 @@ jobs:
           file: build/gamepanel-lite/Dockerfile
           platforms: linux/amd64
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.tags.outputs.lite }}
           cache-from: type=gha,scope=gamepanel-lite
           cache-to: type=gha,mode=max,scope=gamepanel-lite
@@ -129,6 +131,8 @@ jobs:
           file: build/web/Dockerfile
           platforms: linux/amd64
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.tags.outputs.web }}
           cache-from: type=gha,scope=gamepanel-lite-web
           cache-to: type=gha,mode=max,scope=gamepanel-lite-web
