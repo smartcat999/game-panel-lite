@@ -1930,11 +1930,7 @@ export default function AdminNodesPage() {
         <>
           <PageHeader
             title={hasGateways ? "节点网络" : "计算节点"}
-            description={
-              nodes.length > 0
-                ? `${readyCount} 台可调度 · 共 ${nodes.length} 台计算节点`
-                : undefined
-            }
+            description={`${readyCount} 台可调度 · 共 ${nodes.length} 台计算节点`}
             actions={
               <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
                 添加节点

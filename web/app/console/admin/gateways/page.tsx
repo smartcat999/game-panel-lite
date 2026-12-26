@@ -975,11 +975,7 @@ export default function AdminGatewaysPage() {
         <>
           <PageHeader
             title="节点网络"
-            description={
-              gateways.length > 0
-                ? `${enabledCount} 个启用中${connectedEnvoyCount > 0 ? ` · ${connectedEnvoyCount} 个边缘网关在线` : ""} · 共 ${gateways.length} 个网络接入`
-                : undefined
-            }
+            description={`${enabledCount} 个启用中${connectedEnvoyCount > 0 ? ` · ${connectedEnvoyCount} 个边缘网关在线` : ""} · 共 ${gateways.length} 个网络接入`}
             actions={
               <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
                 添加接入

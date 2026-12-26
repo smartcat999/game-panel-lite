@@ -457,11 +457,7 @@ function TenantsInner() {
     <div>
       <PageHeader
         title="用户与组织"
-        description={
-          tenants.length > 0
-            ? `共 ${tenants.length} 个工作区（${orgCount} 个团队 · ${personalCount} 个个人）`
-            : undefined
-        }
+        description={`共 ${tenants.length} 个工作区（${orgCount} 个团队 · ${personalCount} 个个人）`}
         actions={
           activeView !== "metering" ? (
             <div className="flex flex-wrap items-center gap-2.5">
