@@ -14,11 +14,12 @@ import (
 func TestOperatorUpdateDetection(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{
-			"version":"2.3.0",
-			"title":"新增外观与云端桥接",
+			"version":"2.3.1",
+			"title":"创意工坊免 Key 浏览",
 			"highlights":["新增版本检查","修复帕鲁存档同步"],
-			"upgradeCommand":"GP_IMAGE_TAG=v2.3.0 docker compose pull && docker compose up -d",
-			"changelogUrl":"https://gamepanel.site/changelog#lite-v2.3.0"
+			"upgradeCommand":"curl -fsSL https://gamepanel.site/install.sh | bash",
+			"changelogUrl":"https://gamepanel.site/changelog#lite-v2.3.1",
+			"recent":[{"version":"2.3.1","date":"2026-12-26","title":"创意工坊免 Key 浏览"},{"version":"2.3.0","date":"2026-12-26","title":"3 容器重构"}]
 		}`))
 	}))
 	defer srv.Close()
@@ -33,7 +34,7 @@ func TestOperatorUpdateDetection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get failed: %v", err)
 	}
-	if rel.Kind != corev1.KindRelease || !rel.HasUpdate || rel.LatestVersion != "2.3.0" {
+	if rel.Kind != corev1.KindRelease || !rel.HasUpdate || rel.LatestVersion != "2.3.1" || len(rel.Recent) != 2 {
 		t.Fatalf("unexpected release: %+v", rel)
 	}
 }

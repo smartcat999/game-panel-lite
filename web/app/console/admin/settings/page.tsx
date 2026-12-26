@@ -32,8 +32,9 @@ import type {
 import { errorMessage } from "../../lib/session";
 import { RegistrySettingsPanel } from "../../../components/console/admin/RegistrySettingsPanel";
 import { MailSettingsPanel } from "../../../components/console/admin/MailSettingsPanel";
+import { AboutReleasePanel } from "../../../components/console/admin/AboutReleasePanel";
 
-type SettingTab = "storage" | "registry" | "observability" | "mail" | "cloud";
+type SettingTab = "storage" | "registry" | "observability" | "mail" | "cloud" | "about";
 type S3VendorPreset = "oss" | "cos" | "r2" | "aws" | "minio" | "custom";
 
 const BINDINGS_API = "/apis/core.gamepanel.io/v1/cloudbindings";
@@ -148,8 +149,9 @@ function formatCountdown(iso?: string, nowMs = Date.now()): string {
 }
 
 export default function AdminSettingsPage() {
-  const { apiFetch, toast, capabilities, isLite } = useConsole();
+  const { apiFetch, toast, capabilities, isLite, releaseInfo, refreshReleaseInfo } = useConsole();
   const hasCloudBinding = Boolean(capabilities.features.cloudBinding);
+  const hasReleaseCheck = Boolean(capabilities.features.releaseCheck);
   const hasFullObsStack = Boolean(capabilities.features.observabilityStack || capabilities.features.alerts);
 
   const [tab, setTab] = useState<SettingTab>("storage");
@@ -222,13 +224,28 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("tab");
-    if (raw === "storage" || raw === "registry" || raw === "observability" || raw === "mail") {
-      setTab(raw);
-    } else if (raw === "cloud" && hasCloudBinding) {
-      setTab("cloud");
-    }
-  }, [hasCloudBinding]);
+    const syncFromSearch = () => {
+      const raw = new URLSearchParams(window.location.search).get("tab");
+      if (raw === "storage" || raw === "registry" || raw === "observability" || raw === "mail") {
+        setTab(raw);
+      } else if (raw === "cloud" && hasCloudBinding) {
+        setTab("cloud");
+      } else if (raw === "about" && hasReleaseCheck) {
+        setTab("about");
+      }
+    };
+    const onTabEvent = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail === "about" && hasReleaseCheck) setTab("about");
+    };
+    syncFromSearch();
+    window.addEventListener("popstate", syncFromSearch);
+    window.addEventListener("gp-settings-tab", onTabEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromSearch);
+      window.removeEventListener("gp-settings-tab", onTabEvent);
+    };
+  }, [hasCloudBinding, hasReleaseCheck]);
 
   const changeTab = (next: SettingTab) => {
     setTab(next);
@@ -649,6 +666,7 @@ export default function AdminSettingsPage() {
     { value: "observability", label: hasFullObsStack ? "监控与日志" : "监控时序" },
     { value: "mail", label: "邮件服务" },
     ...(hasCloudBinding ? [{ value: "cloud" as const, label: "云端连接" }] : []),
+    ...(hasReleaseCheck ? [{ value: "about" as const, label: "关于" }] : []),
   ];
 
   const handleVendorChange = (nextVendor: S3VendorPreset) => {
@@ -697,6 +715,22 @@ export default function AdminSettingsPage() {
                 <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
                 <span>
                   云端连接 <strong className="font-semibold text-[#14161F]">{cloudSummaryLabel}</strong>
+                </span>
+              </>
+            )}
+            {hasReleaseCheck && releaseInfo?.currentVersion && (
+              <>
+                <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
+                <span>
+                  版本{" "}
+                  <strong className="font-mono font-semibold text-[#14161F]">
+                    v{releaseInfo.currentVersion}
+                  </strong>
+                  {releaseInfo.hasUpdate && (
+                    <span className="ml-1.5 font-mono text-xs font-medium text-[#2E5BFF]">
+                      ↑ v{releaseInfo.latestVersion}
+                    </span>
+                  )}
                 </span>
               </>
             )}
@@ -1068,6 +1102,20 @@ export default function AdminSettingsPage() {
             onTest={() => void handleTest("mail")}
             onSave={() => void handleSave("mail")}
             onRequestReset={() => setResetTarget("mail")}
+          />
+        ) : tab === "about" ? (
+          <AboutReleasePanel
+            releaseInfo={releaseInfo}
+            onCheckUpdate={async () => {
+              const latest = await refreshReleaseInfo(true);
+              if (!latest) {
+                toast("error", "检查更新失败，请稍后重试");
+              } else if (latest.hasUpdate) {
+                toast("info", `发现新版本 v${latest.latestVersion}`);
+              } else {
+                toast("success", `当前 v${latest.currentVersion} 已是最新版本`);
+              }
+            }}
           />
         ) : isAuthorizingFlow && binding ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">

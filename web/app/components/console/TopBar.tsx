@@ -14,6 +14,7 @@ import {
   Cpu,
   Gauge,
   Globe,
+  Info,
   Laptop,
   LayoutGrid,
   LogOut,
@@ -906,11 +907,12 @@ function NotificationMenu() {
 
 // --------------------------------------------------------------- user menu
 function UserMenu() {
-  const { userName, me, isAdmin, logout } = useConsole();
+  const { userName, me, isAdmin, logout, capabilities, releaseInfo } = useConsole();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(ref, close, open);
+  const showAbout = isAdmin && Boolean(capabilities.features.releaseCheck);
 
   const item = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[#14161F] hover:bg-[#F5F7FD]";
   return (
@@ -946,6 +948,33 @@ function UserMenu() {
             <Link role="menuitem" href="/console/admin/settings" onClick={close} className={item}>
               <SlidersHorizontal className="h-4 w-4 text-[#5B6075]" />
               系统设置
+            </Link>
+          )}
+          {showAbout && (
+            <Link
+              role="menuitem"
+              href="/console/admin/settings?tab=about"
+              onClick={() => {
+                close();
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("gp-settings-tab", { detail: "about" }));
+                }
+              }}
+              className={cx(item, "justify-between")}
+            >
+              <span className="flex items-center gap-3">
+                <Info className="h-4 w-4 text-[#5B6075]" />
+                关于
+              </span>
+              {releaseInfo?.hasUpdate ? (
+                <span className="font-mono text-xs font-medium text-[#2E5BFF]">
+                  ↑ v{releaseInfo.latestVersion}
+                </span>
+              ) : releaseInfo?.currentVersion ? (
+                <span className="font-mono text-xs text-[#8A90A6]">
+                  v{releaseInfo.currentVersion}
+                </span>
+              ) : null}
             </Link>
           )}
           <div className="my-1 h-px bg-[#EEF0F7]" />

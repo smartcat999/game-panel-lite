@@ -33,6 +33,7 @@ import {
   type InstanceItem,
   type NodeItem,
   type PlatformCapabilities,
+  type ReleaseInfo,
   type RuntimeClass,
   type Tenant,
   type UserItem,
@@ -85,6 +86,8 @@ interface ConsoleContextValue {
   quota: QuotaSummary;
 
   loading: boolean;
+  releaseInfo: ReleaseInfo | null;
+  refreshReleaseInfo: (force?: boolean) => Promise<ReleaseInfo | null>;
   reload: () => Promise<void>;
   reloadInstances: () => Promise<void>;
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>;
@@ -158,6 +161,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   const [nodes, setNodes] = useState<NodeItem[]>([]);
   const [gateways, setGateways] = useState<GatewayItem[]>([]);
   const [runtimeClasses, setRuntimeClasses] = useState<RuntimeClass[]>([]);
+  const [releaseInfo, setReleaseInfo] = useState<ReleaseInfo | null>(null);
   const [apps, setApps] = useState<AppItem[]>([]);
   const [users, setUsers] = useState<UserItem[]>([]);
   const [globalRoles, setGlobalRoles] = useState<GlobalRoleItem[]>([]);
@@ -712,6 +716,28 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
     };
   }, [tenantObj, scopedInstances]);
 
+  const refreshReleaseInfo = useCallback(
+    async (force = false): Promise<ReleaseInfo | null> => {
+      if (!token || !capabilitiesRef.current.features.releaseCheck) return null;
+      try {
+        const qs = force ? "?refresh=true" : "";
+        const res = await apiFetch(`/apis/core.gamepanel.io/v1/releases/latest${qs}`);
+        if (!res.ok) return null;
+        const data = (await res.json()) as ReleaseInfo;
+        setReleaseInfo(data);
+        return data;
+      } catch {
+        return null;
+      }
+    },
+    [apiFetch, token],
+  );
+
+  useEffect(() => {
+    if (!token || !isAdmin || !capabilities.features.releaseCheck) return;
+    void refreshReleaseInfo(false);
+  }, [token, isAdmin, capabilities.features.releaseCheck, refreshReleaseInfo]);
+
   const logout = useCallback(async () => {
     try {
       const sid = readSessionName(token) || (await resolveCurrentSession())?.sessionName || "";
@@ -754,6 +780,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       globalRoleBindings,
       quota,
       loading,
+      releaseInfo,
+      refreshReleaseInfo,
       reload,
       reloadInstances,
       apiFetch,
@@ -788,6 +816,8 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       globalRoleBindings,
       quota,
       loading,
+      releaseInfo,
+      refreshReleaseInfo,
       reload,
       reloadInstances,
       apiFetch,

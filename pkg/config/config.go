@@ -231,7 +231,7 @@ func (c *ServerConfig) Default() {
 		c.ShutdownTimeout = 15 * time.Second
 	}
 	if strings.TrimSpace(c.AppVersion) == "" {
-		c.AppVersion = "2.3.0"
+		c.AppVersion = "2.3.2"
 	}
 	if strings.TrimSpace(c.UpdateManifestURL) == "" {
 		c.UpdateManifestURL = "https://gamepanel.site/api/releases/lite.json"

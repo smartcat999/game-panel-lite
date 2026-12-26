@@ -428,28 +428,28 @@ export function TaskLogModal({
 
         <div className={`overflow-hidden rounded-xl border ${focusOuterBorder}`}>
           <div className={`border-b px-3.5 py-2.5 ${focusHeaderTone}`}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 text-[13px]">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
                 <StepStatusIcon status={focusStep.status} />
                 <span
                   className={
                     focusStep.status === "failed"
-                      ? "shrink-0 font-semibold text-[#912018]"
-                      : "shrink-0 font-semibold text-[#14161F]"
+                      ? "truncate font-semibold text-[#912018]"
+                      : "truncate font-semibold text-[#14161F]"
                   }
                 >
                   {focusStep.label}
                 </span>
                 {focusSummaryText && focusSummaryText !== focusStep.label && (
                   <>
-                    <span className="text-[#CBD0E6]" aria-hidden="true">
+                    <span className="hidden text-[#CBD0E6] sm:inline" aria-hidden="true">
                       ·
                     </span>
                     <span
                       className={
                         focusStep.status === "failed"
-                          ? "truncate text-[12.5px] font-medium text-[#B42318]"
-                          : "truncate text-[12.5px] text-[#5B6075]"
+                          ? "hidden truncate text-[12.5px] font-medium text-[#B42318] sm:inline"
+                          : "hidden truncate text-[12.5px] text-[#5B6075] sm:inline"
                       }
                       title={focusSummaryText}
                     >
@@ -460,7 +460,7 @@ export function TaskLogModal({
               </div>
               <div className="flex shrink-0 items-center gap-2.5">
                 {isActive && (byteSummary || speedBytesPerSec > 0 || !isIndeterminate) && (
-                  <div className="flex items-center gap-2 text-xs tabular-nums">
+                  <div className="hidden items-center gap-2 text-xs tabular-nums sm:flex">
                     {byteSummary && <span className="font-medium text-[#5B6075]">{byteSummary}</span>}
                     {speedBytesPerSec > 0 && (
                       <span className="text-[#8A90A6]">{formatTaskByteValue(speedBytesPerSec)}/s</span>
@@ -478,8 +478,8 @@ export function TaskLogModal({
                     onClick={() => void copyLogs()}
                     className={
                       focusStep.status === "failed"
-                        ? "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEE4E2]"
-                        : "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#5B6075] transition-colors hover:bg-white/80 hover:text-[#14161F]"
+                        ? "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#B42318] transition-colors hover:bg-[#FEE4E2]"
+                        : "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#5B6075] transition-colors hover:bg-white/80 hover:text-[#14161F]"
                     }
                   >
                     {copiedLogs ? (
@@ -492,6 +492,31 @@ export function TaskLogModal({
                 )}
               </div>
             </div>
+            {focusSummaryText && focusSummaryText !== focusStep.label && (
+              <p
+                className={
+                  focusStep.status === "failed"
+                    ? "mt-1 truncate pl-6 text-xs font-medium text-[#B42318] sm:hidden"
+                    : "mt-1 truncate pl-6 text-xs text-[#5B6075] sm:hidden"
+                }
+                title={focusSummaryText}
+              >
+                {focusSummaryText}
+              </p>
+            )}
+            {isActive && (byteSummary || speedBytesPerSec > 0 || !isIndeterminate) && (
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-xs tabular-nums sm:hidden">
+                <div className="flex min-w-0 items-center gap-2 truncate">
+                  {byteSummary && <span className="font-medium text-[#5B6075]">{byteSummary}</span>}
+                  {speedBytesPerSec > 0 && (
+                    <span className="text-[#8A90A6]">{formatTaskByteValue(speedBytesPerSec)}/s</span>
+                  )}
+                </div>
+                {!isIndeterminate && (
+                  <span className="shrink-0 font-semibold text-[#14161F]">{clampedProgress}%</span>
+                )}
+              </div>
+            )}
             {isActive && (
               <div className="mt-2">
                 {isIndeterminate ? (

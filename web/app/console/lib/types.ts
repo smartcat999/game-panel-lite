@@ -1568,6 +1568,30 @@ export interface CloudBinding {
   };
 }
 
+export interface ReleaseNote {
+  version: string;
+  tag?: string;
+  date?: string;
+  title?: string;
+  summary?: string;
+  highlights?: string[];
+  releaseNotes?: string;
+}
+
+export interface ReleaseInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  title?: string;
+  summary?: string;
+  highlights?: string[];
+  releaseNotes?: string;
+  upgradeCommand?: string;
+  changelogUrl: string;
+  publishedAt?: string;
+  recent?: ReleaseNote[];
+}
+
 export interface PlatformFeatureFlags {
   multiTenant: boolean;
   billing: boolean;

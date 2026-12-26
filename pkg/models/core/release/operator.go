@@ -28,14 +28,15 @@ type Operator interface {
 }
 
 type manifestPayload struct {
-	Version        string   `json:"version"`
-	Title          string   `json:"title"`
-	Summary        string   `json:"summary"`
-	Highlights     []string `json:"highlights"`
-	ReleaseNotes   string   `json:"releaseNotes"`
-	UpgradeCommand string   `json:"upgradeCommand"`
-	ChangelogURL   string   `json:"changelogUrl"`
-	PublishedAt    string   `json:"publishedAt"`
+	Version        string               `json:"version"`
+	Title          string               `json:"title"`
+	Summary        string               `json:"summary"`
+	Highlights     []string             `json:"highlights"`
+	ReleaseNotes   string               `json:"releaseNotes"`
+	UpgradeCommand string               `json:"upgradeCommand"`
+	ChangelogURL   string               `json:"changelogUrl"`
+	PublishedAt    string               `json:"publishedAt"`
+	Recent         []corev1.ReleaseNote `json:"recent"`
 }
 
 type operator struct {
@@ -152,6 +153,7 @@ func (o *operator) buildRelease(m manifestPayload) *corev1.Release {
 		UpgradeCommand: strings.TrimSpace(m.UpgradeCommand),
 		ChangelogURL:   changelog,
 		PublishedAt:    strings.TrimSpace(m.PublishedAt),
+		Recent:         m.Recent,
 	}
 }
 

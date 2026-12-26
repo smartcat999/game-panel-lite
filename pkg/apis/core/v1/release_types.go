@@ -8,6 +8,17 @@ const (
 	DefaultReleaseName = "latest"
 )
 
+// ReleaseNote describes a single historical or current GamePanel release entry for in-app changelogs.
+type ReleaseNote struct {
+	Version      string   `json:"version"`
+	Tag          string   `json:"tag,omitempty"`
+	Date         string   `json:"date,omitempty"`
+	Title        string   `json:"title,omitempty"`
+	Summary      string   `json:"summary,omitempty"`
+	Highlights   []string `json:"highlights,omitempty"`
+	ReleaseNotes string   `json:"releaseNotes,omitempty"`
+}
+
 // Release describes the running GamePanel Lite build and latest upstream release metadata.
 type Release struct {
 	metav1.TypeMeta `json:",inline"`
@@ -22,4 +33,5 @@ type Release struct {
 	UpgradeCommand  string            `json:"upgradeCommand,omitempty"`
 	ChangelogURL    string            `json:"changelogUrl"`
 	PublishedAt     string            `json:"publishedAt,omitempty"`
+	Recent          []ReleaseNote     `json:"recent,omitempty"`
 }
