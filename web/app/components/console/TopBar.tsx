@@ -1047,7 +1047,7 @@ export default function TopBar() {
 
   return (
     <>
-      <header className="gp-console-topbar sticky top-0 z-40 border-b border-[#E3E6F2] bg-white/90 backdrop-blur-xl">
+      <header className="gp-console-topbar sticky top-0 z-50 border-b border-[#E3E6F2] bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-1.5 px-3 sm:gap-2 sm:px-6">
           {/* Left: Brand + Breadcrumb Slash + Borderless Scope/Workspace Switcher */}
           <Link

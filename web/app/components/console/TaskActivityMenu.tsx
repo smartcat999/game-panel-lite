@@ -212,23 +212,43 @@ export function TaskActivityMenu() {
   const [loading, setLoading] = useState(false);
   const [cancellingKey, setCancellingKey] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [anchorPos, setAnchorPos] = useState<{ top: number; right: number }>({ top: 60, right: 16 });
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const updateAnchorPos = useCallback(() => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect || typeof window === "undefined") return;
+    setAnchorPos({
+      top: Math.round(rect.bottom + 8),
+      right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    updateAnchorPos();
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (ref.current?.contains(target) || panelRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest('[role="menu"]')) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    window.addEventListener("resize", updateAnchorPos);
+    window.addEventListener("scroll", updateAnchorPos, true);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("resize", updateAnchorPos);
+      window.removeEventListener("scroll", updateAnchorPos, true);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, updateAnchorPos]);
 
   const coreListPath = isAdmin
     ? "/apis/core.gamepanel.io/v1/tasks"
@@ -421,178 +441,184 @@ export function TaskActivityMenu() {
         {open &&
           typeof document !== "undefined" &&
           createPortal(
-            <div
-              aria-hidden="true"
-              onClick={() => setOpen(false)}
-              className="fixed inset-0 top-14 z-40 bg-[#14161F]/20 backdrop-blur-[1px] sm:hidden"
-            />,
-            document.body,
-          )}
-
-        {open && (
-          <div
-            role="dialog"
-            aria-label="后台任务中心"
-            className="gp-popover-in fixed inset-x-3 top-[60px] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_20px_50px_rgba(20,22,31,0.16)] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:max-h-none sm:w-[420px] sm:shadow-[0_20px_50px_rgba(20,22,31,0.12)]"
-          >
-            <div className="flex shrink-0 items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-[#14161F]">后台任务</span>
-                {activeCount > 0 && (
-                  <Badge tone="accent">{activeCount} 项进行中</Badge>
-                )}
-              </div>
-              <div className="flex items-center gap-1">
-                <IconButton
-                  label="刷新任务列表"
-                  className="h-7 w-7 bg-transparent"
-                  onClick={() => void loadTasks()}
-                  disabled={loading}
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
-                </IconButton>
-                <IconButton
-                  label="关闭任务列表"
-                  className="h-7 w-7 bg-transparent sm:hidden"
-                  onClick={() => setOpen(false)}
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden />
-                </IconButton>
-              </div>
-            </div>
-
-            <div className="shrink-0 border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2">
-              <Segmented<FilterMode>
-                size="sm"
-                label="任务状态筛选"
-                value={filter}
-                onChange={setFilter}
-                items={[
-                  { value: "all", label: "全部" },
-                  { value: "active", label: "进行中" },
-                  { value: "failed", label: "异常" },
-                ]}
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => setOpen(false)}
+                className="fixed inset-0 top-14 z-[65] bg-[#14161F]/20 backdrop-blur-[1px] sm:hidden"
               />
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#EEF0F7] sm:max-h-[380px]">
-              {visibleTasks.length === 0 ? (
-                <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
-                  {filter === "active"
-                    ? "当前没有正在执行的后台任务"
-                    : filter === "failed"
-                      ? "最近没有异常任务"
-                      : "暂无后台任务记录"}
-                </div>
-              ) : (
-                visibleTasks.map((item) => {
-                  const badge = phaseBadge(item.phase);
-                  const isActive =
-                    item.phase === "Pending" ||
-                    item.phase === "Running" ||
-                    item.phase === "Cancelling";
-                  const canCancel = item.phase === "Pending" || item.phase === "Running";
-                  const rowBusy = cancellingKey === item.key;
-
-                  const summaryText =
-                    item.phase === "Failed"
-                      ? item.message || item.errorDetail || "任务执行失败"
-                      : item.phase === "Cancelled"
-                        ? item.message || "任务已取消"
-                        : item.message || "任务已完成";
-
-                  return (
-                    <div
-                      key={item.key}
-                      className="flex min-h-[64px] items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#FAFBFD] sm:gap-3 sm:px-4"
+              <div
+                ref={panelRef}
+                role="dialog"
+                aria-label="后台任务中心"
+                style={
+                  {
+                    "--gp-task-top": `${anchorPos.top}px`,
+                    "--gp-task-right": `${anchorPos.right}px`,
+                  } as React.CSSProperties
+                }
+                className="gp-popover-in fixed inset-x-3 top-[60px] z-[70] flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_20px_50px_rgba(20,22,31,0.16)] sm:inset-x-auto sm:top-[var(--gp-task-top)] sm:right-[var(--gp-task-right)] sm:max-h-[calc(100dvh-5rem)] sm:w-[420px] sm:shadow-[0_20px_50px_rgba(20,22,31,0.12)]"
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-[#14161F]">后台任务</span>
+                    {activeCount > 0 && (
+                      <Badge tone="accent">{activeCount} 项进行中</Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <IconButton
+                      label="刷新任务列表"
+                      className="h-7 w-7 bg-transparent"
+                      onClick={() => void loadTasks()}
+                      disabled={loading}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedKey(item.key);
-                          setOpen(false);
-                        }}
-                        className={`min-w-0 flex-1 space-y-1 text-left ${focusRing} rounded`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 text-[11px] font-medium text-[#5B6075]">
-                            {item.kindLabel}
-                          </span>
-                          <span className="truncate text-[13px] font-medium text-[#14161F]">
-                            {item.title}
-                          </span>
-                        </div>
-                        <div className="flex h-4 items-center gap-1.5 text-[11px]">
-                          {isActive ? (
-                            <>
-                              <progress
-                                className="gp-progress w-16 shrink-0 sm:w-24"
-                                max={100}
-                                {...(item.progress > 0 ? { value: Math.min(100, item.progress) } : {})}
-                              />
-                              {item.progress > 0 ? (
-                                <span className="shrink-0 tabular-nums text-[#5B6075]">
-                                  {item.progress}%
-                                </span>
+                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
+                    </IconButton>
+                    <IconButton
+                      label="关闭任务列表"
+                      className="h-7 w-7 bg-transparent sm:hidden"
+                      onClick={() => setOpen(false)}
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden />
+                    </IconButton>
+                  </div>
+                </div>
+
+                <div className="shrink-0 border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2">
+                  <Segmented<FilterMode>
+                    size="sm"
+                    label="任务状态筛选"
+                    value={filter}
+                    onChange={setFilter}
+                    items={[
+                      { value: "all", label: "全部" },
+                      { value: "active", label: "进行中" },
+                      { value: "failed", label: "异常" },
+                    ]}
+                  />
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#EEF0F7] sm:max-h-[380px]">
+                  {visibleTasks.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
+                      {filter === "active"
+                        ? "当前没有正在执行的后台任务"
+                        : filter === "failed"
+                          ? "最近没有异常任务"
+                          : "暂无后台任务记录"}
+                    </div>
+                  ) : (
+                    visibleTasks.map((item) => {
+                      const badge = phaseBadge(item.phase);
+                      const isActive =
+                        item.phase === "Pending" ||
+                        item.phase === "Running" ||
+                        item.phase === "Cancelling";
+                      const canCancel = item.phase === "Pending" || item.phase === "Running";
+                      const rowBusy = cancellingKey === item.key;
+
+                      const summaryText =
+                        item.phase === "Failed"
+                          ? item.message || item.errorDetail || "任务执行失败"
+                          : item.phase === "Cancelled"
+                            ? item.message || "任务已取消"
+                            : item.message || "任务已完成";
+
+                      return (
+                        <div
+                          key={item.key}
+                          className="flex min-h-[64px] items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#FAFBFD] sm:gap-3 sm:px-4"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedKey(item.key);
+                              setOpen(false);
+                            }}
+                            className={`min-w-0 flex-1 space-y-1 text-left ${focusRing} rounded`}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 text-[11px] font-medium text-[#5B6075]">
+                                {item.kindLabel}
+                              </span>
+                              <span className="truncate text-[13px] font-medium text-[#14161F]">
+                                {item.title}
+                              </span>
+                            </div>
+                            <div className="flex h-4 items-center gap-1.5 text-[11px]">
+                              {isActive ? (
+                                <>
+                                  <progress
+                                    className="gp-progress w-16 shrink-0 sm:w-24"
+                                    max={100}
+                                    {...(item.progress > 0 ? { value: Math.min(100, item.progress) } : {})}
+                                  />
+                                  {item.progress > 0 ? (
+                                    <span className="shrink-0 tabular-nums text-[#5B6075]">
+                                      {item.progress}%
+                                    </span>
+                                  ) : (
+                                    <span className="truncate text-[#5B6075]">
+                                      {item.message || "执行中"}
+                                    </span>
+                                  )}
+                                </>
                               ) : (
-                                <span className="truncate text-[#5B6075]">
-                                  {item.message || "执行中"}
+                                <span
+                                  className={`truncate ${
+                                    item.phase === "Failed" ? "text-[#B42318]" : "text-[#8A90A6]"
+                                  }`}
+                                  title={summaryText}
+                                >
+                                  {summaryText}
                                 </span>
                               )}
-                            </>
-                          ) : (
-                            <span
-                              className={`truncate ${
-                                item.phase === "Failed" ? "text-[#B42318]" : "text-[#8A90A6]"
-                              }`}
-                              title={summaryText}
-                            >
-                              {summaryText}
-                            </span>
-                          )}
-                          {item.timestamp && (
-                            <span className="shrink-0 text-[#8A90A6]">
-                              · {relativeTime(item.timestamp)}
-                            </span>
-                          )}
-                        </div>
-                      </button>
+                              {item.timestamp && (
+                                <span className="shrink-0 text-[#8A90A6]">
+                                  · {relativeTime(item.timestamp)}
+                                </span>
+                              )}
+                            </div>
+                          </button>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Badge tone={badge.tone}>{badge.label}</Badge>
-                        <IconButton
-                          label="查看任务日志"
-                          className="hidden h-7 w-7 bg-transparent sm:inline-flex"
-                          onClick={() => {
-                            setSelectedKey(item.key);
-                            setOpen(false);
-                          }}
-                        >
-                          <LogIcon className="h-3.5 w-3.5" aria-hidden />
-                        </IconButton>
-                        {canCancel && (
-                          <MoreMenu
-                            label={`任务 ${item.id} 更多操作`}
-                            disabled={rowBusy}
-                            items={[
-                              {
-                                label: "取消任务",
-                                icon: <XCircle className="h-3.5 w-3.5" aria-hidden />,
-                                danger: true,
-                                disabled: rowBusy,
-                                onSelect: () => void handleCancel(item),
-                              },
-                            ]}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            <IconButton
+                              label="查看任务日志"
+                              className="hidden h-7 w-7 bg-transparent sm:inline-flex"
+                              onClick={() => {
+                                setSelectedKey(item.key);
+                                setOpen(false);
+                              }}
+                            >
+                              <LogIcon className="h-3.5 w-3.5" aria-hidden />
+                            </IconButton>
+                            {canCancel && (
+                              <MoreMenu
+                                label={`任务 ${item.id} 更多操作`}
+                                disabled={rowBusy}
+                                items={[
+                                  {
+                                    label: "取消任务",
+                                    icon: <XCircle className="h-3.5 w-3.5" aria-hidden />,
+                                    danger: true,
+                                    disabled: rowBusy,
+                                    onSelect: () => void handleCancel(item),
+                                  },
+                                ]}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </>,
+            document.body,
+          )}
       </div>
 
       {selectedTask && (
