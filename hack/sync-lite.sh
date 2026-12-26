@@ -76,6 +76,8 @@ done
 
 # Apply Lite root mappings and shared Postgres test fixture.
 cp "${ROOT_DIR}/deploy/lite/README.md" "${OUTPUT_DIR}/README.md"
+mkdir -p "${OUTPUT_DIR}/assets"
+cp "${ROOT_DIR}/deploy/lite/assets/"* "${OUTPUT_DIR}/assets/"
 cp "${ROOT_DIR}/deploy/lite/docker-compose.yaml" "${OUTPUT_DIR}/docker-compose.yaml"
 cp "${ROOT_DIR}/deploy/lite/.env.example" "${OUTPUT_DIR}/.env.example"
 cp "${ROOT_DIR}/deploy/lite/install.sh" "${OUTPUT_DIR}/install.sh"

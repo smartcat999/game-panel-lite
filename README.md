@@ -8,7 +8,7 @@
     <a href="https://dev.gamepanel.site/login?demo=1">在线体验</a> ·
     <a href="https://gamepanel.site/docs">使用文档</a> ·
     <a href="https://gamepanel.site/changelog">更新日志</a> ·
-    <a href="https://gamepanel.site/join">交流群</a>
+    <a href="#社区与协议">交流群</a>
   </p>
   <p>
     <a href="https://github.com/smartcat999/game-panel-lite/releases"><img alt="Release" src="https://img.shields.io/github/v/tag/smartcat999/game-panel-lite?sort=semver&label=Release&color=2B3AE8"></a>
@@ -66,7 +66,22 @@ docker exec gamepanel-lite gamepanel-lite reset-password --user admin
 
 ## 社区与协议
 
-- **QQ 交流群**：`1139230527`（[点击加入](https://gamepanel.site/join)）
-- **飞书交流群**：[点击加入飞书群](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=a90i7c2f-f47b-48e9-b9ad-ba7ff909b419&qr_code=true)
+<table>
+  <tr>
+    <td align="center" width="220">
+      <img src="assets/qr-qq.png" width="148" height="148" alt="GamePanel QQ 交流群二维码" />
+      <br />
+      <strong>QQ 交流群</strong><br />
+      <sub>群号：<code>1139230527</code></sub>
+    </td>
+    <td align="center" width="220">
+      <img src="assets/qr-feishu.png" width="148" height="148" alt="GamePanel 飞书交流群二维码" />
+      <br />
+      <strong>飞书交流群</strong><br />
+      <sub>开源与自托管交流</sub>
+    </td>
+  </tr>
+</table>
+
 - **问题与建议**：[GitHub Issues](https://github.com/smartcat999/game-panel-lite/issues)
 - **开源协议**：[Apache-2.0](LICENSE)

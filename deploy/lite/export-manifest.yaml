@@ -73,5 +73,7 @@ exclude_globs:
 root_mappings:
   - src: deploy/lite/README.md
     dst: README.md
+  - src: deploy/lite/assets
+    dst: assets
   - src: deploy/lite/docker-compose.yaml
     dst: docker-compose.yaml
