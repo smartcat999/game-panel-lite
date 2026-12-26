@@ -59,7 +59,10 @@ func (s *memBindingStore) Get(_ context.Context, name string) (*corev1.CloudBind
 	return &cp, nil
 }
 
-func (s *memBindingStore) UpdateStatus(_ context.Context, in *corev1.CloudBinding) (*corev1.CloudBinding, error) {
+func (s *memBindingStore) UpdateStatus(ctx context.Context, in *corev1.CloudBinding) (*corev1.CloudBinding, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cur, ok := s.items[in.Metadata.Name]
@@ -73,14 +76,20 @@ func (s *memBindingStore) UpdateStatus(_ context.Context, in *corev1.CloudBindin
 	return &ret, nil
 }
 
-func (s *memBindingStore) SaveCredentials(_ context.Context, uid, _ string, creds cbrepo.Credentials) error {
+func (s *memBindingStore) SaveCredentials(ctx context.Context, uid, _ string, creds cbrepo.Credentials) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.creds[uid] = creds
 	return nil
 }
 
-func (s *memBindingStore) LoadCredentials(_ context.Context, uid, _ string) (cbrepo.Credentials, error) {
+func (s *memBindingStore) LoadCredentials(ctx context.Context, uid, _ string) (cbrepo.Credentials, error) {
+	if err := ctx.Err(); err != nil {
+		return cbrepo.Credentials{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.creds[uid], nil

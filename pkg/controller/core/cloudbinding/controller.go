@@ -247,14 +247,16 @@ func (c *Controller) completeAuthorization(ctx context.Context, store bindingSto
 	if err != nil {
 		return err
 	}
+	opCtx := context.WithoutCancel(ctx)
 	c.stopPoller(b.Metadata.Name)
-	publishStateChanged(ctx, bus, updated)
-	return c.ensureEdgeAgent(ctx, store, reg, bus, updated)
+	publishStateChanged(opCtx, bus, updated)
+	return c.ensureEdgeAgent(opCtx, store, reg, bus, updated)
 }
 
 func (c *Controller) markDisconnected(ctx context.Context, store bindingStore, bus mq.Interface, b *corev1.CloudBinding, message string) error {
+	opCtx := context.WithoutCancel(ctx)
 	c.stopAll(b.Metadata.Name)
-	_ = store.SaveCredentials(ctx, b.Metadata.UID, c.secretFn(), cbrepo.Credentials{})
+	_ = store.SaveCredentials(opCtx, b.Metadata.UID, c.secretFn(), cbrepo.Credentials{})
 	b.Status.ObservedGeneration = b.Metadata.Generation
 	b.Status.Phase = corev1.CloudBindingPhaseDisconnected
 	b.Status.VerificationURI = ""
@@ -262,11 +264,11 @@ func (c *Controller) markDisconnected(ctx context.Context, store bindingStore, b
 	b.Status.UserCode = ""
 	b.Status.ExpiresAt = nil
 	b.Status.Message = message
-	updated, err := store.UpdateStatus(ctx, b)
+	updated, err := store.UpdateStatus(opCtx, b)
 	if err != nil {
 		return err
 	}
-	publishStateChanged(ctx, bus, updated)
+	publishStateChanged(opCtx, bus, updated)
 	return nil
 }
 
