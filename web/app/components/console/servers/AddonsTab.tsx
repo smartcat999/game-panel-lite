@@ -1681,14 +1681,14 @@ export function AddonsTab({
             tabIndex={0}
             className={`overflow-x-auto ${focusRing}`}
           >
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[640px] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
                   <th className="px-6 py-3.5 font-medium">名称</th>
-                  <th className="px-4 py-3.5 font-medium">当前版本</th>
-                  <th className="hidden px-4 py-3.5 font-medium sm:table-cell">大小</th>
-                  <th className="px-4 py-3.5 font-medium">状态</th>
-                  <th className="w-28 px-6 py-3.5 text-right font-medium">操作</th>
+                  <th className="w-[176px] px-4 py-3.5 font-medium">当前版本</th>
+                  <th className="hidden w-[104px] px-4 py-3.5 font-medium sm:table-cell">大小</th>
+                  <th className="w-[116px] px-4 py-3.5 font-medium">状态</th>
+                  <th className="w-[116px] px-6 py-3.5 text-right font-medium">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -1787,17 +1787,17 @@ export function AddonsTab({
                   return (
                     <tr key={addon.package} className="transition-colors hover:bg-[#FAFBFD]">
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3.5">
+                        <div className="flex min-w-0 items-center gap-3.5">
                           <AddonThumb src={meta?.iconUrl} title={title} />
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <button
                               type="button"
                               onClick={() => setDetailTargetId(addon.package)}
-                              className={`block max-w-[320px] truncate text-left font-medium text-[#14161F] hover:text-[#2B3AE8] ${focusRing}`}
+                              className={`block w-full truncate text-left font-medium text-[#14161F] hover:text-[#2B3AE8] ${focusRing}`}
                             >
                               {title}
                             </button>
-                            <div className="mt-0.5 max-w-[340px] truncate text-xs text-[#5B6075]">
+                            <div className="mt-0.5 w-full truncate text-xs text-[#5B6075]">
                               {subtitle || <Mono className="text-[11px] text-[#8A90A6]">{addon.package}</Mono>}
                             </div>
                           </div>
@@ -1840,7 +1840,7 @@ export function AddonsTab({
                         </div>
                       </td>
 
-                      <td className="hidden px-4 py-4 tabular-nums text-[13px] text-[#5B6075] sm:table-cell">
+                      <td className="hidden whitespace-nowrap px-4 py-4 tabular-nums text-[13px] text-[#5B6075] sm:table-cell">
                         {sizeBytes > 0 ? formatBytes(sizeBytes) : "-"}
                       </td>
 

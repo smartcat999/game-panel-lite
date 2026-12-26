@@ -729,7 +729,7 @@ function NotificationMenu() {
         <div
           role="dialog"
           aria-label="消息通知"
-          className="gp-popover-in absolute right-0 top-10 z-50 w-[min(24rem,calc(100dvw-1.5rem))] overflow-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]"
+          className="gp-popover-in fixed inset-x-3 top-[60px] z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto overflow-x-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:max-h-none sm:w-[384px] sm:overflow-clip"
         >
           {activeMessage ? (
             <div className="flex flex-col">

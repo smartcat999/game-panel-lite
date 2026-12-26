@@ -173,12 +173,20 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    const cachedEdition =
+      typeof window !== "undefined" ? window.sessionStorage.getItem("gp.portal.edition") : null;
+    if (cachedEdition === "lite" || cachedEdition === "cloud") {
+      document.title = cachedEdition === "lite" ? "GamePanel Lite" : "GamePanel Cloud";
+    }
     fetch("/apis/meta/v1/capabilities")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: PlatformCapabilities | null) => {
         if (!active || !data?.features) return;
         capabilitiesRef.current = data;
         setCapabilities(data);
+        const edition = data.edition === "lite" ? "lite" : "cloud";
+        window.sessionStorage.setItem("gp.portal.edition", edition);
+        document.title = edition === "lite" ? "GamePanel Lite" : "GamePanel Cloud";
       })
       .catch(() => undefined);
     return () => {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ListChecks, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ListChecks, Loader2, RefreshCw, X, XCircle } from "lucide-react";
 import { LogIcon } from "./icons";
 import { useConsole } from "../../console/ConsoleProvider";
 import { relativeTime } from "../../console/lib/format";
@@ -417,30 +418,50 @@ export function TaskActivityMenu() {
           ) : null}
         </button>
 
+        {open &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              aria-hidden="true"
+              onClick={() => setOpen(false)}
+              className="fixed inset-0 top-14 z-40 bg-[#14161F]/20 backdrop-blur-[1px] sm:hidden"
+            />,
+            document.body,
+          )}
+
         {open && (
           <div
             role="dialog"
             aria-label="后台任务中心"
-            className="gp-popover-in absolute right-0 z-50 mt-2 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_20px_50px_rgba(20,22,31,0.12)]"
+            className="gp-popover-in fixed inset-x-3 top-[60px] z-50 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_20px_50px_rgba(20,22,31,0.16)] sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:max-h-none sm:w-[420px] sm:shadow-[0_20px_50px_rgba(20,22,31,0.12)]"
           >
-            <div className="flex items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
+            <div className="flex shrink-0 items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[#14161F]">后台任务</span>
                 {activeCount > 0 && (
                   <Badge tone="accent">{activeCount} 项进行中</Badge>
                 )}
               </div>
-              <IconButton
-                label="刷新任务列表"
-                className="h-7 w-7 bg-transparent"
-                onClick={() => void loadTasks()}
-                disabled={loading}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
-              </IconButton>
+              <div className="flex items-center gap-1">
+                <IconButton
+                  label="刷新任务列表"
+                  className="h-7 w-7 bg-transparent"
+                  onClick={() => void loadTasks()}
+                  disabled={loading}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
+                </IconButton>
+                <IconButton
+                  label="关闭任务列表"
+                  className="h-7 w-7 bg-transparent sm:hidden"
+                  onClick={() => setOpen(false)}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </IconButton>
+              </div>
             </div>
 
-            <div className="border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2">
+            <div className="shrink-0 border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2">
               <Segmented<FilterMode>
                 size="sm"
                 label="任务状态筛选"
@@ -454,7 +475,7 @@ export function TaskActivityMenu() {
               />
             </div>
 
-            <div className="max-h-[380px] overflow-y-auto divide-y divide-[#EEF0F7]">
+            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#EEF0F7] sm:max-h-[380px]">
               {visibleTasks.length === 0 ? (
                 <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
                   {filter === "active"
@@ -483,7 +504,7 @@ export function TaskActivityMenu() {
                   return (
                     <div
                       key={item.key}
-                      className="flex h-[64px] items-center justify-between gap-3 px-4 transition-colors hover:bg-[#FAFBFD]"
+                      className="flex min-h-[64px] items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#FAFBFD] sm:gap-3 sm:px-4"
                     >
                       <button
                         type="button"
@@ -505,7 +526,7 @@ export function TaskActivityMenu() {
                           {isActive ? (
                             <>
                               <progress
-                                className="gp-progress w-24 shrink-0"
+                                className="gp-progress w-16 shrink-0 sm:w-24"
                                 max={100}
                                 {...(item.progress > 0 ? { value: Math.min(100, item.progress) } : {})}
                               />
@@ -541,7 +562,7 @@ export function TaskActivityMenu() {
                         <Badge tone={badge.tone}>{badge.label}</Badge>
                         <IconButton
                           label="查看任务日志"
-                          className="h-7 w-7 bg-transparent"
+                          className="hidden h-7 w-7 bg-transparent sm:inline-flex"
                           onClick={() => {
                             setSelectedKey(item.key);
                             setOpen(false);
