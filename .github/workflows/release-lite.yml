@@ -43,7 +43,7 @@ jobs:
           ./hack/verify-lite.sh
       - uses: pnpm/action-setup@v4
         with:
-          package_json_file: web/package.json
+          package_json_file: package.json
           run_install: false
       - uses: actions/setup-node@v5
         with:
