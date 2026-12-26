@@ -32,6 +32,22 @@ function buildChangelogEntries(info: ReleaseInfo | null): ReleaseNote[] {
   ];
 }
 
+function renderInlineCode(text: string) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return parts.map((part, i) =>
+    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+      <code
+        key={i}
+        className="mx-0.5 rounded bg-[#F2F4FA] px-1 py-0.5 font-mono text-[11px] text-[#14161F]"
+      >
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePanelProps) {
   const [checking, setChecking] = useState(false);
 
@@ -90,7 +106,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
             rel="noopener noreferrer"
             className={buttonClass("secondary", "sm")}
           >
-            官网更新日志
+            更新日志
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -157,7 +173,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
                   {entry.highlights && entry.highlights.length > 0 && (
                     <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#5B6075]">
                       {entry.highlights.slice(0, 6).map((item, i) => (
-                        <li key={i}>{item}</li>
+                        <li key={i}>{renderInlineCode(item)}</li>
                       ))}
                     </ul>
                   )}
