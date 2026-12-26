@@ -15,7 +15,13 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/s3"
 	"github.com/smartcat999/game-panel-cloud/pkg/repo"
+	nodedb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/node"
 	tenantdb "github.com/smartcat999/game-panel-cloud/pkg/repo/core/tenant"
+)
+
+const (
+	defaultLiteNodeName = "local"
+	legacyLiteNodeName  = "node-local-01"
 )
 
 func applyLiteProfile(cfg *config.Config) error {
@@ -94,8 +100,9 @@ func configureLiteLocalEndpoints(cfg *config.Config) {
 	localAPI := "http://127.0.0.1:" + port
 	cfg.Agent.APIServerURL = localAPI
 	cfg.Client.ServerURL = localAPI
-	if cfg.Agent.NodeName == "" || cfg.Agent.NodeName == "node-local-01" {
-		cfg.Agent.NodeName = "local"
+	if strings.TrimSpace(os.Getenv("GP_AGENT_NODE_NAME")) == "" &&
+		(cfg.Agent.NodeName == "" || cfg.Agent.NodeName == legacyLiteNodeName) {
+		cfg.Agent.NodeName = defaultLiteNodeName
 	}
 	if strings.TrimSpace(cfg.Registry.WorkerToken) == "" {
 		cfg.Registry.WorkerToken = cfg.Agent.Token
@@ -104,6 +111,7 @@ func configureLiteLocalEndpoints(cfg *config.Config) {
 }
 
 func bootstrapLite(ctx context.Context, reg *repo.Registry, cfg *config.Config) error {
+	adoptLegacyLiteNodeName(ctx, reg, cfg)
 	if err := apiserver.Bootstrap(ctx, reg, cfg.Bootstrap.AdminUser, cfg.Bootstrap.AdminEmail, cfg.Bootstrap.AdminPassword); err != nil {
 		return err
 	}
@@ -125,6 +133,19 @@ func bootstrapLite(ctx context.Context, reg *repo.Registry, cfg *config.Config) 
 	}
 	_, _ = tDB.Update(ctx, t)
 	return nil
+}
+
+func adoptLegacyLiteNodeName(ctx context.Context, reg *repo.Registry, cfg *config.Config) {
+	if strings.TrimSpace(os.Getenv("GP_AGENT_NODE_NAME")) != "" || cfg.Agent.NodeName != defaultLiteNodeName {
+		return
+	}
+	nDB := nodedb.NewDB(reg.Pool())
+	if existing, err := nDB.Get(ctx, defaultLiteNodeName); err == nil && existing != nil {
+		return
+	}
+	if legacy, err := nDB.Get(ctx, legacyLiteNodeName); err == nil && legacy != nil {
+		cfg.Agent.NodeName = legacyLiteNodeName
+	}
 }
 
 func loadOrCreateSecretFile(path string) (string, error) {
