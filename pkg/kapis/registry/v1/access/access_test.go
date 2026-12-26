@@ -97,6 +97,14 @@ func TestCallerAllowsPullThroughAndPaginateSlice(t *testing.T) {
 	if CallerAllowsPullThrough(anon) {
 		t.Fatalf("expected anonymous pull-through denied under cacheOnly")
 	}
+	if got := EffectiveAnonymousPolicy(registryv1.AnonymousAccessCatalogOnly); got != registryv1.AnonymousAccessCatalogOnly {
+		t.Fatalf("expected EffectiveAnonymousPolicy(catalogOnly)=catalogOnly, got %q", got)
+	}
+	cp.Registry.AnonymousAccess = registryv1.AnonymousAccessCatalogOnly
+	config.Set(&cp)
+	if CallerAllowsPullThrough(anon) {
+		t.Fatalf("expected anonymous pull-through denied under catalogOnly")
+	}
 	allow := true
 	tokAllow := request.UserInfo{Kind: request.KindRegistryToken, Name: "tok-allow", RegistryPullThrough: &allow}
 	tokInherit := request.UserInfo{Kind: request.KindRegistryToken, Name: "tok-inherit"}

@@ -292,6 +292,8 @@ func buildRegistryProbeResult(info *remoteRegistryInfo, _ int, authMode string, 
 	ptLabel := "仅已缓存资源"
 	if info.CallerPullThrough {
 		ptLabel = "支持按需回源拉取"
+	} else if !info.CallerAuthenticated && info.AnonymousAccess == corev1.RegistryAnonymousCatalogOnly {
+		ptLabel = "仅公开目录与缩略图（大文件需认证）"
 	}
 	res.OK = true
 	res.Message = fmt.Sprintf("连接成功（%d 个仓库 · %d 个已缓存版本 · %s）", info.RepositoryCount, info.ArtifactCount, ptLabel)

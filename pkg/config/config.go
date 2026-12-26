@@ -974,6 +974,7 @@ const (
 	RegistryAuthModeCloudBinding = corev1.RegistryAuthModeCloudBinding
 
 	RegistryAnonymousDisabled    = corev1.RegistryAnonymousDisabled
+	RegistryAnonymousCatalogOnly = corev1.RegistryAnonymousCatalogOnly
 	RegistryAnonymousCacheOnly   = corev1.RegistryAnonymousCacheOnly
 	RegistryAnonymousPullThrough = corev1.RegistryAnonymousPullThrough
 
@@ -1018,9 +1019,9 @@ func (c *RegistryConfig) Validate() error {
 		return fmt.Errorf("registry.authMode must be %s|%s|%s, got %q", RegistryAuthModeNone, RegistryAuthModeToken, RegistryAuthModeCloudBinding, c.AuthMode)
 	}
 	switch strings.TrimSpace(c.AnonymousAccess) {
-	case "", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough:
+	case "", RegistryAnonymousDisabled, RegistryAnonymousCatalogOnly, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough:
 	default:
-		return fmt.Errorf("registry.anonymousAccess must be %s|%s|%s, got %q", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough, c.AnonymousAccess)
+		return fmt.Errorf("registry.anonymousAccess must be %s|%s|%s|%s, got %q", RegistryAnonymousDisabled, RegistryAnonymousCatalogOnly, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough, c.AnonymousAccess)
 	}
 	switch strings.TrimSpace(c.AuthenticatedPullThrough) {
 	case "", RegistryPullThroughEnabled, RegistryPullThroughCacheOnly:

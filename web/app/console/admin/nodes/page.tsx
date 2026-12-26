@@ -1056,6 +1056,7 @@ export default function AdminNodesPage() {
     toast,
     reload,
     capabilities,
+    isLite,
   } = useConsole();
   const hasPrewarm = Boolean(capabilities.features.prewarm);
   const hasGateways = Boolean(capabilities.features.gateways);
@@ -1932,9 +1933,11 @@ export default function AdminNodesPage() {
             title={hasGateways ? "节点网络" : "计算节点"}
             description={`${readyCount} 台可调度 · 共 ${nodes.length} 台计算节点`}
             actions={
-              <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
-                添加节点
-              </Button>
+              !isLite ? (
+                <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
+                  添加节点
+                </Button>
+              ) : undefined
             }
           />
 
@@ -2021,11 +2024,17 @@ export default function AdminNodesPage() {
               <EmptyState
                 image="/landing/features/connect.jpg"
                 title="还没有计算节点"
-                body="点击右上角「添加节点」签发接入凭证，在物理机启动节点服务后即可自动上线。"
+                body={
+                  isLite
+                    ? "正在等待本机计算节点上报状态，请稍候片刻后刷新查看。"
+                    : "点击右上角「添加节点」签发接入凭证，在物理机启动节点服务后即可自动上线。"
+                }
                 action={
-                  <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
-                    添加节点
-                  </Button>
+                  !isLite ? (
+                    <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
+                      添加节点
+                    </Button>
+                  ) : undefined
                 }
               />
             </Card>
@@ -2194,13 +2203,15 @@ export default function AdminNodesPage() {
                                 <PauseCircle className="h-4 w-4" aria-hidden />
                               )}
                             </IconButton>
-                            <IconButton
-                              label={`${isNodeConnected(n) ? "重置接入凭证" : "签发接入凭证"} ${n.metadata.name}`}
-                              disabled={tokenBusy === n.metadata.name}
-                              onClick={() => requestNodeToken(n)}
-                            >
-                              <KeyRound className="h-4 w-4" aria-hidden />
-                            </IconButton>
+                            {!isLite && (
+                              <IconButton
+                                label={`${isNodeConnected(n) ? "重置接入凭证" : "签发接入凭证"} ${n.metadata.name}`}
+                                disabled={tokenBusy === n.metadata.name}
+                                onClick={() => requestNodeToken(n)}
+                              >
+                                <KeyRound className="h-4 w-4" aria-hidden />
+                              </IconButton>
+                            )}
                           </div>
                         </div>
                       </Card>
@@ -2274,7 +2285,7 @@ export default function AdminNodesPage() {
                               </td>
                               <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                 <div className="inline-flex items-center justify-end gap-1.5">
-                                  {!isNodeConnected(n) && (
+                                  {!isLite && !isNodeConnected(n) && (
                                     <IconButton
                                       label={`签发接入凭证 ${n.metadata.name}`}
                                       disabled={tokenBusy === n.metadata.name}
@@ -2311,7 +2322,7 @@ export default function AdminNodesPage() {
                                         ),
                                         onSelect: () => setToggleTarget(n),
                                       },
-                                      ...(isNodeConnected(n)
+                                      ...(!isLite && isNodeConnected(n)
                                         ? [
                                             {
                                               label: "重置接入凭证",
@@ -2320,12 +2331,16 @@ export default function AdminNodesPage() {
                                             },
                                           ]
                                         : []),
-                                      {
-                                        label: "移除节点",
-                                        icon: <Trash2 className="h-4 w-4" aria-hidden />,
-                                        danger: true,
-                                        onSelect: () => setDeleteTarget(n),
-                                      },
+                                      ...(!isLite
+                                        ? [
+                                            {
+                                              label: "移除节点",
+                                              icon: <Trash2 className="h-4 w-4" aria-hidden />,
+                                              danger: true,
+                                              onSelect: () => setDeleteTarget(n),
+                                            },
+                                          ]
+                                        : []),
                                     ]}
                                   />
                                 </div>
@@ -2660,25 +2675,26 @@ export default function AdminNodesPage() {
                     >
                       {paused ? "恢复调度" : "暂停调度"}
                     </Button>
-                    {isNodeConnected(selectedNode) ? (
-                      <Button
-                        variant="secondary"
-                        icon={<KeyRound className="h-4 w-4" aria-hidden />}
-                        loading={tokenBusy === selectedNode.metadata.name}
-                        onClick={() => setRotateTarget(selectedNode)}
-                      >
-                        重置接入凭证
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        icon={<KeyRound className="h-4 w-4" aria-hidden />}
-                        loading={tokenBusy === selectedNode.metadata.name}
-                        onClick={() => void issueToken(selectedNode.metadata.name)}
-                      >
-                        签发接入凭证
-                      </Button>
-                    )}
+                    {!isLite &&
+                      (isNodeConnected(selectedNode) ? (
+                        <Button
+                          variant="secondary"
+                          icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                          loading={tokenBusy === selectedNode.metadata.name}
+                          onClick={() => setRotateTarget(selectedNode)}
+                        >
+                          重置接入凭证
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                          loading={tokenBusy === selectedNode.metadata.name}
+                          onClick={() => void issueToken(selectedNode.metadata.name)}
+                        >
+                          签发接入凭证
+                        </Button>
+                      ))}
                     {activeNodeAlerts.length > 0 && (
                       <ResourceAlertBellButton
                         alerts={activeNodeAlerts}
@@ -3348,21 +3364,23 @@ export default function AdminNodesPage() {
                       </Button>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-                      <div>
-                        <div className="text-sm font-medium text-[#B42318]">移除计算节点</div>
-                        <div className="mt-0.5 text-xs text-[#8A90A6]">
-                          仅当节点上没有任何服务器时才能移除。
+                    {!isLite && (
+                      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+                        <div>
+                          <div className="text-sm font-medium text-[#B42318]">移除计算节点</div>
+                          <div className="mt-0.5 text-xs text-[#8A90A6]">
+                            仅当节点上没有任何服务器时才能移除。
+                          </div>
                         </div>
+                        <Button
+                          variant="danger"
+                          icon={<Trash2 className="h-4 w-4" aria-hidden />}
+                          onClick={() => setDeleteTarget(selectedNode)}
+                        >
+                          移除节点
+                        </Button>
                       </div>
-                      <Button
-                        variant="danger"
-                        icon={<Trash2 className="h-4 w-4" aria-hidden />}
-                        onClick={() => setDeleteTarget(selectedNode)}
-                      >
-                        移除节点
-                      </Button>
-                    </div>
+                    )}
                   </div>
                 </Card>
               )}

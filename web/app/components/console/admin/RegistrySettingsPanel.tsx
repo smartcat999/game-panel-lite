@@ -239,6 +239,7 @@ export function RegistrySettingsPanel({
                   }
                 >
                   <option value="disabled">关闭（仅认证访问）</option>
+                  <option value="catalogOnly">仅公开目录与缩略图（不含大文件）</option>
                   <option value="cacheOnly">仅允许拉取已缓存资源</option>
                   <option value="pullThrough">允许按需回源拉取</option>
                 </Select>

@@ -11,7 +11,7 @@ import (
 )
 
 // authorizeAnonymousRegistry evaluates unauthenticated requests to registry.gamepanel.io/v1
-// using the runtime-configurable Registry.AnonymousAccess policy (disabled | cacheOnly | pullThrough).
+// using the runtime-configurable Registry.AnonymousAccess policy (disabled | catalogOnly | cacheOnly | pullThrough).
 func authorizeAnonymousRegistry(a AttributesRecord) (Decision, string) {
 	if !a.User.IsAnonymous() || a.APIGroup != registryv1.GroupName || a.Tenant != "" {
 		return DecisionNoOpinion, ""
@@ -20,16 +20,20 @@ func authorizeAnonymousRegistry(a AttributesRecord) (Decision, string) {
 		return DecisionAllow, "public registry discovery info"
 	}
 	policy := strings.TrimSpace(config.Get().Registry.AnonymousAccess)
-	if policy != registryv1.AnonymousAccessCacheOnly && policy != registryv1.AnonymousAccessPullThrough {
-		return DecisionNoOpinion, ""
-	}
-	if isPublicRegistryRead(a) {
-		return DecisionAllow, "RegistryPolicy: anonymous read allowed (" + policy + ")"
+	switch policy {
+	case registryv1.AnonymousAccessCatalogOnly:
+		if isPublicRegistryCatalogRead(a) {
+			return DecisionAllow, "RegistryPolicy: anonymous catalog read allowed (" + policy + ")"
+		}
+	case registryv1.AnonymousAccessCacheOnly, registryv1.AnonymousAccessPullThrough:
+		if isPublicRegistryRead(a) {
+			return DecisionAllow, "RegistryPolicy: anonymous read allowed (" + policy + ")"
+		}
 	}
 	return DecisionNoOpinion, ""
 }
 
-func isPublicRegistryRead(a AttributesRecord) bool {
+func isPublicRegistryCatalogRead(a AttributesRecord) bool {
 	isGetOrList := a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbList
 	switch a.Resource {
 	case registryv1.ResourceRepositories:
@@ -39,6 +43,17 @@ func isPublicRegistryRead(a AttributesRecord) bool {
 			return true
 		}
 		return a.Subresource == registryv1.SubresourceIcon && a.Verb == iamv1.VerbGet
+	default:
+		return false
+	}
+}
+
+func isPublicRegistryRead(a AttributesRecord) bool {
+	if isPublicRegistryCatalogRead(a) {
+		return true
+	}
+	isGetOrList := a.Verb == iamv1.VerbGet || a.Verb == iamv1.VerbList
+	switch a.Resource {
 	case registryv1.ResourceArtifacts:
 		if a.Subresource == "" && isGetOrList {
 			return true

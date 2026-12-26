@@ -17,6 +17,8 @@ func TestAuthorizeAnonymousRegistryPolicy(t *testing.T) {
 
 	anon := request.UserInfo{Kind: request.KindSystem, Name: request.AnonymousUser, Groups: []string{request.GroupUnauthenticated}}
 	infoReq := AttributesRecord{User: anon, IsResourceRequest: true, APIGroup: registryv1.GroupName, Resource: registryv1.ResourceInfo, Verb: iamv1.VerbList}
+	pkgReq := AttributesRecord{User: anon, IsResourceRequest: true, APIGroup: registryv1.GroupName, Resource: registryv1.ResourcePackages, Verb: iamv1.VerbList}
+	blobReq := AttributesRecord{User: anon, IsResourceRequest: true, APIGroup: registryv1.GroupName, Resource: registryv1.ResourceBlobs, Name: "sha256:abcd", Verb: iamv1.VerbGet}
 	artReq := AttributesRecord{User: anon, IsResourceRequest: true, APIGroup: registryv1.GroupName, Resource: registryv1.ResourceArtifacts, Name: "palworld-server.palworld.latest", Verb: iamv1.VerbGet}
 	delReq := AttributesRecord{User: anon, IsResourceRequest: true, APIGroup: registryv1.GroupName, Resource: registryv1.ResourceArtifacts, Name: "palworld-server.palworld.latest", Verb: iamv1.VerbDelete}
 
@@ -32,6 +34,17 @@ func TestAuthorizeAnonymousRegistryPolicy(t *testing.T) {
 	}
 	if dec, _ := authorizeAnonymousRegistry(artReq); dec != DecisionNoOpinion {
 		t.Fatalf("expected artifact denied when anonymousAccess=disabled, got %v", dec)
+	}
+
+	setPolicy(registryv1.AnonymousAccessCatalogOnly)
+	if dec, _ := authorizeAnonymousRegistry(pkgReq); dec != DecisionAllow {
+		t.Fatalf("expected packages read allowed under catalogOnly, got %v", dec)
+	}
+	if dec, _ := authorizeAnonymousRegistry(artReq); dec != DecisionNoOpinion {
+		t.Fatalf("expected artifact denied under catalogOnly, got %v", dec)
+	}
+	if dec, _ := authorizeAnonymousRegistry(blobReq); dec != DecisionNoOpinion {
+		t.Fatalf("expected blob denied under catalogOnly, got %v", dec)
 	}
 
 	for _, policy := range []string{registryv1.AnonymousAccessCacheOnly, registryv1.AnonymousAccessPullThrough} {

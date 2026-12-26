@@ -41,6 +41,7 @@ const (
 	RegistryAuthModeCloudBinding = "cloudBinding"
 
 	RegistryAnonymousDisabled    = "disabled"
+	RegistryAnonymousCatalogOnly = "catalogOnly"
 	RegistryAnonymousCacheOnly   = "cacheOnly"
 	RegistryAnonymousPullThrough = "pullThrough"
 
@@ -235,9 +236,9 @@ func (r *RegistrySetting) Validate() error {
 		return err
 	}
 	switch strings.TrimSpace(r.AnonymousAccess) {
-	case "", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough:
+	case "", RegistryAnonymousDisabled, RegistryAnonymousCatalogOnly, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough:
 	default:
-		return fmt.Errorf("registry.anonymousAccess must be %s|%s|%s, got %q", RegistryAnonymousDisabled, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough, r.AnonymousAccess)
+		return fmt.Errorf("registry.anonymousAccess must be %s|%s|%s|%s, got %q", RegistryAnonymousDisabled, RegistryAnonymousCatalogOnly, RegistryAnonymousCacheOnly, RegistryAnonymousPullThrough, r.AnonymousAccess)
 	}
 	switch strings.TrimSpace(r.AuthenticatedPullThrough) {
 	case "", RegistryPullThroughEnabled, RegistryPullThroughCacheOnly:

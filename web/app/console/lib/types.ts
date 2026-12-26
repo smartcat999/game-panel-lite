@@ -1479,7 +1479,7 @@ export interface RegistrySettingSpec {
   token?: string;
   tokenConfigured?: boolean;
   tokenHint?: string;
-  anonymousAccess?: "disabled" | "cacheOnly" | "pullThrough" | string;
+  anonymousAccess?: "disabled" | "catalogOnly" | "cacheOnly" | "pullThrough" | string;
   authenticatedPullThrough?: "enabled" | "cacheOnly" | string;
 }
 

@@ -19,7 +19,7 @@ import (
 // EffectiveAnonymousPolicy normalizes the configured anonymous registry policy.
 func EffectiveAnonymousPolicy(raw string) string {
 	switch strings.TrimSpace(raw) {
-	case registryv1.AnonymousAccessCacheOnly, registryv1.AnonymousAccessPullThrough:
+	case registryv1.AnonymousAccessCatalogOnly, registryv1.AnonymousAccessCacheOnly, registryv1.AnonymousAccessPullThrough:
 		return strings.TrimSpace(raw)
 	default:
 		return registryv1.AnonymousAccessDisabled

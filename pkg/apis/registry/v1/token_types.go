@@ -26,6 +26,7 @@ const (
 	AuthModeCloudBinding = "cloudBinding"
 
 	AnonymousAccessDisabled    = "disabled"
+	AnonymousAccessCatalogOnly = "catalogOnly"
 	AnonymousAccessCacheOnly   = "cacheOnly"
 	AnonymousAccessPullThrough = "pullThrough"
 

@@ -54,10 +54,7 @@ func normalizeWorkshopToken(part string) (string, bool) {
 
 func (d *steamDriver) Search(ctx context.Context, rt driver.Runtime, src driver.Source, params driver.SearchParams) (*driver.Result, error) {
 	if rt.SteamAPIKey() == "" {
-		return &driver.Result{
-			Configured: false,
-			Message:    "尚未配置 STEAM_WEB_API_KEY，暂无法在线检索创意工坊榜单；你仍可直接粘贴创意工坊单品或合集链接导入。",
-		}, nil
+		return searchWorkshopKeyless(ctx, rt, src, params)
 	}
 	return searchWorkshop(ctx, rt, src, params)
 }
