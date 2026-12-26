@@ -337,15 +337,6 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let reduced = reduceQuery.matches;
-    const onReduceChange = (e: MediaQueryListEvent) => {
-      reduced = e.matches;
-      seed();
-      startLoop();
-    };
-    reduceQuery.addEventListener("change", onReduceChange);
-
     let rafId = 0;
     let vw = window.innerWidth;
     let vh = window.innerHeight;
@@ -364,7 +355,7 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
 
     const seed = () => {
       particles = [];
-      if (reduced || activeEffect === "none") return;
+      if (activeEffect === "none") return;
       const count = Math.max(16, Math.min(24, Math.round(vw / 68)));
       for (let i = 0; i < count; i++) {
         const depth = 0.45 + Math.random() * 0.8;
@@ -391,7 +382,6 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
     };
 
     const spawnBurst = (count: number) => {
-      if (reduced) return;
       const cx = vw * 0.5;
       const cy = vh * 0.24;
       for (let i = 0; i < count; i++) {
@@ -536,7 +526,6 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener(CONFETTI_EVENT, onConfetti);
       document.removeEventListener("visibilitychange", onVisibility);
-      reduceQuery.removeEventListener("change", onReduceChange);
     };
   }, [activeEffect]);
 

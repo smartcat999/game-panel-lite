@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
@@ -58,5 +60,49 @@ func TestOperatorOfflineFallback(t *testing.T) {
 	}
 	if rel.HasUpdate || rel.CurrentVersion != "2.2.1" || rel.LatestVersion != "2.2.1" {
 		t.Fatalf("unexpected offline release: %+v", rel)
+	}
+}
+
+func TestOperatorStaleFallbackAndNegativeCache(t *testing.T) {
+	var failUpstream atomic.Bool
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		if failUpstream.Load() {
+			http.Error(w, "upstream down", http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(`{"version":"2.3.2","highlights":["h1"],"recent":[{"version":"2.3.2","highlights":["n1"]}]}`))
+	}))
+	defer srv.Close()
+
+	cfg := config.NewServerConfig()
+	cfg.AppVersion = "2.3.0"
+	cfg.UpdateManifestURL = srv.URL
+	op := NewOperator(cfg).(*operator)
+	op.httpClient = srv.Client()
+
+	first, err := op.Get(t.Context(), corev1.DefaultReleaseName, false)
+	if err != nil || !first.HasUpdate || first.LatestVersion != "2.3.2" {
+		t.Fatalf("expected initial fetch success, got %+v, err=%v", first, err)
+	}
+	first.Highlights[0] = "mutated"
+
+	// Expire cache and simulate upstream outage: should fall back to stale cache and avoid hammering upstream
+	failUpstream.Store(true)
+	op.mu.Lock()
+	op.expiresAt = time.Now().Add(-time.Minute)
+	op.mu.Unlock()
+
+	stale, err := op.Get(t.Context(), corev1.DefaultReleaseName, false)
+	if err != nil || stale.LatestVersion != "2.3.2" || stale.Highlights[0] != "h1" {
+		t.Fatalf("expected cloned stale fallback, got %+v, err=%v", stale, err)
+	}
+	beforeSecond := hits.Load()
+	if _, err := op.Get(t.Context(), corev1.DefaultReleaseName, false); err != nil {
+		t.Fatalf("unexpected error on negative-cached call: %v", err)
+	}
+	if hits.Load() != beforeSecond {
+		t.Fatalf("expected negative cache to skip upstream retry, hits=%d -> %d", beforeSecond, hits.Load())
 	}
 }

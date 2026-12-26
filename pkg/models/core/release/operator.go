@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	defaultChangelogURL = "https://gamepanel.site/changelog"
-	releaseCacheTTL     = 6 * time.Hour
-	releaseFetchTimeout = 5 * time.Second
+	defaultChangelogURL     = "https://gamepanel.site/changelog"
+	releaseCacheTTL         = 6 * time.Hour
+	releaseNegativeCacheTTL = 2 * time.Minute
+	releaseFetchTimeout     = 5 * time.Second
 )
 
 // Operator resolves running and latest upstream GamePanel Lite release metadata.
@@ -45,9 +46,10 @@ type operator struct {
 	disabled       bool
 	httpClient     *http.Client
 
-	mu        sync.Mutex
-	cached    *corev1.Release
-	expiresAt time.Time
+	mu          sync.Mutex
+	cached      *corev1.Release
+	expiresAt   time.Time
+	nextRetryAt time.Time
 }
 
 // NewOperator creates a release metadata operator backed by ServerConfig.
@@ -73,23 +75,59 @@ func (o *operator) Get(ctx context.Context, name string, forceRefresh bool) (*co
 	}
 
 	o.mu.Lock()
-	if !forceRefresh && o.cached != nil && time.Now().Before(o.expiresAt) {
-		cp := *o.cached
-		o.mu.Unlock()
-		return &cp, nil
+	now := time.Now()
+	if !forceRefresh {
+		if o.cached != nil && now.Before(o.expiresAt) {
+			cp := cloneRelease(o.cached)
+			o.mu.Unlock()
+			return cp, nil
+		}
+		if now.Before(o.nextRetryAt) {
+			fallback := base
+			if o.cached != nil {
+				fallback = cloneRelease(o.cached)
+			}
+			o.mu.Unlock()
+			return fallback, nil
+		}
 	}
 	o.mu.Unlock()
 
 	fetched, err := o.fetch(ctx)
 	if err != nil {
-		return base, nil
+		o.mu.Lock()
+		o.nextRetryAt = time.Now().Add(releaseNegativeCacheTTL)
+		fallback := base
+		if !forceRefresh && o.cached != nil {
+			fallback = cloneRelease(o.cached)
+		}
+		o.mu.Unlock()
+		return fallback, nil
 	}
 	o.mu.Lock()
 	o.cached = fetched
 	o.expiresAt = time.Now().Add(releaseCacheTTL)
-	cp := *fetched
+	o.nextRetryAt = time.Time{}
+	cp := cloneRelease(fetched)
 	o.mu.Unlock()
-	return &cp, nil
+	return cp, nil
+}
+
+func cloneRelease(src *corev1.Release) *corev1.Release {
+	cp := *src
+	if src.Highlights != nil {
+		cp.Highlights = append([]string(nil), src.Highlights...)
+	}
+	if src.Recent != nil {
+		cp.Recent = make([]corev1.ReleaseNote, len(src.Recent))
+		for i, note := range src.Recent {
+			if note.Highlights != nil {
+				note.Highlights = append([]string(nil), note.Highlights...)
+			}
+			cp.Recent[i] = note
+		}
+	}
+	return &cp
 }
 
 func (o *operator) baseRelease() *corev1.Release {

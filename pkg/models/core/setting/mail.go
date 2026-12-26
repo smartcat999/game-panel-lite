@@ -210,9 +210,10 @@ func (o *operator) resolveCandidateMailConfig(ctx context.Context, in *corev1.Ma
 	}
 	if secret == "" {
 		cur := config.Get().Mail
-		if provider == corev1.MailProviderResend {
+		switch provider {
+		case corev1.MailProviderResend:
 			secret = strings.TrimSpace(cur.ResendAPIKey)
-		} else if provider == corev1.MailProviderSMTP {
+		case corev1.MailProviderSMTP:
 			secret = strings.TrimSpace(cur.SMTPPassword)
 		}
 	}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
-import { Badge, Button, CopyButton, Mono } from "../ui";
+import { Badge, Button, buttonClass, CopyButton, Mono } from "../ui";
 import type { ReleaseInfo, ReleaseNote } from "../../../console/lib/types";
 
 interface AboutReleasePanelProps {
@@ -88,7 +88,7 @@ export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePa
             href={changelogUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#DDE1EE] bg-white px-3 text-xs font-medium text-[#5B6075] transition hover:border-[#C5CBE0] hover:text-[#14161F]"
+            className={buttonClass("secondary", "sm")}
           >
             官网更新日志
             <ArrowUpRight className="h-3.5 w-3.5" />
