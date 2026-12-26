@@ -7,11 +7,11 @@ import (
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	registryv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/registry/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
+	artifactdb "github.com/smartcat999/game-panel-cloud/pkg/repo/registry/artifact"
 )
 
-func groupedTestFixture() (map[string]*registryv1.Repository, map[string]*registryv1.Package, []*registryv1.Artifact) {
+func groupedTestFixture() (map[string]*registryv1.Repository, map[string]string, []artifactdb.CompactArtifactRow) {
 	now := time.Now().UTC()
-	deletedAt := now
 	repoMap := map[string]*registryv1.Repository{
 		"minecraft-paper": {
 			Metadata: metav1.ObjectMeta{Name: "minecraft-paper"},
@@ -22,62 +22,45 @@ func groupedTestFixture() (map[string]*registryv1.Repository, map[string]*regist
 			Spec:     registryv1.RepositorySpec{Format: registryv1.FormatWorkshopMod, DisplayName: "饥荒模组"},
 		},
 	}
-	pkgMap := map[string]*registryv1.Package{
-		"dst-workshop.123456": {
-			Metadata:   metav1.ObjectMeta{Name: "dst-workshop.123456"},
-			Repository: "dst-workshop",
-			Package:    "123456",
-			Title:      "Combined Status",
+	titleMap := map[string]string{
+		"dst-workshop.123456": "Combined Status",
+	}
+	rows := []artifactdb.CompactArtifactRow{
+		{
+			Name: "minecraft-paper.paper.1.21", Repository: "minecraft-paper", Package: "paper",
+			Version: "1.21", Phase: string(registryv1.ArtifactPhaseReady), CreatedAt: now, DigestKey: "sha256:aaa", SizeBytes: 100,
+		},
+		{
+			Name: "minecraft-paper.paper.1.20", Repository: "minecraft-paper", Package: "paper",
+			Version: "1.20", Phase: string(registryv1.ArtifactPhaseReady), CreatedAt: now.Add(-time.Hour), DigestKey: "sha256:aaa", SizeBytes: 100,
+		},
+		{
+			Name: "dst-workshop.123456.latest", Repository: "dst-workshop", Package: "123456",
+			Version: "latest", Phase: string(registryv1.ArtifactPhaseSyncing), CreatedAt: now,
 		},
 	}
-	arts := []*registryv1.Artifact{
-		{
-			Metadata: metav1.ObjectMeta{Name: "minecraft-paper.paper.1.21", CreationTimestamp: now},
-			Spec:     registryv1.ArtifactSpec{Repository: "minecraft-paper", Package: "paper", Version: "1.21"},
-			Status:   registryv1.ArtifactStatus{Phase: registryv1.ArtifactPhaseReady, Descriptor: &registryv1.BlobDescriptor{Digest: "sha256:aaa", SizeBytes: 100}},
-		},
-		{
-			Metadata: metav1.ObjectMeta{Name: "minecraft-paper.paper.1.20", CreationTimestamp: now.Add(-time.Hour)},
-			Spec:     registryv1.ArtifactSpec{Repository: "minecraft-paper", Package: "paper", Version: "1.20"},
-			Status:   registryv1.ArtifactStatus{Phase: registryv1.ArtifactPhaseReady, Descriptor: &registryv1.BlobDescriptor{Digest: "sha256:aaa", SizeBytes: 100}},
-		},
-		{
-			Metadata: metav1.ObjectMeta{Name: "dst-workshop.123456.latest", CreationTimestamp: now},
-			Spec:     registryv1.ArtifactSpec{Repository: "dst-workshop", Package: "123456", Version: "latest"},
-			Status:   registryv1.ArtifactStatus{Phase: registryv1.ArtifactPhaseSyncing},
-		},
-		{
-			Metadata: metav1.ObjectMeta{Name: "dst-workshop.999999.latest", CreationTimestamp: now, DeletionTimestamp: &deletedAt},
-			Spec:     registryv1.ArtifactSpec{Repository: "dst-workshop", Package: "999999", Version: "latest"},
-			Status:   registryv1.ArtifactStatus{Phase: registryv1.ArtifactPhaseReady},
-		},
-	}
-	return repoMap, pkgMap, arts
+	return repoMap, titleMap, rows
 }
 
 func TestGroupedCachedPackagesFilterSortAndPaginate(t *testing.T) {
-	repoMap, pkgMap, arts := groupedTestFixture()
-	grouped := groupActiveArtifacts(arts)
-	if len(grouped) != 2 {
-		t.Fatalf("expected 2 active groups (skipping deleted), got %d", len(grouped))
-	}
-	entries := buildFilteredGroupedEntries(grouped, repoMap, pkgMap, nil)
-	sortGroupedEntries(entries)
-	if len(entries) != 2 || entries[0].pkg.Repository != "dst-workshop" {
+	repoMap, titleMap, rows := groupedTestFixture()
+	entries := buildCompactGroupedEntries(rows, repoMap, titleMap, nil)
+	sortCompactEntries(entries)
+	if len(entries) != 2 || entries[0].repository != "dst-workshop" {
 		t.Fatalf("expected Syncing group sorted first, got %+v", entries)
 	}
-	if entries[1].pkg.SizeBytes != 100 {
-		t.Fatalf("expected deduplicated blob size 100, got %d", entries[1].pkg.SizeBytes)
+	if entries[1].sizeBytes != 100 {
+		t.Fatalf("expected deduplicated blob size 100, got %d", entries[1].sizeBytes)
 	}
-	onlyMods := buildFilteredGroupedEntries(grouped, repoMap, pkgMap, map[string]string{
+	onlyMods := buildCompactGroupedEntries(rows, repoMap, titleMap, map[string]string{
 		"category": groupedCategoryMod,
 		"status":   groupedStatusSyncing,
 		"q":        "combined",
 	})
-	if len(onlyMods) != 1 || onlyMods[0].pkg.Package != "123456" {
+	if len(onlyMods) != 1 || onlyMods[0].packageID != "123456" {
 		t.Fatalf("unexpected filtered mod result: %+v", onlyMods)
 	}
-	page, cont := sliceGroupedEntries(entries, db.ListOptions{Limit: 1, Offset: 0})
+	page, cont := sliceCompactEntries(entries, db.ListOptions{Limit: 1, Offset: 0})
 	if len(page) != 1 || cont != "1" {
 		t.Fatalf("unexpected pagination slice len=%d cont=%q", len(page), cont)
 	}

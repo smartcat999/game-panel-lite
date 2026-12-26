@@ -116,11 +116,34 @@ func (o *operator) List(ctx context.Context, opts db.ListOptions) (*metav1.List[
 	return list, err
 }
 
+const (
+	cacheSummaryKey = "gp:registry:cache-summary:v1"
+	cacheSummaryTTL = 15 * time.Second
+)
+
 func (o *operator) CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error) {
 	if o == nil || o.db == nil {
 		return &registryv1.CacheSummary{}, nil
 	}
-	return o.db.CacheSummary(ctx)
+	if o.cache != nil {
+		if cached, ok := cache.GetJSON[registryv1.CacheSummary](ctx, o.cache, cacheSummaryKey); ok {
+			return &cached, nil
+		}
+	}
+	sum, err := o.db.CacheSummary(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if o.cache != nil && sum != nil {
+		_ = cache.SetJSON(ctx, o.cache, cacheSummaryKey, sum, cacheSummaryTTL)
+	}
+	return sum, nil
+}
+
+func (o *operator) invalidateCacheSummary(ctx context.Context) {
+	if o != nil && o.cache != nil {
+		_ = o.cache.Delete(ctx, cacheSummaryKey)
+	}
 }
 
 func (o *operator) GetExisting(ctx context.Context, name string) (*registryv1.Artifact, error) {
@@ -184,6 +207,7 @@ func (o *operator) Create(ctx context.Context, in *registryv1.Artifact) (*regist
 	if created.Status.Phase == registryv1.ArtifactPhasePending {
 		created = o.attachSyncTask(ctx, created, "")
 	}
+	o.invalidateCacheSummary(ctx)
 	o.publish(ctx, mq.EventCreated, created)
 	o.wakeRepository(ctx, created.Spec.Repository)
 	return created, nil
@@ -336,6 +360,9 @@ func (o *operator) UpdateStatus(ctx context.Context, name string, in *registryv1
 		return nil, err
 	}
 	normalizeArtifactURLs(updated)
+	if updated.Status.Phase == registryv1.ArtifactPhaseReady || updated.Status.Phase == registryv1.ArtifactPhaseFailed {
+		o.invalidateCacheSummary(ctx)
+	}
 	o.publish(ctx, mq.EventStateChanged, updated)
 	o.wakeRepository(ctx, updated.Spec.Repository)
 	return updated, nil
@@ -350,6 +377,7 @@ func (o *operator) Delete(ctx context.Context, name string) error {
 		if err := o.db.Delete(ctx, name); err != nil {
 			return err
 		}
+		o.invalidateCacheSummary(ctx)
 		o.publish(ctx, mq.EventDeleted, existing)
 		o.wakeRepository(ctx, existing.Spec.Repository)
 		return nil
@@ -363,6 +391,7 @@ func (o *operator) Delete(ctx context.Context, name string) error {
 		}
 		existing = updated
 	}
+	o.invalidateCacheSummary(ctx)
 	o.publish(ctx, mq.EventDeleted, existing)
 	return nil
 }

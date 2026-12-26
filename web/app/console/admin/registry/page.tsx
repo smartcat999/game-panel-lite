@@ -205,6 +205,8 @@ export default function AdminRegistryPage() {
   const [logArtifactName, setLogArtifactName] = useState<string | null>(null);
   const [pageTransitioning, setPageTransitioning] = useState(false);
   const pageReqSeqRef = useRef(0);
+  const hasItemsRef = useRef(groupedPackages.length > 0);
+  hasItemsRef.current = groupedPackages.length > 0;
 
   const repoByName = useMemo(() => {
     const m = new Map<string, RegistryRepository>();
@@ -224,20 +226,32 @@ export default function AdminRegistryPage() {
     return m;
   }, [apps]);
 
-  const selectedAppRepos = useMemo(() => {
+  const selectedAppReposKey = useMemo(() => {
     if (appFilter === "all") {
-      return initialRepoFilter ? [initialRepoFilter] : [];
+      return initialRepoFilter || "";
     }
     const app = apps.find((a) => a.metadata.name === appFilter);
-    if (!app) return [appFilter];
+    if (!app) return appFilter;
     const set = new Set<string>();
     if (app.serverBinding?.repository) set.add(app.serverBinding.repository);
     if (app.addonBinding?.repository) set.add(app.addonBinding.repository);
     for (const sub of app.addonBinding?.additional || []) {
       if (sub.repository) set.add(sub.repository);
     }
-    return set.size > 0 ? Array.from(set) : [appFilter];
+    return set.size > 0 ? Array.from(set).sort().join(",") : appFilter;
   }, [appFilter, initialRepoFilter, apps]);
+
+  const loadInfoSummary = useCallback(async () => {
+    try {
+      const res = await apiFetch("/apis/registry.gamepanel.io/v1/info");
+      if (!res.ok) return;
+      const json = (await res.json()) as RegistryInfoResponse;
+      setInfoSummary(json);
+      if (registrySWR) registrySWR.summary = json;
+    } catch {
+      // silent summary refresh
+    }
+  }, [apiFetch]);
 
   const loadAuxMetadata = useCallback(async () => {
     const repoPromise = apiFetch("/apis/registry.gamepanel.io/v1/repositories?limit=200");
@@ -279,7 +293,7 @@ export default function AdminRegistryPage() {
   const loadData = useCallback(
     async (silent = false) => {
       const seq = ++pageReqSeqRef.current;
-      const isCold = !silent && !registrySWR && groupedPackages.length === 0;
+      const isCold = !silent && !registrySWR && !hasItemsRef.current;
       if (isCold) {
         setLoading(true);
       } else if (!silent) {
@@ -293,39 +307,33 @@ export default function AdminRegistryPage() {
         params.set("offset", String(Math.max(0, (page - 1) * PAGE_SIZE)));
         if (category !== "all") params.set("category", category);
         if (statusFilter !== "all") params.set("status", statusFilter);
-        if (selectedAppRepos.length > 0) params.set("repositories", selectedAppRepos.join(","));
+        if (selectedAppReposKey) params.set("repositories", selectedAppReposKey);
         if (debouncedQuery) params.set("q", debouncedQuery);
 
-        const [pkgRes, infoRes] = await Promise.all([
-          apiFetch(`/apis/registry.gamepanel.io/v1/packages?${params.toString()}`),
-          apiFetch("/apis/registry.gamepanel.io/v1/info").catch(() => null),
-        ]);
+        const pkgRes = await apiFetch(
+          `/apis/registry.gamepanel.io/v1/packages?${params.toString()}`,
+        );
         if (seq !== pageReqSeqRef.current) return;
         if (!pkgRes.ok) throw new Error(await errorMessage(pkgRes, "加载镜像缓存列表失败"));
 
         const pkgJson = (await pkgRes.json()) as KubeList<RegistryPackage>;
         const nextItems = pkgJson.items || [];
         const nextTotal = pkgJson.metadata?.totalCount ?? nextItems.length;
-        let nextInfo: RegistryInfoResponse | null = null;
-        if (infoRes && infoRes.ok) {
-          nextInfo = (await infoRes.json()) as RegistryInfoResponse;
-        }
 
         setGroupedPackages(nextItems);
         setTotalFiltered(nextTotal);
-        if (nextInfo) setInfoSummary(nextInfo);
 
         const isDefaultView =
           page === 1 &&
           category === "all" &&
           statusFilter === "all" &&
-          selectedAppRepos.length === 0 &&
+          !selectedAppReposKey &&
           !debouncedQuery;
         if (isDefaultView) {
           registrySWR = {
             groupedPackages: nextItems,
             totalFiltered: nextTotal,
-            summary: nextInfo ?? registrySWR?.summary ?? null,
+            summary: registrySWR?.summary ?? null,
             repos: registrySWR?.repos || [],
             upstreams: registrySWR?.upstreams || [],
             registrySetting: registrySWR?.registrySetting || null,
@@ -342,7 +350,7 @@ export default function AdminRegistryPage() {
         }
       }
     },
-    [apiFetch, toast, page, category, statusFilter, selectedAppRepos, debouncedQuery, groupedPackages.length],
+    [apiFetch, toast, page, category, statusFilter, selectedAppReposKey, debouncedQuery],
   );
 
   const refreshRepoMetadata = useCallback(
@@ -361,10 +369,11 @@ export default function AdminRegistryPage() {
 
   useEffect(() => {
     void loadAuxMetadata();
-  }, [loadAuxMetadata]);
+    void loadInfoSummary();
+  }, [loadAuxMetadata, loadInfoSummary]);
 
   useEffect(() => {
-    void loadData(Boolean(registrySWR));
+    void loadData(Boolean(registrySWR) && !hasItemsRef.current);
   }, [loadData]);
 
   useEffect(() => {
@@ -438,6 +447,7 @@ export default function AdminRegistryPage() {
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
         void loadData(true);
+        void loadInfoSummary();
       }, 400);
     };
 
@@ -446,6 +456,7 @@ export default function AdminRegistryPage() {
       token,
       onReconnect: () => {
         void loadData(true);
+        void loadInfoSummary();
       },
       onEvent: (ev) => {
         const obj = ev?.object;
@@ -497,7 +508,7 @@ export default function AdminRegistryPage() {
         clearTimeout(refreshTimer);
       }
     };
-  }, [token, loadData]);
+  }, [token, loadData, loadInfoSummary]);
 
   const pagedGroups = useMemo<PackageGroup[]>(() => {
     const groups: PackageGroup[] = [];
@@ -1093,7 +1104,7 @@ export default function AdminRegistryPage() {
       );
       toast("success", `已清理「${cleaningTarget.label}」的镜像缓存`);
       setCleaningTarget(null);
-      await loadData(true);
+      await Promise.all([loadData(true), loadInfoSummary()]);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "清理失败");
     } finally {

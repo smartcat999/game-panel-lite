@@ -274,28 +274,69 @@ func (s *DB) hydrateList(ctx context.Context, rows []registryv1.ArtifactRecord, 
 	}, nil
 }
 
-// CacheSummary computes cached package count, deduplicated blob size, and active repository names in one query.
-func (s *DB) CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error) {
+// CompactArtifactRow holds only the scalar fields needed to group, filter, sort, and paginate
+// cached packages without reading heavy JSONB columns (changelog, conditions, configSchema).
+type CompactArtifactRow struct {
+	Name       string    `gorm:"column:name"`
+	Repository string    `gorm:"column:repository"`
+	Package    string    `gorm:"column:package"`
+	Version    string    `gorm:"column:version"`
+	Phase      string    `gorm:"column:phase"`
+	CreatedAt  time.Time `gorm:"column:created_at"`
+	DigestKey  string    `gorm:"column:digest_key"`
+	SizeBytes  int64     `gorm:"column:size_bytes"`
+}
+
+// ListCompactActive returns scalar metadata for active (non-deleted) artifacts, optionally scoped to repos.
+func (s *DB) ListCompactActive(ctx context.Context, repos []string) ([]CompactArtifactRow, error) {
 	if s == nil || s.orm == nil {
 		return nil, errors.New("db is nil")
 	}
-	type summaryRow struct {
-		Repository string `gorm:"column:repository"`
-		Package    string `gorm:"column:package"`
-		DigestKey  string `gorm:"column:digest_key"`
-		SizeBytes  int64  `gorm:"column:size_bytes"`
-	}
-	var rows []summaryRow
-	err := s.orm.WithContext(ctx).Raw(`
+	query := `
 		SELECT
+			a.name AS name,
 			a.repository AS repository,
 			a.package AS package,
+			a.version AS version,
+			COALESCE(NULLIF(s.phase, ''), 'Pending') AS phase,
+			a.created_at AS created_at,
 			COALESCE(NULLIF(s.blob_digest, ''), NULLIF(s.descriptor->>'digest', ''), NULLIF(a.spec_descriptor->>'digest', ''), a.name) AS digest_key,
 			COALESCE((s.descriptor->>'sizeBytes')::bigint, (a.spec_descriptor->>'sizeBytes')::bigint, 0) AS size_bytes
 		FROM registry_artifacts a
 		LEFT JOIN registry_artifact_states s ON s.artifact_uid = a.uid
-		WHERE a.deleted_at IS NULL
-	`).Scan(&rows).Error
+		WHERE a.deleted_at IS NULL`
+	var rows []CompactArtifactRow
+	var err error
+	if len(repos) > 0 {
+		err = s.orm.WithContext(ctx).Raw(query+" AND a.repository IN ?", repos).Scan(&rows).Error
+	} else {
+		err = s.orm.WithContext(ctx).Raw(query).Scan(&rows).Error
+	}
+	return rows, err
+}
+
+// ListByNames hydrates full Artifact + ArtifactState records strictly for the specified coordinate names.
+func (s *DB) ListByNames(ctx context.Context, names []string) ([]*registryv1.Artifact, error) {
+	if s == nil || s.orm == nil {
+		return nil, errors.New("db is nil")
+	}
+	if len(names) == 0 {
+		return nil, nil
+	}
+	var rows []registryv1.ArtifactRecord
+	if err := s.orm.WithContext(ctx).Where("name IN ?", names).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	list, err := s.hydrateList(ctx, rows, 0, len(rows))
+	if err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+// CacheSummary computes cached package count, deduplicated blob size, and active repository names in one query.
+func (s *DB) CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error) {
+	rows, err := s.ListCompactActive(ctx, nil)
 	if err != nil {
 		return nil, err
 	}

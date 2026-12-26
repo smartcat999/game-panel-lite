@@ -187,6 +187,51 @@ func (s *DB) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*regis
 	}, nil
 }
 
+// ListTitleIndex returns a lightweight map["<repo>.<pkg>"]title without reading heavy description/JSONB columns.
+func (s *DB) ListTitleIndex(ctx context.Context, repos []string) (map[string]string, error) {
+	if s == nil || s.orm == nil {
+		return nil, errors.New("db is nil")
+	}
+	type titleRow struct {
+		Repository string `gorm:"column:repository"`
+		Package    string `gorm:"column:package"`
+		Title      string `gorm:"column:title"`
+	}
+	tx := s.orm.WithContext(ctx).Table("registry_packages").Select("repository, package, title").Where("deleted_at IS NULL")
+	if len(repos) > 0 {
+		tx = tx.Where("repository IN ?", repos)
+	}
+	var rows []titleRow
+	if err := tx.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Repository+"."+r.Package] = r.Title
+	}
+	return out, nil
+}
+
+// ListByNames hydrates full Package records strictly for the specified "<repo>.<pkg>" coordinate names.
+func (s *DB) ListByNames(ctx context.Context, names []string) (map[string]*registryv1.Package, error) {
+	if s == nil || s.orm == nil {
+		return nil, errors.New("db is nil")
+	}
+	out := make(map[string]*registryv1.Package, len(names))
+	if len(names) == 0 {
+		return out, nil
+	}
+	var rows []registryv1.PackageRecord
+	if err := s.orm.WithContext(ctx).Where("name IN ?", names).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		p := fromRecord(row)
+		out[p.Repository+"."+p.Package] = p
+	}
+	return out, nil
+}
+
 func (s *DB) Update(ctx context.Context, in *registryv1.Package) (*registryv1.Package, error) {
 	return s.updatePackage(ctx, in, true)
 }
