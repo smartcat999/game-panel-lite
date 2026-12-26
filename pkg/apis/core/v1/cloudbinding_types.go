@@ -16,6 +16,7 @@ const (
 	KindCloudBindingList    = "CloudBindingList"
 	ResourceCloudBindings   = "cloudbindings"
 	DefaultCloudBindingName = "default"
+	DefaultCloudURL         = "https://cloud.gamepanel.site"
 
 	CloudBindingPhasePending      CloudBindingPhase = "Pending"
 	CloudBindingPhaseAuthorizing  CloudBindingPhase = "Authorizing"

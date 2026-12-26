@@ -208,6 +208,7 @@ type ServerConfig struct {
 	AppVersion         string        `yaml:"appVersion" mapstructure:"appVersion" env:"GP_SERVER_APP_VERSION"`
 	DisableUpdateCheck bool          `yaml:"disableUpdateCheck" mapstructure:"disableUpdateCheck" env:"GP_SERVER_DISABLE_UPDATE_CHECK"`
 	UpdateManifestURL  string        `yaml:"updateManifestURL" mapstructure:"updateManifestURL" env:"GP_SERVER_UPDATE_MANIFEST_URL"`
+	CloudURL           string        `yaml:"cloudURL" mapstructure:"cloudURL" env:"GP_CLOUD_URL"`
 }
 
 func NewServerConfig() *ServerConfig {
@@ -234,6 +235,11 @@ func (c *ServerConfig) Default() {
 	}
 	if strings.TrimSpace(c.UpdateManifestURL) == "" {
 		c.UpdateManifestURL = "https://gamepanel.site/api/releases/lite.json"
+	}
+	if strings.TrimSpace(c.CloudURL) == "" {
+		c.CloudURL = corev1.DefaultCloudURL
+	} else {
+		c.CloudURL = strings.TrimRight(strings.TrimSpace(c.CloudURL), "/")
 	}
 }
 

@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
+	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/mq"
 	"github.com/smartcat999/game-panel-cloud/pkg/repo"
@@ -60,6 +62,9 @@ func (o *operator) Create(ctx context.Context, in *corev1.CloudBinding) (*corev1
 		return nil, errors.New("cloudbinding payload is required")
 	}
 	cp := *in
+	if strings.TrimSpace(cp.Spec.CloudURL) == "" {
+		cp.Spec.CloudURL = defaultCloudURL()
+	}
 	cp.DefaultMeta()
 	cp.Status = corev1.CloudBindingStatus{Phase: corev1.CloudBindingPhasePending}
 	created, err := o.store.Create(ctx, &cp)
@@ -68,6 +73,15 @@ func (o *operator) Create(ctx context.Context, in *corev1.CloudBinding) (*corev1
 	}
 	o.publish(ctx, mq.EventCreated, created)
 	return created, nil
+}
+
+func defaultCloudURL() string {
+	if cfg := config.Get(); cfg != nil {
+		if u := strings.TrimRight(strings.TrimSpace(cfg.Server.CloudURL), "/"); u != "" {
+			return u
+		}
+	}
+	return corev1.DefaultCloudURL
 }
 
 func (o *operator) Update(ctx context.Context, name string, in *corev1.CloudBinding) (*corev1.CloudBinding, error) {

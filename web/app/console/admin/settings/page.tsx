@@ -37,7 +37,6 @@ type SettingTab = "storage" | "registry" | "observability" | "mail" | "cloud";
 type S3VendorPreset = "oss" | "cos" | "r2" | "aws" | "minio" | "custom";
 
 const BINDINGS_API = "/apis/core.gamepanel.io/v1/cloudbindings";
-const CLOUD_URL_PLACEHOLDER = "https://your-cloud.example.com";
 const DEFAULT_BINDING_NAME = "default";
 
 const PHASE_META: Record<
@@ -211,7 +210,6 @@ export default function AdminSettingsPage() {
 
   // Cloud binding state (Lite only)
   const [binding, setBinding] = useState<CloudBinding | null>(null);
-  const [cloudUrl, setCloudUrl] = useState("");
   const [deviceName, setDeviceName] = useState("gamepanel-lite");
   const [allowLobby, setAllowLobby] = useState(true);
   const [allowRelay, setAllowRelay] = useState(true);
@@ -332,7 +330,6 @@ export default function AdminSettingsPage() {
             items.find((item) => item.metadata.name === DEFAULT_BINDING_NAME) || items[0] || null;
           setBinding(current);
           if (current) {
-            setCloudUrl(current.spec.cloudUrl || "");
             setDeviceName(current.spec.deviceName || "gamepanel-lite");
             setAllowLobby(Boolean(current.spec.allowLobby));
             setAllowRelay(Boolean(current.spec.allowRelay));
@@ -441,11 +438,6 @@ export default function AdminSettingsPage() {
 
   const handleConnectCloud = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmedURL = cloudUrl.trim().replace(/\/+$/, "");
-    if (!trimmedURL || !/^https?:\/\//i.test(trimmedURL)) {
-      toast("error", "请输入有效的 Cloud 服务地址");
-      return;
-    }
     setConnectingCloud(true);
     try {
       if (binding) {
@@ -461,7 +453,6 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({
           metadata: { name: DEFAULT_BINDING_NAME },
           spec: {
-            cloudUrl: trimmedURL,
             deviceName: deviceName.trim() || "gamepanel-lite",
             allowLobby,
             allowRelay,
@@ -1177,26 +1168,21 @@ export default function AdminSettingsPage() {
                 <span>{binding.status.message}</span>
               </div>
             )}
-            <div className="grid gap-4 border-b border-[#EEF0F7] p-6 sm:grid-cols-2">
-              <Field label="Cloud 服务地址" htmlFor="cloud-url">
-                <Input
-                  id="cloud-url"
-                  type="url"
-                  value={cloudUrl}
-                  onChange={(e) => setCloudUrl(e.target.value)}
-                  placeholder={CLOUD_URL_PLACEHOLDER}
-                  className="font-mono"
-                  required
-                />
-              </Field>
-              <Field label="边缘设备名称" htmlFor="cloud-device">
-                <Input
-                  id="cloud-device"
-                  value={deviceName}
-                  onChange={(e) => setDeviceName(e.target.value)}
-                  placeholder="gamepanel-lite"
-                />
-              </Field>
+            <div className="border-b border-[#EEF0F7] p-6">
+              <div className="max-w-md">
+                <Field
+                  label="边缘设备名称"
+                  htmlFor="cloud-device"
+                  hint="用于标识这台服务器在 GamePanel Cloud 中显示的名称"
+                >
+                  <Input
+                    id="cloud-device"
+                    value={deviceName}
+                    onChange={(e) => setDeviceName(e.target.value)}
+                    placeholder="gamepanel-lite"
+                  />
+                </Field>
+              </div>
             </div>
 
             <div className="divide-y divide-[#EEF0F7]">
@@ -1222,7 +1208,7 @@ export default function AdminSettingsPage() {
 
             <div className="mt-auto flex items-center justify-end border-t border-[#EEF0F7] px-6 py-4">
               <Button type="submit" variant="primary" loading={connectingCloud}>
-                发起设备授权
+                连接 GamePanel Cloud
               </Button>
             </div>
           </form>

@@ -119,4 +119,15 @@ func TestCloudBindingOperatorLifecycle(t *testing.T) {
 	if err := op.Delete(t.Context(), corev1.DefaultCloudBindingName); err != nil {
 		t.Fatalf("Delete failed: %v", err)
 	}
+
+	// Empty CloudURL automatically falls back to configured default Cloud URL.
+	autoCreated, err := op.Create(t.Context(), &corev1.CloudBinding{
+		Spec: corev1.CloudBindingSpec{DeviceName: "home-nas", AllowLobby: true},
+	})
+	if err != nil {
+		t.Fatalf("Create with default CloudURL failed: %v", err)
+	}
+	if autoCreated.Spec.CloudURL != corev1.DefaultCloudURL {
+		t.Fatalf("expected default CloudURL %q, got %q", corev1.DefaultCloudURL, autoCreated.Spec.CloudURL)
+	}
 }
