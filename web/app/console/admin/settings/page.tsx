@@ -37,7 +37,7 @@ type SettingTab = "storage" | "registry" | "observability" | "mail" | "cloud";
 type S3VendorPreset = "oss" | "cos" | "r2" | "aws" | "minio" | "custom";
 
 const BINDINGS_API = "/apis/core.gamepanel.io/v1/cloudbindings";
-const DEFAULT_CLOUD_URL = "https://cloud.gamepanel.site";
+const CLOUD_URL_PLACEHOLDER = "https://your-cloud.example.com";
 const DEFAULT_BINDING_NAME = "default";
 
 const PHASE_META: Record<
@@ -211,7 +211,7 @@ export default function AdminSettingsPage() {
 
   // Cloud binding state (Lite only)
   const [binding, setBinding] = useState<CloudBinding | null>(null);
-  const [cloudUrl, setCloudUrl] = useState(DEFAULT_CLOUD_URL);
+  const [cloudUrl, setCloudUrl] = useState("");
   const [deviceName, setDeviceName] = useState("gamepanel-lite");
   const [allowLobby, setAllowLobby] = useState(true);
   const [allowRelay, setAllowRelay] = useState(true);
@@ -332,7 +332,7 @@ export default function AdminSettingsPage() {
             items.find((item) => item.metadata.name === DEFAULT_BINDING_NAME) || items[0] || null;
           setBinding(current);
           if (current) {
-            setCloudUrl(current.spec.cloudUrl || DEFAULT_CLOUD_URL);
+            setCloudUrl(current.spec.cloudUrl || "");
             setDeviceName(current.spec.deviceName || "gamepanel-lite");
             setAllowLobby(Boolean(current.spec.allowLobby));
             setAllowRelay(Boolean(current.spec.allowRelay));
@@ -1184,7 +1184,7 @@ export default function AdminSettingsPage() {
                   type="url"
                   value={cloudUrl}
                   onChange={(e) => setCloudUrl(e.target.value)}
-                  placeholder={DEFAULT_CLOUD_URL}
+                  placeholder={CLOUD_URL_PLACEHOLDER}
                   className="font-mono"
                   required
                 />
