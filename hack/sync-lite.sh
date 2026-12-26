@@ -82,6 +82,7 @@ cp "${ROOT_DIR}/deploy/lite/install.sh" "${OUTPUT_DIR}/install.sh"
 chmod +x "${OUTPUT_DIR}/install.sh"
 mkdir -p "${OUTPUT_DIR}/.github/workflows" "${OUTPUT_DIR}/tests/testpg"
 cp "${ROOT_DIR}/deploy/lite/ci.yml" "${OUTPUT_DIR}/.github/workflows/ci.yml"
+cp "${ROOT_DIR}/deploy/lite/release-lite.yml" "${OUTPUT_DIR}/.github/workflows/release-lite.yml"
 cp "${ROOT_DIR}/tests/testpg/fixture.go" "${OUTPUT_DIR}/tests/testpg/fixture.go"
 
 # Anti-leak check: verify none of the excluded commercial directories exist.
