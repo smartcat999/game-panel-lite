@@ -84,7 +84,7 @@ export function MailSettingsPanel({
           label="邮件发信通道"
           value={provider}
           onChange={(next) => handleProviderChange(next as MailProvider)}
-          items={PROVIDER_OPTIONS}
+          items={PROVIDER_OPTIONS.map((opt) => ({ ...opt, disabled: locked }))}
         />
       </div>
 
