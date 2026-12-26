@@ -1054,7 +1054,26 @@ export default function AdminGatewaysPage() {
           {loading && gateways.length === 0 ? (
             <div className="grid gap-4 lg:grid-cols-2">
               {[0, 1].map((i) => (
-                <Skeleton key={i} className="h-60 rounded-[20px]" />
+                <Card key={i} className="p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Skeleton className="h-10 w-10 rounded-xl" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-3 w-44" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-6 w-16 rounded-full" />
+                  </div>
+                  <div className="mt-5 space-y-2.5">
+                    <Skeleton className="h-3.5 w-full" />
+                    <Skeleton className="h-3.5 w-3/4" />
+                  </div>
+                  <div className="mt-5 flex items-center justify-between border-t border-[#EEF0F7] pt-3.5">
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-7 w-20 rounded-lg" />
+                  </div>
+                </Card>
               ))}
             </div>
           ) : gateways.length === 0 ? (
@@ -1133,11 +1152,11 @@ export default function AdminGatewaysPage() {
                       role="button"
                       tabIndex={-1}
                       onClick={() => openGatewayDetail(gw, "overview")}
-                      className="grid cursor-pointer grid-cols-2 gap-x-6 gap-y-4 px-6 py-5"
+                      className="grid cursor-pointer grid-cols-1 gap-x-6 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-6 sm:py-5"
                     >
                       <CardStat label="公网连接地址">
-                        <span className="inline-flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-                          <Mono>{gw.address}</Mono>
+                        <span className="inline-flex max-w-full items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                          <Mono className="truncate">{gw.address}</Mono>
                           <CopyButton text={gw.address} label="复制连接地址" />
                         </span>
                       </CardStat>

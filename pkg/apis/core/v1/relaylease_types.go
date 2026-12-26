@@ -17,12 +17,29 @@ const (
 	DefaultRelayPortMax = 39999
 
 	DefaultRelayFreeMaxLeases    = 1
-	DefaultRelayProMaxLeases     = 8
-	DefaultRelayFreeBandwidthBps = 2 * 1024 * 1024  // 2 MiB/s
-	DefaultRelayProBandwidthBps  = 20 * 1024 * 1024 // 20 MiB/s
+	DefaultRelayProMaxLeases     = 3
+	DefaultRelayFreeBandwidthBps = 512 * 1024             // 512 KiB/s
+	DefaultRelayProBandwidthBps  = 2 * 1024 * 1024        // 2 MiB/s
+	DefaultRelayFreeMonthlyBytes = 3 * 1024 * 1024 * 1024 // 3 GiB/month
+	DefaultRelayProMonthlyBytes  = 30 * 1024 * 1024 * 1024
 	DefaultRelayFreeMaxConns     = 16
-	DefaultRelayProMaxConns      = 128
+	DefaultRelayProMaxConns      = 64
+
+	RelayTierFree           = "free"
+	RelayTierVIP            = "vip"
+	RelayQuotaExhaustedCode = "RelayQuotaExhausted"
 )
+
+// TenantRelayQuotaStatus reports a workspace's live monthly public relay traffic quota and rate limits.
+type TenantRelayQuotaStatus struct {
+	Period          string `json:"period"`
+	Tier            string `json:"tier"`
+	UsedBytes       int64  `json:"usedBytes"`
+	LimitBytes      int64  `json:"limitBytes"`
+	MaxBandwidthBps int64  `json:"maxBandwidthBps"`
+	MaxLeases       int    `json:"maxLeases"`
+	Exhausted       bool   `json:"exhausted"`
+}
 
 // RelayLease is a flat tenant-scoped resource representing a public TCP/UDP relay port lease
 // terminated by an independent relay-server data plane (strictly outside apiserver and MQ).

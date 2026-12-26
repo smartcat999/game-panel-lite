@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -270,4 +271,39 @@ func isRepoAllowed(u request.UserInfo, allowed map[string]bool, repoName string)
 		return allowed[repoName]
 	}
 	return TokenAllowsRepo(u, repoName)
+}
+
+// SanitizeArtifact strips sensitive upstream query parameters from an artifact's Spec.SourceURL.
+func SanitizeArtifact(a *registryv1.Artifact) *registryv1.Artifact {
+	if a == nil || a.Spec.SourceURL == "" {
+		return a
+	}
+	redacted := stripSensitiveQueryParams(a.Spec.SourceURL)
+	if redacted == a.Spec.SourceURL {
+		return a
+	}
+	cp := *a
+	cp.Spec.SourceURL = redacted
+	return &cp
+}
+
+func stripSensitiveQueryParams(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.RawQuery == "" {
+		return raw
+	}
+	q := u.Query()
+	changed := false
+	for existing := range q {
+		switch strings.ToLower(existing) {
+		case "token", "username", "api_key", "apikey", "key", "secret", "password":
+			q.Del(existing)
+			changed = true
+		}
+	}
+	if !changed {
+		return raw
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
 }

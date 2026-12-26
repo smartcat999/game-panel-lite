@@ -4,8 +4,8 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type Reac
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatDateTime } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
-import type { ResourcePlanItem, Tenant, TenantQuota } from "../../../console/lib/types";
-import { Badge, Button, Input, Skeleton } from "../ui";
+import type { ResourcePlanItem, Tenant, TenantQuota, TenantRelayQuotaStatus } from "../../../console/lib/types";
+import { Button, Input, Skeleton } from "../ui";
 import {
   SUBSCRIPTION_STATE_META,
   daysUntil,
@@ -104,11 +104,12 @@ export function SubscriptionSection({
 
   const isSubscription = tenantObj?.spec?.billingMode === "Subscription";
   const sub = tenantObj?.status?.subscription;
+  const relayQuota = tenantObj?.status?.relay;
   const state = sub?.state && sub.planName ? sub.state : "None";
   const basePlans = useMemo(() => sortPlans(plans.filter((p) => p.planKind !== "Addon")), [plans]);
   const addonPlans = useMemo(() => sortPlans(plans.filter((p) => p.planKind === "Addon")), [plans]);
 
-  if (!isSubscription) {
+  if (!isSubscription && !relayQuota) {
     return (
       <div className="p-6">
         <div className="text-[16px] font-semibold text-[#14161F]">手动配额模式</div>
@@ -127,13 +128,24 @@ export function SubscriptionSection({
           expiresAt={sub?.expiresAt}
           graceUntil={sub?.graceUntil}
           hasAddon={quotaValue(sub?.addonQuota, "cpu") + quotaValue(sub?.addonQuota, "storage") > 0}
+          relayQuota={relayQuota}
           now={now}
         />
         {canManageTenant && (
           <form onSubmit={(e) => void submitRedeem(e)} className="flex w-full flex-col gap-2 sm:w-auto">
-            <label htmlFor="redeem-code" className="text-[13px] font-medium text-[#3D4258]">
-              兑换码
-            </label>
+            <div className="flex items-center justify-between gap-4">
+              <label htmlFor="redeem-code" className="text-[13px] font-medium text-[#3D4258]">
+                兑换码
+              </label>
+              <a
+                href="https://gamepanel.site/join"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[12px] text-[#5B6075] transition-colors hover:text-[#2B3AE8]"
+              >
+                如何获取 ↗
+              </a>
+            </div>
             <div className="flex gap-2">
               <Input
                 id="redeem-code"
@@ -159,13 +171,14 @@ export function SubscriptionSection({
           ))}
         </div>
       ) : basePlans.length === 0 ? (
-        <p className="px-6 py-8 text-[13px] text-[#8A90A6]">暂无已发布的套餐。</p>
+        <RelayTierCompareTable isVip={relayQuota?.tier === "vip"} />
       ) : (
         <PlanCompareTable
           plans={basePlans}
           currentPlan={state === "None" ? "" : sub?.planName || ""}
           expired={state === "Suspended" || state === "Grace"}
           addonQuota={sub?.addonQuota}
+          showFreeTier={Boolean(relayQuota)}
           onPick={canManageTenant ? pickTarget : undefined}
         />
       )}
@@ -200,6 +213,7 @@ function StatusHero({
   expiresAt,
   graceUntil,
   hasAddon,
+  relayQuota,
   now,
 }: {
   state: string;
@@ -207,12 +221,31 @@ function StatusHero({
   expiresAt?: string;
   graceUntil?: string;
   hasAddon: boolean;
+  relayQuota?: TenantRelayQuotaStatus;
   now: number;
 }) {
   const meta = SUBSCRIPTION_STATE_META[state] || { label: state, tone: "neutral" as const };
+  const exhausted = Boolean(relayQuota?.exhausted && state === "None");
+  const dotColor =
+    state === "Active"
+      ? "#1F9D55"
+      : state === "Grace" || exhausted
+        ? "#B54708"
+        : state === "Suspended"
+          ? "#D92D20"
+          : "#2B3AE8";
   let headline: ReactNode;
   if (state === "None") {
-    headline = <b className="text-[28px] font-bold leading-none tracking-tight text-[#14161F]">未开通</b>;
+    headline = exhausted ? (
+      <>
+        <b className="text-[28px] font-bold leading-none tracking-tight text-[#B54708]">0 GB</b>
+        <span className="text-[14px] text-[#5B6075]">本月体验流量剩余</span>
+      </>
+    ) : (
+      <b className="text-[28px] font-bold leading-none tracking-tight text-[#14161F]">
+        {relayQuota ? "免费体验中" : "未开通"}
+      </b>
+    );
   } else if (state === "Suspended") {
     headline = <b className="text-[28px] font-bold leading-none tracking-tight text-[#B42318]">已过期</b>;
   } else {
@@ -230,14 +263,30 @@ function StatusHero({
   return (
     <div>
       <div className="flex items-baseline gap-2 tabular-nums">{headline}</div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
         {state === "None" ? (
-          <span className="text-[13px] text-[#5B6075]">兑换基础套餐后即可创建服务器</span>
+          relayQuota ? (
+            <>
+              <span className="text-[15px] font-semibold text-[#14161F]">免费体验版</span>
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5B6075]">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: dotColor }} aria-hidden />
+                {exhausted ? "已达上限" : "生效中"}
+              </span>
+              <span className="text-[13px] text-[#8A90A6]">
+                · {exhausted ? "下月 1 日重置，或输入兑换码立即扩容" : "每月含 3 GB 公网中继流量 · 输入兑换码可升至 VIP"}
+              </span>
+            </>
+          ) : (
+            <span className="text-[13px] text-[#5B6075]">兑换基础套餐后即可创建服务器</span>
+          )
         ) : (
           <>
             <span className="text-[16px] font-semibold text-[#14161F]">{planName}</span>
-            <Badge tone={meta.tone}>{meta.label}</Badge>
-            <span className="ml-2 text-[13px] tabular-nums text-[#8A90A6]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#5B6075]">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: dotColor }} aria-hidden />
+              {meta.label}
+            </span>
+            <span className="ml-1 text-[13px] tabular-nums text-[#8A90A6]">
               {hasAddon ? "含扩容包 · " : ""}到期时间 {formatDateTime(expiresAt)}
             </span>
           </>
@@ -247,41 +296,136 @@ function StatusHero({
   );
 }
 
+function RelayTierCompareTable({ isVip }: { isVip: boolean }) {
+  const rows: Array<{ label: string; free: string; vip: string }> = [
+    { label: "公网中继流量", free: "3 GB / 月", vip: "30 GB / 月" },
+    { label: "单路中继限速", free: "512 KB/s", vip: "2 MB/s" },
+    { label: "同时公网房间", free: "1 个", vip: "3 个" },
+  ];
+  return (
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="公网联机档位对比">
+      <table className="w-full min-w-[600px] table-fixed border-collapse text-left">
+        <colgroup>
+          <col className="w-40" />
+          <col />
+          <col />
+        </colgroup>
+        <thead>
+          <tr className="border-b border-[#EEF0F7]">
+            <th scope="col" className="px-6 pb-4 pt-6 text-[12px] font-medium text-[#8A90A6]">
+              配额项目
+            </th>
+            <th
+              scope="col"
+              className={`px-5 pb-4 pt-6 align-top font-normal ${!isVip ? "bg-[#F6F8FF] shadow-[inset_0_2px_0_#2B3AE8]" : ""}`}
+            >
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-[#14161F]">
+                免费体验版
+                {!isVip && <span className="text-[12px] font-medium text-[#2B3AE8]">当前</span>}
+              </div>
+              <div className="mt-1 text-[12px] text-[#8A90A6]">注册即享，适合轻度联机体验与存档同步</div>
+            </th>
+            <th
+              scope="col"
+              className={`px-5 pb-4 pt-6 align-top font-normal ${isVip ? "bg-[#F6F8FF] shadow-[inset_0_2px_0_#2B3AE8]" : ""}`}
+            >
+              <div className="flex items-center gap-2 text-[15px] font-semibold text-[#14161F]">
+                VIP 联机加速包
+                {isVip && <span className="text-[12px] font-medium text-[#2B3AE8]">当前</span>}
+              </div>
+              <div className="mt-1 text-[12px] text-[#8A90A6]">高带宽大流量中继与多房间并发支持</div>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#EEF0F7] text-[13px]">
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row" className="px-6 py-3.5 font-normal text-[#5B6075]">
+                {row.label}
+              </th>
+              <td className={`px-5 py-3.5 font-mono text-[#14161F] ${!isVip ? "bg-[#F6F8FF]" : ""}`}>{row.free}</td>
+              <td className={`px-5 py-3.5 font-mono font-semibold text-[#14161F] ${isVip ? "bg-[#F6F8FF]" : ""}`}>
+                {row.vip}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function PlanCompareTable({
   plans,
   currentPlan,
   expired,
   addonQuota,
+  showFreeTier,
   onPick,
 }: {
   plans: ResourcePlanItem[];
   currentPlan: string;
   expired: boolean;
   addonQuota?: TenantQuota;
+  showFreeTier?: boolean;
   onPick?: (name: string) => void;
 }) {
   const cur = (p: ResourcePlanItem) => p.metadata.name === currentPlan;
+  const isFreeCurrent = Boolean(showFreeTier && !currentPlan);
   const tint = (p: ResourcePlanItem) => (cur(p) ? "bg-[#F6F8FF]" : "");
+  const freeTint = isFreeCurrent ? "bg-[#F6F8FF]" : "";
   const showAddon = (p: ResourcePlanItem) => cur(p) && !expired;
+  const visibleComputeRows = COMPARE_ROWS.filter((row) =>
+    plans.some((p) => quotaValue(p.quota, row.key) > 0),
+  );
+  const relayRows: Array<{ label: string; free: string; vip: string }> = [
+    { label: "公网中继流量", free: "3 GB / 月", vip: "30 GB / 月" },
+    { label: "单路中继限速", free: "512 KB/s", vip: "2 MB/s" },
+    { label: "同时公网房间", free: "1 个", vip: "3 个" },
+  ];
+
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="套餐对比">
-      <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
+      <table className="w-full min-w-[640px] table-fixed border-collapse text-left">
         <colgroup>
-          <col className="w-32" />
+          <col className="w-36" />
+          {showFreeTier && <col />}
           {plans.map((p) => (
             <col key={p.metadata.name} />
           ))}
         </colgroup>
         <thead>
           <tr className="border-b border-[#EEF0F7]">
-            <th scope="col" className="px-6 pb-4 pt-6" />
+            <th scope="col" className="px-6 pb-4 pt-6 text-[12px] font-medium text-[#8A90A6]">
+              配额项目
+            </th>
+            {showFreeTier && (
+              <th
+                scope="col"
+                className={`px-5 pb-4 pt-6 align-top font-normal ${freeTint} ${isFreeCurrent ? "shadow-[inset_0_2px_0_#2B3AE8]" : ""}`}
+              >
+                <div className="flex items-center gap-2 text-[16px] font-semibold text-[#14161F]">
+                  免费体验版
+                  {isFreeCurrent && <span className="text-[12px] font-medium text-[#2B3AE8]">当前</span>}
+                </div>
+                <div className="mt-1 truncate text-[12px] text-[#8A90A6]">
+                  注册即享，适合轻度公网联机体验
+                </div>
+                <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-[18px] font-bold text-[#14161F]">免费</span>
+                  <span className="text-[12px] text-[#8A90A6]">/ 每月重置</span>
+                </div>
+              </th>
+            )}
             {plans.map((p) => {
-              const price = formatPrice(p.prices?.[0]);
+              const rawPrice = p.prices?.[0];
+              const price = formatPrice(rawPrice);
+              const isCodeOnly = !rawPrice || rawPrice.amountCents === 0;
               return (
                 <th
                   key={p.metadata.name}
                   scope="col"
-                  className={`px-4 pb-4 pt-6 align-top font-normal ${tint(p)} ${cur(p) ? "shadow-[inset_0_2px_0_#2B3AE8]" : ""}`}
+                  className={`px-5 pb-4 pt-6 align-top font-normal ${tint(p)} ${cur(p) ? "shadow-[inset_0_2px_0_#2B3AE8]" : ""}`}
                 >
                   <div className="flex items-center gap-2 text-[16px] font-semibold text-[#14161F]">
                     {p.displayName}
@@ -294,56 +438,88 @@ function PlanCompareTable({
                   <div className="mt-1 truncate text-[12px] text-[#8A90A6]" title={p.description}>
                     {p.description || p.metadata.name}
                   </div>
-                  {price && (
+                  {isCodeOnly ? (
+                    <div className="mt-3 flex items-baseline gap-1.5 tabular-nums">
+                      <span className="text-[18px] font-bold text-[#14161F]">兑换码激活</span>
+                      {rawPrice?.durationDays ? (
+                        <span className="text-[12px] text-[#8A90A6]">/ {rawPrice.durationDays} 天</span>
+                      ) : null}
+                    </div>
+                  ) : price ? (
                     <div className="mt-3 flex items-baseline gap-1 tabular-nums">
                       <span className="text-[20px] font-bold text-[#14161F]">{price.amount}</span>
                       <span className="text-[12px] text-[#8A90A6]">{price.cycle}</span>
                     </div>
-                  )}
+                  ) : null}
                 </th>
               );
             })}
           </tr>
         </thead>
         <tbody className="divide-y divide-[#EEF0F7]">
-          {COMPARE_ROWS.map((row) => (
-            <tr key={row.key}>
-              <th scope="row" className="px-6 py-3 text-[13px] font-normal text-[#5B6075]">
+          {relayRows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row" className="px-6 py-3.5 text-[13px] font-normal text-[#5B6075]">
                 {row.label}
               </th>
+              {showFreeTier && (
+                <td className={`px-5 py-3.5 font-mono text-[13px] text-[#14161F] ${freeTint}`}>{row.free}</td>
+              )}
               {plans.map((p) => (
-                <td key={p.metadata.name} className={`px-4 py-3 text-[14px] font-medium tabular-nums text-[#14161F] ${tint(p)}`}>
+                <td key={p.metadata.name} className={`px-5 py-3.5 font-mono text-[13px] font-semibold text-[#14161F] ${tint(p)}`}>
+                  {row.vip}
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" className="px-6 py-3.5 text-[13px] font-normal text-[#5B6075]">
+              云存档空间
+            </th>
+            {showFreeTier && (
+              <td className={`px-5 py-3.5 text-[13px] text-[#8A90A6] ${freeTint}`}>—</td>
+            )}
+            {plans.map((p) => (
+              <td key={p.metadata.name} className={`px-5 py-3.5 text-[13px] font-medium tabular-nums text-[#14161F] ${tint(p)}`}>
+                {formatQuotaValue(p.quota, "backups")} · {formatQuotaValue(p.quota, "backupStorage")}
+                {showAddon(p) && <AddonPlus addon={addonQuota} dim="backups" />}
+              </td>
+            ))}
+          </tr>
+          {visibleComputeRows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row" className="px-6 py-3.5 text-[13px] font-normal text-[#5B6075]">
+                {row.label}
+              </th>
+              {showFreeTier && (
+                <td className={`px-5 py-3.5 text-[13px] text-[#8A90A6] ${freeTint}`}>—</td>
+              )}
+              {plans.map((p) => (
+                <td key={p.metadata.name} className={`px-5 py-3.5 text-[14px] font-medium tabular-nums text-[#14161F] ${tint(p)}`}>
                   {formatQuotaValue(p.quota, row.key)}
                   {showAddon(p) && <AddonPlus addon={addonQuota} dim={row.key} />}
                 </td>
               ))}
             </tr>
           ))}
-          <tr>
-            <th scope="row" className="px-6 py-3 text-[13px] font-normal text-[#5B6075]">
-              备份
-            </th>
-            {plans.map((p) => (
-              <td key={p.metadata.name} className={`px-4 py-3 text-[14px] font-medium tabular-nums text-[#14161F] ${tint(p)}`}>
-                {formatQuotaValue(p.quota, "backups")} · {formatQuotaValue(p.quota, "backupStorage")}
-                {showAddon(p) && <AddonPlus addon={addonQuota} dim="backups" />}
-              </td>
-            ))}
-          </tr>
         </tbody>
         {onPick && (
           <tfoot>
             <tr>
               <td />
+              {showFreeTier && (
+                <td className={`px-5 pb-6 pt-4 text-[12px] text-[#8A90A6] ${freeTint}`}>
+                  {isFreeCurrent ? "当前生效档位" : "默认基础档"}
+                </td>
+              )}
               {plans.map((p) => (
-                <td key={p.metadata.name} className={`px-4 pb-6 pt-4 ${tint(p)}`}>
+                <td key={p.metadata.name} className={`px-5 pb-6 pt-4 ${tint(p)}`}>
                   <Button
                     size="sm"
-                    variant={cur(p) ? "primary" : "secondary"}
-                    className="w-full"
+                    variant={cur(p) ? "secondary" : "primary"}
                     onClick={() => onPick(p.displayName)}
                   >
-                    兑换此档
+                    {cur(p) ? "续期此档" : "兑换此档"}
                   </Button>
                 </td>
               ))}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -270,6 +271,57 @@ func (s *DB) hydrateList(ctx context.Context, rows []registryv1.ArtifactRecord, 
 		TypeMeta: metav1.TypeMeta{APIVersion: registryv1.GroupVersion, Kind: "ArtifactList"},
 		Metadata: metav1.ListMeta{Continue: pgutil.NextContinue(offset, len(items), total), TotalCount: total},
 		Items:    items,
+	}, nil
+}
+
+// CacheSummary computes cached package count, deduplicated blob size, and active repository names in one query.
+func (s *DB) CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error) {
+	if s == nil || s.orm == nil {
+		return nil, errors.New("db is nil")
+	}
+	type summaryRow struct {
+		Repository string `gorm:"column:repository"`
+		Package    string `gorm:"column:package"`
+		DigestKey  string `gorm:"column:digest_key"`
+		SizeBytes  int64  `gorm:"column:size_bytes"`
+	}
+	var rows []summaryRow
+	err := s.orm.WithContext(ctx).Raw(`
+		SELECT
+			a.repository AS repository,
+			a.package AS package,
+			COALESCE(NULLIF(s.blob_digest, ''), NULLIF(s.descriptor->>'digest', ''), NULLIF(a.spec_descriptor->>'digest', ''), a.name) AS digest_key,
+			COALESCE((s.descriptor->>'sizeBytes')::bigint, (a.spec_descriptor->>'sizeBytes')::bigint, 0) AS size_bytes
+		FROM registry_artifacts a
+		LEFT JOIN registry_artifact_states s ON s.artifact_uid = a.uid
+		WHERE a.deleted_at IS NULL
+	`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	pkgs := make(map[string]struct{}, len(rows))
+	digests := make(map[string]struct{}, len(rows))
+	repos := make(map[string]struct{}, 32)
+	var totalBytes int64
+	for _, r := range rows {
+		pkgs[r.Repository+"."+r.Package] = struct{}{}
+		repos[r.Repository] = struct{}{}
+		if r.SizeBytes > 0 {
+			if _, seen := digests[r.DigestKey]; !seen {
+				digests[r.DigestKey] = struct{}{}
+				totalBytes += r.SizeBytes
+			}
+		}
+	}
+	repoNames := make([]string, 0, len(repos))
+	for name := range repos {
+		repoNames = append(repoNames, name)
+	}
+	slices.Sort(repoNames)
+	return &registryv1.CacheSummary{
+		CachedPackageCount: int64(len(pkgs)),
+		TotalSizeBytes:     totalBytes,
+		CachedRepositories: repoNames,
 	}, nil
 }
 

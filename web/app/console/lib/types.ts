@@ -12,6 +12,10 @@ export interface ObjectMeta {
 }
 
 export interface KubeList<T> {
+  metadata?: {
+    continue?: string;
+    totalCount?: number;
+  };
   items?: T[];
 }
 
@@ -78,6 +82,16 @@ export interface TenantSubscriptionStatus {
   activeOrderIDs?: string[];
 }
 
+export interface TenantRelayQuotaStatus {
+  period: string;
+  tier: "free" | "vip" | string;
+  usedBytes: number;
+  limitBytes: number;
+  maxBandwidthBps: number;
+  maxLeases: number;
+  exhausted: boolean;
+}
+
 export interface Tenant {
   metadata: ObjectMeta;
   spec: {
@@ -99,6 +113,7 @@ export interface Tenant {
     usage?: TenantQuota;
     reserved?: TenantQuota;
     subscription?: TenantSubscriptionStatus;
+    relay?: TenantRelayQuotaStatus;
   };
 }
 
@@ -955,6 +970,23 @@ export interface RegistryPackage {
   mapFolders?: string[];
   dependencies?: RegistryPackageDependency[];
   configSchema?: AddonConfigField[];
+  cachedArtifacts?: RegistryArtifact[];
+}
+
+export interface RegistryInfoResponse {
+  version: string;
+  edition?: string;
+  mode?: string;
+  anonymousAccess?: string;
+  authenticatedPullThrough?: string;
+  authRequired?: boolean;
+  callerAuthenticated?: boolean;
+  callerPullThrough?: boolean;
+  repositoryCount?: number;
+  artifactCount?: number;
+  cachedPackageCount?: number;
+  totalSizeBytes?: number;
+  cachedRepositories?: string[];
 }
 
 export interface RegistryBlobDescriptor {

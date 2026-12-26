@@ -120,24 +120,26 @@ type GatewayRelayVerifyResponse struct {
 // GatewayRelayMetricsReport is pushed periodically by a Gateway's co-hosted relay-server
 // using its per-gateway JWT so Cloud can observe live Desktop relay health, tunnels, and traffic.
 type GatewayRelayMetricsReport struct {
-	Peer                 string `json:"peer,omitempty"`
-	ActiveLeases         int64  `json:"activeLeases"`
-	ActiveTCPConnections int64  `json:"activeTcpConnections"`
-	ActiveUDPSessions    int64  `json:"activeUdpSessions"`
-	NetworkRxBytesPerSec int64  `json:"networkRxBytesPerSec"`
-	NetworkTxBytesPerSec int64  `json:"networkTxBytesPerSec"`
+	Peer                 string           `json:"peer,omitempty"`
+	ActiveLeases         int64            `json:"activeLeases"`
+	ActiveTCPConnections int64            `json:"activeTcpConnections"`
+	ActiveUDPSessions    int64            `json:"activeUdpSessions"`
+	NetworkRxBytesPerSec int64            `json:"networkRxBytesPerSec"`
+	NetworkTxBytesPerSec int64            `json:"networkTxBytesPerSec"`
+	TenantBytes          map[string]int64 `json:"tenantBytes,omitempty"`
 }
 
 // GatewayRelayRuntimeSummary reports live telemetry observed from a Gateway's co-hosted relay-server.
 type GatewayRelayRuntimeSummary struct {
-	State                string     `json:"state,omitempty"`
-	Peer                 string     `json:"peer,omitempty"`
-	ActiveLeases         int64      `json:"activeLeases,omitempty"`
-	ActiveTCPConnections int64      `json:"activeTcpConnections,omitempty"`
-	ActiveUDPSessions    int64      `json:"activeUdpSessions,omitempty"`
-	NetworkRxBytesPerSec int64      `json:"networkRxBytesPerSec,omitempty"`
-	NetworkTxBytesPerSec int64      `json:"networkTxBytesPerSec,omitempty"`
-	LastSeenTime         *time.Time `json:"lastSeenTime,omitempty"`
+	State                 string     `json:"state,omitempty"`
+	Peer                  string     `json:"peer,omitempty"`
+	ActiveLeases          int64      `json:"activeLeases,omitempty"`
+	ActiveTCPConnections  int64      `json:"activeTcpConnections,omitempty"`
+	ActiveUDPSessions     int64      `json:"activeUdpSessions,omitempty"`
+	NetworkRxBytesPerSec  int64      `json:"networkRxBytesPerSec,omitempty"`
+	NetworkTxBytesPerSec  int64      `json:"networkTxBytesPerSec,omitempty"`
+	QuotaExhaustedTenants []string   `json:"quotaExhaustedTenants,omitempty"`
+	LastSeenTime          *time.Time `json:"lastSeenTime,omitempty"`
 }
 
 // GatewayRuntimeSummary reports ephemeral data-plane connectivity, sync state, and live traffic

@@ -30,6 +30,9 @@ func edgeNodeRestriction(a AttributesRecord) (Decision, string) {
 	if a.APIGroup != corev1.GroupName {
 		return DecisionDeny, "EdgeNodeRestriction: edge nodes may only access core.gamepanel.io, read-only registry.gamepanel.io, or whitelisted iam social resources"
 	}
+	if dec, reason, handled := edgeNodeTenantQuotaRestriction(a); handled {
+		return dec, reason
+	}
 	if dec, reason, handled := edgeNodeLobbyRestriction(a); handled {
 		return dec, reason
 	}
@@ -44,6 +47,12 @@ func edgeNodeRestriction(a AttributesRecord) (Decision, string) {
 	}
 	if a.Resource == corev1.ResourceRelayLeases && a.Subresource == "" {
 		return DecisionAllow, "EdgeNodeRestriction: allowed tenant relaylease operation (owner enforced by handler)"
+	}
+	if a.Resource == corev1.ResourceTenantRedeem && a.Subresource == "" && a.Verb == iamv1.VerbCreate {
+		if a.User.OwnerUser == "" {
+			return DecisionDeny, "EdgeNodeRestriction: edge credential missing approving owner user"
+		}
+		return DecisionAllow, "EdgeNodeRestriction: allowed self-tenant redeem code activation"
 	}
 	if dec, reason, handled := edgeNodeInstanceBackupRestriction(a); handled {
 		return dec, reason
@@ -61,6 +70,19 @@ func edgeNodeRestriction(a AttributesRecord) (Decision, string) {
 		return DecisionAllow, "EdgeNodeRestriction: allowed self edgenode reverse tunnel"
 	}
 	return DecisionDeny, "EdgeNodeRestriction: edge nodes cannot perform " + a.Verb + " on edgenodes/" + a.Subresource
+}
+
+func edgeNodeTenantQuotaRestriction(a AttributesRecord) (Decision, string, bool) {
+	if a.Resource != corev1.ResourceTenants || a.Tenant != "" {
+		return DecisionNoOpinion, "", false
+	}
+	if a.Subresource == "" && a.Verb == iamv1.VerbGet && a.Name == a.User.Tenant {
+		if a.User.OwnerUser == "" {
+			return DecisionDeny, "EdgeNodeRestriction: edge credential missing approving owner user", true
+		}
+		return DecisionAllow, "EdgeNodeRestriction: allowed self-tenant quota read", true
+	}
+	return DecisionDeny, "EdgeNodeRestriction: edge nodes may only read their own bound tenant", true
 }
 
 func edgeNodeInstanceBackupRestriction(a AttributesRecord) (Decision, string, bool) {

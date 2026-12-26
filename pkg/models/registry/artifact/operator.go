@@ -34,6 +34,7 @@ type GetOptions struct {
 
 type Operator interface {
 	List(ctx context.Context, opts db.ListOptions) (*metav1.List[*registryv1.Artifact], error)
+	CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error)
 	Get(ctx context.Context, name string) (*registryv1.Artifact, error)
 	GetWithOptions(ctx context.Context, name string, opts GetOptions) (*registryv1.Artifact, error)
 	GetExisting(ctx context.Context, name string) (*registryv1.Artifact, error)
@@ -113,6 +114,13 @@ func (o *operator) List(ctx context.Context, opts db.ListOptions) (*metav1.List[
 		}
 	}
 	return list, err
+}
+
+func (o *operator) CacheSummary(ctx context.Context) (*registryv1.CacheSummary, error) {
+	if o == nil || o.db == nil {
+		return &registryv1.CacheSummary{}, nil
+	}
+	return o.db.CacheSummary(ctx)
 }
 
 func (o *operator) GetExisting(ctx context.Context, name string) (*registryv1.Artifact, error) {

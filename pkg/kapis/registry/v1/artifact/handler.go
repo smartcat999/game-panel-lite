@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -185,37 +184,7 @@ func (h *handler) UpdateArtifactStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func sanitizeArtifact(a *registryv1.Artifact) *registryv1.Artifact {
-	if a == nil || a.Spec.SourceURL == "" {
-		return a
-	}
-	redacted := stripSensitiveQueryParams(a.Spec.SourceURL)
-	if redacted == a.Spec.SourceURL {
-		return a
-	}
-	cp := *a
-	cp.Spec.SourceURL = redacted
-	return &cp
-}
-
-func stripSensitiveQueryParams(raw string) string {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.RawQuery == "" {
-		return raw
-	}
-	q := u.Query()
-	changed := false
-	for existing := range q {
-		switch strings.ToLower(existing) {
-		case "token", "username", "api_key", "apikey", "key", "secret", "password":
-			q.Del(existing)
-			changed = true
-		}
-	}
-	if !changed {
-		return raw
-	}
-	u.RawQuery = q.Encode()
-	return u.String()
+	return access.SanitizeArtifact(a)
 }
 
 func (h *handler) DeleteArtifact(w http.ResponseWriter, r *http.Request) {

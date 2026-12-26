@@ -1055,17 +1055,19 @@ func (c *RegistryConfig) Validate() error {
 
 // RelayConfig holds unified settings for unilateral public game relay (both apiserver ticket signing and relay-server data plane).
 type RelayConfig struct {
-	ListenAddr      string        `yaml:"listenAddr" mapstructure:"listenAddr" env:"GP_RELAY_LISTEN"`
-	BindHost        string        `yaml:"bindHost" mapstructure:"bindHost" env:"GP_RELAY_BIND_HOST"`
-	Host            string        `yaml:"host" mapstructure:"host" env:"GP_RELAY_HOST"`
-	Endpoint        string        `yaml:"endpoint" mapstructure:"endpoint" env:"GP_RELAY_ENDPOINT"`
-	PortMin         int           `yaml:"portMin" mapstructure:"portMin" env:"GP_RELAY_PORT_MIN"`
-	PortMax         int           `yaml:"portMax" mapstructure:"portMax" env:"GP_RELAY_PORT_MAX"`
-	Secret          string        `yaml:"secret" mapstructure:"secret" env:"GP_RELAY_SECRET"`
-	ControlPlaneURL string        `yaml:"controlPlaneURL" mapstructure:"controlPlaneURL" env:"GP_RELAY_CONTROL_PLANE_URL"`
-	GatewayName     string        `yaml:"gatewayName" mapstructure:"gatewayName" env:"GP_RELAY_GATEWAY_NAME"`
-	GatewayToken    string        `yaml:"gatewayToken" mapstructure:"gatewayToken" env:"GP_RELAY_GATEWAY_TOKEN"`
-	LeaseTTL        time.Duration `yaml:"leaseTTL" mapstructure:"leaseTTL" env:"GP_RELAY_LEASE_TTL"`
+	ListenAddr           string        `yaml:"listenAddr" mapstructure:"listenAddr" env:"GP_RELAY_LISTEN"`
+	BindHost             string        `yaml:"bindHost" mapstructure:"bindHost" env:"GP_RELAY_BIND_HOST"`
+	Host                 string        `yaml:"host" mapstructure:"host" env:"GP_RELAY_HOST"`
+	Endpoint             string        `yaml:"endpoint" mapstructure:"endpoint" env:"GP_RELAY_ENDPOINT"`
+	PortMin              int           `yaml:"portMin" mapstructure:"portMin" env:"GP_RELAY_PORT_MIN"`
+	PortMax              int           `yaml:"portMax" mapstructure:"portMax" env:"GP_RELAY_PORT_MAX"`
+	Secret               string        `yaml:"secret" mapstructure:"secret" env:"GP_RELAY_SECRET"`
+	ControlPlaneURL      string        `yaml:"controlPlaneURL" mapstructure:"controlPlaneURL" env:"GP_RELAY_CONTROL_PLANE_URL"`
+	GatewayName          string        `yaml:"gatewayName" mapstructure:"gatewayName" env:"GP_RELAY_GATEWAY_NAME"`
+	GatewayToken         string        `yaml:"gatewayToken" mapstructure:"gatewayToken" env:"GP_RELAY_GATEWAY_TOKEN"`
+	LeaseTTL             time.Duration `yaml:"leaseTTL" mapstructure:"leaseTTL" env:"GP_RELAY_LEASE_TTL"`
+	MaxTotalBandwidthBps int64         `yaml:"maxTotalBandwidthBps" mapstructure:"maxTotalBandwidthBps" env:"GP_RELAY_MAX_TOTAL_BANDWIDTH_BPS"`
+	IdleTimeout          time.Duration `yaml:"idleTimeout" mapstructure:"idleTimeout" env:"GP_RELAY_IDLE_TIMEOUT"`
 }
 
 func (c *RelayConfig) Default() {
@@ -1094,6 +1096,9 @@ func (c *RelayConfig) Default() {
 	c.GatewayToken = strings.TrimSpace(c.GatewayToken)
 	if c.LeaseTTL <= 0 {
 		c.LeaseTTL = 24 * time.Hour
+	}
+	if c.IdleTimeout <= 0 {
+		c.IdleTimeout = 30 * time.Minute
 	}
 }
 

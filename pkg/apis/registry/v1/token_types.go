@@ -86,17 +86,27 @@ func (t *Token) Validate() error {
 	return nil
 }
 
+// CacheSummary aggregates cached artifact inventory across repositories for fast UI header & filter hydration.
+type CacheSummary struct {
+	CachedPackageCount int64
+	TotalSizeBytes     int64
+	CachedRepositories []string
+}
+
 // RegistryInfo is the read-only discovery payload served at GET /apis/registry.gamepanel.io/v1/info.
 type RegistryInfo struct {
 	metav1.TypeMeta          `json:",inline"`
-	Version                  string `json:"version"`
-	Edition                  string `json:"edition,omitempty"`
-	Mode                     string `json:"mode,omitempty"`
-	AnonymousAccess          string `json:"anonymousAccess"`
-	AuthenticatedPullThrough string `json:"authenticatedPullThrough"`
-	AuthRequired             bool   `json:"authRequired"`
-	CallerAuthenticated      bool   `json:"callerAuthenticated"`
-	CallerPullThrough        bool   `json:"callerPullThrough"`
-	RepositoryCount          int64  `json:"repositoryCount,omitempty"`
-	ArtifactCount            int64  `json:"artifactCount,omitempty"`
+	Version                  string   `json:"version"`
+	Edition                  string   `json:"edition,omitempty"`
+	Mode                     string   `json:"mode,omitempty"`
+	AnonymousAccess          string   `json:"anonymousAccess"`
+	AuthenticatedPullThrough string   `json:"authenticatedPullThrough"`
+	AuthRequired             bool     `json:"authRequired"`
+	CallerAuthenticated      bool     `json:"callerAuthenticated"`
+	CallerPullThrough        bool     `json:"callerPullThrough"`
+	RepositoryCount          int64    `json:"repositoryCount,omitempty"`
+	ArtifactCount            int64    `json:"artifactCount,omitempty"`
+	CachedPackageCount       int64    `json:"cachedPackageCount,omitempty"`
+	TotalSizeBytes           int64    `json:"totalSizeBytes,omitempty"`
+	CachedRepositories       []string `json:"cachedRepositories,omitempty"`
 }

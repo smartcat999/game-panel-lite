@@ -25,7 +25,7 @@ func (h *handler) ListPackages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	for _, key := range []string{"repository", "q", "sort", "gameVersion", "resolve"} {
+	for _, key := range []string{"repository", "repositories", "q", "sort", "gameVersion", "resolve", "grouped", "category", "status"} {
 		if val := strings.TrimSpace(q.Get(key)); val != "" {
 			if opts.FieldSelector == nil {
 				opts.FieldSelector = make(map[string]string)
@@ -54,6 +54,14 @@ func (h *handler) ListPackages(w http.ResponseWriter, r *http.Request) {
 	if postFilter {
 		filtered := access.FilterPackages(r.Context(), u, h.repos, list.Items)
 		list.Items, list.Metadata.TotalCount, list.Metadata.Continue = access.PaginateSlice(filtered, opts)
+	}
+	for _, item := range list.Items {
+		if item == nil {
+			continue
+		}
+		for i := range item.CachedArtifacts {
+			item.CachedArtifacts[i] = access.SanitizeArtifact(item.CachedArtifacts[i])
+		}
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, list)
 }

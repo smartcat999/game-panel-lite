@@ -205,6 +205,51 @@ func (c *Client) DeleteRelayLease(ctx context.Context, tenant, name, bearer stri
 	return c.doJSON(ctx, http.MethodDelete, path, bearer, nil, nil)
 }
 
+// GetTenantQuota retrieves the bound workspace's subscription summary and monthly relay quota.
+func (c *Client) GetTenantQuota(ctx context.Context, tenant, bearer string) (*CloudTenantQuota, error) {
+	if strings.TrimSpace(tenant) == "" {
+		return nil, errors.New("tenant is required")
+	}
+	var raw struct {
+		Status struct {
+			Subscription *struct {
+				State           string `json:"state"`
+				PlanName        string `json:"planName"`
+				PlanDisplayName string `json:"planDisplayName"`
+				ExpiresAt       string `json:"expiresAt"`
+			} `json:"subscription"`
+			Relay *CloudRelayQuota `json:"relay"`
+		} `json:"status"`
+	}
+	path := "/apis/core.gamepanel.io/v1/tenants/" + url.PathEscape(tenant)
+	if err := c.doJSON(ctx, http.MethodGet, path, bearer, nil, &raw); err != nil {
+		return nil, err
+	}
+	out := &CloudTenantQuota{Tenant: tenant, Relay: raw.Status.Relay}
+	if sub := raw.Status.Subscription; sub != nil {
+		out.SubscriptionState = sub.State
+		out.PlanName = strings.TrimSpace(sub.PlanDisplayName)
+		if out.PlanName == "" {
+			out.PlanName = sub.PlanName
+		}
+		out.SubscriptionExpiresAt = sub.ExpiresAt
+	}
+	return out, nil
+}
+
+// RedeemCode activates a quota or VIP redeem code on the bound workspace.
+func (c *Client) RedeemCode(ctx context.Context, tenant, code, bearer string) error {
+	if strings.TrimSpace(tenant) == "" {
+		return errors.New("tenant is required")
+	}
+	cleanCode := strings.TrimSpace(code)
+	if cleanCode == "" {
+		return errors.New("请输入兑换码")
+	}
+	path := fmt.Sprintf("/apis/core.gamepanel.io/v1/tenants/%s/redeem", url.PathEscape(tenant))
+	return c.doJSON(ctx, http.MethodPost, path, bearer, map[string]string{"code": cleanCode}, nil)
+}
+
 // UpdateLobbyRoom declares or renews an online public room in Cloud's Redis lobby.
 func (c *Client) UpdateLobbyRoom(ctx context.Context, name, bearer string, room LobbyRoom) (*LobbyRoom, error) {
 	if strings.TrimSpace(name) == "" {

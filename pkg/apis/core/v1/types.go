@@ -108,6 +108,7 @@ type TenantStatus struct {
 	Reserved           ResourceList              `json:"reserved,omitempty"`
 	Usage              ResourceList              `json:"usage,omitempty"`
 	Subscription       *TenantSubscriptionStatus `json:"subscription,omitempty"`
+	Relay              *TenantRelayQuotaStatus   `json:"relay,omitempty"`
 	Conditions         []metav1.Condition        `json:"conditions,omitempty"`
 }
 
@@ -639,6 +640,7 @@ const (
 
 	ResourceTenants             = "tenants"
 	ResourceTenantQuota         = "tenants/quota"
+	ResourceTenantRedeem        = "redeem"
 	ResourceRuntimeClasses      = "runtimeclasses"
 	ResourceApps                = "apps"
 	ResourceNodes               = "nodes"

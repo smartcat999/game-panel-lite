@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -33,8 +34,30 @@ func openMemoryCache(_ context.Context, cfg *Config) (Interface, error) {
 
 type memoryCache struct {
 	store     *ttlcache.Cache[string, string]
+	incrMu    sync.Mutex
 	closeOnce sync.Once
 	closed    atomic.Bool
+}
+
+func (m *memoryCache) IncrBy(ctx context.Context, key string, delta int64, ttl time.Duration) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if m.closed.Load() {
+		return 0, errors.New("memory cache is closed")
+	}
+	m.incrMu.Lock()
+	defer m.incrMu.Unlock()
+	var cur int64
+	if item := m.store.Get(key); item != nil {
+		cur, _ = strconv.ParseInt(item.Value(), 10, 64)
+	}
+	next := cur + delta
+	if ttl <= 0 {
+		ttl = ttlcache.NoTTL
+	}
+	m.store.Set(key, strconv.FormatInt(next, 10), ttl)
+	return next, nil
 }
 
 func (m *memoryCache) Get(ctx context.Context, key string) (string, error) {

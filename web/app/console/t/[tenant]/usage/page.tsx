@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Globe,
   HardDrive,
   Layers,
   Search,
@@ -49,6 +50,20 @@ import {
 } from "../../../../components/console/ui";
 
 const trimNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const bytesToGiB = (bytes: number | undefined) => {
+  const v = Number(bytes ?? 0);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  return Math.round((v / (1024 * 1024 * 1024)) * 100) / 100;
+};
+const formatRelaySpeed = (bps: number | undefined) => {
+  const v = Number(bps ?? 0);
+  if (!Number.isFinite(v) || v <= 0) return "标准";
+  if (v >= 1024 * 1024) {
+    const mb = v / (1024 * 1024);
+    return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB/s`;
+  }
+  return `${Math.round(v / 1024)} KB/s`;
+};
 const formatMeteringNum = (n: number | undefined) => {
   const val = Number(n ?? 0);
   if (!Number.isFinite(val) || val <= 0) return "0.0";
@@ -313,6 +328,8 @@ export default function UsagePage() {
     }
   }
 
+  const relayQuota = tenantObj?.status?.relay;
+
   const quotaRows = useMemo<
     Array<{
       key: string;
@@ -323,10 +340,49 @@ export default function UsagePage() {
       max: number;
       unit: string;
       segments?: ResourceSegment[];
-      breakdownText?: string;
+      breakdownText?: ReactNode;
     }>
-  >(
-    () => [
+  >(() => {
+    const rows: Array<{
+      key: string;
+      icon: ReactNode;
+      label: string;
+      used: number;
+      reserved?: number;
+      max: number;
+      unit: string;
+      segments?: ResourceSegment[];
+      breakdownText?: ReactNode;
+    }> = [];
+    if (relayQuota && relayQuota.limitBytes > 0) {
+      const speedText = formatRelaySpeed(relayQuota.maxBandwidthBps);
+      rows.push({
+        key: "relayTraffic",
+        icon: <Globe className="h-4 w-4" aria-hidden />,
+        label: "公网中继流量",
+        used: bytesToGiB(relayQuota.usedBytes),
+        max: bytesToGiB(relayQuota.limitBytes),
+        unit: "GB",
+        breakdownText: relayQuota.exhausted ? (
+          <span>
+            单路限速 {speedText} · 同时 {relayQuota.maxLeases} 个房间 ·{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setTab("subscription");
+                patchUrlParams({ tab: "subscription" });
+              }}
+              className="font-medium text-[#2B3AE8] hover:underline"
+            >
+              前往套餐订阅扩容 →
+            </button>
+          </span>
+        ) : (
+          `单路限速 ${speedText} · 同时 ${relayQuota.maxLeases} 个房间 · 每月 1 日重置`
+        ),
+      });
+    }
+    rows.push(
       {
         key: "cpu",
         icon: <Cpu className="h-4 w-4" aria-hidden />,
@@ -392,9 +448,9 @@ export default function UsagePage() {
             ? `已使用 ${trimNum(quota.backupStorage.used)} GB`
             : "暂无备份",
       },
-    ],
-    [quota, cpuSegments, memSegments, diskSegments, instances.length, runningCount, stoppedCount],
-  );
+    );
+    return rows;
+  }, [quota, relayQuota, cpuSegments, memSegments, diskSegments, instances.length, runningCount, stoppedCount]);
 
   return (
     <div>
@@ -446,7 +502,7 @@ export default function UsagePage() {
         ]}
         actions={
           tab === "instances" ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Select
                 aria-label="按运行状态筛选"
                 value={stateFilter}
@@ -456,7 +512,7 @@ export default function UsagePage() {
                   setPage(1);
                   updateUsageUrl({ status: next === "all" ? null : next });
                 }}
-                className="w-32"
+                className="w-full sm:w-32"
               >
                 <option value="all">全部状态</option>
                 <option value="running">运行中</option>
@@ -481,7 +537,7 @@ export default function UsagePage() {
               </div>
             </div>
           ) : tab === "metering" ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Select
                 aria-label="统计周期"
                 value={windowPeriod}
@@ -490,7 +546,7 @@ export default function UsagePage() {
                   setWindowPeriod(w);
                   updateUsageUrl({ window: w === "30d" ? null : w });
                 }}
-                className="w-32"
+                className="w-full sm:w-32"
               >
                 <option value="30d">近 30 天</option>
                 <option value="7d">近 7 天</option>
@@ -526,8 +582,45 @@ export default function UsagePage() {
                 ))}
               </div>
             ) : (
-              <div tabIndex={0} role="region" aria-label="配额使用" className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-sm">
+              <>
+                <div className="divide-y divide-[#EEF0F7] md:hidden">
+                  {quotaRows.map((row) => {
+                    const effectiveUsed = Math.max(row.used, row.reserved ?? 0);
+                    const safeMax = row.max > 0 ? row.max : 0;
+                    const clampedUsed = safeMax > 0 ? Math.min(safeMax, Math.max(0, effectiveUsed)) : 0;
+                    const pct = safeMax > 0 ? Math.min(100, Math.round((effectiveUsed / safeMax) * 100)) : 0;
+                    const remain = Math.max(0, Number(trimNum(safeMax)) - Number(trimNum(effectiveUsed)));
+                    const pctToneClass =
+                      pct >= 90 ? "text-[#B42318]" : pct >= 75 ? "text-[#B54708]" : "text-[#5B6075]";
+                    return (
+                      <div key={row.key} className="space-y-2 p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EEF1FF] text-[#2B3AE8]">
+                              {row.icon}
+                            </span>
+                            <span className="text-sm font-semibold text-[#14161F]">{row.label}</span>
+                          </div>
+                          <div className="text-right tabular-nums">
+                            <span className="text-sm font-semibold text-[#14161F]">{trimNum(row.used)}</span>
+                            <span className="ml-1 text-xs text-[#8A90A6]">
+                              / {trimNum(row.max)} {row.unit}
+                            </span>
+                          </div>
+                        </div>
+                        <Meter label={row.label} used={clampedUsed} max={safeMax || 1} />
+                        <div className="flex items-center justify-between text-xs">
+                          <span className={pctToneClass}>已使用 {pct}%</span>
+                          <span className="text-[#5B6075] tabular-nums">
+                            剩余 {trimNum(remain)} {row.unit}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div tabIndex={0} role="region" aria-label="配额使用" className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] text-sm">
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-left text-[13px] text-[#5B6075]">
                       <th scope="col" className="px-6 py-3.5 font-medium">项目</th>
@@ -654,6 +747,7 @@ export default function UsagePage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </>
         ) : tab === "instances" ? (
@@ -802,7 +896,7 @@ export default function UsagePage() {
                 </div>
 
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-between border-t border-[#EEF0F7] bg-[#F9FAFE] px-6 py-3 text-xs text-[#5B6075]">
+                  <div className="flex flex-col items-center justify-between gap-2 border-t border-[#EEF0F7] bg-[#F9FAFE] px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:px-6">
                     <span>
                       显示第 {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredInstances.length)} 台，共 {filteredInstances.length} 台
                     </span>

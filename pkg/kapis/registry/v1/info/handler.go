@@ -50,6 +50,13 @@ func (h *handler) GetInfo(w http.ResponseWriter, r *http.Request) {
 			}); err == nil && list != nil {
 				out.ArtifactCount = int64(list.Metadata.TotalCount)
 			}
+			if !access.NeedsVisibilityFilter(u) {
+				if sum, err := h.artifacts.CacheSummary(r.Context()); err == nil && sum != nil {
+					out.CachedPackageCount = sum.CachedPackageCount
+					out.TotalSizeBytes = sum.TotalSizeBytes
+					out.CachedRepositories = sum.CachedRepositories
+				}
+			}
 		}
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, out)

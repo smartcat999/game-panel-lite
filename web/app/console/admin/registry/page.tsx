@@ -54,6 +54,7 @@ import type {
   KubeList,
   PlatformSettingItem,
   RegistryArtifact,
+  RegistryInfoResponse,
   RegistryPackage,
   RegistryRepository,
   RegistrySettingSpec,
@@ -68,6 +69,17 @@ type PrePullKind = "game" | "mod";
 const PAGE_SIZE = 15;
 const AUTO_PREWARM_ANNOTATION = "core.gamepanel.io/auto-prewarm-defaults";
 const LEGACY_SERVER_SUFFIX_RE = /\s*(\u670d\u52a1\u7aef|\u521b\u610f\u5de5\u574a|\u63d2\u4ef6\u5e93|\u6a21\u7ec4\u5e93)$/i;
+
+interface RegistryPageSnapshot {
+  groupedPackages: RegistryPackage[];
+  totalFiltered: number;
+  summary: RegistryInfoResponse | null;
+  repos: RegistryRepository[];
+  upstreams: RegistryUpstream[];
+  registrySetting: RegistrySettingSpec | null;
+}
+
+let registrySWR: RegistryPageSnapshot | null = null;
 
 function parseAddonInput(raw: string): string {
   const trimmed = raw.trim();
@@ -126,12 +138,23 @@ function isStaleArtifactVersion(existing: RegistryArtifact, incoming: RegistryAr
 export default function AdminRegistryPage() {
   const { apps, tenants, token, apiFetch, toast, capabilities } = useConsole();
   const hasPrewarm = Boolean(capabilities.features.prewarm);
-  const [repos, setRepos] = useState<RegistryRepository[]>([]);
-  const [artifacts, setArtifacts] = useState<RegistryArtifact[]>([]);
-  const [packages, setPackages] = useState<RegistryPackage[]>([]);
-  const [upstreams, setUpstreams] = useState<RegistryUpstream[]>([]);
-  const [registrySetting, setRegistrySetting] = useState<RegistrySettingSpec | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [repos, setRepos] = useState<RegistryRepository[]>(() => registrySWR?.repos || []);
+  const [groupedPackages, setGroupedPackages] = useState<RegistryPackage[]>(
+    () => registrySWR?.groupedPackages || [],
+  );
+  const [totalFiltered, setTotalFiltered] = useState<number>(
+    () => registrySWR?.totalFiltered || 0,
+  );
+  const [infoSummary, setInfoSummary] = useState<RegistryInfoResponse | null>(
+    () => registrySWR?.summary || null,
+  );
+  const [upstreams, setUpstreams] = useState<RegistryUpstream[]>(
+    () => registrySWR?.upstreams || [],
+  );
+  const [registrySetting, setRegistrySetting] = useState<RegistrySettingSpec | null>(
+    () => registrySWR?.registrySetting || null,
+  );
+  const [loading, setLoading] = useState<boolean>(() => !registrySWR);
 
   const isExternalRegistry =
     (registrySetting?.mode || capabilities.registryMode) === "external";
@@ -151,9 +174,15 @@ export default function AdminRegistryPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [appFilter, setAppFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
   const [initialRepoFilter, setInitialRepoFilter] = useState("");
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const [proxyModalOpen, setProxyModalOpen] = useState(false);
   const [prePullOpen, setPrePullOpen] = useState(false);
@@ -174,89 +203,169 @@ export default function AdminRegistryPage() {
   } | null>(null);
   const [cleanBusy, setCleanBusy] = useState(false);
   const [logArtifactName, setLogArtifactName] = useState<string | null>(null);
+  const [pageTransitioning, setPageTransitioning] = useState(false);
+  const pageReqSeqRef = useRef(0);
+
+  const repoByName = useMemo(() => {
+    const m = new Map<string, RegistryRepository>();
+    for (const r of repos) m.set(r.metadata.name, r);
+    return m;
+  }, [repos]);
+
+  const appByRepo = useMemo(() => {
+    const m = new Map<string, AppItem>();
+    for (const a of apps) {
+      if (a.serverBinding?.repository) m.set(a.serverBinding.repository, a);
+      if (a.addonBinding?.repository) m.set(a.addonBinding.repository, a);
+      for (const sub of a.addonBinding?.additional || []) {
+        if (sub.repository) m.set(sub.repository, a);
+      }
+    }
+    return m;
+  }, [apps]);
+
+  const selectedAppRepos = useMemo(() => {
+    if (appFilter === "all") {
+      return initialRepoFilter ? [initialRepoFilter] : [];
+    }
+    const app = apps.find((a) => a.metadata.name === appFilter);
+    if (!app) return [appFilter];
+    const set = new Set<string>();
+    if (app.serverBinding?.repository) set.add(app.serverBinding.repository);
+    if (app.addonBinding?.repository) set.add(app.addonBinding.repository);
+    for (const sub of app.addonBinding?.additional || []) {
+      if (sub.repository) set.add(sub.repository);
+    }
+    return set.size > 0 ? Array.from(set) : [appFilter];
+  }, [appFilter, initialRepoFilter, apps]);
+
+  const loadAuxMetadata = useCallback(async () => {
+    const repoPromise = apiFetch("/apis/registry.gamepanel.io/v1/repositories?limit=200");
+    const upPromise = apiFetch("/apis/registry.gamepanel.io/v1/upstreams?limit=200");
+    const regSetPromise = apiFetch("/apis/core.gamepanel.io/v1/settings/registry");
+
+    void regSetPromise
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as PlatformSettingItem;
+        if (json.registry) {
+          setRegistrySetting(json.registry);
+          if (registrySWR) registrySWR.registrySetting = json.registry;
+        }
+      })
+      .catch(() => {});
+
+    void repoPromise
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as KubeList<RegistryRepository>;
+        const items = json.items || [];
+        setRepos(items);
+        if (registrySWR) registrySWR.repos = items;
+      })
+      .catch(() => {});
+
+    void upPromise
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as KubeList<RegistryUpstream>;
+        const items = json.items || [];
+        setUpstreams(items);
+        if (registrySWR) registrySWR.upstreams = items;
+      })
+      .catch(() => {});
+  }, [apiFetch]);
 
   const loadData = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
+      const seq = ++pageReqSeqRef.current;
+      const isCold = !silent && !registrySWR && groupedPackages.length === 0;
+      if (isCold) {
+        setLoading(true);
+      } else if (!silent) {
+        setPageTransitioning(true);
+      }
       try {
-        const repoPromise = apiFetch("/apis/registry.gamepanel.io/v1/repositories?limit=200");
-        const artPromise = apiFetch("/apis/registry.gamepanel.io/v1/artifacts?limit=500");
-        const pkgPromise = apiFetch(
-          "/apis/registry.gamepanel.io/v1/packages?fieldSelector=cached=true&limit=500",
-        );
-        const upPromise = apiFetch("/apis/registry.gamepanel.io/v1/upstreams?limit=200");
-        const regSetPromise = apiFetch("/apis/core.gamepanel.io/v1/settings/registry");
+        const params = new URLSearchParams();
+        params.set("fieldSelector", "cached=true");
+        params.set("grouped", "true");
+        params.set("limit", String(PAGE_SIZE));
+        params.set("offset", String(Math.max(0, (page - 1) * PAGE_SIZE)));
+        if (category !== "all") params.set("category", category);
+        if (statusFilter !== "all") params.set("status", statusFilter);
+        if (selectedAppRepos.length > 0) params.set("repositories", selectedAppRepos.join(","));
+        if (debouncedQuery) params.set("q", debouncedQuery);
 
-        void regSetPromise
-          .then(async (res) => {
-            if (!res.ok) return;
-            const json = (await res.json()) as PlatformSettingItem;
-            if (json.registry) setRegistrySetting(json.registry);
-          })
-          .catch(() => {});
-
-        void pkgPromise
-          .then(async (res) => {
-            if (!res.ok) return;
-            const json = (await res.json()) as KubeList<RegistryPackage>;
-            setPackages(json.items || []);
-          })
-          .catch(() => {});
-
-        void upPromise
-          .then(async (res) => {
-            if (!res.ok) return;
-            const json = (await res.json()) as KubeList<RegistryUpstream>;
-            setUpstreams(json.items || []);
-          })
-          .catch(() => {});
-
-        const [repoRes, artRes] = await Promise.all([repoPromise, artPromise]);
-        if (!repoRes.ok) throw new Error(await errorMessage(repoRes, "加载镜像仓库失败"));
-        if (!artRes.ok) throw new Error(await errorMessage(artRes, "加载镜像缓存文件失败"));
-
-        const [repoJson, artJson] = await Promise.all([
-          repoRes.json() as Promise<KubeList<RegistryRepository>>,
-          artRes.json() as Promise<KubeList<RegistryArtifact>>,
+        const [pkgRes, infoRes] = await Promise.all([
+          apiFetch(`/apis/registry.gamepanel.io/v1/packages?${params.toString()}`),
+          apiFetch("/apis/registry.gamepanel.io/v1/info").catch(() => null),
         ]);
+        if (seq !== pageReqSeqRef.current) return;
+        if (!pkgRes.ok) throw new Error(await errorMessage(pkgRes, "加载镜像缓存列表失败"));
 
-        setRepos(repoJson.items || []);
-        setArtifacts(artJson.items || []);
+        const pkgJson = (await pkgRes.json()) as KubeList<RegistryPackage>;
+        const nextItems = pkgJson.items || [];
+        const nextTotal = pkgJson.metadata?.totalCount ?? nextItems.length;
+        let nextInfo: RegistryInfoResponse | null = null;
+        if (infoRes && infoRes.ok) {
+          nextInfo = (await infoRes.json()) as RegistryInfoResponse;
+        }
+
+        setGroupedPackages(nextItems);
+        setTotalFiltered(nextTotal);
+        if (nextInfo) setInfoSummary(nextInfo);
+
+        const isDefaultView =
+          page === 1 &&
+          category === "all" &&
+          statusFilter === "all" &&
+          selectedAppRepos.length === 0 &&
+          !debouncedQuery;
+        if (isDefaultView) {
+          registrySWR = {
+            groupedPackages: nextItems,
+            totalFiltered: nextTotal,
+            summary: nextInfo ?? registrySWR?.summary ?? null,
+            repos: registrySWR?.repos || [],
+            upstreams: registrySWR?.upstreams || [],
+            registrySetting: registrySWR?.registrySetting || null,
+          };
+        }
       } catch (e) {
-        if (!silent) {
+        if (seq === pageReqSeqRef.current && !silent) {
           toast("error", e instanceof Error ? e.message : "加载镜像站数据失败");
         }
       } finally {
-        if (!silent) setLoading(false);
+        if (seq === pageReqSeqRef.current) {
+          setLoading(false);
+          setPageTransitioning(false);
+        }
       }
     },
-    [apiFetch, toast],
+    [apiFetch, toast, page, category, statusFilter, selectedAppRepos, debouncedQuery, groupedPackages.length],
   );
 
-  const reloadPackages = useCallback(
-    async (refresh = false) => {
+  const refreshRepoMetadata = useCallback(
+    async (repository: string) => {
       try {
-        const sel = refresh ? "cached=true,refresh=true" : "cached=true";
-        const res = await apiFetch(
-          `/apis/registry.gamepanel.io/v1/packages?fieldSelector=${encodeURIComponent(sel)}&limit=500`,
+        await apiFetch(
+          `/apis/registry.gamepanel.io/v1/packages?fieldSelector=${encodeURIComponent("cached=true,refresh=true")}&repository=${encodeURIComponent(repository)}&limit=50`,
         );
-        if (!res.ok) return;
-        const json = (await res.json()) as KubeList<RegistryPackage>;
-        setPackages(json.items || []);
+        await loadData(true);
       } catch {
         // silent metadata refresh
       }
     },
-    [apiFetch],
+    [apiFetch, loadData],
   );
 
   useEffect(() => {
-    void loadData(false);
-    const t = setTimeout(() => {
-      void reloadPackages(true);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [loadData, reloadPackages]);
+    void loadAuxMetadata();
+  }, [loadAuxMetadata]);
+
+  useEffect(() => {
+    void loadData(Boolean(registrySWR));
+  }, [loadData]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -288,17 +397,20 @@ export default function AdminRegistryPage() {
 
   const changeCategory = useCallback((next: CategoryFilter) => {
     setCategory(next);
+    setPage(1);
     patchUrlParams({ category: next === "all" ? null : next });
   }, []);
 
   const changeStatusFilter = useCallback((next: StatusFilter) => {
     setStatusFilter(next);
+    setPage(1);
     patchUrlParams({ status: next === "all" ? null : next });
   }, []);
 
   const changeAppFilter = useCallback((next: string) => {
     setAppFilter(next);
     setInitialRepoFilter("");
+    setPage(1);
     patchUrlParams({ app: next === "all" ? null : next, repo: null });
   }, []);
 
@@ -306,24 +418,6 @@ export default function AdminRegistryPage() {
     setSelectedGroupKey(key);
     patchUrlParams({ item: key }, { mode: "push" });
   }, []);
-
-  const repoByName = useMemo(() => {
-    const m = new Map<string, RegistryRepository>();
-    for (const r of repos) m.set(r.metadata.name, r);
-    return m;
-  }, [repos]);
-
-  const appByRepo = useMemo(() => {
-    const m = new Map<string, AppItem>();
-    for (const a of apps) {
-      if (a.serverBinding?.repository) m.set(a.serverBinding.repository, a);
-      if (a.addonBinding?.repository) m.set(a.addonBinding.repository, a);
-      for (const sub of a.addonBinding?.additional || []) {
-        if (sub.repository) m.set(sub.repository, a);
-      }
-    }
-    return m;
-  }, [apps]);
 
   useEffect(() => {
     if (!initialRepoFilter || appByRepo.size === 0) return;
@@ -334,28 +428,17 @@ export default function AdminRegistryPage() {
     }
   }, [initialRepoFilter, appByRepo]);
 
-  const pkgByRepoAndId = useMemo(() => {
-    const m = new Map<string, RegistryPackage>();
-    for (const p of packages) {
-      m.set(`${p.repository}/${p.package}`, p);
-    }
-    return m;
-  }, [packages]);
-
-  const pkgByRepoAndIdRef = useRef(pkgByRepoAndId);
-  pkgByRepoAndIdRef.current = pkgByRepoAndId;
-
   // 100% WebSocket Watch subscription for artifacts (zero HTTP polling)
   useEffect(() => {
     if (!token) return;
-    let pkgRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const schedulePkgRefresh = () => {
-      if (pkgRefreshTimer !== null) return;
-      pkgRefreshTimer = setTimeout(() => {
-        pkgRefreshTimer = null;
-        void reloadPackages();
-      }, 350);
+    const schedulePageRefresh = () => {
+      if (refreshTimer !== null) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        void loadData(true);
+      }, 400);
     };
 
     const stopWatch = subscribeResourceWatch<RegistryArtifact>({
@@ -370,50 +453,59 @@ export default function AdminRegistryPage() {
         if (!name) return;
 
         if (ev.type === "DELETED") {
-          setArtifacts((prev) => prev.filter((item) => item.metadata.name !== name));
+          setGroupedPackages((prev) =>
+            prev
+              .map((p) => ({
+                ...p,
+                cachedArtifacts: (p.cachedArtifacts || []).filter(
+                  (a) => a.metadata.name !== name,
+                ),
+              }))
+              .filter((p) => (p.cachedArtifacts || []).length > 0),
+          );
+          schedulePageRefresh();
           return;
         }
 
         if (ev.type === "ADDED" || ev.type === "MODIFIED") {
-          if (
-            obj.status?.phase === "Ready" &&
-            !pkgByRepoAndIdRef.current.has(`${obj.spec.repository}/${obj.spec.package}`)
-          ) {
-            schedulePkgRefresh();
+          const groupKey = `${obj.spec.repository}.${obj.spec.package}`;
+          let matchedOnPage = false;
+          setGroupedPackages((prev) =>
+            prev.map((pkg) => {
+              if (`${pkg.repository}.${pkg.package}` !== groupKey) return pkg;
+              matchedOnPage = true;
+              const list = [...(pkg.cachedArtifacts || [])];
+              const idx = list.findIndex((a) => a.metadata.name === name);
+              if (idx === -1) {
+                list.unshift(obj);
+              } else if (!isStaleArtifactVersion(list[idx], obj)) {
+                list[idx] = obj;
+              }
+              return { ...pkg, cachedArtifacts: list };
+            }),
+          );
+          if (!matchedOnPage || ev.type === "ADDED" || obj.status?.phase === "Ready") {
+            schedulePageRefresh();
           }
-          setArtifacts((prev) => {
-            const idx = prev.findIndex((item) => item.metadata.name === name);
-            if (idx === -1) return [...prev, obj];
-            if (isStaleArtifactVersion(prev[idx], obj)) return prev;
-            const next = [...prev];
-            next[idx] = obj;
-            return next;
-          });
         }
       },
     });
 
     return () => {
       stopWatch();
-      if (pkgRefreshTimer !== null) {
-        clearTimeout(pkgRefreshTimer);
+      if (refreshTimer !== null) {
+        clearTimeout(refreshTimer);
       }
     };
-  }, [token, loadData, reloadPackages]);
+  }, [token, loadData]);
 
-  const packageGroups = useMemo<PackageGroup[]>(() => {
-    const active = artifacts.filter((a) => !a.metadata.deletionTimestamp);
-    const byKey = new Map<string, RegistryArtifact[]>();
-
-    for (const art of active) {
-      const key = `${art.spec.repository}.${art.spec.package}`;
-      const list = byKey.get(key) || [];
-      list.push(art);
-      byKey.set(key, list);
-    }
-
+  const pagedGroups = useMemo<PackageGroup[]>(() => {
     const groups: PackageGroup[] = [];
-    for (const [key, rawList] of byKey.entries()) {
+    for (const pkgMeta of groupedPackages) {
+      const rawList = (pkgMeta.cachedArtifacts || []).filter(
+        (a) => !a.metadata.deletionTimestamp,
+      );
+      if (rawList.length === 0) continue;
       const sorted = [...rawList].sort((a, b) => {
         const aBusy =
           a.status?.phase === "Pending" || a.status?.phase === "Syncing"
@@ -434,8 +526,9 @@ export default function AdminRegistryPage() {
       });
 
       const primary = sorted[0];
-      const repository = primary.spec.repository;
-      const packageId = primary.spec.package;
+      const repository = pkgMeta.repository || primary.spec.repository;
+      const packageId = pkgMeta.package || primary.spec.package;
+      const key = `${repository}.${packageId}`;
       const repo = repoByName.get(repository);
       const ownerApp = appByRepo.get(repository);
       const isGamePkg =
@@ -447,7 +540,6 @@ export default function AdminRegistryPage() {
           repo?.spec.mode === "Hosted" ||
           Boolean(art.spec.descriptor && !art.spec.sourceURL),
       );
-      const pkgMeta = pkgByRepoAndId.get(`${repository}/${packageId}`);
       const appName = ownerApp?.metadata.name || repository;
       const appLabel =
         ownerApp?.displayName ||
@@ -483,13 +575,13 @@ export default function AdminRegistryPage() {
         seenDigests.add(digestKey);
         groupSize += sz;
       }
-      if (groupSize === 0 && pkgMeta?.sizeBytes && pkgMeta.sizeBytes > 0) {
+      if (groupSize === 0 && pkgMeta.sizeBytes && pkgMeta.sizeBytes > 0) {
         groupSize = pkgMeta.sizeBytes;
       }
 
       const latestVersion =
         readyArtifacts[0]?.spec.version || primary.spec.version || "latest";
-      const title = isGamePkg ? appLabel : pkgMeta?.title?.trim() || packageId;
+      const title = isGamePkg ? appLabel : pkgMeta.title?.trim() || packageId;
 
       let subtitle = "";
       if (activeArtifact) {
@@ -506,14 +598,14 @@ export default function AdminRegistryPage() {
 
       const iconUrl = isGamePkg
         ? gameCover(ownerApp?.metadata.name || appName, ownerApp?.coverImage)
-        : pkgMeta?.iconUrl;
+        : pkgMeta.iconUrl;
 
       const mergedAvailableVersions = Array.from(
-        new Set([...(pkgMeta?.availableVersions || []), ...(ownerApp?.versions || [])]),
+        new Set([...(pkgMeta.availableVersions || []), ...(ownerApp?.versions || [])]),
       );
       const rawUpstreamLatest = (
-        pkgMeta?.availableVersions?.[0] ||
-        pkgMeta?.latestVersion ||
+        pkgMeta.availableVersions?.[0] ||
+        pkgMeta.latestVersion ||
         ""
       ).trim();
       const upstreamNewerVersion =
@@ -564,92 +656,58 @@ export default function AdminRegistryPage() {
         searchHaystack,
       });
     }
-
-    return groups.sort((a, b) => {
-      const rank = (g: PackageGroup) =>
-        g.overallPhase === "Syncing" ? 0 : g.overallPhase === "Failed" ? 1 : 2;
-      const ra = rank(a);
-      const rb = rank(b);
-      if (ra !== rb) return ra - rb;
-      if (a.appLabel !== b.appLabel) return a.appLabel.localeCompare(b.appLabel, "zh-Hans-CN");
-      return a.title.localeCompare(b.title, "zh-Hans-CN");
-    });
-  }, [artifacts, repoByName, appByRepo, pkgByRepoAndId]);
+    return groups;
+  }, [groupedPackages, repoByName, appByRepo]);
 
   const selectedGroup = useMemo(
     () =>
       selectedGroupKey
-        ? packageGroups.find((g) => g.key === selectedGroupKey) || null
+        ? pagedGroups.find((g) => g.key === selectedGroupKey) || null
         : null,
-    [packageGroups, selectedGroupKey],
+    [pagedGroups, selectedGroupKey],
   );
 
   useEffect(() => {
-    if (!loading && selectedGroupKey && !selectedGroup) {
+    if (!loading && !pageTransitioning && selectedGroupKey && !selectedGroup) {
       selectGroup(null);
     }
-  }, [loading, selectedGroupKey, selectedGroup, selectGroup]);
+  }, [loading, pageTransitioning, selectedGroupKey, selectedGroup, selectGroup]);
 
   const gameFilterOptions = useMemo(() => {
     const map = new Map<string, string>();
-    for (const g of packageGroups) {
-      map.set(g.appName, g.appLabel);
+    const repoNames = new Set<string>(infoSummary?.cachedRepositories || []);
+    for (const g of pagedGroups) repoNames.add(g.repository);
+    for (const repository of repoNames) {
+      const ownerApp = appByRepo.get(repository);
+      const repo = repoByName.get(repository);
+      const appName = ownerApp?.metadata.name || repository;
+      const appLabel =
+        ownerApp?.displayName ||
+        cleanRepoDisplayTitle(repo, repository) ||
+        repository;
+      map.set(appName, appLabel);
     }
     return Array.from(map.entries())
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label, "zh-Hans-CN"));
-  }, [packageGroups]);
-
-  const filteredGroups = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return packageGroups.filter((g) => {
-      if (category === "game" && !g.isGamePkg) return false;
-      if (category === "mod" && g.isGamePkg) return false;
-      if (statusFilter === "syncing" && g.overallPhase !== "Syncing") return false;
-      if (statusFilter === "failed" && g.overallPhase !== "Failed") return false;
-      if (
-        statusFilter === "ready" &&
-        g.overallPhase !== "Ready" &&
-        g.overallPhase !== "Local"
-      ) {
-        return false;
-      }
-      if (appFilter !== "all" && g.appName !== appFilter) return false;
-      if (q && !g.searchHaystack.includes(q)) return false;
-      return true;
-    });
-  }, [packageGroups, category, statusFilter, appFilter, query]);
+  }, [infoSummary?.cachedRepositories, pagedGroups, appByRepo, repoByName]);
 
   useEffect(() => {
     setPage(1);
-  }, [category, statusFilter, appFilter, query]);
+  }, [debouncedQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredGroups.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
   useEffect(() => {
     setPage((p) => Math.min(p, totalPages));
   }, [totalPages]);
 
-  const pagedGroups = useMemo(() => {
-    const safePage = Math.min(page, totalPages);
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredGroups.slice(start, start + PAGE_SIZE);
-  }, [filteredGroups, page, totalPages]);
-
+  const totalPackageCount = infoSummary?.cachedPackageCount ?? totalFiltered;
   const totalSizeBytes = useMemo(() => {
-    const seen = new Set<string>();
-    let total = 0;
-    for (const art of artifacts) {
-      if (art.metadata.deletionTimestamp) continue;
-      const sz = art.status?.descriptor?.sizeBytes ?? art.spec.descriptor?.sizeBytes ?? 0;
-      if (sz <= 0) continue;
-      const key =
-        art.status?.descriptor?.digest || art.spec.descriptor?.digest || art.metadata.name;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      total += sz;
+    if (infoSummary && typeof infoSummary.totalSizeBytes === "number") {
+      return infoSummary.totalSizeBytes;
     }
-    return total;
-  }, [artifacts]);
+    return pagedGroups.reduce((acc, g) => acc + g.totalSizeBytes, 0);
+  }, [infoSummary, pagedGroups]);
 
   const hasProxy = useMemo(
     () => upstreams.some((u) => Boolean(u.proxyURL?.trim())),
@@ -949,8 +1007,13 @@ export default function AdminRegistryPage() {
       );
       if (!res.ok) return;
       const hydrated = (await res.json()) as RegistryArtifact;
-      setArtifacts((prev) =>
-        prev.map((item) => (item.metadata.name === hydrated.metadata.name ? hydrated : item)),
+      setGroupedPackages((prev) =>
+        prev.map((pkg) => ({
+          ...pkg,
+          cachedArtifacts: (pkg.cachedArtifacts || []).map((item) =>
+            item.metadata.name === hydrated.metadata.name ? hydrated : item,
+          ),
+        })),
       );
     } catch {
       // keep existing metadata on silent hydration error
@@ -985,15 +1048,19 @@ export default function AdminRegistryPage() {
       });
       if (!res.ok) throw new Error(await errorMessage(res, "检查更新失败"));
       const returned = (await res.json()) as RegistryArtifact;
-      setArtifacts((prev) => {
-        const idx = prev.findIndex((a) => a.metadata.name === returned.metadata.name);
-        if (idx >= 0) {
-          const next = [...prev];
-          next[idx] = returned;
-          return next;
-        }
-        return [returned, ...prev];
-      });
+      setGroupedPackages((prev) =>
+        prev.map((pkg) => {
+          if (`${pkg.repository}.${pkg.package}` !== group.key) return pkg;
+          const list = [...(pkg.cachedArtifacts || [])];
+          const idx = list.findIndex((a) => a.metadata.name === returned.metadata.name);
+          if (idx >= 0) {
+            list[idx] = returned;
+          } else {
+            list.unshift(returned);
+          }
+          return { ...pkg, cachedArtifacts: list };
+        }),
+      );
       const verLabel = formatAddonVersion(
         returned.spec.version || group.upstreamNewerVersion || "latest",
       );
@@ -1035,23 +1102,23 @@ export default function AdminRegistryPage() {
   }
 
   const headerSubtitle = useMemo(() => {
-    if (loading && artifacts.length === 0) {
+    if (loading && pagedGroups.length === 0) {
       return "正在加载镜像资源...";
     }
     const sizeText = totalSizeBytes > 0 ? formatBytes(totalSizeBytes) : "0 B";
     if (isExternalRegistry) {
-      return `外部镜像站 · ${externalSourceLabel} · 共 ${packageGroups.length} 项（${sizeText}）`;
+      return `外部镜像站 · ${externalSourceLabel} · 共 ${totalPackageCount} 项（${sizeText}）`;
     }
     const parts = [
-      `共 ${packageGroups.length} 项（${sizeText}）`,
+      `共 ${totalPackageCount} 项（${sizeText}）`,
       hasProxy ? "代理已开启" : "直连上游",
       ...(hasPrewarm ? [autoPrewarmEnabled ? "自动预热已开启" : "自动预热已关闭"] : []),
     ];
     return parts.join(" · ");
   }, [
     loading,
-    artifacts.length,
-    packageGroups.length,
+    pagedGroups.length,
+    totalPackageCount,
     totalSizeBytes,
     isExternalRegistry,
     externalSourceLabel,
@@ -1060,20 +1127,21 @@ export default function AdminRegistryPage() {
     autoPrewarmEnabled,
   ]);
 
-  const activeLogArtifact = useMemo(
-    () =>
-      logArtifactName
-        ? artifacts.find((a) => a.metadata.name === logArtifactName) || null
-        : null,
-    [artifacts, logArtifactName],
-  );
+  const activeLogArtifact = useMemo(() => {
+    if (!logArtifactName) return null;
+    for (const grp of pagedGroups) {
+      const hit = grp.artifacts.find((a) => a.metadata.name === logArtifactName);
+      if (hit) return hit;
+    }
+    return null;
+  }, [pagedGroups, logArtifactName]);
 
   const activeLogTitle = useMemo(() => {
     if (!activeLogArtifact) return undefined;
     const key = `${activeLogArtifact.spec.repository}.${activeLogArtifact.spec.package}`;
-    const grp = packageGroups.find((g) => g.key === key);
+    const grp = pagedGroups.find((g) => g.key === key);
     return grp?.title || activeLogArtifact.spec.package;
-  }, [activeLogArtifact, packageGroups]);
+  }, [activeLogArtifact, pagedGroups]);
 
   return (
     <div>
@@ -1159,7 +1227,7 @@ export default function AdminRegistryPage() {
                 ))}
               </Select>
             </div>
-            <div className="relative w-72">
+            <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
               <Input
                 type="search"
@@ -1177,20 +1245,72 @@ export default function AdminRegistryPage() {
           </div>
         </search>
 
-      {loading ? (
-        <Skeleton className="h-80 rounded-[20px]" />
-      ) : (
-        <Card className="overflow-hidden">
-          {filteredGroups.length === 0 ? (
+      <Card className="flex flex-col overflow-hidden sm:min-h-[460px]">
+        {loading && pagedGroups.length === 0 ? (
+          <div className="overflow-x-auto [scrollbar-gutter:stable]">
+            <table className="w-full min-w-[840px] table-fixed text-left text-sm">
+              <colgroup>
+                <col className="w-[34%]" />
+                <col className="w-[18%]" />
+                <col className="w-[23%]" />
+                <col className="w-[11%]" />
+                <col className="w-[14%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b border-[#EEF0F7] text-[12px] font-semibold text-[#5B6075]">
+                  <th className="px-6 py-3.5">名称</th>
+                  <th className="px-4 py-3.5">所属游戏</th>
+                  <th className="px-4 py-3.5">版本与大小</th>
+                  <th className="px-4 py-3.5">状态</th>
+                  <th className="px-6 py-3.5 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF0F7]">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <tr key={i}>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <Skeleton className="h-3.5 w-36" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-3.5 w-24" />
+                    </td>
+                    <td className="px-4 py-4">
+                      <div className="space-y-2">
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-3 w-16" />
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <Skeleton className="h-5 w-14 rounded-full" />
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end gap-2">
+                        <Skeleton className="h-7 w-14 rounded-lg" />
+                        <Skeleton className="h-7 w-7 rounded-lg" />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : pagedGroups.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
               title="暂无镜像资源"
               body={
-                packageGroups.length === 0
+                totalPackageCount === 0
                   ? "创建服务器时将自动同步所需文件，也可点击右上角「添加资源」提前同步"
                   : "当前筛选条件下没有匹配的缓存记录"
               }
               action={
-                packageGroups.length === 0 ? (
+                totalPackageCount === 0 ? (
                   <Button
                     type="button"
                     variant="primary"
@@ -1205,9 +1325,9 @@ export default function AdminRegistryPage() {
                     type="button"
                     variant="secondary"
                     onClick={() => {
-                      setCategory("all");
-                      setStatusFilter("all");
-                      setAppFilter("all");
+                      changeCategory("all");
+                      changeStatusFilter("all");
+                      changeAppFilter("all");
                       setQuery("");
                     }}
                   >
@@ -1216,14 +1336,19 @@ export default function AdminRegistryPage() {
                 )
               }
             />
-          ) : (
-            <>
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label="镜像缓存列表"
-                className="overflow-x-auto [scrollbar-gutter:stable] focus:outline-none"
-              >
+          </div>
+        ) : (
+          <div
+            className={`gp-content-in flex flex-1 flex-col transition-opacity duration-150 ${
+              pageTransitioning ? "opacity-60" : "opacity-100"
+            }`}
+          >
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="镜像缓存列表"
+              className="flex-1 overflow-x-auto [scrollbar-gutter:stable] focus:outline-none"
+            >
                 <table className="w-full min-w-[840px] table-fixed text-left text-sm">
                   <colgroup>
                     <col className="w-[34%]" />
@@ -1500,10 +1625,10 @@ export default function AdminRegistryPage() {
                 </table>
               </div>
 
-              {filteredGroups.length > PAGE_SIZE && (
+              {totalFiltered > PAGE_SIZE && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF0F7] px-6 py-3.5 text-xs text-[#5B6075]">
                   <span>
-                    第 {Math.min(page, totalPages)} / {totalPages} 页 · 共 {filteredGroups.length} 项
+                    第 {Math.min(page, totalPages)} / {totalPages} 页 · 共 {totalFiltered} 项
                   </span>
                   <div className="flex items-center gap-2">
                     <Button
@@ -1527,10 +1652,9 @@ export default function AdminRegistryPage() {
                   </div>
                 </div>
               )}
-            </>
-          )}
-        </Card>
-      )}
+          </div>
+        )}
+      </Card>
 
       <RegistryVersionModal
         open={Boolean(selectedGroup) && !logArtifactName && !cleaningTarget}
@@ -1540,7 +1664,7 @@ export default function AdminRegistryPage() {
         onClose={() => selectGroup(null)}
         onPullGameVersion={handlePullGameVersion}
         onCheckGameUpdates={async (group) => {
-          await reloadPackages(true);
+          await refreshRepoMetadata(group.repository);
           toast("info", `已向官方上游刷新「${group.title}」最新可用版本列表`);
         }}
         onPullLatestAddon={handleUpdateToLatest}

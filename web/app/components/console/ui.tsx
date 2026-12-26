@@ -160,8 +160,8 @@ export function CardHeader({
   return (
     <div
       className={cx(
-        "flex flex-wrap justify-between gap-3 border-b border-[#EEF0F7] px-6",
-        description ? "items-start py-5" : "items-center py-4",
+        "flex flex-wrap justify-between gap-3 border-b border-[#EEF0F7] px-4 sm:px-6",
+        description ? "items-start py-4 sm:py-5" : "items-center py-3.5 sm:py-4",
       )}
     >
       <div className="min-w-0">
@@ -183,12 +183,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#14161F]">{title}</h1>
+        <h1 className="text-2xl font-bold leading-tight tracking-tight text-[#14161F] break-words sm:text-[28px]">{title}</h1>
         {description && <div className="mt-1.5 text-[13px] leading-5 text-[#5B6075]">{description}</div>}
       </div>
-      {actions && <div className="flex max-w-full flex-wrap items-center gap-3">{actions}</div>}
+      {actions && <div className="flex w-full max-w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">{actions}</div>}
     </div>
   );
 }
@@ -427,9 +427,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   );
 });
 
-const selectChevronBg =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6075' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
-
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
   { className, children, style, ...rest },
   ref,
@@ -437,15 +434,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   return (
     <select
       ref={ref}
-      className={buildFieldClass(className, "appearance-none bg-no-repeat pr-9")}
-      style={{
-        appearance: "none",
-        WebkitAppearance: "none",
-        backgroundImage: selectChevronBg,
-        backgroundPosition: "right 0.75rem center",
-        backgroundSize: "0.95rem 0.95rem",
-        ...style,
-      }}
+      className={buildFieldClass(className, "gp-select pr-9")}
+      style={style}
       {...rest}
     >
       {children}
@@ -586,7 +576,7 @@ export function PageTabs<T extends string>({
   return (
     <div
       className={cx(
-        "flex min-h-[44px] flex-wrap items-end justify-between gap-x-4 border-b border-[#E3E6F2]",
+        "flex flex-col gap-2.5 sm:min-h-[44px] sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-4 sm:gap-y-0 sm:border-b sm:border-[#E3E6F2]",
         className,
       )}
     >
@@ -594,7 +584,7 @@ export function PageTabs<T extends string>({
         ref={listRef}
         role="tablist"
         aria-label={label}
-        className="-mb-px flex max-w-full items-end gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
+        className="flex max-w-full items-end gap-5 overflow-x-auto border-b border-[#E3E6F2] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mb-px sm:gap-6 sm:border-b-0"
       >
         {items.map((it) => {
           const active = it.value === value;
@@ -629,7 +619,11 @@ export function PageTabs<T extends string>({
           );
         })}
       </div>
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-2 pb-1.5">{actions}</div>}
+      {actions && (
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 pb-1 sm:ml-auto sm:w-auto sm:shrink-0 sm:pb-1.5">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -660,14 +654,14 @@ export function CardTabs<T extends string>({
   return (
     <div
       className={cx(
-        "flex min-h-[52px] flex-wrap items-end justify-between gap-x-4 border-b border-[#EEF0F7] px-4 sm:px-6",
+        "flex flex-col border-b border-[#EEF0F7] sm:min-h-[52px] sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-4 sm:px-6",
         className,
       )}
     >
       <div
         role="tablist"
         aria-label={label}
-        className="-mb-px flex max-w-full items-end gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-6"
+        className="flex max-w-full items-end gap-5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mb-px sm:gap-6 sm:px-0"
       >
         {items.map((item, idx) => {
           const active = item.value === value;
@@ -681,7 +675,7 @@ export function CardTabs<T extends string>({
                 aria-selected={active}
                 onClick={() => onChange(item.value)}
                 className={cx(
-                  "relative shrink-0 cursor-pointer whitespace-nowrap py-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2",
+                  "relative shrink-0 cursor-pointer whitespace-nowrap py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 sm:py-3.5",
                   item.danger
                     ? active
                       ? "font-semibold text-[#B42318] focus-visible:ring-[#D92D20]/30"
@@ -708,7 +702,11 @@ export function CardTabs<T extends string>({
           );
         })}
       </div>
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5 py-2">{actions}</div>}
+      {actions && (
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 border-t border-[#EEF0F7] px-4 py-2 sm:ml-auto sm:w-auto sm:shrink-0 sm:border-t-0 sm:px-0">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -812,7 +810,7 @@ export function CopyButton({
         });
       }}
       className={cx(
-        "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[var(--gp-accent-soft)] hover:text-[var(--gp-accent)] active:scale-[0.95]",
+        "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[var(--gp-accent-soft)] hover:text-[var(--gp-accent)] active:scale-[0.95]",
         focusRing,
         className,
       )}
@@ -835,7 +833,7 @@ export function ListSurface({
     <div
       className={cx(
         "flex flex-col",
-        size === "sm" ? "min-h-[180px]" : "min-h-[320px]",
+        size === "sm" ? "sm:min-h-[180px]" : "sm:min-h-[320px]",
         className,
       )}
     >
@@ -864,8 +862,8 @@ export function EmptyState({
   return (
     <div
       className={cx(
-        "flex flex-1 flex-col items-center justify-center px-6 text-center",
-        size === "sm" ? "min-h-[180px] py-8" : "min-h-[320px] py-10",
+        "flex flex-1 flex-col items-center justify-center px-5 text-center sm:px-6",
+        size === "sm" ? "py-8 sm:min-h-[180px]" : "py-10 sm:min-h-[320px]",
         className,
       )}
     >
@@ -892,7 +890,7 @@ export function EmptyState({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-xl bg-[#E7EAF5]", className)} />;
+  return <div className={cx("gp-skeleton rounded-xl", className)} />;
 }
 
 export function Modal({
@@ -924,8 +922,10 @@ export function Modal({
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
-    const first = panelRef.current?.querySelector<HTMLElement>("input, select, textarea, button:not([data-close])");
-    first?.focus();
+    const first = panelRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])',
+    );
+    (first ?? panelRef.current)?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       prev?.focus?.();
@@ -934,19 +934,20 @@ export function Modal({
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4">
       <div className="absolute inset-0 bg-[#14161F]/30 backdrop-blur-[2px]" onClick={onClose} />
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cx(
-          "gp-modal-in relative flex max-h-[86dvh] w-full flex-col rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]",
+          "gp-modal-in relative flex max-h-[86dvh] w-full flex-col rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)] outline-none",
           width,
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#EEF0F7] px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="line-clamp-2 text-base font-semibold text-[#14161F] [overflow-wrap:anywhere]">
               {title}
@@ -958,14 +959,18 @@ export function Modal({
           </IconButton>
         </div>
         {subheader && (
-          <div className="shrink-0 border-b border-[#EEF0F7] bg-white px-6 py-3.5">{subheader}</div>
+          <div className="shrink-0 border-b border-[#EEF0F7] bg-white px-4 py-3 sm:px-6 sm:py-3.5">{subheader}</div>
         )}
         {children && (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] px-6 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] px-4 py-3.5 sm:px-6 sm:py-4">
             {children}
           </div>
         )}
-        {footer && <div className="flex shrink-0 justify-end gap-3 border-t border-[#EEF0F7] px-6 py-3.5">{footer}</div>}
+        {footer && (
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[#EEF0F7] px-4 py-3 sm:gap-3 sm:px-6 sm:py-3.5">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,
@@ -1016,7 +1021,7 @@ export function ConfirmDialog({
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="gp-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4">
+    <div className="gp-fade-in fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4">
       <div
         className="absolute inset-0 bg-[#14161F]/28 backdrop-blur-[2px]"
         onClick={() => {
@@ -1028,7 +1033,7 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="gp-modal-in relative w-full max-w-[420px] rounded-2xl border border-[#E3E6F2]/90 bg-white p-6 shadow-[0_32px_70px_-24px_rgba(20,22,31,0.45)]"
+        className="gp-modal-in relative w-full max-w-[420px] rounded-2xl border border-[#E3E6F2]/90 bg-white p-5 shadow-[0_32px_70px_-24px_rgba(20,22,31,0.45)] sm:p-6"
       >
         <div className="flex items-start gap-3.5">
           {danger ? (
@@ -1050,7 +1055,7 @@ export function ConfirmDialog({
             {children && <div className="mt-3">{children}</div>}
           </div>
         </div>
-        <div className="mt-6 flex items-center justify-end gap-2.5">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 sm:mt-6 sm:gap-2.5">
           <Button variant="secondary" disabled={loading} onClick={onClose}>
             取消
           </Button>
@@ -1130,13 +1135,16 @@ export function MoreMenu({
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
 
+    const estimatedWidth = 200;
+    const preferRight = align === "right" && rect.right >= estimatedWidth + 8;
+
     setCoords({
       ...(openUpward
         ? { bottom: Math.max(8, window.innerHeight - rect.top + 8) }
         : { top: rect.bottom + 8 }),
-      ...(align === "right"
+      ...(preferRight
         ? { right: Math.max(8, window.innerWidth - rect.right) }
-        : { left: Math.max(8, rect.left) }),
+        : { left: Math.max(8, Math.min(rect.left, window.innerWidth - estimatedWidth - 8)) }),
     });
   }, [align, items.length]);
 

@@ -23,6 +23,10 @@ func AddToContainer(deps apiruntime.Dependencies, c *apiruntime.Container) {
 
 	ws.Route(ws.GET("/packages").To(h.ListPackages).Doc("List or search Registry Packages").
 		Param(ws.QueryParameter("repository", "Filter or proxy-search within a Repository").DataType("string")).
+		Param(ws.QueryParameter("repositories", "Comma-separated repositories filter for grouped cached queries").DataType("string")).
+		Param(ws.QueryParameter("grouped", "Return paginated cached packages with embedded cachedArtifacts").DataType("boolean")).
+		Param(ws.QueryParameter("category", "Filter grouped cached packages by game|mod").DataType("string")).
+		Param(ws.QueryParameter("status", "Filter grouped cached packages by syncing|failed|ready").DataType("string")).
 		Param(ws.QueryParameter("q", "Search keyword").DataType("string")).
 		Param(ws.QueryParameter("sort", "Catalog sort order").DataType("string")).
 		Param(ws.QueryParameter("gameVersion", "Target game version filter").DataType("string")).

@@ -242,6 +242,26 @@ const (
 	LobbyInviteAccepted = "Accepted"
 )
 
+// CloudRelayQuota summarizes a workspace's monthly public relay usage and rate limits.
+type CloudRelayQuota struct {
+	Period          string `json:"period"`
+	Tier            string `json:"tier"`
+	UsedBytes       int64  `json:"usedBytes"`
+	LimitBytes      int64  `json:"limitBytes"`
+	MaxBandwidthBps int64  `json:"maxBandwidthBps"`
+	MaxLeases       int    `json:"maxLeases"`
+	Exhausted       bool   `json:"exhausted"`
+}
+
+// CloudTenantQuota combines subscription summary and live relay traffic quota for Desktop UI.
+type CloudTenantQuota struct {
+	Tenant                string           `json:"tenant"`
+	PlanName              string           `json:"planName,omitempty"`
+	SubscriptionState     string           `json:"subscriptionState,omitempty"`
+	SubscriptionExpiresAt string           `json:"subscriptionExpiresAt,omitempty"`
+	Relay                 *CloudRelayQuota `json:"relay,omitempty"`
+}
+
 // LobbyRoomMod summarizes an active mod/addon enabled in a published room.
 type LobbyRoomMod struct {
 	ID   string `json:"id,omitempty"`

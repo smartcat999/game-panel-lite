@@ -73,6 +73,17 @@ func (r *redisCache) RedisClient() *redis.Client {
 	return r.client
 }
 
+func (r *redisCache) IncrBy(ctx context.Context, key string, delta int64, ttl time.Duration) (int64, error) {
+	next, err := r.client.IncrBy(ctx, key, delta).Result()
+	if err != nil {
+		return 0, err
+	}
+	if ttl > 0 && next == delta {
+		_ = r.client.Expire(ctx, key, ttl).Err()
+	}
+	return next, nil
+}
+
 func (r *redisCache) TryLock(ctx context.Context, key string, ttl time.Duration) (func(), bool) {
 	if r.locker == nil {
 		return func() {}, true

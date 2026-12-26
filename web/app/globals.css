@@ -135,6 +135,33 @@
   }
 }
 
+@keyframes gpSkeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.gp-skeleton {
+  background: linear-gradient(
+    90deg,
+    #ebeff8 25%,
+    #f7f9fe 50%,
+    #ebeff8 75%
+  );
+  background-size: 220% 100%;
+  animation: gpSkeletonShimmer 1.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-skeleton {
+    animation: none;
+    background: #ebeff8;
+  }
+}
+
 @keyframes gpContentIn {
   from {
     opacity: 0;
@@ -231,28 +258,28 @@
 }
 
 .gp-modal-in {
-  animation: gpModalIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: gpModalIn 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .gp-popover-in {
-  animation: gpPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: gpPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   transform-origin: top center;
 }
 
 .gp-toast-in {
-  animation: gpToastIn 180ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+  animation: gpToastIn 180ms cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
 }
 
 .gp-drawer-in {
-  animation: gpDrawerIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: gpDrawerIn 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .gp-fade-in {
-  animation: gpFadeIn 160ms ease-out both;
+  animation: gpFadeIn 160ms ease-out backwards;
 }
 
 .gp-content-in {
-  animation: gpContentIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: gpContentIn 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .gp-bar-grow {
@@ -737,4 +764,105 @@ progress.gp-progress::-moz-progress-bar {
   background-color: #F7F8FC !important;
   scrollbar-width: thin;
   scrollbar-color: #D2D6E6 transparent;
+}
+
+/* Branded native <select> with customizable top-layer picker (Modern Web Guidance) */
+.gp-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6075' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-size: 0.95rem 0.95rem;
+}
+
+.gp-select-ghost {
+  appearance: none;
+  -webkit-appearance: none;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A90A6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 6px center;
+  background-size: 12px 12px;
+}
+
+@supports (appearance: base-select) {
+  .gp-select,
+  .gp-select::picker(select),
+  .gp-select-ghost,
+  .gp-select-ghost::picker(select) {
+    appearance: base-select;
+  }
+
+  .gp-select,
+  .gp-select-ghost {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .gp-select::picker-icon,
+  .gp-select-ghost::picker-icon {
+    display: none;
+  }
+
+  .gp-select::picker(select),
+  .gp-select-ghost::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid #e3e6f2;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #14161f;
+    box-shadow: 0 18px 40px -16px rgba(20, 22, 31, 0.24);
+    min-width: max(anchor-size(width), 148px);
+    max-width: min(360px, calc(100vw - 24px));
+    max-height: min(300px, 48dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .gp-select option,
+  .gp-select-ghost option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #14161f;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .gp-select option:hover,
+  .gp-select option:focus-visible,
+  .gp-select-ghost option:hover,
+  .gp-select-ghost option:focus-visible {
+    background: #f4f6fb;
+  }
+
+  .gp-select option:checked,
+  .gp-select-ghost option:checked {
+    background: var(--gp-accent-soft);
+    color: var(--gp-accent);
+    font-weight: 600;
+  }
+
+  .gp-select option:disabled,
+  .gp-select-ghost option:disabled {
+    color: #9aa0b8;
+    cursor: not-allowed;
+  }
+
+  .gp-select option::checkmark,
+  .gp-select-ghost option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--gp-accent);
+    font-size: 12px;
+  }
 }

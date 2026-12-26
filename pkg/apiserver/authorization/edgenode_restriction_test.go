@@ -329,5 +329,25 @@ func edgeSaveArchiveCrossTenantCases(edgeUser request.UserInfo) []edgeRestrictio
 			},
 			want: DecisionDeny,
 		},
+		{
+			name: "allow self tenant quota get",
+			rec:  AttributesRecord{User: edgeUser, APIGroup: corev1.GroupName, Resource: corev1.ResourceTenants, Name: "alice", Verb: iamv1.VerbGet},
+			want: DecisionAllow,
+		},
+		{
+			name: "deny other tenant quota get",
+			rec:  AttributesRecord{User: edgeUser, APIGroup: corev1.GroupName, Resource: corev1.ResourceTenants, Name: "bob", Verb: iamv1.VerbGet},
+			want: DecisionDeny,
+		},
+		{
+			name: "allow self tenant redeem create",
+			rec:  AttributesRecord{User: edgeUser, APIGroup: corev1.GroupName, Tenant: "alice", Resource: corev1.ResourceTenantRedeem, Verb: iamv1.VerbCreate},
+			want: DecisionAllow,
+		},
+		{
+			name: "deny other tenant redeem create",
+			rec:  AttributesRecord{User: edgeUser, APIGroup: corev1.GroupName, Tenant: "bob", Resource: corev1.ResourceTenantRedeem, Verb: iamv1.VerbCreate},
+			want: DecisionDeny,
+		},
 	}
 }

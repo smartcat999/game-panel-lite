@@ -50,7 +50,11 @@ func NewOperator(reg *repo.Registry, cacheStore cache.Interface) Operator {
 func (o *operator) List(ctx context.Context, opts db.ListOptions) (*metav1.List[*registryv1.Package], error) {
 	repoName := strings.TrimSpace(opts.FieldSelector["repository"])
 	cachedOnly := strings.EqualFold(strings.TrimSpace(opts.FieldSelector["cached"]), "true")
+	grouped := strings.EqualFold(strings.TrimSpace(opts.FieldSelector["grouped"]), "true")
 	refreshUpstream := strings.EqualFold(strings.TrimSpace(opts.FieldSelector["refresh"]), "true")
+	if cachedOnly && grouped {
+		return o.listGroupedCachedPackages(ctx, opts)
+	}
 	var repoObj *registryv1.Repository
 	if repoName != "" {
 		var err error
@@ -84,7 +88,8 @@ func stripCatalogSelectors(opts db.ListOptions) db.ListOptions {
 	}
 	cleanSel := make(map[string]string, len(opts.FieldSelector))
 	for k, v := range opts.FieldSelector {
-		if k == "sort" || k == "gameVersion" || k == "resolve" || k == "cached" || k == "refresh" {
+		if k == "sort" || k == "gameVersion" || k == "resolve" || k == "cached" || k == "refresh" ||
+			k == "grouped" || k == "category" || k == "status" || k == "repositories" {
 			continue
 		}
 		cleanSel[k] = v

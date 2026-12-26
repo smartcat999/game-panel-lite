@@ -133,6 +133,7 @@ type Package struct {
 	MapFolders        []string            `json:"mapFolders,omitempty"`
 	Dependencies      []PackageDependency `json:"dependencies,omitempty"`
 	ConfigSchema      []AddonConfigField  `json:"configSchema,omitempty"`
+	CachedArtifacts   []*Artifact         `json:"cachedArtifacts,omitempty"`
 }
 
 func (p *Package) GetTypeMeta() *metav1.TypeMeta     { return &p.TypeMeta }

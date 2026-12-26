@@ -90,6 +90,38 @@ type lockProvider interface {
 
 var localLocks sync.Map
 
+type incrByProvider interface {
+	IncrBy(ctx context.Context, key string, delta int64, ttl time.Duration) (int64, error)
+}
+
+var incrFallbackMu sync.Mutex
+
+// IncrBy atomically increments an integer counter stored under key by delta and ensures ttl is set.
+func IncrBy(ctx context.Context, key string, delta int64, ttl time.Duration) (int64, error) {
+	return IncrByOn(ctx, Default(), key, delta, ttl)
+}
+
+// IncrByOn increments an integer counter on store, using native atomic commands when supported.
+func IncrByOn(ctx context.Context, store Interface, key string, delta int64, ttl time.Duration) (int64, error) {
+	if store == nil {
+		return 0, ErrNotFound
+	}
+	if p, ok := store.(incrByProvider); ok {
+		return p.IncrBy(ctx, key, delta, ttl)
+	}
+	incrFallbackMu.Lock()
+	defer incrFallbackMu.Unlock()
+	var cur int64
+	if raw, err := store.Get(ctx, key); err == nil && raw != "" {
+		_, _ = fmt.Sscanf(raw, "%d", &cur)
+	}
+	next := cur + delta
+	if err := store.Set(ctx, key, fmt.Sprintf("%d", next), ttl); err != nil {
+		return 0, err
+	}
+	return next, nil
+}
+
 // TryLock acquires a non-blocking distributed lease when the default cache supports it
 // (e.g. Redis via redislock), combined with an in-process guard so concurrent workers
 // across both threads and replicas cannot execute the same critical section simultaneously.

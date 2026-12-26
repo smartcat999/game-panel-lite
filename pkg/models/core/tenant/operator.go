@@ -154,6 +154,7 @@ func (o *operator) projectReserved(ctx context.Context, tenant *corev1.Tenant) e
 		return err
 	}
 	tenant.Status.Reserved = corev1.CanonicalResources(account.Allocated)
+	hydrateRelayQuota(ctx, tenant)
 	return nil
 }
 
@@ -190,6 +191,9 @@ func (o *operator) CanView(ctx context.Context, name string, hint *corev1.Tenant
 	}
 	if u.IsAnonymous() || u.Kind == iamv1.SubjectKindNode || name == "" {
 		return false
+	}
+	if u.Kind == iamv1.SubjectKindEdgeNode {
+		return u.OwnerUser != "" && u.Tenant == name
 	}
 	owner := deletedOwner
 	if hint != nil && hint.Spec.Owner != "" {
