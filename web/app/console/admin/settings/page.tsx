@@ -1208,7 +1208,7 @@ export default function AdminSettingsPage() {
 
             <div className="mt-auto flex items-center justify-end border-t border-[#EEF0F7] px-6 py-4">
               <Button type="submit" variant="primary" loading={connectingCloud}>
-                连接 GamePanel Cloud
+                连接云端
               </Button>
             </div>
           </form>
