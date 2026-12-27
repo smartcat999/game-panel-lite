@@ -18,7 +18,9 @@ func gatewayRestriction(a AttributesRecord) (Decision, string) {
 		a.Resource == corev1.ResourceGateways &&
 		a.Name == a.User.Name &&
 		a.Verb == iamv1.VerbCreate &&
-		(a.Subresource == corev1.SubresourceRelayVerify || a.Subresource == corev1.SubresourceRelayMetrics) {
+		(a.Subresource == corev1.SubresourceRelayVerify ||
+			a.Subresource == corev1.SubresourceRelayMetrics ||
+			a.Subresource == corev1.SubresourceP2PMetrics) {
 		return DecisionAllow, "GatewayRestriction: allowed self gateway relay subresource"
 	}
 	return DecisionDeny, "GatewayRestriction: gateway credentials may only access relay subresources for their own gateway"

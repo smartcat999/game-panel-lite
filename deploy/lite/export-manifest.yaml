@@ -11,18 +11,30 @@ exclude_paths:
   - miniprogram
   - extensions
   - docs/research
+  - docs/evidence
+  - docs/runbooks
+  - deploy/gateway
+  - deploy/production
+  - hack/release-desktop.sh
+  - configs/apiserver.yaml
+  - configs/controller-manager.yaml
+  - configs/node-agent.yaml
   - tests
 
   # Cloud-only data plane & entrypoints
+  - pkg/p2psignal
   - pkg/relay
   - cmd/apiserver
   - cmd/controller-manager
   - cmd/node-agent
+  - cmd/p2p-signal-exporter
   - cmd/registry-worker
   - cmd/relay-server
   - build/apiserver
   - build/controller-manager
   - build/node-agent
+  - build/p2p-node
+  - build/p2p-signal-exporter
   - build/registry-worker
   - build/relay-server
 
@@ -67,6 +79,7 @@ exclude_paths:
 
 exclude_globs:
   - "*_cloud.go"
+  - "*_cloud_test.go"
   - "pkg/models/core/tenant/orders.go"
   - "pkg/models/core/alert/gateway.go"
 

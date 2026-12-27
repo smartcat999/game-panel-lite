@@ -29,9 +29,34 @@ func TestScheduleOccurrenceManualTrigger(t *testing.T) {
 		t.Fatalf("expected manual trigger due=%v ok=true, got due=%v ok=%v", triggered, due, ok)
 	}
 
-	inst.Status.ScheduleStatuses[0].LastRunAt = &triggered
+	inst.Status.ScheduleStatuses[0].ScheduledFor = &triggered
+	inst.Status.ScheduleStatuses[0].LastRunAt = &now
 	if _, ok := scheduleOccurrence(inst, sched, now); ok {
 		t.Fatalf("expected already-executed manualTriggerAt not to trigger again")
+	}
+}
+
+func TestScheduleOccurrenceCreatedAtPreventsRetroactiveRun(t *testing.T) {
+	now := time.Date(2026, 12, 27, 6, 54, 14, 0, time.UTC)
+	started := now.Add(-2*time.Hour - 25*time.Minute)
+	created := now.Add(-10 * time.Second)
+	inst := &corev1.Instance{
+		Status: corev1.InstanceStatus{StartedAt: &started},
+	}
+	sched := corev1.InstanceSchedule{
+		ID:              "s-new",
+		Enabled:         true,
+		Action:          corev1.ScheduleActionCommand,
+		IntervalMinutes: 60,
+		CreatedAt:       &created,
+	}
+	if due, ok := scheduleOccurrence(inst, sched, now); ok {
+		t.Fatalf("newly created interval schedule must wait for first interval, got due=%v", due)
+	}
+	afterOneHour := created.Add(60*time.Minute + 5*time.Second)
+	due, ok := scheduleOccurrence(inst, sched, afterOneHour)
+	if !ok || !due.Equal(created.Add(60*time.Minute)) {
+		t.Fatalf("expected due=%v ok=true after 1h, got due=%v ok=%v", created.Add(60*time.Minute), due, ok)
 	}
 }
 

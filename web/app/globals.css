@@ -82,6 +82,39 @@
   background-color: rgba(255, 255, 255, 0.66) !important;
 }
 
+/* Borderless PageHeader: crisp legibility on wallpaper + single-row swipeable stats on mobile */
+:root[data-wallpaper="on"] .gp-page-header h1 {
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.72);
+}
+
+:root[data-wallpaper="on"] .gp-page-header-desc,
+:root[data-wallpaper="on"] .gp-page-header-desc .text-\[\#8A90A6\],
+:root[data-wallpaper="on"] .gp-page-header-desc .text-\[\#5B6075\] {
+  color: #333a52 !important;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.9), 0 0 2px rgba(255, 255, 255, 0.78);
+}
+
+@media (max-width: 639px) {
+  .gp-page-header-desc {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .gp-page-header-desc::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gp-page-header-desc > * {
+    flex-wrap: nowrap !important;
+    white-space: nowrap;
+    width: max-content;
+  }
+
+  .gp-page-header-desc > * > * {
+    flex-shrink: 0;
+  }
+}
+
 @keyframes gpModalIn {
   from {
     opacity: 0;
@@ -766,6 +799,42 @@ progress.gp-progress::-moz-progress-bar {
   scrollbar-color: #D2D6E6 transparent;
 }
 
+/* Light-surface subtle thin scrollbar matching Console palette (Modern Web Guidance) */
+.gp-console-shell {
+  --gp-scrollbar-thumb: #c2c9dc;
+  --gp-scrollbar-track: transparent;
+  color-scheme: light;
+  scrollbar-color: var(--gp-scrollbar-thumb) var(--gp-scrollbar-track);
+}
+
+.gp-scrollbar {
+  --gp-scrollbar-thumb: #c2c9dc;
+  --gp-scrollbar-track: transparent;
+  color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gp-scrollbar-thumb) var(--gp-scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .gp-scrollbar {
+    scrollbar-width: auto;
+  }
+
+  .gp-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .gp-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--gp-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .gp-scrollbar::-webkit-scrollbar-track {
+    background: var(--gp-scrollbar-track);
+  }
+}
+
 /* Branded native <select> with customizable top-layer picker (Modern Web Guidance) */
 .gp-select {
   appearance: none;
@@ -799,6 +868,9 @@ progress.gp-progress::-moz-progress-bar {
     align-items: center;
     min-width: 0;
     line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .gp-select::picker-icon,
@@ -820,6 +892,9 @@ progress.gp-progress::-moz-progress-bar {
     max-height: min(300px, 48dvh);
     overflow-y: auto;
     overscroll-behavior: contain;
+    color-scheme: light;
+    scrollbar-width: thin;
+    scrollbar-color: #c2c9dc transparent;
   }
 
   .gp-select option,

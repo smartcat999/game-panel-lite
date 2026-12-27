@@ -1029,7 +1029,7 @@ export default function AuthPortal() {
         )}
 
         {/* Borderless top bar (no anonymous wallpaper switcher) */}
-        <header className="relative z-10 flex items-center justify-between px-6 py-5 sm:px-9">
+        <header className="relative z-10 flex items-center justify-between gap-2 px-4 py-4 sm:px-9 sm:py-5">
           <div className="flex items-center gap-2.5">
             <LogoMark />
             <span
@@ -1099,13 +1099,13 @@ export default function AuthPortal() {
         {/* Adaptive layout: golden-left asymmetric when wallpaper is active; centered when no wallpaper */}
         <main
           className={
-            "relative z-10 my-auto w-full px-5 py-8 " +
+            "relative z-10 my-auto w-full px-4 py-6 sm:px-5 sm:py-8 " +
             (hasWallpaper ? "mx-auto max-w-[404px] lg:mx-0 lg:ml-[9%] xl:ml-[11%]" : "mx-auto max-w-[404px]")
           }
         >
           <div
             className={
-              "relative overflow-hidden rounded-[24px] border p-8 backdrop-blur-2xl transition-colors " +
+              "relative overflow-hidden rounded-[24px] border p-5 backdrop-blur-2xl transition-colors sm:p-8 " +
               (dark
                 ? hasWallpaper
                   ? "border-white/16 bg-[#0E1428]/68 shadow-[0_32px_80px_-24px_rgba(0,0,0,0.85)]"
@@ -1154,7 +1154,7 @@ export default function AuthPortal() {
 
           <div
             className={
-              "mt-4 flex items-center justify-center gap-x-3 whitespace-nowrap text-xs " +
+              "mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs " +
               (dark
                 ? "text-white/75"
                 : hasWallpaper
@@ -1252,7 +1252,7 @@ export default function AuthPortal() {
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[380px] flex-1 flex-col px-6 pb-12 pt-[14vh] sm:pt-[17vh]">
+        <main className="mx-auto flex w-full max-w-[380px] flex-1 flex-col px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-[17vh]">
           <AuthForm
             edition="cloud"
             mode={mode}

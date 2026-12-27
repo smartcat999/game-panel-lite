@@ -739,6 +739,8 @@ export function FloatingTerminal({
 
   const [stage, setStage] = useState<"menu" | "panel">("menu");
   const openedByFabRef = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
 
   useEffect(() => {
     if (!open) return;
@@ -894,6 +896,17 @@ export function FloatingTerminal({
   useEffect(() => {
     const onOpenToolbox = (ev: Event) => {
       const detail = (ev as CustomEvent<OpenToolboxDetail>).detail || {};
+      if (detail.menu) {
+        if (openRef.current) {
+          onOpenChange(false);
+        } else {
+          openedByFabRef.current = true;
+          setBuilderOpen(false);
+          setStage("menu");
+          onOpenChange(true);
+        }
+        return;
+      }
       setBuilderOpen(false);
       setMode(detail.tool === "audits" ? "audits" : "logs");
       setStage("panel");
@@ -935,6 +948,7 @@ export function FloatingTerminal({
         <ToolboxDirectoryCard
           subtitle={name}
           groups={directoryGroups}
+          onClose={() => onOpenChange(false)}
         />
       )}
 
@@ -956,13 +970,13 @@ export function FloatingTerminal({
           aria-label={activeToolTitle}
           className={cx(
             isWideModal
-              ? "fixed left-1/2 top-1/2 z-50 flex h-[min(82dvh,820px)] w-[min(1120px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[18px] border border-[#E3E6F2] bg-white shadow-[0_28px_70px_-20px_rgba(20,22,31,0.32)]"
-              : "fixed bottom-20 right-6 z-50 flex h-[min(460px,calc(100dvh-8.5rem))] w-[min(500px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)]",
+              ? "fixed left-1/2 top-1/2 z-50 flex h-[min(86dvh,820px)] w-[min(1120px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[18px] border border-[#E3E6F2] bg-white shadow-[0_28px_70px_-20px_rgba(20,22,31,0.32)] sm:w-[min(1120px,calc(100vw-2rem))]"
+              : "fixed inset-x-3 bottom-[4.5rem] z-50 flex h-[min(460px,calc(100dvh-9rem))] flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)] sm:inset-x-auto sm:bottom-20 sm:right-6 sm:w-[500px]",
             (!open || stage !== "panel") && "hidden",
           )}
         >
-          {/* KubeSphere Stage 2 Single-Row Light-Gray Modal Header (46px) */}
-          <div className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F8F9FC] px-3">
+          {/* KubeSphere Stage 2 Light-Gray Modal Header */}
+          <div className="flex min-h-[46px] shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F8F9FC] px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               {activeMode === "commands" && builderOpen ? (
                 <>
@@ -2017,8 +2031,8 @@ export function FloatingTerminal({
         </aside>
       )}
 
-      {/* KubeSphere-Style Single Bottom-Right Icon Trigger Button */}
-      <div className="fixed bottom-6 right-6 z-40">
+      {/* KubeSphere-Style Single Bottom-Right Icon Trigger Button (Desktop only; mobile trigger lives in TopBar) */}
+      <div className="fixed bottom-6 right-6 z-40 hidden lg:block">
         <button
           type="button"
           title={open ? "收起工具箱" : "打开工具箱"}

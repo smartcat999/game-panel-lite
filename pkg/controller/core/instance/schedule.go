@@ -46,21 +46,41 @@ func scheduleStatus(inst *corev1.Instance, id string) *corev1.InstanceScheduleSt
 	return nil
 }
 
-// scheduleOccurrence selects the most recent due occurrence. LastRunAt records
-// the occurrence time, while ClaimedAt records the actual dispatch claim. Missed
-// intervals are coalesced and an uncertain occurrence is never replayed.
+func scheduleIntervalBase(inst *corev1.Instance, sched corev1.InstanceSchedule, lastRun *time.Time) time.Time {
+	if lastRun != nil && !lastRun.IsZero() {
+		return *lastRun
+	}
+	base := inst.Metadata.CreationTimestamp
+	if inst.Status.StartedAt != nil && inst.Status.StartedAt.After(base) {
+		base = *inst.Status.StartedAt
+	}
+	if sched.CreatedAt != nil && sched.CreatedAt.After(base) {
+		base = *sched.CreatedAt
+	}
+	return base
+}
+
+// scheduleOccurrence selects the most recent due occurrence (expected trigger time).
+// ScheduledFor tracks the expected occurrence for idempotency/dedup, while LastRunAt,
+// ClaimedAt, StartedAt, and FinishedAt always record actual wall-clock execution times.
 func scheduleOccurrence(inst *corev1.Instance, sched corev1.InstanceSchedule, now time.Time) (time.Time, bool) {
 	if strings.TrimSpace(sched.ID) == "" {
 		return time.Time{}, false
 	}
-	var lastRun *time.Time
+	var lastRun, lastScheduled *time.Time
 	if status := scheduleStatus(inst, sched.ID); status != nil {
 		if status.LastResult == corev1.ScheduleResultRunning {
 			return time.Time{}, false
 		}
 		lastRun = status.LastRunAt
+		lastScheduled = status.ScheduledFor
+		if lastScheduled == nil {
+			lastScheduled = status.LastRunAt
+		}
 	}
-	if sched.ManualTriggerAt != nil && !sched.ManualTriggerAt.IsZero() && (lastRun == nil || lastRun.Before(*sched.ManualTriggerAt)) {
+	if sched.ManualTriggerAt != nil && !sched.ManualTriggerAt.IsZero() &&
+		(lastScheduled == nil || lastScheduled.Before(*sched.ManualTriggerAt)) &&
+		(lastRun == nil || lastRun.Before(*sched.ManualTriggerAt)) {
 		return sched.ManualTriggerAt.UTC(), true
 	}
 	if !sched.Enabled {
@@ -73,7 +93,10 @@ func scheduleOccurrence(inst *corev1.Instance, sched corev1.InstanceSchedule, no
 		}
 		local := now.In(cstZone)
 		due := time.Date(local.Year(), local.Month(), local.Day(), clock.Hour(), clock.Minute(), 0, 0, cstZone)
-		if local.Before(due) || local.Sub(due) > 30*time.Minute || lastRun != nil && !lastRun.Before(due) {
+		if local.Before(due) || local.Sub(due) > 30*time.Minute {
+			return time.Time{}, false
+		}
+		if (lastScheduled != nil && !lastScheduled.Before(due)) || (lastRun != nil && !lastRun.Before(due)) {
 			return time.Time{}, false
 		}
 		return due.UTC(), true
@@ -82,12 +105,7 @@ func scheduleOccurrence(inst *corev1.Instance, sched corev1.InstanceSchedule, no
 		return time.Time{}, false
 	}
 	interval := time.Duration(sched.IntervalMinutes) * time.Minute
-	base := inst.Metadata.CreationTimestamp
-	if lastRun != nil && !lastRun.IsZero() {
-		base = *lastRun
-	} else if inst.Status.StartedAt != nil && !inst.Status.StartedAt.IsZero() {
-		base = *inst.Status.StartedAt
-	}
+	base := scheduleIntervalBase(inst, sched, lastRun)
 	if base.IsZero() {
 		return now.UTC(), true
 	}
@@ -143,8 +161,10 @@ func claimSchedule(ctx context.Context, instDB *instancedb.DB, uid, tenant, name
 			status = &inst.Status.ScheduleStatuses[len(inst.Status.ScheduleStatuses)-1]
 		}
 		claimed := now.UTC()
+		scheduledFor := due.UTC()
 		*status = corev1.InstanceScheduleStatus{
-			ID: id, RunID: scheduleRunID(uid, id, due), ClaimedAt: &claimed, LastRunAt: &due,
+			ID: id, RunID: scheduleRunID(uid, id, due), ScheduledFor: &scheduledFor,
+			ClaimedAt: &claimed, LastRunAt: &claimed,
 			LastResult: corev1.ScheduleResultRunning, Stage: corev1.ScheduleStageQueued,
 			Progress: 5, StartedAt: &claimed, LastOutput: "正在准备执行任务...",
 		}
@@ -204,6 +224,7 @@ func completeSchedule(ctx context.Context, instDB *instancedb.DB, uid, tenant, n
 		}
 		now := time.Now().UTC()
 		status.LastResult, status.LastOutput, status.Stage, status.FinishedAt = result, output, stage, &now
+		status.LastRunAt = &now
 		if result == corev1.ScheduleResultSucceeded || result == corev1.ScheduleResultWarning {
 			status.Progress = 100
 		}

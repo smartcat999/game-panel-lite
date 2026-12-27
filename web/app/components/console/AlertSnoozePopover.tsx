@@ -10,7 +10,8 @@ import { formatSilenceRemaining } from "../../console/lib/observability";
 interface PopoverCoords {
   top?: number;
   bottom?: number;
-  right: number;
+  left?: number;
+  right?: number;
 }
 
 function useAnchoredPopover(estimatedHeight: number) {
@@ -25,11 +26,15 @@ function useAnchoredPopover(estimatedHeight: number) {
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
     const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+    const estimatedWidth = 264;
+    const preferRight = rect.right >= estimatedWidth + 8;
     setCoords({
       ...(openUpward
         ? { bottom: Math.max(8, window.innerHeight - rect.top + 8) }
         : { top: rect.bottom + 8 }),
-      right: Math.max(8, window.innerWidth - rect.right),
+      ...(preferRight
+        ? { right: Math.max(8, window.innerWidth - rect.right) }
+        : { left: Math.max(8, Math.min(rect.left, window.innerWidth - estimatedWidth - 8)) }),
     });
   }, [estimatedHeight]);
 

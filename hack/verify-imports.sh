@@ -170,12 +170,12 @@ while IFS= read -r line; do
         esac
       done
       ;;
-    pkg/relay|pkg/relay/*)
-      # Layer 6 (standalone relay data plane): Must not import control-plane repo/models/kapis/apiserver/controller/agent/registryworker.
+    pkg/relay|pkg/relay/*|pkg/p2psignal|pkg/p2psignal/*)
+      # Layer 6 (standalone edge data planes): Must not import control-plane repo/models/kapis/apiserver/controller/agent/registryworker.
       for imp in ${imports}; do
         case "${imp}" in
           "${MODULE}/pkg/repo"*|"${MODULE}/pkg/models"*|"${MODULE}/pkg/kapis"*|"${MODULE}/pkg/apiserver"*|"${MODULE}/pkg/controller"*|"${MODULE}/pkg/agent"*|"${MODULE}/pkg/registryworker"*)
-            echo "[import-boss] Standalone relay data-plane package ${rel_pkg} must not import control-plane package ${imp#${MODULE}/}" >&2
+            echo "[import-boss] Standalone data-plane package ${rel_pkg} must not import control-plane package ${imp#${MODULE}/}" >&2
             failed=1
             ;;
         esac

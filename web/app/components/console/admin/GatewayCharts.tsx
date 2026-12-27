@@ -2,7 +2,12 @@
 
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatRateBytes } from "../../../console/lib/format";
-import type { GatewayItem, GatewayMetricSample } from "../../../console/lib/types";
+import type {
+  GatewayItem,
+  GatewayMetricSample,
+  GatewayP2PMetricsResponse,
+  P2PSignalSample,
+} from "../../../console/lib/types";
 import { Badge, CardHeader, Modal, Segmented } from "../ui";
 
 export const GATEWAY_METRIC_WINDOWS: Array<{ value: "15m" | "1h" | "6h"; label: string }> = [
@@ -30,14 +35,14 @@ export function resolveGatewayStatusMeta(gw: GatewayItem): {
   if (gw.provider === "envoy") {
     if (rt?.state === "Connected" || (rt?.connectedReplicas ?? 0) > 0) {
       return {
-        label: "已连接",
+        label: "正常",
         tone: "success",
         title: rt?.connectedPeers?.length ? `在线副本：${rt.connectedPeers.join(", ")}` : undefined,
       };
     }
     return { label: "待连接", tone: "warning", title: "等待转发节点建立 xDS 长连接" };
   }
-  return { label: "启用中", tone: "success" };
+  return { label: "正常", tone: "success" };
 }
 
 export function GatewayStatusBadge({ gw }: { gw: GatewayItem }) {
@@ -84,21 +89,23 @@ export const formatGwSessionSample = (s: GatewayMetricSample) =>
 export const formatGwAnomalySample = (s: GatewayMetricSample) =>
   `丢包 ${s.udpDroppedDatagrams || 0} · 失败 ${s.upstreamConnectFailures || 0}`;
 
-export function GatewaySparkline({
+export function MetricSparkline<T extends { timestamp: string }>({
   samples,
   maxVal,
   color,
   valueOf,
   formatValue,
   formatSample,
+  warnRatio,
   className = "",
 }: {
-  samples: GatewayMetricSample[];
+  samples: T[];
   maxVal: number;
   color: string;
-  valueOf: (s: GatewayMetricSample) => number;
+  valueOf: (s: T) => number;
   formatValue: (v: number) => string;
-  formatSample?: (s: GatewayMetricSample) => string;
+  formatSample?: (s: T) => string;
+  warnRatio?: number;
   className?: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -153,6 +160,7 @@ export function GatewaySparkline({
       : points.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
   const areaPath = `${linePath} L ${w} ${bottomY} L 0 ${bottomY} Z`;
   const active = hoverIdx !== null && points[hoverIdx] ? points[hoverIdx] : null;
+  const warnY = warnRatio && warnRatio > 0 && warnRatio < 1 ? bottomY - warnRatio * plotH : null;
 
   return (
     <div
@@ -201,6 +209,18 @@ export function GatewaySparkline({
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
         />
+        {warnY !== null && (
+          <line
+            x1={0}
+            y1={warnY}
+            x2={w}
+            y2={warnY}
+            stroke="#D97706"
+            strokeWidth={1.2}
+            strokeDasharray="4 4"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
         <path d={areaPath} fill={`url(#gw-spark-${gradId})`} />
         <path
           d={linePath}
@@ -238,14 +258,28 @@ export function GatewaySparkline({
   );
 }
 
+export function GatewaySparkline(props: {
+  samples: GatewayMetricSample[];
+  maxVal: number;
+  color: string;
+  valueOf: (s: GatewayMetricSample) => number;
+  formatValue: (v: number) => string;
+  formatSample?: (s: GatewayMetricSample) => string;
+  className?: string;
+}) {
+  return <MetricSparkline<GatewayMetricSample> {...props} />;
+}
+
 export function GatewaySparklineGrid({
   gw,
   samples,
   compact = false,
+  paddingClass = "p-6",
 }: {
   gw: GatewayItem;
   samples: GatewayMetricSample[];
   compact?: boolean;
+  paddingClass?: string;
 }) {
   const latest = samples[samples.length - 1];
   const rt = gw.runtime;
@@ -262,7 +296,7 @@ export function GatewaySparklineGrid({
   const errMax = Math.max(4, drops + fails, ...samples.map(readGwAnomalies));
 
   return (
-    <div className={compact ? "space-y-4" : "grid grid-cols-1 gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4"}>
+    <div className={compact ? "space-y-4" : `grid grid-cols-1 gap-6 ${paddingClass} sm:grid-cols-2 lg:grid-cols-4`}>
       <div className={compact ? "" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
           <span className="font-medium text-[#14161F]">入向吞吐</span>
@@ -295,7 +329,7 @@ export function GatewaySparklineGrid({
 
       <div className={compact ? "border-t border-[#E6E9F4] pt-3" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">活跃连接 / 会话</span>
+          <span className="font-medium text-[#14161F]">活跃连接</span>
           <span className="font-mono text-[#5B6075] tabular-nums">
             TCP {activeTcp} · UDP {activeUdp}
           </span>
@@ -334,24 +368,133 @@ export function GatewaySparklineGrid({
   );
 }
 
+const readP2PBw = (s: P2PSignalSample) => s.forwardedBytesPerSec || 0;
+const readP2PRate = (s: P2PSignalSample) => s.directRatePercent || 0;
+const readP2PRooms = (s: P2PSignalSample) => s.activeRooms || 0;
+
+export function GatewayP2PSparklineGrid({
+  gw,
+  p2pMetrics,
+  paddingClass = "p-6",
+}: {
+  gw: GatewayItem;
+  p2pMetrics: GatewayP2PMetricsResponse | null;
+  paddingClass?: string;
+}) {
+  const samples = p2pMetrics?.samples ?? [];
+  const bw = p2pMetrics?.forwardedBytesPerSec ?? 0;
+  const limitBps =
+    p2pMetrics?.bandwidthLimitBytesPerSec || (gw.p2p?.bandwidthLimitMB || 10) * 1024 * 1024;
+  const bwMax = Math.max(limitBps, bw, ...samples.map(readP2PBw), 1024 * 1024);
+  const rooms = p2pMetrics?.activeRooms ?? 0;
+  const roomsMax = Math.max(4, rooms, ...samples.map(readP2PRooms));
+  const onlinePeers = p2pMetrics?.onlinePeers ?? 0;
+  const directRate = p2pMetrics?.directRatePercent ?? 0;
+  const queueFull = p2pMetrics?.queueFullTotal ?? 0;
+  const warnRatio = bwMax > 0 ? Math.min(0.95, (limitBps * 0.8) / bwMax) : undefined;
+  const readQueue = () => queueFull;
+
+  return (
+    <div className={`grid grid-cols-1 gap-6 ${paddingClass} sm:grid-cols-2 lg:grid-cols-4`}>
+      <div className="flex flex-col">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#14161F]">中继带宽</span>
+          <span className="font-mono text-[#5B6075] tabular-nums">
+            {formatRateBytes(bw)} / {formatRateBytes(limitBps)}
+          </span>
+        </div>
+        <MetricSparkline<P2PSignalSample>
+          className="mt-auto"
+          samples={samples}
+          maxVal={bwMax}
+          color="#2B3AE8"
+          warnRatio={warnRatio}
+          valueOf={readP2PBw}
+          formatValue={formatRateBytes}
+        />
+      </div>
+
+      <div className="flex flex-col">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#14161F]">直连率</span>
+          <span className="font-mono text-[#5B6075] tabular-nums">
+            {onlinePeers > 0 ? `${directRate.toFixed(1)}%` : "空闲"}
+          </span>
+        </div>
+        <MetricSparkline<P2PSignalSample>
+          className="mt-auto"
+          samples={samples}
+          maxVal={100}
+          color="#16A34A"
+          valueOf={readP2PRate}
+          formatValue={(v) => `${v.toFixed(1)}%`}
+        />
+      </div>
+
+      <div className="flex flex-col">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#14161F]">活跃房间</span>
+          <span className="font-mono text-[#5B6075] tabular-nums">{rooms} 房</span>
+        </div>
+        <MetricSparkline<P2PSignalSample>
+          className="mt-auto"
+          samples={samples}
+          maxVal={roomsMax}
+          color="#0EA5E9"
+          valueOf={readP2PRooms}
+          formatValue={(v) => `${Math.round(v)} 房`}
+        />
+      </div>
+
+      <div className="flex flex-col">
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#14161F]">队列拥塞</span>
+          <span
+            className={`font-mono tabular-nums ${queueFull > 0 ? "font-medium text-[#B42318]" : "text-[#5B6075]"}`}
+          >
+            {queueFull} 次
+          </span>
+        </div>
+        <MetricSparkline<P2PSignalSample>
+          className="mt-auto"
+          samples={samples}
+          maxVal={Math.max(4, queueFull)}
+          color={queueFull > 0 ? "#D92D20" : "#D97706"}
+          valueOf={readQueue}
+          formatValue={(v) => `${Math.round(v)} 次`}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function GatewayMetricsCard({
   gw,
   samples,
   loading,
   windowValue,
   onWindowChange,
+  showForwarding = true,
+  showP2P = false,
+  p2pMetrics = null,
 }: {
   gw: GatewayItem;
   samples: GatewayMetricSample[];
   loading: boolean;
   windowValue: "15m" | "1h" | "6h";
   onWindowChange: (w: "15m" | "1h" | "6h") => void;
+  showForwarding?: boolean;
+  showP2P?: boolean;
+  p2pMetrics?: GatewayP2PMetricsResponse | null;
 }) {
+  const sampleCount = showForwarding ? samples.length : (p2pMetrics?.samples?.length ?? 0);
+  const dualRows = showForwarding && showP2P;
+
   return (
     <>
       <CardHeader
-        title="转发监控"
-        description={`共 ${samples.length} 个采样点${loading ? " · 刷新中…" : ""}`}
+        title="实时监控"
+        description={`共 ${sampleCount} 个采样点${loading ? " · 刷新中…" : ""}`}
         actions={
           <Segmented
             label="监控时间范围"
@@ -361,7 +504,30 @@ export function GatewayMetricsCard({
           />
         }
       />
-      <GatewaySparklineGrid gw={gw} samples={samples} />
+      {showForwarding && (
+        <div>
+          {dualRows && (
+            <div className="px-6 pt-4 text-xs font-medium text-[#8A90A6]">转发</div>
+          )}
+          <GatewaySparklineGrid
+            gw={gw}
+            samples={samples}
+            paddingClass={dualRows ? "px-6 pb-5 pt-2" : "p-6"}
+          />
+        </div>
+      )}
+      {showP2P && (
+        <div className={dualRows ? "border-t border-[#EEF0F7]" : ""}>
+          {dualRows && (
+            <div className="px-6 pt-4 text-xs font-medium text-[#8A90A6]">P2P</div>
+          )}
+          <GatewayP2PSparklineGrid
+            gw={gw}
+            p2pMetrics={p2pMetrics}
+            paddingClass={dualRows ? "px-6 pb-5 pt-2" : "p-6"}
+          />
+        </div>
+      )}
     </>
   );
 }

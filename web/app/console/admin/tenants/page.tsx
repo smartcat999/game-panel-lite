@@ -456,6 +456,7 @@ function TenantsInner() {
   return (
     <div>
       <PageHeader
+        mobileStackActions={activeView !== "metering"}
         title="用户与组织"
         description={`共 ${tenants.length} 个工作区（${orgCount} 个团队 · ${personalCount} 个个人）`}
         actions={
@@ -598,7 +599,7 @@ function TenantsInner() {
                   return (
                     <li key={m.metadata.name}>
                       <div
-                        className="flex cursor-pointer flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4 transition-colors hover:bg-[#FAFBFE]"
+                        className="flex cursor-pointer flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 transition-colors hover:bg-[#FAFBFE] sm:px-6"
                         onClick={() => setExpandedTenant(expanded ? null : m.metadata.name)}
                       >
                         <div className="flex min-w-[200px] flex-1 items-center gap-3">
@@ -616,7 +617,7 @@ function TenantsInner() {
                           </div>
                         </div>
 
-                        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13px] sm:w-[360px] sm:shrink-0 sm:grid-cols-4">
+                        <dl className="grid w-full grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:w-[360px] sm:shrink-0 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-1">
                           <div>
                             <dt className="text-[#8A90A6]">CPU 核时</dt>
                             <dd className="tabular-nums text-[#14161F]">
@@ -854,7 +855,7 @@ function TenantsInner() {
                 t.spec?.type === "Personal" ? rawDisplay.replace(/\s+personal$/i, "").trim() || rawDisplay : rawDisplay;
               const isBuiltInAdminTenant = t.metadata.name === "admin";
               return (
-                <li key={t.metadata.name} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 py-4 hover:bg-[#FAFBFE]">
+                <li key={t.metadata.name} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 hover:bg-[#FAFBFE] sm:px-6">
                   <div className="flex min-w-[200px] flex-1 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
                       <Building2 className="h-5 w-5" />
@@ -864,7 +865,7 @@ function TenantsInner() {
                         <span className="truncate font-semibold text-[#14161F]">{display}</span>
                         <Badge tone={phase.tone}>{phase.label}</Badge>
                       </div>
-                      <div className="mt-0.5 truncate text-[13px] text-[#8A90A6]">
+                      <div className="mt-0.5 text-[13px] text-[#8A90A6] sm:truncate">
                         {t.spec?.type === "Personal" ? "个人工作区" : "团队工作区"} ·{" "}
                         {t.spec?.billingMode === "Subscription" ? "订阅制" : "手动配额"}
                         {!isSameDisplayIdentifier(display, t.metadata.name) && <> · {t.metadata.name}</>}
@@ -883,7 +884,7 @@ function TenantsInner() {
                       </div>
                     </div>
                   </div>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13px] sm:w-[360px] sm:shrink-0 sm:grid-cols-4">
+                  <dl className="grid w-full grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-[#F7F8FC] p-3 text-[13px] sm:w-[360px] sm:shrink-0 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-1 sm:rounded-none sm:bg-transparent sm:p-0">
                     <div>
                       <dt className="text-[#8A90A6]">CPU</dt>
                       <dd className="tabular-nums text-[#14161F]">
@@ -913,7 +914,7 @@ function TenantsInner() {
                       </dd>
                     </div>
                   </dl>
-                  <div className="flex w-[140px] shrink-0 items-center justify-end gap-1">
+                  <div className="ml-auto flex w-full shrink-0 items-center justify-end gap-1 sm:w-[140px]">
                     {t.spec?.billingMode === "Subscription" && (
                       <IconButton label={`管理权益订单 ${display}`} onClick={() => setOrdersTarget(t)}>
                         <Gift className="h-4 w-4" />

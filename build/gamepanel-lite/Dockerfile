@@ -29,4 +29,6 @@ COPY --from=build /out/gamepanel-lite /usr/local/bin/gamepanel-lite
 
 EXPOSE 8080 8082
 WORKDIR /var/lib/gamepanel
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 --start-period=10s \
+    CMD wget -qO- http://127.0.0.1:8080/livez >/dev/null 2>&1 || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/gamepanel-lite"]

@@ -140,7 +140,7 @@ func ClassifyProbeHint(proxyURL string, results []ProbeResult) string {
 		return "代理服务器要求身份认证，请在地址中包含用户名密码（例如 http://user:pass@host:port）"
 	}
 	if isLoopbackProxyHost(proxyURL) {
-		return "容器内 127.0.0.1 / localhost 指向容器自身而非宿主机，请改用宿主机内网或组网 IP（例如 http://100.88.0.2:7897）"
+		return "容器内 127.0.0.1 / localhost 指向容器自身而非宿主机，请改用宿主机内网或组网 IP（例如 http://192.168.1.10:7897）"
 	}
 	if strings.TrimSpace(proxyURL) != "" && (strings.Contains(joined, "connection refused") || strings.Contains(joined, "no route to host") || strings.Contains(joined, "deadline exceeded") || strings.Contains(joined, "timeout")) {
 		return "无法连接代理服务器，请确认代理已启动、开启「允许局域网连接」且容器网络可访问该端口"

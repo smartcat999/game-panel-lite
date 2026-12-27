@@ -525,6 +525,7 @@ type GatewayRecord struct {
 	AllocatedPorts  int64               `gorm:"column:allocated_ports;not null;default:0"`
 	Parameters      map[string]string   `gorm:"column:parameters;serializer:json;type:jsonb;not null"`
 	Relay           *GatewayRelayConfig `gorm:"column:relay;serializer:json;type:jsonb"`
+	P2P             *GatewayP2PConfig   `gorm:"column:p2p;serializer:json;type:jsonb"`
 	Disabled        bool                `gorm:"column:disabled;not null;default:false"`
 	ResourceVersion int64               `gorm:"column:resource_version;not null;default:1"`
 	Generation      int64               `gorm:"column:generation;not null;default:1"`
@@ -694,6 +695,7 @@ type LobbyRoomRecord struct {
 	ModsJSON         string    `gorm:"column:mods_json;type:text;not null;default:''"`
 	InvitedUsersJSON string    `gorm:"column:invited_users_json;type:text;not null;default:''"`
 	PublicAddress    string    `gorm:"column:public_address;not null;default:'';size:256"`
+	P2PJSON          string    `gorm:"column:p2p_json;type:text;not null;default:''"`
 	ClientInstanceID string    `gorm:"column:client_instance_id;not null;default:'';size:128"`
 	EdgeNodeUID      string    `gorm:"column:edge_node_uid;not null;default:'';size:64;index"`
 	InstanceName     string    `gorm:"column:instance_name;not null;default:'';size:128;index"`

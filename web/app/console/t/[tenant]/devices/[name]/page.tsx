@@ -423,8 +423,8 @@ export default function DeviceDetailPage() {
       </div>
 
       {/* Device Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3.5">
+      <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3.5">
           <div
             className={
               online
@@ -472,7 +472,7 @@ export default function DeviceDetailPage() {
                 )}
                 {showSlug && <Mono className="text-xs text-[#8A90A6]">{edge.metadata.name}</Mono>}
               </span>
-              <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden />
+              <span className="hidden h-3 w-px bg-[#DDE1EE] sm:inline-block" aria-hidden />
               <span className="inline-flex items-center gap-3" aria-label="设备权限">
                 <CapabilityDot
                   label="大厅"
@@ -511,7 +511,7 @@ export default function DeviceDetailPage() {
 
       {/* Single primary Card for Rooms */}
       <Card className="overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-[#14161F]">房间</h2>
             <span className="rounded-md bg-[#F1F3FB] px-2 py-0.5 text-xs font-medium tabular-nums text-[#5B6075]">
@@ -570,7 +570,7 @@ export default function DeviceDetailPage() {
               return (
                 <div
                   key={inst.name}
-                  className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
+                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#FAFBFD] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:px-6"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -596,8 +596,8 @@ export default function DeviceDetailPage() {
                       {publicAddr && (
                         <>
                           <span className="text-[#CBD0E0]" aria-hidden>·</span>
-                          <span className="inline-flex items-center gap-0.5 text-[#2B3AE8]">
-                            <Mono>{publicAddr}</Mono>
+                          <span className="inline-flex max-w-full items-center gap-0.5 text-[#2B3AE8]">
+                            <Mono className="break-all">{publicAddr}</Mono>
                             <CopyButton text={publicAddr} label="复制公网地址" />
                           </span>
                         </>

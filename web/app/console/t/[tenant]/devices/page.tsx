@@ -448,9 +448,10 @@ export default function DevicesPage() {
               variant="secondary"
               loading={refreshing}
               icon={<RefreshCw className="h-4 w-4" />}
+              aria-label="刷新"
               onClick={() => void load(true)}
             >
-              刷新
+              <span className="hidden sm:inline">刷新</span>
             </Button>
             {tab === "friends" ? (
               <Button
@@ -484,7 +485,7 @@ export default function DevicesPage() {
           { value: "friends", label: "好友" },
         ]}
         actions={
-          <div className="relative w-60 sm:w-64">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" aria-hidden="true" />
             <Input
               type="search"
@@ -514,9 +515,10 @@ export default function DevicesPage() {
             <DeviceCardSkeleton />
           </div>
         ) : devices.length === 0 ? (
-          <Card className="flex min-h-[420px] items-center justify-center">
+          <Card className="flex flex-col overflow-hidden sm:min-h-[420px]">
             <EmptyState
               image={null}
+              icon={<Laptop className="h-5 w-5" />}
               title="尚未绑定设备"
               body="在本地电脑安装 GamePanel Desktop 或在主机部署 GamePanel Lite，发起设备授权后即可在此管理本地房间与联机状态。"
               action={
@@ -527,8 +529,13 @@ export default function DevicesPage() {
             />
           </Card>
         ) : filteredDevices.length === 0 ? (
-          <Card className="flex min-h-[420px] items-center justify-center">
-            <EmptyState image={null} title="没有匹配的设备" body="尝试更换关键词或清空搜索条件。" />
+          <Card className="flex flex-col overflow-hidden sm:min-h-[420px]">
+            <EmptyState
+              image={null}
+              icon={<Laptop className="h-5 w-5" />}
+              title="没有匹配的设备"
+              body="尝试更换关键词或清空搜索条件。"
+            />
           </Card>
         ) : (
           <div className="gp-content-in grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -638,7 +645,7 @@ export default function DevicesPage() {
 
             <Link
               href="/device"
-              className={`flex min-h-[196px] flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-[#D5DAEE] bg-white/75 p-6 text-center text-[#5B6075] transition-colors hover:border-[var(--gp-accent)] hover:bg-white hover:text-[var(--gp-accent)] ${focusRing}`}
+              className={`flex min-h-[120px] flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-[#D5DAEE] bg-white/75 p-5 text-center text-[#5B6075] transition-colors hover:border-[var(--gp-accent)] hover:bg-white hover:text-[var(--gp-accent)] sm:min-h-[196px] sm:p-6 ${focusRing}`}
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]">
                 <Plus className="h-5 w-5" />
@@ -651,7 +658,7 @@ export default function DevicesPage() {
           </div>
         )
       ) : (
-        <Card className="gp-content-in flex min-h-[420px] flex-col overflow-hidden">
+        <Card className="gp-content-in flex flex-col overflow-hidden sm:min-h-[420px]">
           {loading ? (
             <div className="space-y-4 p-6">
               <Skeleton className="h-14 w-full" />
@@ -661,6 +668,7 @@ export default function DevicesPage() {
             filteredRelays.length === 0 ? (
               <EmptyState
                 image={null}
+                icon={<Wifi className="h-5 w-5" />}
                 title={relays.length === 0 ? "暂无公网中继" : "没有匹配的中继租约"}
                 body={
                   relays.length === 0
@@ -669,10 +677,68 @@ export default function DevicesPage() {
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed text-left text-sm">
-                  <colgroup>
-                    <col className="w-[24%]" />
+              <>
+                <div className="divide-y divide-[#EEF0F7] md:hidden">
+                  {filteredRelays.map((lease) => {
+                    const leaseName = lease.metadata.name;
+                    const addr =
+                      lease.publicAddress ||
+                      (lease.relayHost && lease.publicPort ? `${lease.relayHost}:${lease.publicPort}` : "—");
+                    return (
+                      <div key={leaseName} className="space-y-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-[#14161F]">{lease.instanceName}</div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5B6075]">
+                              <Link
+                                href={tenantRoute(tenant, `/devices/${encodeURIComponent(lease.edgeNodeName)}`)}
+                                className="text-[#2B3AE8] hover:underline"
+                              >
+                                <Mono>{lease.edgeNodeName}</Mono>
+                              </Link>
+                              <span>· 本地 <Mono>:{lease.localPort}</Mono></span>
+                            </div>
+                          </div>
+                          <Badge tone="accent">{lease.protocol || "TCP"}</Badge>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F5F7FD] px-3 py-2 text-xs">
+                          <Mono className="min-w-0 flex-1 truncate text-[#14161F]">{addr}</Mono>
+                          {addr !== "—" && <CopyButton text={addr} label="复制联机地址" />}
+                        </div>
+                        {canManageTenant && (
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-xs text-[#8A90A6]">
+                              限额：{lease.maxBandwidthBps ? formatRateBytes(lease.maxBandwidthBps) : "标准"}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={busyKey !== null}
+                                loading={busyKey === `rotate:${leaseName}`}
+                                onClick={() => void rotateRelayPort(lease)}
+                              >
+                                换端口
+                              </Button>
+                              <IconButton
+                                label="释放中继"
+                                disabled={busyKey !== null}
+                                onClick={() => setReleasingRelay(lease)}
+                                className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </IconButton>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[680px] table-fixed text-left text-sm">
+                    <colgroup>
+                      <col className="w-[24%]" />
                     <col className="w-[18%]" />
                     <col className="w-[26%]" />
                     <col className="w-[16%]" />
@@ -752,11 +818,13 @@ export default function DevicesPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )
           ) : tab === "lobby" ? (
             filteredLobby.length === 0 ? (
               <EmptyState
                 image={null}
+                icon={<Globe className="h-5 w-5" />}
                 title={lobbyRooms.length === 0 ? "大厅暂无公开房间" : "没有匹配的房间"}
                 body={
                   lobbyRooms.length === 0
@@ -765,10 +833,46 @@ export default function DevicesPage() {
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed text-left text-sm">
-                  <colgroup>
-                    <col className="w-[30%]" />
+              <>
+                <div className="divide-y divide-[#EEF0F7] md:hidden">
+                  {filteredLobby.map((room) => (
+                    <div key={room.metadata.name} className="space-y-2.5 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[#14161F]">{room.title}</div>
+                          <div className="mt-0.5 text-xs text-[#5B6075]">
+                            {room.appDisplayName || room.appName} · {room.playersOnline}/{room.maxPlayers || 0} 人
+                            {room.region ? ` · ${room.region}` : ""}
+                          </div>
+                        </div>
+                        <Badge tone={room.hasAccessCode ? "warning" : "success"}>
+                          {room.hasAccessCode ? "需口令" : "公开"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#5B6075]">
+                        <span className="truncate">房主：{room.hostDisplayName || room.ownerUser || "匿名房主"}</span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={
+                            room.hasAccessCode ? (
+                              <KeyRound className="h-3.5 w-3.5" />
+                            ) : (
+                              <Wifi className="h-3.5 w-3.5" />
+                            )
+                          }
+                          onClick={() => openJoinModal(room)}
+                        >
+                          获取地址
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[680px] table-fixed text-left text-sm">
+                    <colgroup>
+                      <col className="w-[30%]" />
                     <col className="w-[22%]" />
                     <col className="w-[18%]" />
                     <col className="w-[14%]" />
@@ -826,11 +930,12 @@ export default function DevicesPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )
           ) : (
-            <div>
+            <div className="flex flex-1 flex-col">
               {filteredRequests.length > 0 && (
-                <div className="border-b border-[#EEF0F7] bg-[#F7F8FC] px-6 py-4">
+                <div className="border-b border-[#EEF0F7] bg-[#F7F8FC] px-4 py-4 sm:px-6">
                   <div className="mb-3 text-xs font-medium text-[#5B6075]">待处理好友申请</div>
                   <div className="divide-y divide-[#E7EAF5]">
                     {filteredRequests.map((req) => {
@@ -891,6 +996,7 @@ export default function DevicesPage() {
               {filteredFriends.length === 0 ? (
                 <EmptyState
                   image={null}
+                  icon={<UserPlus className="h-5 w-5" />}
                   title={friendships.length === 0 ? "还没有好友" : "没有匹配的好友"}
                   body={
                     friendships.length === 0
@@ -913,10 +1019,40 @@ export default function DevicesPage() {
                   }
                 />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full table-fixed text-left text-sm">
-                    <colgroup>
-                      <col className="w-[46%]" />
+                <>
+                  <div className="divide-y divide-[#EEF0F7] md:hidden">
+                    {filteredFriends.map((f) => {
+                      const peer = f.friendUser || (f.userA === userName ? f.userB : f.userA) || f.metadata.name;
+                      return (
+                        <div key={f.metadata.name} className="flex items-center justify-between gap-3 p-4">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <Avatar name={peer} size={36} round />
+                            <div className="min-w-0">
+                              <div className="truncate font-semibold text-[#14161F]">{peer}</div>
+                              <div className="mt-0.5 flex items-center gap-2 text-xs text-[#5B6075]">
+                                <span className="text-[#067647]">已互为好友</span>
+                                {f.metadata.creationTimestamp && (
+                                  <span>· {relativeTime(f.metadata.creationTimestamp)}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <IconButton
+                            label="移除好友"
+                            disabled={busyKey !== null}
+                            onClick={() => setRemovingFriend(f)}
+                            className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </IconButton>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[600px] table-fixed text-left text-sm">
+                      <colgroup>
+                        <col className="w-[46%]" />
                       <col className="w-[20%]" />
                       <col className="w-[20%]" />
                       <col className="w-[14%]" />
@@ -962,6 +1098,7 @@ export default function DevicesPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
           )}

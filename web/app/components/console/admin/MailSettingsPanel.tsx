@@ -146,7 +146,7 @@ export function MailSettingsPanel({
           </Field>
         </div>
       ) : (
-        <div className="grid gap-4 p-6 sm:grid-cols-2">
+        <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6">
           <Field label="SMTP 主机" htmlFor="mail-smtp-host">
             <Input
               id="mail-smtp-host"
@@ -157,7 +157,7 @@ export function MailSettingsPanel({
               onChange={(e) => onChange((prev) => ({ ...prev, smtpHost: e.target.value }))}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="加密方式" htmlFor="mail-smtp-tls">
               <Select
                 id="mail-smtp-tls"
@@ -255,7 +255,7 @@ export function MailSettingsPanel({
         </div>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF0F7] px-6 py-4">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF0F7] px-4 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           {item?.source === "database" && !locked && (
             <Button variant="ghost" size="sm" onClick={onRequestReset}>
@@ -266,7 +266,7 @@ export function MailSettingsPanel({
             <span className="text-xs text-[#B54708]">有未保存的更改</span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           {provider !== "disabled" && (
             <>
               <Input
@@ -274,7 +274,7 @@ export function MailSettingsPanel({
                 value={form.testTo || ""}
                 disabled={testing}
                 placeholder="测试收件邮箱"
-                className="w-52 font-mono text-xs"
+                className="w-full font-mono text-xs sm:w-52"
                 onChange={(e) => onChange((prev) => ({ ...prev, testTo: e.target.value }))}
               />
               <Button

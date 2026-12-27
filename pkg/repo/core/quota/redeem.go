@@ -260,3 +260,46 @@ func (s *DB) ListTenantRedeemedCodes(ctx context.Context, tenantUID string) ([]c
 	}
 	return out, nil
 }
+
+// SetRedeemCodeDisabled atomically updates the disabled (revoked) flag of an unredeemed code by ID.
+func (s *DB) SetRedeemCodeDisabled(ctx context.Context, id string, disabled bool) (corev1.RedeemCode, error) {
+	res := s.orm.WithContext(ctx).Model(&corev1.QuotaRedeemCodeRecord{}).
+		Where("id = ? AND redeemed_count = 0", id).
+		Update("disabled", disabled)
+	if res.Error != nil {
+		return corev1.RedeemCode{}, pgutil.WriteError(res.Error, id)
+	}
+	var rec corev1.QuotaRedeemCodeRecord
+	if err := s.orm.WithContext(ctx).Where("id = ?", id).First(&rec).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return corev1.RedeemCode{}, errors.Join(ErrNotFound, db.ErrNotFound)
+		}
+		return corev1.RedeemCode{}, pgutil.Error(err, id)
+	}
+	if res.RowsAffected == 0 {
+		return corev1.RedeemCode{}, ErrRedeemCodeUsed
+	}
+	return redeemFromRecord(rec), nil
+}
+
+// DeleteRedeemCode atomically removes an unredeemed code by ID (redeemed codes are preserved for audit).
+func (s *DB) DeleteRedeemCode(ctx context.Context, id string) error {
+	res := s.orm.WithContext(ctx).
+		Where("id = ? AND redeemed_count = 0", id).
+		Delete(&corev1.QuotaRedeemCodeRecord{})
+	if res.Error != nil {
+		return pgutil.WriteError(res.Error, id)
+	}
+	if res.RowsAffected > 0 {
+		return nil
+	}
+	var count int64
+	if err := s.orm.WithContext(ctx).Model(&corev1.QuotaRedeemCodeRecord{}).
+		Where("id = ?", id).Count(&count).Error; err != nil {
+		return pgutil.Error(err, id)
+	}
+	if count == 0 {
+		return errors.Join(ErrNotFound, db.ErrNotFound)
+	}
+	return ErrRedeemCodeUsed
+}

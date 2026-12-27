@@ -26,6 +26,10 @@ export interface TenantQuota {
   instances?: string;
   backups?: string;
   backupStorage?: string;
+  relayTraffic?: string;
+  relayBandwidth?: string;
+  relayRooms?: string;
+  p2pRooms?: string;
 }
 
 export interface TenantAlertRuleSpec {
@@ -87,8 +91,14 @@ export interface TenantRelayQuotaStatus {
   tier: "free" | "vip" | string;
   usedBytes: number;
   limitBytes: number;
+  trafficUnlimited?: boolean;
   maxBandwidthBps: number;
+  bandwidthUnlimited?: boolean;
   maxLeases: number;
+  roomsUnlimited?: boolean;
+  p2pEnabled?: boolean;
+  maxP2PRooms?: number;
+  p2pUnlimited?: boolean;
   exhausted: boolean;
 }
 
@@ -292,12 +302,14 @@ export interface InstanceSchedule {
   dailyAt?: string;
   retainCount?: number;
   enabled: boolean;
+  createdAt?: string;
   manualTriggerAt?: string;
 }
 
 export interface InstanceScheduleStatus {
   id: string;
   runID?: string;
+  scheduledFor?: string;
   claimedAt?: string;
   lastRunAt?: string;
   lastResult?: "Running" | "Unknown" | "Succeeded" | "Warning" | "Failed" | string;
@@ -1227,10 +1239,105 @@ export interface GatewayMetricsResponse {
   samples: GatewayMetricSample[];
 }
 
+export interface P2PSignalSample {
+  timestamp: string;
+  forwardedBytesPerSec: number;
+  activeRooms: number;
+  directRatePercent: number;
+}
+
+export interface P2PPeerTelemetry {
+  name?: string;
+  linkMode?: string;
+  tunnelProto?: string;
+  natType?: string;
+  latencyMs?: number;
+  lossRate?: number;
+  rxBytesPerSec?: number;
+  txBytesPerSec?: number;
+}
+
+export interface P2PActiveRoomItem {
+  lobbyName?: string;
+  title: string;
+  ownerUser?: string;
+  appDisplayName?: string;
+  networkName: string;
+  directPeers: number;
+  relayPeers: number;
+  avgLatencyMs?: number;
+  lossRate?: number;
+  createdAt?: string;
+  peers?: P2PPeerTelemetry[];
+  forwardedBytesPerSec: number;
+  forwardedBytesTotal: number;
+  queueFullTotal: number;
+}
+
+export interface GatewayProbeCheck {
+  name: string;
+  target: string;
+  ok: boolean;
+  latencyMs?: number;
+  detail?: string;
+}
+
+export interface GatewayProbeResult {
+  checkedAt: string;
+  checks: GatewayProbeCheck[];
+}
+
+export interface GatewayP2PLogsResponse {
+  updatedAt?: string;
+  lines: string[];
+}
+
+export interface P2PAlertRuleStatus {
+  id: string;
+  title: string;
+  healthy: boolean;
+  message?: string;
+}
+
+export interface GatewayP2PMetricsResponse {
+  metadata: ObjectMeta;
+  healthy: boolean;
+  draining?: boolean;
+  nodeName?: string;
+  address?: string;
+  signalPort?: number;
+  engineVersion?: string;
+  uptimeSeconds?: number;
+  activeRooms: number;
+  onlinePeers: number;
+  directPeers: number;
+  relayPeers: number;
+  directRatePercent: number;
+  medianDirectLatencyMs?: number;
+  processMemoryBytes?: number;
+  processCpuPercent?: number;
+  forwardedBytesPerSec: number;
+  bandwidthLimitBytesPerSec?: number;
+  todayForwardedBytes: number;
+  queueFullTotal: number;
+  lastSeenTime?: string;
+  samples: P2PSignalSample[];
+  rooms: P2PActiveRoomItem[];
+  alerts: P2PAlertRuleStatus[];
+}
+
 export interface GatewayRelayConfig {
   enabled: boolean;
   endpoint?: string;
   portRange?: GatewayPortRange;
+}
+
+export interface GatewayP2PConfig {
+  enabled: boolean;
+  port?: number;
+  draining?: boolean;
+  relayMode?: "auto" | "coordinate-only" | string;
+  bandwidthLimitMB?: number;
 }
 
 export interface GatewayItem {
@@ -1242,6 +1349,7 @@ export interface GatewayItem {
   maxPorts?: number;
   parameters?: Record<string, string>;
   relay?: GatewayRelayConfig;
+  p2p?: GatewayP2PConfig;
   disabled?: boolean;
   runtime?: GatewayRuntimeSummary;
 }

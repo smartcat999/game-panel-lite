@@ -55,6 +55,7 @@ type Config struct {
 	Registry      RegistryConfig      `yaml:"registry" mapstructure:"registry"`
 	Gateway       GatewayConfig       `yaml:"gateway" mapstructure:"gateway"`
 	Relay         RelayConfig         `yaml:"relay" mapstructure:"relay"`
+	P2PSignal     P2PSignalConfig     `yaml:"p2pSignal" mapstructure:"p2pSignal"`
 	Mail          MailConfig          `yaml:"mail" mapstructure:"mail"`
 }
 
@@ -129,6 +130,7 @@ func (c *Config) Default() {
 	c.Registry.Default()
 	c.Gateway.Default()
 	c.Relay.Default()
+	c.P2PSignal.Default()
 	c.Mail.Default()
 }
 
@@ -157,6 +159,7 @@ func (c *Config) Validate() error {
 		c.Registry.Validate(),
 		c.Gateway.Validate(),
 		c.Relay.Validate(),
+		c.P2PSignal.Validate(),
 		c.Mail.Validate(),
 	)
 }
@@ -1068,6 +1071,8 @@ type RelayConfig struct {
 	LeaseTTL             time.Duration `yaml:"leaseTTL" mapstructure:"leaseTTL" env:"GP_RELAY_LEASE_TTL"`
 	MaxTotalBandwidthBps int64         `yaml:"maxTotalBandwidthBps" mapstructure:"maxTotalBandwidthBps" env:"GP_RELAY_MAX_TOTAL_BANDWIDTH_BPS"`
 	IdleTimeout          time.Duration `yaml:"idleTimeout" mapstructure:"idleTimeout" env:"GP_RELAY_IDLE_TIMEOUT"`
+	P2PProvider          string        `yaml:"p2pProvider" mapstructure:"p2pProvider" env:"GP_RELAY_P2P_PROVIDER"`
+	P2PSignalPeers       string        `yaml:"p2pSignalPeers" mapstructure:"p2pSignalPeers" env:"GP_RELAY_P2P_SIGNAL_PEERS"`
 }
 
 func (c *RelayConfig) Default() {
@@ -1100,6 +1105,11 @@ func (c *RelayConfig) Default() {
 	if c.IdleTimeout <= 0 {
 		c.IdleTimeout = 30 * time.Minute
 	}
+	c.P2PProvider = strings.ToLower(strings.TrimSpace(c.P2PProvider))
+	if c.P2PProvider == "" {
+		c.P2PProvider = corev1.P2PProviderEasyTier
+	}
+	c.P2PSignalPeers = strings.TrimSpace(c.P2PSignalPeers)
 }
 
 func (c *RelayConfig) Validate() error {

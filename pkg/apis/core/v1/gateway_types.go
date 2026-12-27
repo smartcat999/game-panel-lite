@@ -50,9 +50,18 @@ const (
 	ResourceExposures       = "exposures"
 	SubresourceRelayVerify  = "relay-verify"
 	SubresourceRelayMetrics = "relay-metrics"
+	SubresourceP2PProbe     = "p2p-probe"
+	SubresourceP2PRooms     = "p2p-rooms"
 
-	DefaultGatewayRelayPort = "18443"
-	DefaultGatewayRelayPath = "/relay/v1/connect"
+	LogServiceGatewayEnvoy = "gateway-envoy"
+	LogServiceGatewayRelay = "gateway-relay"
+	LogServiceGatewayP2P   = "gateway-p2p"
+
+	DefaultGatewayRelayPort    = "18443"
+	DefaultGatewayRelayPath    = "/relay/v1/connect"
+	DefaultGatewayP2PPort      = int32(11010)
+	P2PRelayModeAuto           = "auto"
+	P2PRelayModeCoordinateOnly = "coordinate-only"
 
 	ReasonExposurePending    = "ExposurePending"
 	ReasonExposureProgrammed = "ExposureProgrammed"
@@ -98,6 +107,15 @@ type GatewayRelayConfig struct {
 	PortRange *GatewayPortRange `json:"portRange,omitempty"` // non-overlapping public port pool
 }
 
+// GatewayP2PConfig configures the co-hosted Smart P2P engine (e.g., EasyTier) on a Gateway.
+type GatewayP2PConfig struct {
+	Enabled          bool   `json:"enabled"`
+	Port             int32  `json:"port,omitempty"`             // TCP & UDP listen port (default 11010)
+	Draining         bool   `json:"draining,omitempty"`         // when true, new rooms are not scheduled to this node
+	RelayMode        string `json:"relayMode,omitempty"`        // P2PRelayModeAuto | P2PRelayModeCoordinateOnly
+	BandwidthLimitMB int64  `json:"bandwidthLimitMB,omitempty"` // reference capacity in MB/s for 80% warning line
+}
+
 // GatewayRelayVerifyRequest is posted by a Gateway's co-hosted relay-server using its per-gateway JWT
 // to verify an incoming Desktop tunnel ticket without distributing apiserver signing secrets to edge hosts.
 type GatewayRelayVerifyRequest struct {
@@ -127,6 +145,7 @@ type GatewayRelayMetricsReport struct {
 	NetworkRxBytesPerSec int64            `json:"networkRxBytesPerSec"`
 	NetworkTxBytesPerSec int64            `json:"networkTxBytesPerSec"`
 	TenantBytes          map[string]int64 `json:"tenantBytes,omitempty"`
+	RecentLogs           []LogEntry       `json:"recentLogs,omitempty"`
 }
 
 // GatewayRelayRuntimeSummary reports live telemetry observed from a Gateway's co-hosted relay-server.
@@ -194,6 +213,7 @@ type Gateway struct {
 	MaxPorts        *int32                 `json:"maxPorts,omitempty"`  // nil = unlimited; 0 is finite
 	Parameters      map[string]string      `json:"parameters,omitempty"`
 	Relay           *GatewayRelayConfig    `json:"relay,omitempty"`
+	P2P             *GatewayP2PConfig      `json:"p2p,omitempty"`
 	Disabled        bool                   `json:"disabled,omitempty"`
 	Runtime         *GatewayRuntimeSummary `json:"runtime,omitempty"`
 }
@@ -221,6 +241,18 @@ func (g *Gateway) DefaultMeta() {
 			}
 		}
 	}
+	if g.P2P != nil && g.P2P.Enabled {
+		if g.P2P.Port <= 0 {
+			g.P2P.Port = DefaultGatewayP2PPort
+		}
+		g.P2P.RelayMode = strings.TrimSpace(g.P2P.RelayMode)
+		if g.P2P.RelayMode == "" {
+			g.P2P.RelayMode = P2PRelayModeAuto
+		}
+		if g.P2P.BandwidthLimitMB <= 0 {
+			g.P2P.BandwidthLimitMB = 10
+		}
+	}
 }
 
 // Validate checks provider-independent invariants; provider parameters are validated by the provider driver.
@@ -244,7 +276,23 @@ func (g *Gateway) Validate() error {
 	} else if g.PortRange.Min < GatewayPortMin || g.PortRange.Max > GatewayPortMax || g.PortRange.Min > g.PortRange.Max {
 		return fmt.Errorf("gateway portRange must satisfy %d <= min <= max <= %d", GatewayPortMin, GatewayPortMax)
 	}
-	return g.validateRelay()
+	if err := g.validateRelay(); err != nil {
+		return err
+	}
+	return g.validateP2P()
+}
+
+func (g *Gateway) validateP2P() error {
+	if g.P2P == nil || !g.P2P.Enabled {
+		return nil
+	}
+	if g.P2P.Port < GatewayPortMin || g.P2P.Port > GatewayPortMax {
+		return fmt.Errorf("gateway p2p.port must satisfy %d <= port <= %d", GatewayPortMin, GatewayPortMax)
+	}
+	if g.P2P.RelayMode != "" && g.P2P.RelayMode != P2PRelayModeAuto && g.P2P.RelayMode != P2PRelayModeCoordinateOnly {
+		return fmt.Errorf("gateway p2p.relayMode must be %q or %q", P2PRelayModeAuto, P2PRelayModeCoordinateOnly)
+	}
+	return nil
 }
 
 func (g *Gateway) validateRelay() error {

@@ -468,7 +468,7 @@ export default function SettingsPage() {
                       type="button"
                       aria-label="清除自定义壁纸"
                       onClick={() => void clearCustomWallpaper()}
-                      className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 group-hover:opacity-100"
+                      className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white opacity-100 transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -477,7 +477,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
               <span className="text-sm font-medium text-[#14161F]">季节氛围</span>
               <Segmented
                 size="sm"
@@ -498,19 +498,19 @@ export default function SettingsPage() {
             </div>
           ) : (
             <form onSubmit={handleSaveProfile} noValidate>
-              <div className="flex items-center justify-between gap-4 border-b border-[#EEF0F7] px-6 py-4">
+              <div className="flex items-center justify-between gap-4 border-b border-[#EEF0F7] px-4 py-4 sm:px-6">
                 <div className="flex min-w-0 items-center gap-3.5">
                   {username && <Avatar name={username} size={42} round />}
                   <div className="min-w-0">
                     <div className="text-xs text-[#8A90A6]">登录账号</div>
                     <div className="mt-0.5 flex items-center gap-2">
                       <Mono className="truncate text-sm font-semibold text-[#14161F]">{username || "—"}</Mono>
-                      <span className="text-xs text-[#8A90A6]">不可修改</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs text-[#8A90A6]">不可修改</span>
                     </div>
                   </div>
                 </div>
               </div>
-              <div className="space-y-5 px-6 py-5">
+              <div className="space-y-5 px-4 py-5 sm:px-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="显示名称" htmlFor="prof-display">
                     <Input
@@ -544,7 +544,7 @@ export default function SettingsPage() {
         </Card>
       ) : tab === "password" ? (
         <Card>
-          <form onSubmit={handleChangePassword} noValidate className="space-y-5 px-6 py-5">
+          <form onSubmit={handleChangePassword} noValidate className="space-y-5 px-4 py-5 sm:px-6">
             <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
             <Field label="当前密码" htmlFor="pw-current" error={errors.current}>
               <Input
@@ -600,7 +600,7 @@ export default function SettingsPage() {
           <CardHeader
             title="已登录设备与活跃会话"
             actions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -640,7 +640,7 @@ export default function SettingsPage() {
                 const clientIP = s.metadata.annotations?.["iam.gamepanel.io/client-ip"];
                 const shortID = s.metadata.name.slice(-8);
                 return (
-                  <li key={s.metadata.name} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-[#F7F8FC]/60">
+                  <li key={s.metadata.name} className="flex flex-col gap-3 px-4 py-4 hover:bg-[#F7F8FC]/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
                     <div className="flex min-w-0 items-center gap-3.5">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#2B3AE8]">
                         {uaInfo.isMobile ? <Smartphone className="h-5 w-5" /> : <Laptop className="h-5 w-5" />}

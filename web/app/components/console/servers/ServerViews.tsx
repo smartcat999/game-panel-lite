@@ -82,7 +82,7 @@ function LiveSpecMeters({ inst }: { inst: InstanceItem }) {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3.5 pt-0.5">
+    <div className="grid grid-cols-1 gap-2.5 pt-0.5 sm:grid-cols-2 sm:gap-3.5">
       {items.map((it) => (
         <Meter
           key={it.key}
@@ -157,7 +157,7 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
           {game.title}
         </span>
       </Link>
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <Link
             href={href}
@@ -202,7 +202,7 @@ export function NewServerCard() {
     <Link
       href={tenantRoute(tenant, "/new")}
       className={cx(
-        "flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#D5DAEE] bg-white/50 text-[#5B6075] transition-colors hover:border-[#2B3AE8] hover:bg-white hover:text-[#2B3AE8]",
+        "flex min-h-[84px] flex-row items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[#D5DAEE] bg-white/50 py-5 text-[#5B6075] transition-colors hover:border-[#2B3AE8] hover:bg-white hover:text-[#2B3AE8] sm:min-h-[280px] sm:flex-col",
         focusRing,
       )}
     >
@@ -247,7 +247,57 @@ export function ServerTable({
   const { apps, tenant } = useConsole();
   return (
     <Card className="overflow-visible">
-      <div className="overflow-x-auto">
+      {/* Mobile Uniform Compact List Cards */}
+      <div className="divide-y divide-[#EEF0F7] md:hidden">
+        {items.map((inst) => {
+          const name = inst.metadata.name;
+          const href = serverHref(inst.metadata.tenant || tenant, name);
+          const game = gameOf(inst, apps);
+          return (
+            <div key={name} className="space-y-2.5 px-4 py-3.5">
+              <div className="flex h-8 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Link
+                    href={href}
+                    className={cx("truncate font-semibold text-[#14161F] hover:text-[#2B3AE8]", focusRing, "rounded")}
+                  >
+                    {name}
+                  </Link>
+                  <StatusPill phase={phaseOf(inst)} />
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onToggle && <ToggleButton inst={inst} busy={busy[name]} onToggle={onToggle} />}
+                  <IconLink href={`${href}?tab=console`} label="打开控制台">
+                    <SquareTerminal className="h-4 w-4" />
+                  </IconLink>
+                  {onDelete && (
+                    <MoreMenu
+                      items={[
+                        {
+                          label: "删除服务器",
+                          danger: true,
+                          icon: <Trash2 className="h-4 w-4" />,
+                          onSelect: () => onDelete(inst),
+                        },
+                      ]}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex h-6 items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate text-[#8A90A6]">{game.title}</span>
+                <div className="shrink-0">
+                  <Address inst={inst} nodes={nodes} />
+                </div>
+              </div>
+              <LiveSpecMeters inst={inst} />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop 5-Column Server Table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead>
             <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">

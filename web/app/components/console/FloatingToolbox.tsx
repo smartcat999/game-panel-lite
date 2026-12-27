@@ -61,9 +61,11 @@ export type ToolboxTool = "logs" | "audits" | "terminal";
 
 export interface OpenToolboxDetail {
   tool?: ToolboxTool;
+  menu?: boolean;
   server?: string;
   node?: string;
   gateway?: string;
+  service?: string;
   q?: string;
 }
 
@@ -85,28 +87,51 @@ export interface ToolboxDirectoryGroup {
 export function ToolboxDirectoryCard({
   subtitle,
   groups,
+  onClose,
 }: {
   subtitle?: string;
   groups: ToolboxDirectoryGroup[];
+  onClose?: () => void;
 }) {
   return (
-    <aside
-      role="dialog"
-      aria-label="工具箱目录"
-      className="gp-popover-in fixed bottom-20 right-6 z-50 flex w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_44px_-18px_rgba(36,46,66,0.25)]"
-    >
-      {/* KubeSphere Dark Banner Header */}
-      <div className="border-b border-[#EDF0F7] bg-[#F5F7FA] p-3">
-        <div className="flex items-center gap-3 rounded-[10px] bg-[#242E42] px-3.5 py-3 text-white">
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-white/12 text-[#C7D4FF]">
-            <Wrench className="h-4 w-4" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-[14px] font-bold leading-tight text-white">工具箱</div>
-            {subtitle && <div className="mt-0.5 truncate text-[11px] text-[#9AA5B8]">{subtitle}</div>}
+    <>
+      {onClose && (
+        <div
+          aria-hidden
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-[#14161F]/15 lg:bg-transparent"
+        />
+      )}
+      <aside
+        role="dialog"
+        aria-label="工具箱目录"
+        className="gp-popover-in fixed inset-x-3 bottom-[4.5rem] z-50 flex flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_44px_-18px_rgba(36,46,66,0.25)] sm:inset-x-auto sm:bottom-20 sm:right-6 sm:w-[360px]"
+      >
+        {/* KubeSphere Dark Banner Header */}
+        <div className="border-b border-[#EDF0F7] bg-[#F5F7FA] p-3">
+          <div className="flex items-center gap-3 rounded-[10px] bg-[#242E42] px-3.5 py-3 text-white">
+            <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-white/12 text-[#C7D4FF]">
+              <Wrench className="h-4 w-4" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-bold leading-tight text-white">工具箱</div>
+              {subtitle && <div className="mt-0.5 truncate text-[11px] text-[#9AA5B8]">{subtitle}</div>}
+            </div>
+            {onClose && (
+              <button
+                type="button"
+                aria-label="关闭工具箱"
+                onClick={onClose}
+                className={cx(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#9AA5B8] transition-colors hover:bg-white/10 hover:text-white",
+                  focusRing,
+                )}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
-      </div>
 
       {/* Grouped Utility Items */}
       <div className="max-h-[min(380px,calc(100dvh-14rem))] space-y-3 overflow-y-auto bg-white p-3">
@@ -164,6 +189,7 @@ export function ToolboxDirectoryCard({
         ))}
       </div>
     </aside>
+    </>
   );
 }
 
@@ -181,9 +207,6 @@ type AuditStatusOption = "all" | "ok" | "error";
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*[a-zA-Z]|\[\d+(?:;\d+)*m/g, "");
 
-const GHOST_CHEVRON_BG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A90A6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
-
 function GhostSelect({
   active = false,
   className,
@@ -194,20 +217,13 @@ function GhostSelect({
   return (
     <select
       className={cx(
-        "h-7 cursor-pointer appearance-none rounded-md bg-no-repeat pl-2 pr-6 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)]",
+        "gp-select-ghost h-7 cursor-pointer rounded-md pl-2 pr-6 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)]",
         active
           ? "bg-[var(--gp-accent-soft)] text-[var(--gp-accent)] hover:opacity-90"
           : "bg-transparent text-[#3D4258] hover:bg-[#F1F3FB] hover:text-[#14161F]",
         className,
       )}
-      style={{
-        appearance: "none",
-        WebkitAppearance: "none",
-        backgroundImage: GHOST_CHEVRON_BG,
-        backgroundPosition: "right 6px center",
-        backgroundSize: "12px 12px",
-        ...style,
-      }}
+      style={style}
       {...rest}
     >
       {children}
@@ -273,23 +289,41 @@ function readApiError(status: number, text: string): string {
 }
 
 const LOG_PAGE_SIZE = 100;
+const GATEWAY_SCOPE_PREFIX = "gw:";
+
+const GATEWAY_SERVICE_LABELS: Record<string, string> = {
+  "gateway-envoy": "Envoy 转发",
+  "gateway-relay": "公网中继",
+  "gateway-p2p": "智能 P2P",
+};
+
+function formatLogServiceLabel(service?: string): string {
+  if (!service) return "—";
+  return GATEWAY_SERVICE_LABELS[service] || service;
+}
 
 export function ToolboxLogsView({
   isPlatformMode,
   initialQuery = "",
   initialInstance = "",
   initialTenant = "all",
+  initialGateway = "",
+  initialService = "",
   onTraceAudit,
 }: {
   isPlatformMode: boolean;
   initialQuery?: string;
   initialInstance?: string;
   initialTenant?: string;
+  initialGateway?: string;
+  initialService?: string;
   onTraceAudit?: (requestId: string) => void;
 }) {
-  const { apiFetch, instances, tenant, tenants } = useConsole();
+  const { apiFetch, gateways, instances, tenant, tenants } = useConsole();
 
-  const [logTenant, setLogTenant] = useState(initialTenant || "all");
+  const [logTenant, setLogTenant] = useState(initialGateway ? "all" : initialTenant || "all");
+  const [logGateway, setLogGateway] = useState(initialGateway || "");
+  const [logService, setLogService] = useState(initialService || "");
   const [logInstance, setLogInstance] = useState(initialInstance || "all");
   const [platLogInstance, setPlatLogInstance] = useState(initialInstance || "");
   const [logLevel, setLogLevel] = useState<LogLevelOption>("ALL");
@@ -354,8 +388,13 @@ export function ToolboxLogsView({
 
       if (isPlatformMode) {
         qs.set("scope", "all");
-        if (logTenant !== "all") qs.set("tenant", logTenant);
-        if (debouncedPlatInst) qs.set("instance", debouncedPlatInst);
+        if (logGateway) {
+          qs.set("gateway", logGateway);
+          if (logService) qs.set("service", logService);
+        } else {
+          if (logTenant !== "all") qs.set("tenant", logTenant);
+          if (debouncedPlatInst) qs.set("instance", debouncedPlatInst);
+        }
         return `/apis/core.gamepanel.io/v1/logs?${qs.toString()}`;
       }
       if (effectiveWorkspaceInstance !== "all") {
@@ -369,6 +408,8 @@ export function ToolboxLogsView({
       logLevel,
       debouncedLogQ,
       isPlatformMode,
+      logGateway,
+      logService,
       logTenant,
       debouncedPlatInst,
       effectiveWorkspaceInstance,
@@ -544,39 +585,80 @@ export function ToolboxLogsView({
           {isPlatformMode ? (
             <>
               <GhostSelect
-                aria-label="按工作区或系统筛选日志"
-                active={logTenant !== "all"}
-                value={logTenant}
+                aria-label="按工作区、网关或系统筛选日志"
+                active={Boolean(logGateway) || logTenant !== "all"}
+                value={logGateway ? `${GATEWAY_SCOPE_PREFIX}${logGateway}` : logTenant}
                 onChange={(e) => {
-                  setLogTenant(e.target.value);
+                  const val = e.target.value;
+                  if (val.startsWith(GATEWAY_SCOPE_PREFIX)) {
+                    setLogGateway(val.slice(GATEWAY_SCOPE_PREFIX.length));
+                    setLogTenant("all");
+                  } else {
+                    setLogGateway("");
+                    setLogService("");
+                    setLogTenant(val);
+                  }
                   setLogBucket(null);
                 }}
               >
                 <option value="all">全部范围</option>
                 <option value="_platform">平台系统服务</option>
-                {tenants.map((t) => (
-                  <option key={t.metadata.name} value={t.metadata.name}>
-                    {t.spec?.displayName || t.metadata.name}
-                  </option>
-                ))}
+                {(gateways.length > 0 || logGateway) && (
+                  <optgroup label="网络接入">
+                    {logGateway && !gateways.some((g) => g.metadata.name === logGateway) && (
+                      <option value={`${GATEWAY_SCOPE_PREFIX}${logGateway}`}>网关 · {logGateway}</option>
+                    )}
+                    {gateways.map((gw) => (
+                      <option key={gw.metadata.name} value={`${GATEWAY_SCOPE_PREFIX}${gw.metadata.name}`}>
+                        网关 · {gw.metadata.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {tenants.length > 0 && (
+                  <optgroup label="工作区">
+                    {tenants.map((t) => (
+                      <option key={t.metadata.name} value={t.metadata.name}>
+                        {t.spec?.displayName || t.metadata.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </GhostSelect>
               <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
-              <input
-                type="search"
-                aria-label="服务器或服务名称筛选"
-                value={platLogInstance}
-                onChange={(e) => {
-                  setPlatLogInstance(e.target.value);
-                  setLogBucket(null);
-                }}
-                placeholder="服务/实例…"
-                className={cx(
-                  "h-7 w-28 rounded-md px-2 text-xs transition-colors placeholder:text-[#8A90A6] focus:bg-[#F5F7FD] focus:outline-none [&::-webkit-search-cancel-button]:hidden",
-                  platLogInstance.trim()
-                    ? "bg-[var(--gp-accent-soft)] font-medium text-[var(--gp-accent)]"
-                    : "bg-transparent text-[#3D4258] hover:bg-[#F1F3FB]",
-                )}
-              />
+              {logGateway ? (
+                <GhostSelect
+                  aria-label="按网关组件筛选日志"
+                  active={Boolean(logService)}
+                  value={logService}
+                  onChange={(e) => {
+                    setLogService(e.target.value);
+                    setLogBucket(null);
+                  }}
+                >
+                  <option value="">全部组件</option>
+                  <option value="gateway-envoy">Envoy 转发</option>
+                  <option value="gateway-relay">公网中继</option>
+                  <option value="gateway-p2p">智能 P2P</option>
+                </GhostSelect>
+              ) : (
+                <input
+                  type="search"
+                  aria-label="服务器或服务名称筛选"
+                  value={platLogInstance}
+                  onChange={(e) => {
+                    setPlatLogInstance(e.target.value);
+                    setLogBucket(null);
+                  }}
+                  placeholder="服务/实例…"
+                  className={cx(
+                    "h-7 w-28 rounded-md px-2 text-xs transition-colors placeholder:text-[#8A90A6] focus:bg-[#F5F7FD] focus:outline-none [&::-webkit-search-cancel-button]:hidden",
+                    platLogInstance.trim()
+                      ? "bg-[var(--gp-accent-soft)] font-medium text-[var(--gp-accent)]"
+                      : "bg-transparent text-[#3D4258] hover:bg-[#F1F3FB]",
+                  )}
+                />
+              )}
             </>
           ) : (
             <GhostSelect
@@ -722,8 +804,8 @@ export function ToolboxLogsView({
                     const fields = l.fields || {};
                     const levelText = (l.level || "INFO").toUpperCase();
                     const ts = l.timestamp || l.metadata?.creationTimestamp;
-                    const workspaceLabel = fields.tenant || "平台系统";
-                    const serviceLabel = l.service || "—";
+                    const workspaceLabel = fields.tenant || (fields.gateway ? `网关 · ${fields.gateway}` : "平台系统");
+                    const serviceLabel = formatLogServiceLabel(l.service);
                     const serverLabel = fields.instance || fields.container || serviceLabel;
                     const subMeta = [
                       isPlatformMode ? workspaceLabel : "",
@@ -844,7 +926,7 @@ export function ToolboxLogsView({
       </div>
 
       {/* Concise Status Footer */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#EEF0F7] bg-white px-4 py-2 text-xs text-[#5B6075]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#EEF0F7] bg-white px-4 py-2 text-xs text-[#5B6075]">
         <span className="tabular-nums">
           {logBucket !== null || onlyLogErrors
             ? `筛选 ${visibleLogs.length} / 已加载 ${filteredLogs.length} 条${logTotalCount > filteredLogs.length ? `（总计 ${logTotalCount.toLocaleString()} 条）` : ""}`
@@ -890,7 +972,7 @@ function LogEntryInspector({
 
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-[12px] border border-[#EEF0F7] bg-white px-3.5 py-3 text-[11px]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-[12px] border border-[#EEF0F7] bg-white px-3.5 py-3 text-[11px] sm:grid-cols-2">
         <div>
           <dt className="text-[#8A90A6]">发生时间</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{formatDateTime(ts)}</dd>
@@ -1561,7 +1643,14 @@ export default function FloatingToolbox() {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<"menu" | "panel">("menu");
   const [activeTool, setActiveTool] = useState<ToolboxTool>("logs");
-  const [logSeed, setLogSeed] = useState<{ key: number; q?: string; instance?: string; tenant?: string }>({ key: 0 });
+  const [logSeed, setLogSeed] = useState<{
+    key: number;
+    q?: string;
+    instance?: string;
+    tenant?: string;
+    gateway?: string;
+    service?: string;
+  }>({ key: 0 });
   const [auditSeed, setAuditSeed] = useState<{ key: number; q?: string }>({ key: 0 });
   const [selectedNode, setSelectedNode] = useState("");
   const [terminalActivated, setTerminalActivated] = useState(false);
@@ -1585,6 +1674,11 @@ export default function FloatingToolbox() {
   useEffect(() => {
     const onCustomOpen = (ev: Event) => {
       const detail = (ev as CustomEvent<OpenToolboxDetail>).detail || {};
+      if (detail.menu) {
+        setStage("menu");
+        setOpen((prev) => !prev);
+        return;
+      }
       if (detail.tool === "terminal" && isAdmin) {
         if (detail.node) setSelectedNode(detail.node);
         setActiveTool("terminal");
@@ -1593,7 +1687,12 @@ export default function FloatingToolbox() {
         setAuditSeed((prev) => ({ key: prev.key + 1, q: detail.q }));
         setActiveTool("audits");
       } else if (detail.gateway) {
-        setLogSeed((prev) => ({ key: prev.key + 1, q: detail.gateway, tenant: "_platform" }));
+        setLogSeed((prev) => ({
+          key: prev.key + 1,
+          q: detail.q,
+          gateway: detail.gateway,
+          service: detail.service,
+        }));
         setActiveTool("logs");
       } else {
         setLogSeed((prev) => ({ key: prev.key + 1, q: detail.q, instance: detail.server }));
@@ -1693,6 +1792,7 @@ export default function FloatingToolbox() {
         <ToolboxDirectoryCard
           subtitle={scopeLabel}
           groups={directoryGroups}
+          onClose={() => setOpen(false)}
         />
       )}
 
@@ -1708,8 +1808,8 @@ export default function FloatingToolbox() {
           <div
             className={cx(
               isTerminalTool
-                ? "fixed bottom-20 right-6 z-50"
-                : "pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4",
+                ? "fixed inset-x-3 bottom-[4.5rem] z-50 sm:inset-x-auto sm:bottom-20 sm:right-6"
+                : "pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4",
               !showPanel && "hidden",
             )}
           >
@@ -1721,12 +1821,12 @@ export default function FloatingToolbox() {
               className={cx(
                 "pointer-events-auto flex flex-col overflow-hidden border border-[#E3E6F2] bg-white",
                 isTerminalTool
-                  ? "gp-popover-in h-[min(480px,calc(100dvh-8.5rem))] w-[min(620px,calc(100vw-2rem))] rounded-[16px] shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)]"
-                  : "gp-modal-in h-[min(82dvh,820px)] w-[min(1120px,calc(100vw-2rem))] rounded-[18px] shadow-[0_28px_70px_-20px_rgba(20,22,31,0.32)]",
+                  ? "gp-popover-in h-[min(480px,calc(100dvh-9rem))] w-full rounded-[16px] shadow-[0_20px_50px_-16px_rgba(20,22,31,0.22)] sm:w-[min(620px,calc(100vw-3rem))]"
+                  : "gp-modal-in h-[min(86dvh,820px)] w-full max-w-[1120px] rounded-[18px] shadow-[0_28px_70px_-20px_rgba(20,22,31,0.32)]",
               )}
             >
-            {/* Unified Single-Row Modal Header with Spring Segmented Switcher */}
-            <div className="flex h-[48px] shrink-0 items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F8F9FC] px-3.5">
+            {/* Unified Modal Header with Spring Segmented Switcher */}
+            <div className="flex min-h-[48px] shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F8F9FC] px-3 py-1.5 sm:px-3.5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <Segmented<ToolboxTool>
                   size="sm"
@@ -1852,6 +1952,8 @@ export default function FloatingToolbox() {
                 initialQuery={logSeed.q}
                 initialInstance={logSeed.instance}
                 initialTenant={logSeed.tenant}
+                initialGateway={logSeed.gateway}
+                initialService={logSeed.service}
                 onTraceAudit={(reqId) => {
                   setAuditSeed((prev) => ({ key: prev.key + 1, q: reqId }));
                   setActiveTool("audits");
@@ -1893,8 +1995,8 @@ export default function FloatingToolbox() {
         </>
       )}
 
-      {/* KubeSphere-Style Single Bottom-Right Icon Trigger Button */}
-      <div className="fixed bottom-6 right-6 z-40">
+      {/* KubeSphere-Style Single Bottom-Right Icon Trigger Button (Desktop only; mobile trigger lives in TopBar) */}
+      <div className="fixed bottom-6 right-6 z-40 hidden lg:block">
         <button
           type="button"
           title={open ? "收起工具箱" : "打开工具箱"}

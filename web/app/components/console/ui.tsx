@@ -164,11 +164,11 @@ export function CardHeader({
         description ? "items-start py-4 sm:py-5" : "items-center py-3.5 sm:py-4",
       )}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h2 className="text-base font-semibold text-[#14161F]">{title}</h2>
         {description && <p className="mt-1 text-sm text-[#5B6075]">{description}</p>}
       </div>
-      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -177,18 +177,47 @@ export function PageHeader({
   title,
   description,
   actions,
+  mobileStackActions = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  mobileStackActions?: boolean;
 }) {
-  return (
-    <div className="mb-5 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-bold leading-tight tracking-tight text-[#14161F] break-words sm:text-[28px]">{title}</h1>
-        {description && <div className="mt-1.5 text-[13px] leading-5 text-[#5B6075]">{description}</div>}
+  if (mobileStackActions) {
+    return (
+      <div className="gp-page-header mb-5 flex flex-col gap-2 sm:mb-8 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-x-4 sm:gap-y-1.5">
+        <h1 className="min-w-0 break-words text-[22px] font-bold leading-tight tracking-tight text-[#14161F] sm:text-[28px]">
+          {title}
+        </h1>
+        {description && (
+          <div className="gp-page-header-desc min-w-0 text-[13px] leading-5 text-[#5B6075] sm:col-start-1 sm:row-start-2">
+            {description}
+          </div>
+        )}
+        {actions && (
+          <div className="mt-1 flex w-full flex-wrap items-center gap-2 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:w-auto sm:shrink-0 sm:justify-end sm:gap-3">
+            {actions}
+          </div>
+        )}
       </div>
-      {actions && <div className="flex w-full max-w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">{actions}</div>}
+    );
+  }
+  return (
+    <div className="gp-page-header mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-8 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-x-4 sm:gap-y-1.5">
+      <h1 className="min-w-0 max-w-full text-[22px] font-bold leading-tight tracking-tight text-[#14161F] sm:text-[28px] sm:break-words">
+        {title}
+      </h1>
+      {actions && (
+        <div className="order-2 flex shrink-0 flex-wrap items-center justify-end gap-2 sm:order-none sm:row-span-2 sm:gap-3">
+          {actions}
+        </div>
+      )}
+      {description && (
+        <div className="gp-page-header-desc order-3 w-full min-w-0 text-[13px] leading-5 text-[#5B6075] sm:order-none sm:col-span-1 sm:w-auto">
+          {description}
+        </div>
+      )}
     </div>
   );
 }
@@ -863,7 +892,9 @@ export function EmptyState({
     <div
       className={cx(
         "flex flex-1 flex-col items-center justify-center px-5 text-center sm:px-6",
-        size === "sm" ? "py-8 sm:min-h-[180px]" : "py-10 sm:min-h-[320px]",
+        size === "sm"
+          ? "min-h-[168px] py-8 sm:min-h-[180px]"
+          : "min-h-[clamp(280px,42dvh,380px)] py-9 sm:min-h-[320px] sm:py-10",
         className,
       )}
     >
@@ -962,7 +993,7 @@ export function Modal({
           <div className="shrink-0 border-b border-[#EEF0F7] bg-white px-4 py-3 sm:px-6 sm:py-3.5">{subheader}</div>
         )}
         {children && (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="gp-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] px-4 py-3.5 sm:px-6 sm:py-4">
             {children}
           </div>
         )}

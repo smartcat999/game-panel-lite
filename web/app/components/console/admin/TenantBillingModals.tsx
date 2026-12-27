@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Ban, Gift, Ticket } from "lucide-react";
+import { Ban, Check, Copy, Gift, Ticket } from "lucide-react";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatDateTime } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
@@ -56,18 +56,30 @@ export function RedeemCodeBatchModal({
 }) {
   const { apiFetch, toast } = useConsole();
   const plans = usePlansList(open);
-  const [planName, setPlanName] = useState("pro");
+  const [planName, setPlanName] = useState("");
   const [durationDays, setDurationDays] = useState("30");
   const [count, setCount] = useState("5");
   const [batchName, setBatchName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [createdBatch, setCreatedBatch] = useState<RedeemCodeBatchResponse | null>(null);
+  const [copiedAll, setCopiedAll] = useState(false);
   const [codes, setCodes] = useState<RedeemCodeItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [busyCodeId, setBusyCodeId] = useState<string | null>(null);
+
+  const planLabel = useCallback(
+    (name: string) => {
+      const found = plans.find((p) => p.metadata.name === name);
+      return found?.displayName || name;
+    },
+    [plans],
+  );
 
   useEffect(() => {
-    if (plans.length > 0 && !plans.some((p) => p.metadata.name === planName)) {
-      setPlanName(plans[0].metadata.name);
+    if (plans.length === 0) return;
+    const preferred = plans.find((p) => p.published) ?? plans[0];
+    if (!planName || !plans.some((p) => p.metadata.name === planName)) {
+      setPlanName(preferred.metadata.name);
     }
   }, [plans, planName]);
 
@@ -117,7 +129,7 @@ export function RedeemCodeBatchModal({
       }
       const batch: RedeemCodeBatchResponse = await res.json();
       setCreatedBatch(batch);
-      toast("success", `已生成 ${batch.count} 个 ${batch.planName} 兑换码`);
+      toast("success", `已生成 ${batch.count} 个「${planLabel(batch.planName)}」兑换码`);
       await loadCodes();
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "生成兑换码失败");
@@ -126,12 +138,49 @@ export function RedeemCodeBatchModal({
     }
   }
 
+  async function toggleCodeDisabled(c: RedeemCodeItem, disabled: boolean) {
+    setBusyCodeId(c.id);
+    try {
+      const res = await apiFetch(`/apis/core.gamepanel.io/v1/redeemcodes/${encodeURIComponent(c.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ disabled }),
+      });
+      if (!res.ok) {
+        throw new Error(await errorMessage(res, disabled ? "作废兑换码失败" : "恢复兑换码失败"));
+      }
+      toast("success", disabled ? `已作废 ${c.codeHint}` : `已恢复 ${c.codeHint}`);
+      await loadCodes();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "操作失败");
+    } finally {
+      setBusyCodeId(null);
+    }
+  }
+
+  async function deleteCode(c: RedeemCodeItem) {
+    setBusyCodeId(c.id);
+    try {
+      const res = await apiFetch(`/apis/core.gamepanel.io/v1/redeemcodes/${encodeURIComponent(c.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        throw new Error(await errorMessage(res, "删除兑换码失败"));
+      }
+      toast("success", `已删除 ${c.codeHint}`);
+      await loadCodes();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "删除失败");
+    } finally {
+      setBusyCodeId(null);
+    }
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="订阅兑换码管理"
-      description="明文兑换码仅在本次生成时显示一次，系统后台仅保存不可逆哈希。"
+      description="出于安全考虑，明文仅在生成时展示一次（后台仅存不可逆哈希）；若未保存，可随时在下方作废或删除未使用的兑换码。"
       width="max-w-2xl"
       footer={
         <Button variant="ghost" onClick={onClose}>
@@ -140,20 +189,23 @@ export function RedeemCodeBatchModal({
       }
     >
       <div className="space-y-5">
-        <form onSubmit={(e) => void submit(e)} className="grid gap-3 rounded-2xl bg-[#F7F8FC] p-4 sm:grid-cols-4">
+        <form
+          onSubmit={(e) => void submit(e)}
+          className="grid gap-3 rounded-2xl bg-[#F7F8FC] p-4 sm:grid-cols-[1.6fr_0.75fr_0.75fr_1.1fr]"
+        >
           <Field label="套餐规格" htmlFor="rc-plan">
             <Select id="rc-plan" name="planName" value={planName} onChange={(e) => setPlanName(e.target.value)}>
               {(plans.length > 0
                 ? plans
                 : [
-                    { metadata: { name: "starter" }, displayName: "体验版 Starter" },
-                    { metadata: { name: "standard" }, displayName: "标准版 Standard" },
-                    { metadata: { name: "pro" }, displayName: "专业版 Pro" },
-                    { metadata: { name: "team" }, displayName: "团队版 Team" },
+                    { metadata: { name: "starter" }, displayName: "体验版" },
+                    { metadata: { name: "standard" }, displayName: "标准版" },
+                    { metadata: { name: "pro" }, displayName: "专业版" },
+                    { metadata: { name: "team" }, displayName: "团队版" },
                   ]
               ).map((p) => (
                 <option key={p.metadata.name} value={p.metadata.name}>
-                  {p.displayName} ({p.metadata.name})
+                  {p.displayName || p.metadata.name}
                 </option>
               ))}
             </Select>
@@ -199,11 +251,27 @@ export function RedeemCodeBatchModal({
 
         {createdBatch && createdBatch.codes.length > 0 && (
           <div className="rounded-2xl border border-[#2B3AE8]/25 bg-[#F4F6FF] p-4">
-            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#2B3AE8]">
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#2B3AE8]">
               <span>新生成的明文兑换码（请立即复制保存）</span>
-              <CopyButton text={createdBatch.codes.map((c) => c.code).join("\n")} label="复制全部兑换码" />
+              {createdBatch.codes.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = createdBatch.codes.map((c) => c.code).join("\n");
+                    void navigator.clipboard.writeText(text).then(() => {
+                      setCopiedAll(true);
+                      toast("success", `已复制全部 ${createdBatch.codes.length} 个兑换码`);
+                      setTimeout(() => setCopiedAll(false), 1600);
+                    });
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#2B3AE8] transition hover:bg-[#2B3AE8]/10"
+                >
+                  {copiedAll ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{copiedAll ? "已复制全部" : `复制全部 (${createdBatch.codes.length})`}</span>
+                </button>
+              )}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className={createdBatch.codes.length > 1 ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>
               {createdBatch.codes.map((c) => (
                 <div key={c.id} className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-xs">
                   <Mono>{c.code}</Mono>
@@ -225,34 +293,72 @@ export function RedeemCodeBatchModal({
               tabIndex={0}
               role="region"
               aria-labelledby="redeem-history-heading"
-              className="max-h-60 overflow-y-auto rounded-xl bg-[#F7F8FC]"
+              className="max-h-60 overflow-auto rounded-xl bg-[#F7F8FC]"
             >
-              <table className="w-full text-xs">
+              <table className="w-full min-w-[540px] text-xs">
                 <thead className="sticky top-0 z-10 bg-[#F9FAFE]">
                   <tr className="border-b border-[#EEF0F7] text-left text-[#5B6075]">
                     <th scope="col" className="px-3 py-2 font-medium">脱敏码</th>
                     <th scope="col" className="px-3 py-2 font-medium">套餐 / 时长</th>
                     <th scope="col" className="px-3 py-2 font-medium">批次</th>
-                    <th scope="col" className="px-3 py-2 font-medium">使用状态</th>
+                    <th scope="col" className="px-3 py-2 font-medium">状态</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF0F7]">
-                  {codes.map((c) => (
-                    <tr key={c.id}>
-                      <td className="px-3 py-2"><Mono>{c.codeHint}</Mono></td>
-                      <td className="px-3 py-2">{c.planName} · {c.durationDays}天</td>
-                      <td className="px-3 py-2 text-[#6B7188]">{c.batchName || "—"}</td>
-                      <td className="px-3 py-2">
-                        {c.redeemedCount >= c.maxRedemptions ? (
-                          <Badge tone="neutral">已使用</Badge>
-                        ) : c.disabled ? (
-                          <Badge tone="danger">已停用</Badge>
-                        ) : (
-                          <Badge tone="success">可用</Badge>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {codes.map((c) => {
+                    const used = c.redeemedCount >= c.maxRedemptions;
+                    const busy = busyCodeId === c.id;
+                    return (
+                      <tr key={c.id}>
+                        <td className="px-3 py-2 whitespace-nowrap"><Mono>{c.codeHint}</Mono></td>
+                        <td className="px-3 py-2 whitespace-nowrap">{planLabel(c.planName)} · {c.durationDays}天</td>
+                        <td className="px-3 py-2 text-[#6B7188]">{c.batchName || "—"}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          {used ? (
+                            <Badge tone="neutral">已使用</Badge>
+                          ) : c.disabled ? (
+                            <Badge tone="danger">已作废</Badge>
+                          ) : (
+                            <Badge tone="success">可用</Badge>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                          {used ? (
+                            <span className="text-[#9AA0B8]">—</span>
+                          ) : c.disabled ? (
+                            <span className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void toggleCodeDisabled(c, false)}
+                                className="font-medium text-[#2B3AE8] hover:underline disabled:opacity-50"
+                              >
+                                恢复
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void deleteCode(c)}
+                                className="font-medium text-[#B42318] hover:underline disabled:opacity-50"
+                              >
+                                删除
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void toggleCodeDisabled(c, true)}
+                              className="font-medium text-[#B42318] hover:underline disabled:opacity-50"
+                            >
+                              作废
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -274,7 +380,7 @@ export function TenantOrdersModal({
 }) {
   const { apiFetch, toast } = useConsole();
   const plans = usePlansList(Boolean(tenant));
-  const [planName, setPlanName] = useState("pro");
+  const [planName, setPlanName] = useState("");
   const [durationDays, setDurationDays] = useState("30");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -396,14 +502,14 @@ export function TenantOrdersModal({
               {(plans.length > 0
                 ? plans
                 : [
-                    { metadata: { name: "starter" }, displayName: "体验版 Starter" },
-                    { metadata: { name: "standard" }, displayName: "标准版 Standard" },
-                    { metadata: { name: "pro" }, displayName: "专业版 Pro" },
-                    { metadata: { name: "team" }, displayName: "团队版 Team" },
+                    { metadata: { name: "starter" }, displayName: "体验版" },
+                    { metadata: { name: "standard" }, displayName: "标准版" },
+                    { metadata: { name: "pro" }, displayName: "专业版" },
+                    { metadata: { name: "team" }, displayName: "团队版" },
                   ]
               ).map((p) => (
                 <option key={p.metadata.name} value={p.metadata.name}>
-                  {p.displayName} ({p.metadata.name})
+                  {p.displayName || p.metadata.name}
                 </option>
               ))}
             </Select>
@@ -446,9 +552,9 @@ export function TenantOrdersModal({
               tabIndex={0}
               role="region"
               aria-labelledby="tenant-orders-heading"
-              className="max-h-60 overflow-y-auto rounded-xl border border-[#EEF0F7]"
+              className="max-h-60 overflow-auto rounded-xl border border-[#EEF0F7]"
             >
-              <table className="w-full text-xs">
+              <table className="w-full min-w-[520px] text-xs">
                 <thead className="sticky top-0 z-10 bg-[#F9FAFE]">
                   <tr className="border-b border-[#EEF0F7] text-left text-[#5B6075]">
                     <th scope="col" className="px-3 py-2 font-medium">订单</th>

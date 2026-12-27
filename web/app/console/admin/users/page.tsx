@@ -767,6 +767,7 @@ export default function AdminUsersPage() {
     <div>
       {/* Locked PageHeader: exact same structure across both tabs */}
       <PageHeader
+        mobileStackActions={hasAlerts}
         title={hasMultiTenant ? "用户与组织" : "用户权限"}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
@@ -833,32 +834,34 @@ export default function AdminUsersPage() {
         ]}
       />
 
-      <search aria-label="用户与角色筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
-        {activeTab === "users" ? (
-          <Segmented
-            label="按角色筛选用户"
-            value={roleFilter}
-            onChange={(v) => setRoleFilter(v as "all" | "admin" | "member")}
-            items={[
-              { value: "all", label: "全部" },
-              { value: "admin", label: "平台管理员" },
-              { value: "member", label: "普通用户" },
-            ]}
-          />
-        ) : (
-          <Segmented
-            label="按分类筛选角色"
-            value={roleCategoryFilter}
-            onChange={(v) => setRoleCategoryFilter(v as "all" | RoleCategory)}
-            items={[
-              { value: "all", label: "全部" },
-              { value: "human", label: "用户角色" },
-              { value: "system", label: "系统组件" },
-            ]}
-          />
-        )}
+      <search aria-label="用户与角色筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
+          {activeTab === "users" ? (
+            <Segmented
+              label="按角色筛选用户"
+              value={roleFilter}
+              onChange={(v) => setRoleFilter(v as "all" | "admin" | "member")}
+              items={[
+                { value: "all", label: "全部" },
+                { value: "admin", label: "平台管理员" },
+                { value: "member", label: "普通用户" },
+              ]}
+            />
+          ) : (
+            <Segmented
+              label="按分类筛选角色"
+              value={roleCategoryFilter}
+              onChange={(v) => setRoleCategoryFilter(v as "all" | RoleCategory)}
+              items={[
+                { value: "all", label: "全部" },
+                { value: "human", label: "用户角色" },
+                { value: "system", label: "系统组件" },
+              ]}
+            />
+          )}
+        </div>
 
-        <div className="relative w-64 sm:w-72">
+        <div className="order-1 relative w-full sm:order-2 sm:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
           <Input
             type="search"
@@ -874,7 +877,7 @@ export default function AdminUsersPage() {
         </div>
       </search>
 
-      <Card className="flex min-h-[460px] flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden sm:min-h-[460px]">
 
         {activeTab === "users" ? (
           loading && users.length === 0 ? (
@@ -884,7 +887,7 @@ export default function AdminUsersPage() {
               ))}
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="flex flex-1 min-h-[380px] items-center justify-center">
+            <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
               <EmptyState
                 image={null}
                 title={users.length === 0 ? "还没有用户" : "没有匹配的用户"}
@@ -917,44 +920,47 @@ export default function AdminUsersPage() {
                   return (
                     <li
                       key={u.metadata.name}
-                      className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#FAFBFD] md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_220px]"
+                      className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#FAFBFD] sm:px-5 md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_220px] md:items-center md:gap-4"
                     >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <Avatar name={u.metadata.name} size={38} round />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-baseline gap-1.5">
-                            <span className="truncate text-[13.5px] font-semibold text-[#14161F]">
-                              {u.spec?.displayName?.trim() &&
-                              !isSameDisplayIdentifier(u.spec.displayName, u.metadata.name)
-                                ? `${u.spec.displayName.trim()} (${u.metadata.name})`
-                                : u.spec?.displayName?.trim() || u.metadata.name}
-                            </span>
-                            {isSelf && <span className="text-xs text-[#8A90A6]">· 当前账号</span>}
+                      <div className="flex min-w-0 items-center justify-between gap-3 md:contents">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar name={u.metadata.name} size={38} round />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-1.5">
+                              <span className="truncate text-[13.5px] font-semibold text-[#14161F]">
+                                {u.spec?.displayName?.trim() &&
+                                !isSameDisplayIdentifier(u.spec.displayName, u.metadata.name)
+                                  ? `${u.spec.displayName.trim()} (${u.metadata.name})`
+                                  : u.spec?.displayName?.trim() || u.metadata.name}
+                              </span>
+                              {isSelf && <span className="text-xs text-[#8A90A6]">· 当前账号</span>}
+                            </div>
+                            <div className="truncate text-xs text-[#8A90A6]">
+                              {u.spec?.email || "未填写邮箱"}
+                            </div>
                           </div>
-                          <div className="truncate text-xs text-[#8A90A6]">
-                            {u.spec?.email || "未填写邮箱"}
-                          </div>
+                        </div>
+
+                        <div className="shrink-0 md:order-3">
+                          <Badge tone={st.tone}>{st.label}</Badge>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[13px]">
-                        {isPlatformAdmin ? (
-                          <>
-                            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gp-accent)]" />
-                            <span className="font-medium text-[#14161F]">
-                              {isBuiltInAdmin ? "内置管理员" : "平台管理员"}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-[#5B6075]">普通用户</span>
-                        )}
-                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#F1F3FA] pt-2.5 md:contents">
+                        <div className="flex items-center gap-1.5 text-[13px] md:order-2">
+                          {isPlatformAdmin ? (
+                            <>
+                              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gp-accent)]" />
+                              <span className="font-medium text-[#14161F]">
+                                {isBuiltInAdmin ? "内置管理员" : "平台管理员"}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[#5B6075]">普通用户</span>
+                          )}
+                        </div>
 
-                      <div>
-                        <Badge tone={st.tone}>{st.label}</Badge>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5 md:order-4">
                         {!isSelf && !isBuiltInAdmin && (
                           <Button
                             size="sm"
@@ -1001,6 +1007,7 @@ export default function AdminUsersPage() {
                               : []),
                           ]}
                         />
+                        </div>
                       </div>
                     </li>
                   );
@@ -1015,7 +1022,7 @@ export default function AdminUsersPage() {
             ))}
           </div>
         ) : filteredRoles.length === 0 ? (
-          <div className="flex flex-1 min-h-[380px] items-center justify-center">
+          <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
               image={null}
               title={visibleRoles.length === 0 ? "还没有全局角色" : "没有匹配的全局角色"}
@@ -1074,6 +1081,13 @@ export default function AdminUsersPage() {
                         <p className="mt-0.5 truncate text-xs text-[#697089]">
                           {meta?.desc || r.description || "暂无描述"}
                         </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] lg:hidden">
+                          <span className="rounded bg-[#F2F4FA] px-1.5 py-0.5 text-[#4B556B]">
+                            {category === "human" ? "用户角色" : "系统组件"}
+                          </span>
+                          <Badge tone={access.tone}>{access.label}</Badge>
+                          <span className="text-[#5B6075]">{scopeSummary}</span>
+                        </div>
                       </div>
                     </div>
 

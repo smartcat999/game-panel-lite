@@ -21,10 +21,11 @@ func AddToContainer(_ apiruntime.Dependencies, c *apiruntime.Container) {
 		To(h.ListPlatformLogs).
 		Doc("List structured platform component or aggregated container LogEntries").
 		Param(ws.QueryParameter("scope", "Log scope (components, instance, all)")).
-		Param(ws.QueryParameter("service", "Filter by service component (apiserver, controller-manager, node-agent, registry-worker, instance)")).
+		Param(ws.QueryParameter("service", "Filter by service component (apiserver, controller-manager, node-agent, registry-worker, gateway-envoy, gateway-relay, gateway-p2p, instance)")).
 		Param(ws.QueryParameter("level", "Filter by log severity level (ERROR, WARN, INFO)")).
 		Param(ws.QueryParameter("tenant", "Filter by tenant workspace name")).
 		Param(ws.QueryParameter("instance", "Filter by server instance name")).
+		Param(ws.QueryParameter("gateway", "Filter by Gateway name")).
 		Param(ws.QueryParameter("window", "Relative lookback window (15m, 1h, 6h, 24h, 7d, 30d)")).
 		Param(ws.QueryParameter("since", "RFC3339 lower-bound timestamp")).
 		Param(ws.QueryParameter("until", "RFC3339 upper-bound timestamp")).

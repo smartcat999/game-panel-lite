@@ -8,7 +8,7 @@ import type {
   AppMetricItemAction,
   AppMetricSpec,
 } from "../../../console/lib/types";
-import { Badge, Button, IconButton, Input, Modal, Mono, Select, Textarea } from "../ui";
+import { Badge, Button, IconButton, Input, Modal, Mono, MoreMenu, Select, Textarea } from "../ui";
 
 const SOURCE_META: Record<string, { badge: string; tone: "accent" | "success" | "neutral" }> = {
   stdin_log: { badge: "日志流", tone: "accent" },
@@ -242,8 +242,116 @@ export function AppMetricsEditor({
 
   return (
     <div>
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="监控指标列表">
-        <table className="w-full text-left text-sm">
+      {/* Mobile Uniform 4-Line Metric Cards (Pixel-identical height across passive & command metrics) */}
+      <div className="divide-y divide-[#EEF0F7] md:hidden">
+        {metrics.length === 0 ? (
+          <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">
+            当前应用暂未配置自定义监控指标，点击上方「+ 新增指标」添加
+          </div>
+        ) : (
+          metrics.map((item) => {
+            const srcMeta = SOURCE_META[item.source || "stdin_log"] || SOURCE_META.stdin_log;
+            const modeLabel = MODE_LABELS[item.mode || "regex_value"] || "正则提取数值";
+            const hasEntityList = Boolean(
+              item.itemPattern ||
+                item.incPattern ||
+                item.mode === "log_delta" ||
+                item.quickActionIds?.length ||
+                item.itemActions?.length,
+            );
+            const normalizedKey = normalizeMaxKey(item.maxConfigKey);
+            const nonDupItemActions = (item.itemActions || []).filter(
+              (ia) => !isDuplicateItemAction(ia, item.quickActionIds),
+            );
+            const actionCount = (item.quickActionIds?.length || 0) + nonDupItemActions.length;
+
+            const summaryParts: string[] = [modeLabel];
+            if (normalizedKey) {
+              summaryParts.push(`上限关联 ${normalizedKey}`);
+            } else if (item.maxValue) {
+              summaryParts.push(`固定上限 ${item.maxValue}${item.unit ? ` ${item.unit}` : ""}`);
+            }
+            if (hasEntityList) {
+              summaryParts.push(
+                actionCount > 0 ? `含玩家列表 (${actionCount} 项快捷指令)` : "含玩家列表",
+              );
+            }
+            const sourceText =
+              item.source === "file" && item.filePath
+                ? item.filePath
+                : item.probeCommand
+                  ? `$ ${item.probeCommand}`
+                  : "被动监听控制台输出";
+            const hasExplicitSource = Boolean((item.source === "file" && item.filePath) || item.probeCommand);
+            const summaryLine = summaryParts.join(" · ");
+
+            return (
+              <div key={item.id} className="space-y-2 px-4 py-3.5">
+                <div className="flex h-7 items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="truncate text-sm font-semibold text-[#14161F]" title={item.label}>
+                      {item.label}
+                    </span>
+                    {item.unit && <span className="shrink-0 text-xs text-[#8A90A6]">/ {item.unit}</span>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <IconButton label={`编辑指标 ${item.label}`} onClick={() => startInlineEdit(item)}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    </IconButton>
+                    <MoreMenu
+                      label={`更多操作 (${item.label})`}
+                      className="h-8 w-8"
+                      items={[
+                        {
+                          label: "上移",
+                          icon: <ArrowUp className="h-3.5 w-3.5" aria-hidden />,
+                          onSelect: () => moveRow(item.id, -1),
+                        },
+                        {
+                          label: "下移",
+                          icon: <ArrowDown className="h-3.5 w-3.5" aria-hidden />,
+                          onSelect: () => moveRow(item.id, 1),
+                        },
+                        {
+                          label: "删除指标",
+                          icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
+                          danger: true,
+                          onSelect: () => deleteRow(item.id),
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="flex h-6 items-center justify-between gap-2">
+                  <Mono className="min-w-0 truncate text-xs text-[#8A90A6]">{item.id}</Mono>
+                  <Badge tone={srcMeta.tone} className="shrink-0 whitespace-nowrap">
+                    {srcMeta.badge}
+                  </Badge>
+                </div>
+                <div
+                  className="flex h-8 items-center rounded-lg bg-[#F7F8FC] px-2.5"
+                  title={hasExplicitSource ? sourceText : undefined}
+                >
+                  <span
+                    className={`block min-w-0 truncate text-xs ${
+                      hasExplicitSource ? "font-mono text-[#3D4258]" : "text-[#8A90A6]"
+                    }`}
+                  >
+                    {sourceText}
+                  </span>
+                </div>
+                <div className="truncate text-xs leading-5 text-[#5B6075]" title={summaryLine}>
+                  {summaryLine}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop 4-Column Metrics Table */}
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="监控指标列表">
+        <table className="w-full min-w-[720px] table-fixed text-left text-sm">
           <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
             <tr>
               <th className="w-[24%] px-6 py-3 font-medium">指标名称</th>
@@ -302,12 +410,16 @@ export function AppMetricsEditor({
                     </td>
 
                     <td className="px-6 py-4">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-col items-start gap-1.5">
                         <Badge tone={srcMeta.tone}>{srcMeta.badge}</Badge>
                         {item.source === "file" && item.filePath ? (
-                          <Mono className="text-xs text-[#14161F]">{item.filePath}</Mono>
+                          <span className="block max-w-full truncate" title={item.filePath}>
+                            <Mono className="text-xs text-[#14161F]">{item.filePath}</Mono>
+                          </span>
                         ) : item.probeCommand ? (
-                          <Mono className="text-xs text-[#14161F]">$ {item.probeCommand}</Mono>
+                          <span className="line-clamp-2 break-all" title={item.probeCommand}>
+                            <Mono className="text-xs text-[#14161F]">$ {item.probeCommand}</Mono>
+                          </span>
                         ) : (
                           <span className="text-xs text-[#8A90A6]">被动监听</span>
                         )}

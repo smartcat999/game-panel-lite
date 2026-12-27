@@ -262,6 +262,42 @@ type CloudTenantQuota struct {
 	Relay                 *CloudRelayQuota `json:"relay,omitempty"`
 }
 
+// LobbyP2PPort declares one host game port exposed over a pluggable P2P session.
+type LobbyP2PPort struct {
+	Name      string `json:"name,omitempty"`
+	Protocol  string `json:"protocol"`
+	LocalPort int    `json:"localPort"`
+}
+
+// LobbyP2PPeerTelemetry mirrors core.gamepanel.io/v1 LobbyP2PPeerTelemetry.
+type LobbyP2PPeerTelemetry struct {
+	Name          string  `json:"name,omitempty"`
+	LinkMode      string  `json:"linkMode,omitempty"`
+	TunnelProto   string  `json:"tunnelProto,omitempty"`
+	NATType       string  `json:"natType,omitempty"`
+	LatencyMs     float64 `json:"latencyMs,omitempty"`
+	LossRate      float64 `json:"lossRate,omitempty"`
+	RxBytesPerSec float64 `json:"rxBytesPerSec,omitempty"`
+	TxBytesPerSec float64 `json:"txBytesPerSec,omitempty"`
+}
+
+// LobbyP2PConfig mirrors core.gamepanel.io/v1 LobbyP2PConfig.
+type LobbyP2PConfig struct {
+	Enabled       bool                    `json:"enabled"`
+	Provider      string                  `json:"provider,omitempty"`
+	NetworkName   string                  `json:"networkName,omitempty"`
+	NetworkSecret string                  `json:"networkSecret,omitempty"`
+	HostVirtualIP string                  `json:"hostVirtualIP,omitempty"`
+	SignalPeers   []string                `json:"signalPeers,omitempty"`
+	Ports         []LobbyP2PPort          `json:"ports,omitempty"`
+	Params        map[string]string       `json:"params,omitempty"`
+	DirectPeers   int                     `json:"directPeers,omitempty"`
+	RelayPeers    int                     `json:"relayPeers,omitempty"`
+	AvgLatencyMs  float64                 `json:"avgLatencyMs,omitempty"`
+	LossRate      float64                 `json:"lossRate,omitempty"`
+	Peers         []LobbyP2PPeerTelemetry `json:"peers,omitempty"`
+}
+
 // LobbyRoomMod summarizes an active mod/addon enabled in a published room.
 type LobbyRoomMod struct {
 	ID   string `json:"id,omitempty"`
@@ -295,6 +331,7 @@ type LobbyRoom struct {
 	Mods             []LobbyRoomMod       `json:"mods,omitempty"`
 	InvitedUsers     []LobbyInvitedMember `json:"invitedUsers,omitempty"`
 	PublicAddress    string               `json:"publicAddress,omitempty"`
+	P2P              *LobbyP2PConfig      `json:"p2p,omitempty"`
 	ClientInstanceID string               `json:"clientInstanceId,omitempty"`
 	EdgeNodeUID      string               `json:"edgeNodeUid,omitempty"`
 	InstanceName     string               `json:"instanceName,omitempty"`
@@ -313,11 +350,12 @@ type LobbyListOptions struct {
 
 // LobbyJoinResult mirrors core.gamepanel.io/v1 LobbyJoinResult.
 type LobbyJoinResult struct {
-	PublicAddress string `json:"publicAddress"`
-	Protocol      string `json:"protocol"`
-	Title         string `json:"title"`
-	AppName       string `json:"appName"`
-	Notice        string `json:"notice,omitempty"`
+	PublicAddress string          `json:"publicAddress"`
+	Protocol      string          `json:"protocol"`
+	Title         string          `json:"title"`
+	AppName       string          `json:"appName"`
+	P2P           *LobbyP2PConfig `json:"p2p,omitempty"`
+	Notice        string          `json:"notice,omitempty"`
 }
 
 // Friendship mirrors iam.gamepanel.io/v1 Friendship.

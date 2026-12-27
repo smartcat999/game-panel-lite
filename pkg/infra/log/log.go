@@ -13,8 +13,10 @@ import (
 )
 
 var (
-	mu     sync.RWMutex
-	logger *zap.Logger
+	mu         sync.RWMutex
+	logger     *zap.Logger
+	lastLevel  = "info"
+	lastFormat = "console"
 )
 
 func init() {
@@ -61,14 +63,30 @@ func InitWithOptions(level, format, _, _ string) error {
 	}
 
 	stderrCore := zapcore.NewCore(encoder, zapcore.Lock(os.Stderr), zapLevel)
-	z := zap.New(stderrCore)
+	core := stderrCore
+	ringMu.RLock()
+	buf := ringBuf
+	ringMu.RUnlock()
+	if buf != nil {
+		core = zapcore.NewTee(stderrCore, &ringCore{LevelEnabler: zapLevel, ring: buf})
+	}
+	z := zap.New(core)
 
 	mu.Lock()
 	logger = z
+	lastLevel = level
+	lastFormat = format
 	mu.Unlock()
 
 	zap.ReplaceGlobals(z)
 	return nil
+}
+
+func rebuildLoggerWithRing() {
+	mu.RLock()
+	lvl, fmtName := lastLevel, lastFormat
+	mu.RUnlock()
+	_ = InitWithOptions(lvl, fmtName, "", "")
 }
 
 // L returns the global structured *zap.Logger.

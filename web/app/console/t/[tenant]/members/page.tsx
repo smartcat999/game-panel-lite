@@ -236,6 +236,7 @@ export default function MembersPage() {
   return (
     <>
       <PageHeader
+        mobileStackActions={Boolean(isPersonal && isAdmin && canEditMembers)}
         title="工作区成员"
         description={
           isPersonal
@@ -271,7 +272,7 @@ export default function MembersPage() {
         ]}
         actions={
           tab === "members" && members.length > 1 ? (
-            <div className="relative w-60 sm:w-64">
+            <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
               <Input
                 placeholder="搜索用户名或角色..."
@@ -306,27 +307,29 @@ export default function MembersPage() {
                   const isOwner = m.user === owner;
                   const isSelf = m.user === userName;
                   return (
-                    <li key={m.user} className="flex flex-wrap items-center gap-4 px-6 py-4 hover:bg-[#FAFBFE]">
-                      <Avatar name={m.user} size={36} round />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-semibold text-[#14161F]">{m.user}</span>
-                          {isOwner ? (
-                            <Badge tone="accent">所有者</Badge>
-                          ) : isSelf ? (
-                            <Badge tone="neutral">当前账号</Badge>
-                          ) : null}
+                    <li key={m.user} className="flex flex-col gap-3 px-4 py-4 hover:bg-[#FAFBFE] sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+                      <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+                        <Avatar name={m.user} size={36} round />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="truncate font-semibold text-[#14161F]">{m.user}</span>
+                            {isOwner ? (
+                              <Badge tone="accent">所有者</Badge>
+                            ) : isSelf ? (
+                              <Badge tone="neutral">当前账号</Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-[13px] text-[#8A90A6]">
+                            {BUILT_IN_ROLES[m.role]?.desc ??
+                              roles.find((r) => r.metadata.name === m.role)?.description ??
+                              m.role}
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-[13px] text-[#8A90A6]">
-                          {BUILT_IN_ROLES[m.role]?.desc ??
-                            roles.find((r) => r.metadata.name === m.role)?.description ??
-                            m.role}
-                        </p>
                       </div>
                       {isOwner || !canEditMembers ? (
-                        <span className="text-sm font-medium text-[#5B6075]">{roleLabel(m.role)}</span>
+                        <span className="self-end text-sm font-medium text-[#5B6075] sm:self-center">{roleLabel(m.role)}</span>
                       ) : (
-                        <div className="flex items-center gap-2">
+                        <div className="flex w-full items-center justify-between gap-2 border-t border-[#F1F3FA] pt-2.5 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
                           <Select
                             aria-label={`${m.user} 的角色`}
                             value={m.role}

@@ -313,19 +313,25 @@ function AddonDetailBody({
       {pinnedVersion && versionOptions && versionOptions.length > 0 && onSelectVersion && (
         <div className="flex flex-col gap-2 rounded-2xl bg-[#F7F8FC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-xs font-medium text-[#14161F]">当前版本</span>
-          <div className="w-full sm:w-72">
-            <Select
-              aria-label="选择当前版本"
-              value={pinnedVersion}
-              onChange={(e) => onSelectVersion(e.target.value)}
-            >
-              {versionOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          {versionOptions.length > 1 ? (
+            <div className="w-full sm:w-72">
+              <Select
+                aria-label="选择当前版本"
+                value={pinnedVersion}
+                onChange={(e) => onSelectVersion(e.target.value)}
+              >
+                {versionOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : (
+            <span className="truncate font-mono text-xs font-medium text-[#3D4258]">
+              {versionOptions[0].label}
+            </span>
+          )}
         </div>
       )}
 
@@ -1450,19 +1456,60 @@ export function AddonsTab({
   return (
     <>
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-baseline gap-2">
-              <h2 id={cardHeadingId} className="text-base font-semibold text-[#14161F]">
-                {binding.label || noun}
-              </h2>
-              {activeStagedAddons.length > 0 && (
-                <span className="text-xs font-medium tabular-nums text-[#8A90A6]">
-                  {activeStagedAddons.length}
-                </span>
+        <div className="space-y-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-6 sm:py-4">
+          <div className="flex items-center justify-between gap-2 sm:justify-start sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex items-baseline gap-2">
+                <h2 id={cardHeadingId} className="text-base font-semibold text-[#14161F]">
+                  {binding.label || noun}
+                </h2>
+                {activeStagedAddons.length > 0 && (
+                  <span className="text-xs font-medium tabular-nums text-[#8A90A6]">
+                    {activeStagedAddons.length}
+                  </span>
+                )}
+              </div>
+              {bindings.length > 1 && (
+                <div className="hidden sm:block">
+                  <Segmented
+                    label="管理分类"
+                    size="sm"
+                    value={repoName}
+                    onChange={(nextRepo) => {
+                      setActiveRepo(nextRepo);
+                      setFilterQuery("");
+                      setConfigTargetPkg(null);
+                      patchUrlParams({
+                        repo: nextRepo === bindings[0]?.repository ? null : nextRepo,
+                      });
+                    }}
+                    items={bindings.map((b) => ({
+                      value: b.repository,
+                      label: b.label || addonBindingMeta(b).noun,
+                    }))}
+                  />
+                </div>
               )}
             </div>
-            {bindings.length > 1 && (
+
+            {/* Mobile top-right primary CTA (stays on Row 1 next to title) */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              <Button
+                variant={dirty ? "secondary" : "primary"}
+                size="sm"
+                icon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  setDetailTargetId(null);
+                  setBrowseOpen(true);
+                }}
+              >
+                {browseActionLabel}
+              </Button>
+            </div>
+          </div>
+
+          {bindings.length > 1 && (
+            <div className="sm:hidden">
               <Segmented
                 label="管理分类"
                 size="sm"
@@ -1480,12 +1527,12 @@ export function AddonsTab({
                   label: b.label || addonBindingMeta(b).noun,
                 }))}
               />
-            )}
-          </div>
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {activeStagedAddons.length > 0 && (
-              <search className="w-48 sm:w-60">
+              <search className="w-full sm:w-60">
                 <form
                   aria-labelledby={cardHeadingId}
                   onSubmit={(e) => {
@@ -1543,7 +1590,7 @@ export function AddonsTab({
             )}
 
             {dirty && (
-              <>
+              <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1561,12 +1608,13 @@ export function AddonsTab({
                 >
                   保存更改 ({changedCount})
                 </Button>
-              </>
+              </div>
             )}
 
             <Button
               variant={dirty ? "secondary" : "primary"}
               size="sm"
+              className="hidden sm:inline-flex"
               icon={<Plus className="h-3.5 w-3.5" />}
               onClick={() => {
                 setDetailTargetId(null);
@@ -1609,17 +1657,18 @@ export function AddonsTab({
         {isTmodApp && savedAddons.length > 0 && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E3E6F2] bg-[#F7F8FC] px-6 py-3 text-xs text-[#3D4258]"
+            className="flex flex-col gap-2.5 border-b border-[#E3E6F2] bg-[#F7F8FC] px-4 py-3 text-xs text-[#3D4258] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6"
           >
-            <div className="flex items-center gap-2">
-              <Archive className="h-4 w-4 shrink-0 text-[#5B6075]" aria-hidden />
-              <span>
+            <div className="flex items-start gap-2 sm:items-center">
+              <Archive className="mt-0.5 h-4 w-4 shrink-0 text-[#5B6075] sm:mt-0" aria-hidden />
+              <span className="leading-relaxed">
                 新安装含地形生成的模组（如灾厄、法狗）后，需归档旧世界并重新开图才会生成新群系。
               </span>
             </div>
             <Button
               size="sm"
               variant="secondary"
+              className="w-full shrink-0 sm:w-auto"
               disabled={isUpdating || archivingWorld || dirty}
               onClick={() => setArchiveWorldOpen(true)}
             >
@@ -1675,13 +1724,183 @@ export function AddonsTab({
             </div>
           </div>
         ) : (
-          <div
-            role="region"
-            aria-labelledby={cardHeadingId}
-            tabIndex={0}
-            className={`overflow-x-auto ${focusRing}`}
-          >
-            <table className="w-full min-w-[640px] table-fixed text-left text-sm">
+          <>
+            {/* Mobile Uniform 2-Tier Addon Cards */}
+            <div className="divide-y divide-[#EEF0F7] md:hidden">
+              {visibleAddons.map((addon) => {
+                const meta = hydratedMap[addon.package];
+                const title = meta?.title || addon.title || (hydrating ? `加载中 (${addon.package})…` : addon.package);
+                const savedEntry = savedMap.get(addon.package);
+                const isRowStaged =
+                  !savedEntry ||
+                  savedEntry.version !== addon.version ||
+                  Boolean(savedEntry.disabled) !== Boolean(addon.disabled) ||
+                  canonicalAddonConfig(savedEntry.config) !== canonicalAddonConfig(addon.config);
+
+                const art = artifactMap.get(`${addon.package}@${addon.version}`);
+                const artPhase = art?.status?.phase;
+                const sizeBytes =
+                  art?.status?.descriptor?.sizeBytes ||
+                  art?.spec?.descriptor?.sizeBytes ||
+                  meta?.sizeBytes ||
+                  0;
+
+                const hasNewerUpstream = Boolean(
+                  meta?.latestVersion &&
+                    meta.latestVersion !== "1" &&
+                    meta.latestVersion !== addon.version,
+                );
+                const compat = addonCompatibility(addon);
+
+                const subtitle = [
+                  meta?.author?.trim(),
+                  distinctSummary(title, meta?.summary),
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+
+                let statusBadge: { tone: "neutral" | "accent" | "success" | "warning" | "danger"; label: string };
+                if (isRowStaged) {
+                  statusBadge = { tone: "warning", label: "待保存" };
+                } else if (addon.disabled) {
+                  statusBadge = { tone: "neutral", label: "已停用" };
+                } else if (artPhase === "Failed") {
+                  statusBadge = { tone: "danger", label: "下载失败" };
+                } else if (artPhase === "Pending" || artPhase === "Syncing") {
+                  const isInspectingCached =
+                    Boolean(art?.status?.descriptor?.digest) && art?.status?.stage !== "Downloading";
+                  statusBadge = { tone: "warning", label: isInspectingCached ? "解析中" : "下载中" };
+                } else if (compat.incompatible && displayVersion) {
+                  statusBadge = {
+                    tone: compat.fixVersion ? "warning" : "danger",
+                    label: `不兼容 ${displayVersion}`,
+                  };
+                } else if (pendingRestart) {
+                  statusBadge = { tone: "warning", label: "待重启" };
+                } else {
+                  statusBadge = { tone: "success", label: "已安装" };
+                }
+
+                const overflowItems: MenuItem[] = [];
+                if (isAdmin && art && artPhase === "Failed" && !isRowStaged) {
+                  overflowItems.push({
+                    label: "重新下载",
+                    icon: (
+                      <Download
+                        className={`h-4 w-4 ${retryingCoord === art.metadata.name ? "animate-pulse" : ""}`}
+                      />
+                    ),
+                    disabled: retryingCoord === art.metadata.name,
+                    onSelect: () => setConfirmRetryArt(art),
+                  });
+                }
+                overflowItems.push({
+                  label: `${noun}配置`,
+                  icon: <Settings2 className="h-4 w-4" />,
+                  onSelect: () => setConfigTargetPkg(addon.package),
+                });
+                overflowItems.push({
+                  label: "版本与详情",
+                  icon: <SlidersHorizontal className="h-4 w-4" />,
+                  onSelect: () => setDetailTargetId(addon.package),
+                });
+                if (art) {
+                  overflowItems.push({
+                    label: "查看日志",
+                    icon: <LogIcon className="h-4 w-4" />,
+                    onSelect: () => setLogArtifactId(art.metadata.name),
+                  });
+                }
+                overflowItems.push({
+                  label: "移除",
+                  icon: <Trash2 className="h-4 w-4" />,
+                  danger: true,
+                  disabled: isUpdating,
+                  onSelect: () => removeAddon(addon.package),
+                });
+
+                return (
+                  <div key={addon.package} className="space-y-2 px-4 py-3.5">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <AddonThumb src={meta?.iconUrl} title={title} />
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => setDetailTargetId(addon.package)}
+                            className={`block w-full truncate text-left text-sm font-medium text-[#14161F] hover:text-[#2B3AE8] ${focusRing}`}
+                          >
+                            {title}
+                          </button>
+                          <div className="mt-0.5 truncate text-xs leading-5 text-[#5B6075]">
+                            {subtitle || <Mono className="text-[11px] text-[#8A90A6]">{addon.package}</Mono>}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Switch
+                          checked={!addon.disabled}
+                          onChange={(next) => toggleAddonEnabled(addon.package, next)}
+                          label={addon.disabled ? `启用 ${title}` : `停用 ${title}`}
+                          disabled={isUpdating}
+                        />
+                        <MoreMenu
+                          label={`更多操作 (${title})`}
+                          className="h-8 w-8 bg-transparent"
+                          items={overflowItems}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex h-6 items-center justify-between gap-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate tabular-nums text-[#3D4258]">
+                          {formatAddonVersion(addon.version)}
+                          {sizeBytes > 0 ? ` · ${formatBytes(sizeBytes)}` : ""}
+                        </span>
+                        {compat.incompatible && displayVersion ? (
+                          compat.fixVersion ? (
+                            <button
+                              type="button"
+                              onClick={() => updateAddonVersion(addon.package, compat.fixVersion!)}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-medium text-[#92400E] ${focusRing}`}
+                            >
+                              <ArrowUpCircle className="h-3 w-3" />
+                              切换适配版
+                            </button>
+                          ) : (
+                            <span className="shrink-0 text-[11px] text-[#B42318]">暂无适配版</span>
+                          )
+                        ) : (
+                          hasNewerUpstream &&
+                          meta?.latestVersion && (
+                            <button
+                              type="button"
+                              onClick={() => updateAddonVersion(addon.package, meta.latestVersion!)}
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-medium text-[#2B3AE8] ${focusRing}`}
+                            >
+                              <ArrowUpCircle className="h-3 w-3" />
+                              更新
+                            </button>
+                          )
+                        )}
+                      </div>
+                      <Badge tone={statusBadge.tone} className="shrink-0 whitespace-nowrap">
+                        {statusBadge.label}
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop 5-Column Addon Table */}
+            <div
+              role="region"
+              aria-labelledby={cardHeadingId}
+              tabIndex={0}
+              className={`hidden overflow-x-auto md:block ${focusRing}`}
+            >
+              <table className="w-full min-w-[640px] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
                   <th className="px-6 py-3.5 font-medium">名称</th>
@@ -1868,7 +2087,8 @@ export function AddonsTab({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
 

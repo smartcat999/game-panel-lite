@@ -799,7 +799,7 @@ function NewServerWizard() {
                     <div className={cx("mt-1 text-[13px]", disabled ? "text-[#A3A8BA]" : "text-[#5B6075]")}>
                       {formatGB(effectivePlanStorage(p, preset))} 存储
                     </div>
-                    <div className="mt-3 flex h-6 items-center gap-2">
+                    <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2">
                       {disabled ? (
                         <Badge tone="warning">{issue === "存储" ? "存储余量不足" : "超出工作区上限"}</Badge>
                       ) : (
@@ -1301,8 +1301,8 @@ function EnvEditor({
       ) : (
         <div className="mt-2 space-y-2">
           {rows.map((r, idx) => (
-            <div key={r.id} className="flex items-center gap-2">
-              <div className="w-[40%] min-w-0">
+            <div key={r.id} className="flex flex-col gap-2 rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] p-2.5 sm:flex-row sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
+              <div className="w-full min-w-0 sm:w-[40%]">
                 <Input
                   aria-label={`第 ${idx + 1} 个变量名`}
                   placeholder="名称"
@@ -1314,21 +1314,23 @@ function EnvEditor({
                   onChange={(e) => update(r.id, { name: e.target.value })}
                 />
               </div>
-              <div className="min-w-0 flex-1">
-                <Input
-                  aria-label={`第 ${idx + 1} 个变量值`}
-                  placeholder="值"
-                  className="font-mono"
-                  value={r.value}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  onChange={(e) => update(r.id, { value: e.target.value })}
-                />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    aria-label={`第 ${idx + 1} 个变量值`}
+                    placeholder="值"
+                    className="font-mono"
+                    value={r.value}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(e) => update(r.id, { value: e.target.value })}
+                  />
+                </div>
+                <IconButton label={`删除变量 ${r.name || idx + 1}`} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>
+                  <Trash2 className="h-4 w-4" />
+                </IconButton>
               </div>
-              <IconButton label={`删除变量 ${r.name || idx + 1}`} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>
-                <Trash2 className="h-4 w-4" />
-              </IconButton>
             </div>
           ))}
         </div>

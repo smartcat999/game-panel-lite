@@ -448,9 +448,10 @@ export default function SavesPage() {
               variant="secondary"
               loading={refreshing}
               icon={<RefreshCw className="h-4 w-4" />}
+              aria-label="刷新"
               onClick={() => void loadSaves(true)}
             >
-              刷新
+              <span className="hidden sm:inline">刷新</span>
             </Button>
             <Button variant="primary" onClick={openUploadModal}>
               <Upload className="h-4 w-4" />
@@ -460,22 +461,24 @@ export default function SavesPage() {
         }
       />
 
-      <search aria-label="云存档筛选" className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label="按来源筛选"
-          value={sourceFilter}
-          onChange={changeSourceFilter}
-          items={[
-            { value: "all", label: "全部" },
-            { value: "DesktopRoom", label: "桌面端" },
-            { value: "CloudInstance", label: "云服务器" },
-            { value: "Upload", label: "手动上传" },
-          ]}
-        />
+      <search aria-label="云存档筛选" className="mb-5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
+          <Segmented
+            label="按来源筛选"
+            value={sourceFilter}
+            onChange={changeSourceFilter}
+            items={[
+              { value: "all", label: "全部" },
+              { value: "DesktopRoom", label: "桌面端" },
+              { value: "CloudInstance", label: "云服务器" },
+              { value: "Upload", label: "手动上传" },
+            ]}
+          />
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="order-1 flex w-full items-center gap-2 sm:order-2 sm:w-auto sm:flex-wrap sm:gap-2.5">
           {gameOptions.length > 0 && (
-            <div className="w-40 shrink-0">
+            <div className="w-[116px] shrink-0 sm:w-40">
               <Select
                 aria-label="按游戏筛选"
                 value={appFilter}
@@ -490,7 +493,7 @@ export default function SavesPage() {
               </Select>
             </div>
           )}
-          <div className="relative w-64 sm:w-72">
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
             <Input
               type="search"
@@ -504,7 +507,7 @@ export default function SavesPage() {
         </div>
       </search>
 
-      <Card className="flex min-h-[460px] flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden sm:min-h-[460px]">
 
         {loading ? (
           <div className="divide-y divide-[#EEF0F7]">
@@ -519,7 +522,7 @@ export default function SavesPage() {
             ))}
           </div>
         ) : filteredSaves.length === 0 ? (
-          <div className="flex flex-1 min-h-[380px] items-center justify-center">
+          <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
               title={saves.length === 0 ? "还没有云存档" : "没有匹配的云存档"}
               body={
@@ -556,7 +559,7 @@ export default function SavesPage() {
               return (
                 <li
                   key={save.metadata.name}
-                  className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[#FAFBFD]"
+                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#FAFBFD] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                 >
                   <div className="min-w-0 flex-1">
                     <button
@@ -567,12 +570,12 @@ export default function SavesPage() {
                     >
                       {cleanTitle}
                     </button>
-                    <div className="mt-1 truncate text-xs tabular-nums text-[#8A90A6]" title={meta}>
+                    <div className="mt-1 text-xs leading-relaxed tabular-nums text-[#8A90A6] sm:truncate" title={meta}>
                       {meta}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
                     <Button
                       size="sm"
                       variant="secondary"

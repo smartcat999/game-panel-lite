@@ -25,7 +25,7 @@ import {
 import { TaskLogModal, type TaskStepItem } from "../shared/TaskLogModal";
 import { relativeTime } from "../../../console/lib/format";
 import { resolveRichApp } from "../../../console/lib/presets";
-import type { InstanceItem, InstanceSchedule } from "../../../console/lib/types";
+import type { InstanceItem, InstanceSchedule, InstanceScheduleStatus } from "../../../console/lib/types";
 import { useServerActions } from "./api";
 
 const INTERVAL_OPTIONS: Array<{ value: number; label: string }> = [
@@ -80,6 +80,52 @@ function formatScheduleStageLabel(stage?: string): string {
       if (!stage || /^[\x00-\x7F]+$/.test(stage)) return "";
       return stage;
   }
+}
+
+function formatExpectedNextRun(
+  sched: InstanceSchedule,
+  st: InstanceScheduleStatus | undefined,
+  inst: InstanceItem,
+): string | null {
+  if (!sched.enabled) return null;
+  const now = new Date();
+  if (sched.dailyAt?.trim()) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(sched.dailyAt.trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, min, 0, 0);
+    const actualRun = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
+    const ranToday = actualRun ? new Date(actualRun).getTime() >= target.getTime() : false;
+    if (now.getTime() >= target.getTime() || ranToday) {
+      target.setDate(target.getDate() + 1);
+      return `预计明日 ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    }
+    return `预计今日 ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  }
+  const mins = sched.intervalMinutes || 0;
+  if (mins <= 0) return null;
+  const actualRun = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
+  const candidates = actualRun
+    ? [actualRun]
+    : [sched.createdAt, inst.status?.startedAt, inst.metadata.creationTimestamp].filter(Boolean) as string[];
+  let baseMs = 0;
+  for (const iso of candidates) {
+    const ms = Date.parse(iso);
+    if (!Number.isNaN(ms) && ms > baseMs) baseMs = ms;
+  }
+  if (!baseMs) return null;
+  const intervalMs = mins * 60_000;
+  let nextMs = baseMs + intervalMs;
+  if (nextMs <= now.getTime()) {
+    const steps = Math.floor((now.getTime() - baseMs) / intervalMs) + 1;
+    nextMs = baseMs + steps * intervalMs;
+  }
+  const nextDate = new Date(nextMs);
+  const hh = String(nextDate.getHours()).padStart(2, "0");
+  const mm = String(nextDate.getMinutes()).padStart(2, "0");
+  const isTomorrow = nextDate.getDate() !== now.getDate();
+  return isTomorrow ? `预计明日 ${hh}:${mm}` : `预计 ${hh}:${mm}`;
 }
 
 export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: boolean }) {
@@ -241,6 +287,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       dailyAt: triggerMode === "daily" ? formDailyAt.trim() || "04:00" : undefined,
       retainCount: retainNum > 0 ? retainNum : undefined,
       enabled: formEnabled,
+      createdAt: editingTarget?.createdAt || new Date().toISOString(),
     };
     const nextList = editingId
       ? schedules.map((s) => (s.id === editingId ? nextItem : s))
@@ -403,8 +450,159 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
               body="点击右上角「新建任务」配置自动保存、游戏内广播或定时重启。"
             />
           ) : (
-            <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <>
+              {/* Mobile Uniform 4-Row Schedule Cards */}
+              <div className="divide-y divide-[#EEF0F7] md:hidden">
+                {schedules.map((sched) => {
+                  const st = statuses.find((x) => x.id === sched.id);
+                  const isBusy = busyId === `run-${sched.id}` || busyId === sched.id;
+                  const isRunningTask = st?.lastResult === "Running";
+                  const badgeTone =
+                    st?.lastResult === "Running"
+                      ? "accent"
+                      : st?.lastResult === "Failed"
+                        ? "danger"
+                        : st?.lastResult === "Unknown" || st?.lastResult === "Warning"
+                          ? "warning"
+                          : st?.lastResult === "Succeeded"
+                            ? "success"
+                            : "neutral";
+                  const badgeText =
+                    st?.lastResult === "Running"
+                      ? "执行中"
+                      : st?.lastResult === "Failed"
+                        ? "执行失败"
+                        : st?.lastResult === "Cancelled"
+                          ? "已取消"
+                          : st?.lastResult === "Unknown"
+                            ? "结果未知"
+                            : st?.lastResult === "Warning"
+                              ? sched.action === "backup"
+                                ? "已归档，存档未确认"
+                                : "执行有警告"
+                              : st?.lastResult === "Succeeded"
+                                ? "上次成功"
+                                : sched.enabled
+                                  ? "等待执行"
+                                  : "已停用";
+                  const pct = typeof st?.progress === "number" && st.progress > 0 ? Math.min(100, st.progress) : null;
+                  const overflowItems: MenuItem[] = [
+                    {
+                      label: "立即执行一次",
+                      icon: <Play className="h-4 w-4" />,
+                      disabled: !running || isBusy || isRunningTask,
+                      onSelect: () => void handleRunNow(sched),
+                    },
+                  ];
+                  if (st?.runID) {
+                    overflowItems.push({
+                      label: "查看日志",
+                      icon: <LogIcon className="h-4 w-4" />,
+                      onSelect: () => setLogScheduleId(sched.id),
+                    });
+                  }
+                  overflowItems.push(
+                    {
+                      label: "编辑任务",
+                      icon: <Pencil className="h-4 w-4" />,
+                      disabled: isBusy,
+                      onSelect: () => openEditModal(sched),
+                    },
+                    {
+                      label: "删除任务",
+                      icon: <Trash2 className="h-4 w-4" />,
+                      danger: true,
+                      disabled: isBusy,
+                      onSelect: () => setConfirmDelete(sched),
+                    },
+                  );
+                  const commandLine = sched.command
+                    ? sched.command.replace(/\n/g, " ; ")
+                    : sched.action === "restart"
+                      ? "直接重启服务器"
+                      : "直接执行归档备份";
+                  const actualRunAt = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
+                  const nextRunHint = !isRunningTask ? formatExpectedNextRun(sched, st, inst) : null;
+                  const statusNote = isRunningTask
+                    ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || "正在执行"
+                    : st?.lastOutput && (st?.lastResult === "Failed" || st?.lastResult === "Warning")
+                      ? st.lastOutput
+                      : actualRunAt
+                        ? [relativeTime(actualRunAt), nextRunHint].filter(Boolean).join(" · ")
+                        : nextRunHint || "等待首次触发";
+                  return (
+                    <div key={sched.id} className="space-y-2 px-4 py-3.5">
+                      <div className="flex h-8 items-center justify-between gap-2">
+                        <span className="min-w-0 truncate text-sm font-semibold text-[#14161F]" title={sched.name}>
+                          {sched.name}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Switch
+                            checked={sched.enabled}
+                            onChange={() => void handleToggleSchedule(sched)}
+                            label={sched.enabled ? `停用 ${sched.name}` : `启用 ${sched.name}`}
+                            disabled={isBusy}
+                          />
+                          <MoreMenu
+                            label={`更多操作 (${sched.name})`}
+                            className="h-8 w-8 bg-transparent"
+                            items={overflowItems}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex h-5 items-center justify-between gap-2 text-xs">
+                        <span className="min-w-0 truncate text-[#8A90A6]">{formatActionLabel(sched)}</span>
+                        <Mono className="shrink-0 font-medium text-[#14161F]">{formatScheduleTrigger(sched)}</Mono>
+                      </div>
+                      <div className="flex h-8 items-center rounded-lg bg-[#F4F6FA] px-2.5">
+                        <span
+                          className={`block min-w-0 truncate text-xs ${
+                            sched.command ? "font-mono text-[#3D4258]" : "text-[#8A90A6]"
+                          }`}
+                          title={commandLine}
+                        >
+                          {commandLine}
+                        </span>
+                      </div>
+                      <div className="flex h-6 items-center justify-between gap-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Badge tone={badgeTone} className="shrink-0 whitespace-nowrap">
+                            {badgeText}
+                          </Badge>
+                          <span
+                            className={`truncate ${
+                              !isRunningTask && st?.lastResult === "Failed"
+                                ? "text-[#B42318]"
+                                : !isRunningTask && st?.lastResult === "Warning"
+                                  ? "text-[#B54708]"
+                                  : "text-[#8A90A6]"
+                            }`}
+                            title={statusNote}
+                          >
+                            {statusNote}
+                          </span>
+                        </div>
+                        {isRunningTask && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <progress
+                              className="gp-progress gp-progress-accent h-1.5 w-16"
+                              max={100}
+                              {...(pct !== null ? { value: pct } : {})}
+                            />
+                            {pct !== null && (
+                              <span className="text-[11px] tabular-nums text-[#5B6075]">{pct}%</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop 5-Column Schedule Table */}
+              <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
                   <th className="px-6 py-3.5 font-medium">任务名称</th>
@@ -507,9 +705,13 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                             <span className="text-xs text-[#8A90A6]">
                               {isRunningTask
                                 ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || "正在执行"
-                                : st?.lastRunAt
-                                  ? relativeTime(st.lastRunAt)
-                                  : "等待首次触发"}
+                                : (() => {
+                                    const actualAt = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
+                                    const nextHint = formatExpectedNextRun(sched, st, inst);
+                                    return actualAt
+                                      ? [relativeTime(actualAt), nextHint].filter(Boolean).join(" · ")
+                                      : nextHint || "等待首次触发";
+                                  })()}
                             </span>
                           </div>
                           {isRunningTask && (
@@ -556,7 +758,8 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                 })}
               </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </ListSurface>
       </Card>
@@ -665,7 +868,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
             )}
           </div>
 
-          <div className="grid min-h-[212px] content-start space-y-4">
+          <div className="grid content-start space-y-4 sm:min-h-[212px]">
             <Field
               label={
                 formAction === "command"
@@ -723,7 +926,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                 </Select>
               </Field>
               <div
-                className={formAction === "backup" ? "" : "invisible pointer-events-none"}
+                className={formAction === "backup" ? "" : "hidden sm:block sm:invisible sm:pointer-events-none"}
                 aria-hidden={formAction !== "backup"}
               >
                 <Field label="自动清理旧备份（保留份数）">

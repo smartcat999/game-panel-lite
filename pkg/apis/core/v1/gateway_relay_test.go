@@ -10,12 +10,12 @@ func TestGatewayRelayDefaultsAndValidation(t *testing.T) {
 	gw := &Gateway{
 		Metadata:  metav1.ObjectMeta{Name: "region-guangzhou"},
 		Provider:  GatewayProviderEnvoy,
-		Address:   "106.55.4.182",
+		Address:   "203.0.113.10",
 		PortRange: &GatewayPortRange{Min: 20000, Max: 30000},
 		Relay:     &GatewayRelayConfig{Enabled: true},
 	}
 	gw.DefaultMeta()
-	if gw.Relay.Endpoint != "ws://106.55.4.182:18443/relay/v1/connect" {
+	if gw.Relay.Endpoint != "ws://203.0.113.10:18443/relay/v1/connect" {
 		t.Fatalf("unexpected default relay endpoint: %q", gw.Relay.Endpoint)
 	}
 	if gw.Relay.PortRange == nil || gw.Relay.PortRange.Min != 30001 || gw.Relay.PortRange.Max != 39999 {
@@ -28,11 +28,11 @@ func TestGatewayRelayDefaultsAndValidation(t *testing.T) {
 	overlap := &Gateway{
 		Metadata:  metav1.ObjectMeta{Name: "region-guangzhou"},
 		Provider:  GatewayProviderEnvoy,
-		Address:   "106.55.4.182",
+		Address:   "203.0.113.10",
 		PortRange: &GatewayPortRange{Min: 20000, Max: 30000},
 		Relay: &GatewayRelayConfig{
 			Enabled:   true,
-			Endpoint:  "ws://106.55.4.182:18443/relay/v1/connect",
+			Endpoint:  "ws://203.0.113.10:18443/relay/v1/connect",
 			PortRange: &GatewayPortRange{Min: 29999, Max: 35000},
 		},
 	}
@@ -44,11 +44,11 @@ func TestGatewayRelayDefaultsAndValidation(t *testing.T) {
 	badScheme := &Gateway{
 		Metadata:  metav1.ObjectMeta{Name: "region-guangzhou"},
 		Provider:  GatewayProviderEnvoy,
-		Address:   "106.55.4.182",
+		Address:   "203.0.113.10",
 		PortRange: &GatewayPortRange{Min: 20000, Max: 30000},
 		Relay: &GatewayRelayConfig{
 			Enabled:   true,
-			Endpoint:  "http://106.55.4.182:18443/relay/v1/connect",
+			Endpoint:  "http://203.0.113.10:18443/relay/v1/connect",
 			PortRange: &GatewayPortRange{Min: 30001, Max: 35000},
 		},
 	}

@@ -770,21 +770,23 @@ type InstanceSchedule struct {
 	DailyAt         string     `json:"dailyAt,omitempty"`         // optional fixed daily time "HH:MM" in local CST (e.g. "04:00")
 	RetainCount     int        `json:"retainCount,omitempty"`     // max backups to retain when action == "backup"
 	Enabled         bool       `json:"enabled"`
+	CreatedAt       *time.Time `json:"createdAt,omitempty"`       // when this schedule rule was created (baseline for first interval)
 	ManualTriggerAt *time.Time `json:"manualTriggerAt,omitempty"` // requests immediate execution on the next reconcile
 }
 
 // InstanceScheduleStatus records the last execution state of a declarative InstanceSchedule.
 type InstanceScheduleStatus struct {
-	ID         string     `json:"id"`
-	RunID      string     `json:"runID,omitempty"`
-	ClaimedAt  *time.Time `json:"claimedAt,omitempty"`
-	LastRunAt  *time.Time `json:"lastRunAt,omitempty"`
-	LastResult string     `json:"lastResult,omitempty"` // "Running" | "Unknown" | "Succeeded" | "Failed"
-	LastOutput string     `json:"lastOutput,omitempty"`
-	Stage      string     `json:"stage,omitempty"`
-	Progress   int32      `json:"progress,omitempty"`
-	StartedAt  *time.Time `json:"startedAt,omitempty"`
-	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	ID           string     `json:"id"`
+	RunID        string     `json:"runID,omitempty"`
+	ScheduledFor *time.Time `json:"scheduledFor,omitempty"` // expected occurrence time computed by the scheduler
+	ClaimedAt    *time.Time `json:"claimedAt,omitempty"`    // actual dispatch claim time
+	LastRunAt    *time.Time `json:"lastRunAt,omitempty"`    // actual execution timestamp (never backdated to a calculated slot)
+	LastResult   string     `json:"lastResult,omitempty"`   // "Running" | "Unknown" | "Succeeded" | "Failed"
+	LastOutput   string     `json:"lastOutput,omitempty"`
+	Stage        string     `json:"stage,omitempty"`
+	Progress     int32      `json:"progress,omitempty"`
+	StartedAt    *time.Time `json:"startedAt,omitempty"`
+	FinishedAt   *time.Time `json:"finishedAt,omitempty"`
 }
 
 // AppMetricItemAction defines an optional quick action for an item in a list-bearing metric (e.g. Kick player).
@@ -2062,7 +2064,8 @@ func (s TenantSpec) ValidateQuota() error {
 	seen := map[ResourceName]bool{}
 	for _, name := range s.UnlimitedQuota {
 		switch name {
-		case ResourceCPU, ResourceMemory, ResourceStorage, ResourceInstances, ResourceBackups, ResourceBackupStorage:
+		case ResourceCPU, ResourceMemory, ResourceStorage, ResourceInstances, ResourceBackups, ResourceBackupStorage,
+			ResourceRelayTraffic, ResourceRelayBandwidth, ResourceRelayRooms, ResourceP2PRooms:
 		default:
 			return fmt.Errorf("unknown unlimited quota dimension %q", name)
 		}
@@ -2455,6 +2458,11 @@ func (c *RedeemCode) GetObjectMeta() *metav1.ObjectMeta { return &c.Metadata }
 
 func (c *RedeemCode) DefaultMeta() {
 	c.TypeMeta = metav1.TypeMeta{APIVersion: GroupVersion, Kind: KindRedeemCode}
+}
+
+// UpdateRedeemCodeRequest toggles the disabled (revoked) state of an existing redeem code.
+type UpdateRedeemCodeRequest struct {
+	Disabled bool `json:"disabled"`
 }
 
 // CreateRedeemCodeBatchRequest generates a batch of single-use activation codes.

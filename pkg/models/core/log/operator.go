@@ -29,6 +29,7 @@ type QueryOptions struct {
 	Tenant       string
 	TenantScoped bool
 	Instance     string
+	Gateway      string
 	Window       string
 	Since        string
 	Until        string
@@ -42,6 +43,7 @@ type normalizedQuery struct {
 	tenant         string
 	tenantScoped   bool
 	instance       string
+	gateway        string
 	cutoff         time.Time
 	until          time.Time
 	windowDuration time.Duration
@@ -74,14 +76,16 @@ func (o *operator) List(ctx context.Context, qOpts QueryOptions) (*metav1.List[*
 			Items:    []*corev1.LogEntry{},
 		}, nil
 	}
-	items := o.queryVictoriaLogs(ctx, nq, nq.query, nq.limit)
-	if nq.limit > 0 && len(items) > nq.limit {
-		items = items[:nq.limit]
+	vlItems := o.queryVictoriaLogs(ctx, nq, nq.query, nq.limit)
+	if nq.limit > 0 && len(vlItems) > nq.limit {
+		vlItems = vlItems[:nq.limit]
 	}
+	vlTotal := o.countVictoriaLogs(ctx, nq, nq.query)
+	gwItems := loadFilteredGatewayLogs(ctx, nq)
+	items, total := mergeGatewayLogs(vlItems, vlTotal, gwItems, nq)
 	if items == nil {
 		items = []*corev1.LogEntry{}
 	}
-	total := max(o.countVictoriaLogs(ctx, nq, nq.query), nq.offset+len(items))
 	var nextContinue string
 	if total > nq.offset+len(items) && len(items) > 0 {
 		nextContinue = strconv.Itoa(nq.offset + len(items))
@@ -125,6 +129,10 @@ func normalizeLogQueryOptions(qOpts QueryOptions) normalizedQuery {
 	if strings.EqualFold(instanceFilter, corev1.LogScopeAll) {
 		instanceFilter = ""
 	}
+	gatewayFilter := firstNonEmpty(qOpts.Gateway, opts.FieldSelector["gateway"])
+	if strings.EqualFold(gatewayFilter, corev1.LogScopeAll) {
+		gatewayFilter = ""
+	}
 	sinceVal := firstNonEmpty(qOpts.Since, opts.FieldSelector["since"])
 	untilVal := firstNonEmpty(qOpts.Until, opts.FieldSelector["until"])
 	now := time.Now().UTC()
@@ -142,6 +150,7 @@ func normalizeLogQueryOptions(qOpts QueryOptions) normalizedQuery {
 		tenant:         tenantFilter,
 		tenantScoped:   qOpts.TenantScoped,
 		instance:       instanceFilter,
+		gateway:        gatewayFilter,
 		cutoff:         cutoff,
 		until:          parseLogTimestamp(untilVal),
 		windowDuration: winDur,
@@ -427,6 +436,9 @@ func buildVictoriaLogsFilter(nq normalizedQuery, queryText string) string {
 		parts = append(parts, fmt.Sprintf(`NOT service:%q AND NOT tenant:*`, corev1.LogScopeInstance))
 	} else if nq.tenant != "" {
 		parts = append(parts, fmt.Sprintf(`tenant:%q`, nq.tenant))
+	}
+	if nq.gateway != "" {
+		parts = append(parts, fmt.Sprintf(`gateway:%q`, nq.gateway))
 	}
 	if nq.instance != "" {
 		pat := "(?i)" + regexp.QuoteMeta(nq.instance)

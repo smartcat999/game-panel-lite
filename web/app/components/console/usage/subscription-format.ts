@@ -48,7 +48,66 @@ export function formatQuotaValue(q: TenantQuota | undefined, key: QuotaDimension
   const raw = q?.[key] || "0";
   if (key === "cpu") return formatCpu(raw);
   if (key === "memory" || key === "storage" || key === "backupStorage") return formatGB(raw);
+  if (key === "relayTraffic") return formatRelayTrafficQuota(q?.[key]);
+  if (key === "relayBandwidth") return formatRelayBandwidthQuota(q?.[key]);
+  if (key === "relayRooms") return `${trimNum(parseNumericQuantity(raw))} 个房间`;
+  if (key === "p2pRooms") return `${trimNum(parseNumericQuantity(raw))} 个 P2P 房间`;
   return `${trimNum(parseNumericQuantity(raw))} ${key === "instances" ? "台" : "份"}`;
+}
+
+export function parseBytesQuantity(raw: string | undefined): number {
+  const s = (raw || "").trim();
+  if (!s) return 0;
+  const m = /^(\d+(?:\.\d+)?)\s*(Ki|Mi|Gi|Ti|K|M|G|T)?$/i.exec(s);
+  if (!m) return 0;
+  const val = Number(m[1]);
+  const unit = (m[2] || "").toLowerCase();
+  const mult: Record<string, number> = {
+    "": 1,
+    ki: 1024,
+    k: 1000,
+    mi: 1024 * 1024,
+    m: 1000 * 1000,
+    gi: 1024 * 1024 * 1024,
+    g: 1000 * 1000 * 1000,
+    ti: 1024 ** 4,
+    t: 1000 ** 4,
+  };
+  return Math.round(val * (mult[unit] ?? 1));
+}
+
+export function formatRelayTrafficQuota(raw: string | undefined, fallback = "3 GB / 月"): string {
+  const bytes = parseBytesQuantity(raw);
+  if (bytes <= 0) return fallback;
+  const gb = bytes / (1024 * 1024 * 1024);
+  if (gb >= 1) return `${trimNum(Math.round(gb * 10) / 10)} GB / 月`;
+  const mb = bytes / (1024 * 1024);
+  return `${trimNum(Math.round(mb))} MB / 月`;
+}
+
+export function formatRelayBandwidthQuota(raw: string | undefined, fallback = "512 KB/s"): string {
+  const bps = parseBytesQuantity(raw);
+  if (bps <= 0) return fallback;
+  const mbps = bps / (1024 * 1024);
+  if (mbps >= 1) return `${trimNum(Math.round(mbps * 10) / 10)} MB/s`;
+  return `${Math.round(bps / 1024)} KB/s`;
+}
+
+export function formatRelayBandwidthBps(bps: number, unlimited?: boolean): string {
+  if (unlimited || bps <= 0) return "不限速";
+  const mbps = bps / (1024 * 1024);
+  if (mbps >= 1) return `${trimNum(Math.round(mbps * 10) / 10)} MB/s`;
+  return `${Math.round(bps / 1024)} KB/s`;
+}
+
+export function formatRelayRoomsQuota(raw: string | undefined, fallback = "1 个"): string {
+  const n = Math.floor(parseNumericQuantity(raw || "0"));
+  return n > 0 ? `${n} 个` : fallback;
+}
+
+export function formatP2PRoomsQuota(raw: string | undefined): string {
+  const n = Math.floor(parseNumericQuantity(raw || "0"));
+  return n > 0 ? `支持 · ${n} 个房间` : "不支持";
 }
 
 export function formatPrice(price: ResourcePlanPrice | undefined): { amount: string; cycle: string } | null {

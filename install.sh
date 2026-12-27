@@ -103,6 +103,38 @@ work_dir_in_use() {
     | awk -v dir=" ${target_dir} " '!/^\/gamepanel-lite/ && index($0, dir) > 0 { found=1 } END { exit !found }'
 }
 
+resolve_existing_install_dir() {
+  existing_dir=""
+  for cname in gamepanel-lite gamepanel-lite-postgres; do
+    if ! docker inspect "$cname" >/dev/null 2>&1; then
+      continue
+    fi
+    cdir="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$cname" 2>/dev/null || true)"
+    if [ -z "$cdir" ]; then
+      fail "Detected existing container '${cname}' not managed by Docker Compose. Refusing to recreate containers automatically; please upgrade it manually."
+    fi
+    if [ -n "$existing_dir" ] && [ "$existing_dir" != "$cdir" ]; then
+      fail "Detected conflicting GamePanel Lite Compose directories: '${existing_dir}' vs '${cdir}'. Refusing to proceed."
+    fi
+    existing_dir="$cdir"
+  done
+
+  if [ -n "$existing_dir" ]; then
+    if [ ! -d "$existing_dir" ] || [ ! -f "${existing_dir}/docker-compose.yaml" ]; then
+      fail "Existing container belongs to '${existing_dir}', but docker-compose.yaml was not found there. Refusing to create a duplicate stack."
+    fi
+    if [ -n "${GP_INSTALL_DIR:-}" ]; then
+      want_dir="$(cd "$GP_INSTALL_DIR" 2>/dev/null && pwd -P || printf '%s' "$GP_INSTALL_DIR")"
+      real_existing="$(cd "$existing_dir" && pwd -P)"
+      if [ "$want_dir" != "$real_existing" ]; then
+        fail "Existing GamePanel Lite installation is at '${real_existing}', which differs from GP_INSTALL_DIR='${GP_INSTALL_DIR}'. Refusing to overwrite active containers."
+      fi
+    fi
+    INSTALL_DIR="$existing_dir"
+    info "Detected existing installation at ${INSTALL_DIR}, upgrading in place ..."
+  fi
+}
+
 apply_caller_overrides() {
   for key in \
     GP_WEB_BIND_IP GP_WEB_PORT GP_BOOTSTRAP_ADMIN GP_BOOTSTRAP_EMAIL GP_BOOTSTRAP_PASSWORD \
@@ -143,9 +175,14 @@ wait_for_web() {
 }
 
 command -v docker >/dev/null 2>&1 || fail "Docker is not installed. Please install Docker first: https://docs.docker.com/engine/install/"
+docker info >/dev/null 2>&1 || fail "Cannot access Docker daemon (permission denied or daemon not running). Re-run with: curl -fsSL https://gamepanel.site/install.sh | sudo bash"
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required ('docker compose version' failed)."
 
-if [ ! -f "docker-compose.yaml" ] || [ ! -f ".env.example" ]; then
+resolve_existing_install_dir
+
+if [ -n "${existing_dir:-}" ]; then
+  cd "$INSTALL_DIR"
+elif [ ! -f "docker-compose.yaml" ] || [ ! -f ".env.example" ]; then
   info "Preparing deployment files in ./${INSTALL_DIR} ..."
   mkdir -p "$INSTALL_DIR"
   cd "$INSTALL_DIR"
@@ -186,12 +223,14 @@ if [ ! -f ".env" ]; then
   apply_caller_overrides
 else
   info "Using existing .env configuration."
+  apply_caller_overrides
 fi
 
 work_dir="$(get_env_val GP_AGENT_WORK_DIR /var/lib/gamepanel/instances)"
 mkdir -p "$work_dir" 2>/dev/null || sudo mkdir -p "$work_dir" 2>/dev/null || true
 
 info "Pulling images and starting GamePanel Lite (3-container stack) ..."
+docker compose -f docker-compose.yaml pull
 docker compose -f docker-compose.yaml up -d
 
 web_port="$(get_env_val GP_WEB_PORT 3000)"

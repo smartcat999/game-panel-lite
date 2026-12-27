@@ -757,7 +757,7 @@ export default function AdminSettingsPage() {
         actions={locked ? <Badge tone="warning">只读锁定</Badge> : undefined}
       />
 
-      <Card className="flex min-h-[520px] flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden sm:min-h-[520px]">
         {loading ? (
           <div className="space-y-4 p-6">
             <Skeleton className="h-6 w-48" />
@@ -767,9 +767,13 @@ export default function AdminSettingsPage() {
           </div>
         ) : tab === "storage" ? (
           <>
-            <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
+            <div className="flex min-h-[60px] flex-col gap-2.5 border-b border-[#EEF0F7] px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6">
               <span className="shrink-0 text-sm font-medium text-[#14161F]">存储服务商</span>
-              <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="存储服务商">
+              <div
+                className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0"
+                role="radiogroup"
+                aria-label="存储服务商"
+              >
                 {embeddedAvailable && (
                   <button
                     type="button"
@@ -784,7 +788,7 @@ export default function AdminSettingsPage() {
                         publicEndpoint: prev.publicEndpoint || "/_s3",
                       }));
                     }}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                       isStorageEmbedded
                         ? "bg-[#EEF1FF] text-[#2B3AE8] ring-1 ring-[#C7D2FE]"
                         : "text-[#5B6075] hover:bg-[#F3F5FB] hover:text-[#14161F]"
@@ -803,7 +807,7 @@ export default function AdminSettingsPage() {
                       aria-checked={active}
                       disabled={locked}
                       onClick={() => handleVendorChange(vendorKey)}
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                         active
                           ? "bg-[#EEF1FF] text-[#2B3AE8] ring-1 ring-[#C7D2FE]"
                           : "text-[#5B6075] hover:bg-[#F3F5FB] hover:text-[#14161F]"
@@ -831,7 +835,7 @@ export default function AdminSettingsPage() {
                 <SettingInfoRow label="默认存储桶" value={<Mono>{storageForm.bucket || "gamepanel-backups"}</Mono>} />
               </dl>
             ) : (
-              <div className="p-6 space-y-4">
+              <div className="space-y-4 p-4 sm:p-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="服务地址" htmlFor="s3-endpoint">
                     <Input
@@ -888,7 +892,70 @@ export default function AdminSettingsPage() {
                     />
                   </Field>
                   <Field label="浏览器访问方式" htmlFor="s3-public-endpoint">
-                    <div className="flex h-9 w-full overflow-hidden rounded-lg border border-[#D5DAEE] bg-white transition-[border-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[var(--gp-accent)] focus-within:ring-4 focus-within:ring-[var(--gp-accent-soft)]">
+                    {/* Mobile: clean decoupled toggle + fixed-height input/hint slot (zero vertical jump) */}
+                    <div className="space-y-2 rounded-xl bg-[#F7F8FC] p-3 sm:hidden">
+                      <div
+                        role="radiogroup"
+                        aria-label="浏览器访问方式"
+                        className="grid grid-cols-2 rounded-lg bg-[#E9ECF5] p-0.5 text-xs"
+                      >
+                        {(
+                          [
+                            { value: "proxy", label: "面板代理" },
+                            { value: "direct", label: "直连域名" },
+                          ] as const
+                        ).map((item) => {
+                          const active = (isStorageProxyAccess ? "proxy" : "direct") === item.value;
+                          return (
+                            <button
+                              key={item.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              disabled={locked}
+                              onClick={() => {
+                                if (locked) return;
+                                setStorageForm((prev) => ({
+                                  ...prev,
+                                  publicEndpoint:
+                                    item.value === "proxy"
+                                      ? "/_s3"
+                                      : prev.publicEndpoint && prev.publicEndpoint !== "/_s3"
+                                        ? prev.publicEndpoint
+                                        : prev.endpoint || "https://",
+                                }));
+                              }}
+                              className={
+                                "h-7 rounded-[6px] font-medium transition-colors disabled:cursor-not-allowed " +
+                                (active
+                                  ? "bg-white text-[#14161F] shadow-[0_1px_2px_rgba(20,22,31,0.08)]"
+                                  : "text-[#5B6075] hover:text-[#14161F]")
+                              }
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {isStorageProxyAccess ? (
+                        <div className="flex h-9 items-center gap-1.5 px-1 text-xs text-[#5B6075]">
+                          <span>经面板流式代理</span>
+                          <Mono className="rounded bg-white px-1.5 py-0.5 text-[11px] text-[#14161F]">/_s3</Mono>
+                        </div>
+                      ) : (
+                        <Input
+                          id="s3-public-endpoint-mobile"
+                          value={storageForm.publicEndpoint || ""}
+                          disabled={locked}
+                          placeholder="https://cdn.example.com"
+                          className="h-9 bg-white font-mono text-[13px]"
+                          onChange={(e) => setStorageForm((prev) => ({ ...prev, publicEndpoint: e.target.value }))}
+                        />
+                      )}
+                    </div>
+
+                    {/* Desktop: compact inline joined toggle + input */}
+                    <div className="hidden h-9 w-full flex-row overflow-hidden rounded-lg border border-[#D5DAEE] bg-white transition-[border-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[var(--gp-accent)] focus-within:ring-4 focus-within:ring-[var(--gp-accent-soft)] sm:flex">
                       <div
                         role="radiogroup"
                         aria-label="浏览器访问方式"

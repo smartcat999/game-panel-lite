@@ -166,32 +166,49 @@ export default function ServersPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-6 flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-64">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜索服务器名称或游戏"
-                aria-label="搜索服务器"
-                className="pl-9"
+          <div className="mb-5 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:gap-3">
+            <div className="order-1 flex w-full items-center gap-2 sm:w-auto">
+              <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="搜索服务器名称或游戏"
+                  aria-label="搜索服务器"
+                  className="pl-9"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => changeView(view === "cards" ? "table" : "cards")}
+                aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
+              >
+                {view === "cards" ? (
+                  <List className="h-4 w-4" aria-hidden />
+                ) : (
+                  <LayoutGrid className="h-4 w-4" aria-hidden />
+                )}
+              </button>
+            </div>
+            <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <Segmented<StatusFilter>
+                label="按状态筛选"
+                value={status}
+                onChange={changeStatus}
+                items={[
+                  { value: "all", label: "全部" },
+                  { value: "running", label: "运行中" },
+                  { value: "stopped", label: "已停止" },
+                ]}
               />
             </div>
-            <Segmented<StatusFilter>
-              label="按状态筛选"
-              value={status}
-              onChange={changeStatus}
-              items={[
-                { value: "all", label: "全部" },
-                { value: "running", label: "运行中" },
-                { value: "stopped", label: "已停止" },
-              ]}
-            />
-            <div className="ml-auto">
+            <div className="hidden sm:order-3 sm:ml-auto sm:block">
               <Segmented<ViewMode>
                 label="显示方式"
                 value={view}

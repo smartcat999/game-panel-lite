@@ -503,46 +503,96 @@ export function BackupTab({
       <Card>
         <CardHeader
           title="备份与恢复"
-          description={cardDescription}
+          description={
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>{cardDescription}</span>
+              {curPolicy?.enabled && (
+                <span className="text-xs font-medium text-[#2B3AE8] sm:hidden">· 自动备份已开</span>
+              )}
+            </span>
+          }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Clock className="h-3.5 w-3.5" />}
-                disabled={busy !== null}
-                onClick={openPolicyModal}
-              >
-                {curPolicy?.enabled ? "自动备份：已开启" : "自动备份"}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={<Upload className="h-3.5 w-3.5" />}
-                disabled={busy !== null || hasActiveBackupWork}
-                onClick={() => {
-                  setActionMode("import");
-                  if (importFileInputRef.current) importFileInputRef.current.value = "";
-                  setImportFile(null);
-                  setImportLabel("");
-                  setActionModalOpen(true);
-                }}
-              >
-                上传本地备份
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                icon={<BackupIcon className="h-3.5 w-3.5" />}
-                disabled={busy !== null || hasActiveBackupWork}
-                onClick={() => {
-                  setActionMode("create");
-                  setActionModalOpen(true);
-                }}
-              >
-                新建备份
-              </Button>
-            </div>
+            <>
+              {/* Mobile: Primary CTA + compact MoreMenu (eliminates messy 2-row button wrap) */}
+              <div className="flex items-center gap-1.5 sm:hidden">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={<BackupIcon className="h-3.5 w-3.5" />}
+                  disabled={busy !== null || hasActiveBackupWork}
+                  onClick={() => {
+                    setActionMode("create");
+                    setActionModalOpen(true);
+                  }}
+                >
+                  新建备份
+                </Button>
+                <MoreMenu
+                  label="更多备份操作"
+                  className="h-8 w-8"
+                  items={[
+                    {
+                      label: curPolicy?.enabled ? "自动备份（已开启）" : "自动备份设置",
+                      icon: <Clock className="h-4 w-4" />,
+                      disabled: busy !== null,
+                      onSelect: openPolicyModal,
+                    },
+                    {
+                      label: "上传本地备份",
+                      icon: <Upload className="h-4 w-4" />,
+                      disabled: busy !== null || hasActiveBackupWork,
+                      onSelect: () => {
+                        setActionMode("import");
+                        if (importFileInputRef.current) importFileInputRef.current.value = "";
+                        setImportFile(null);
+                        setImportLabel("");
+                        setActionModalOpen(true);
+                      },
+                    },
+                  ]}
+                />
+              </div>
+
+              {/* Desktop: Full inline action bar */}
+              <div className="hidden flex-wrap items-center gap-2 sm:flex">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Clock className="h-3.5 w-3.5" />}
+                  disabled={busy !== null}
+                  onClick={openPolicyModal}
+                >
+                  {curPolicy?.enabled ? "自动备份：已开启" : "自动备份"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<Upload className="h-3.5 w-3.5" />}
+                  disabled={busy !== null || hasActiveBackupWork}
+                  onClick={() => {
+                    setActionMode("import");
+                    if (importFileInputRef.current) importFileInputRef.current.value = "";
+                    setImportFile(null);
+                    setImportLabel("");
+                    setActionModalOpen(true);
+                  }}
+                >
+                  上传本地备份
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={<BackupIcon className="h-3.5 w-3.5" />}
+                  disabled={busy !== null || hasActiveBackupWork}
+                  onClick={() => {
+                    setActionMode("create");
+                    setActionModalOpen(true);
+                  }}
+                >
+                  新建备份
+                </Button>
+              </div>
+            </>
           }
         />
 
@@ -663,15 +713,16 @@ export function BackupTab({
               });
 
               return (
-                <li key={b.path} className="group flex items-center gap-3 px-4 py-4 hover:bg-[#F7F8FC]/60 sm:px-6">
-                  {isActive ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#2B3AE8]" aria-hidden />
-                  ) : (
-                    <BackupIcon className="h-4 w-4 shrink-0 text-[#2B3AE8]" aria-hidden />
-                  )}
+                <li key={b.path} className="group flex flex-col gap-3 px-4 py-4 hover:bg-[#F7F8FC]/60 sm:flex-row sm:items-center sm:px-6">
+                  <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                    {isActive ? (
+                      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-[#2B3AE8] sm:mt-0" aria-hidden />
+                    ) : (
+                      <BackupIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#2B3AE8] sm:mt-0" aria-hidden />
+                    )}
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       {isReady ? (
                         <button
                           type="button"
@@ -726,15 +777,16 @@ export function BackupTab({
                           </p>
                         )}
                         {rowMeta && (
-                          <p className="mt-0.5 truncate text-xs text-[#8A90A6] tabular-nums" title={rowMeta}>
+                          <p className="mt-0.5 text-xs leading-relaxed text-[#8A90A6] tabular-nums sm:truncate" title={rowMeta}>
                             {rowMeta}
                           </p>
                         )}
                       </>
                     )}
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
                     {isReady && (
                       <>
                         <Button
@@ -830,10 +882,10 @@ export function BackupTab({
               onSubmit={(e) => void handleCreateSubmit(e)}
             >
               {isRunning && (
-                <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FFF8EB] px-3.5 py-2.5 text-xs text-[#7A4F01]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF8EB] px-3.5 py-2.5 text-xs text-[#7A4F01]">
                   <span className="flex min-w-0 items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-[#B76E00]" aria-hidden />
-                    <span className="truncate font-medium text-[#5C3A00]">实例运行中 · 仅归档已落盘存档</span>
+                    <span className="font-medium text-[#5C3A00]">实例运行中 · 仅归档已落盘存档</span>
                   </span>
                   {onOpenConsole && (
                     <button
@@ -850,7 +902,7 @@ export function BackupTab({
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-[#EEF0F7]">
+              <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-[#EEF0F7] sm:grid-cols-3">
                 <div className="bg-[#F7F8FC] px-3.5 py-2.5" title={subtreeSummary}>
                   <div className="text-[11px] text-[#8A90A6]">存档目录</div>
                   <Mono className="mt-0.5 block truncate text-xs font-medium text-[#14161F]">

@@ -12,7 +12,7 @@ function Gate({ children }: { children: ReactNode }) {
   return (
     <div className="gp-console-shell relative z-10 min-h-[100dvh] bg-[#F5F7FD] text-[#14161F] antialiased">
       <TopBar />
-      <main className="mx-auto max-w-[1320px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10">{children}</main>
+      <main className="mx-auto max-w-[1320px] px-4 pb-24 pt-6 sm:px-6 sm:pt-10">{children}</main>
       <FloatingToolbox />
     </div>
   );

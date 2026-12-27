@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Star, Trash2 } from "lucide-react";
 import type { AppConfigOption, AppConsoleAction, AppConsoleParam } from "../../../console/lib/types";
-import { Badge, Button, IconButton, Input, Modal, Segmented, Select, Textarea } from "../ui";
+import { Badge, Button, IconButton, Input, Modal, MoreMenu, Segmented, Select, Textarea } from "../ui";
 
 const QUICK_VARS = ["item", "count", "player", "season", "msg"];
 
@@ -301,7 +301,7 @@ export function AppConsoleActionsEditor({
   return (
     <div>
       {categories.length > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:px-6">
           {categories.length <= 5 ? (
             <Segmented
               size="sm"
@@ -332,8 +332,70 @@ export function AppConsoleActionsEditor({
         </div>
       )}
 
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="游戏指令列表">
-        <table className="w-full text-left text-sm">
+      {/* Mobile Uniform 3-Line Command Cards */}
+      <div className="divide-y divide-[#EEF0F7] md:hidden">
+        {filteredActions.length === 0 ? (
+          <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">
+            当前分类下暂无游戏指令模板，点击上方「+ 新增指令」创建
+          </div>
+        ) : (
+          filteredActions.map((item) => {
+            const summary = summarizeActionMode(item);
+            return (
+              <div key={item.id} className="space-y-2 px-4 py-3.5">
+                <div className="flex h-7 items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-semibold text-[#14161F]" title={item.title}>
+                    {item.title}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <IconButton label={`编辑指令 ${item.title}`} onClick={() => startInlineEdit(item)}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    </IconButton>
+                    <MoreMenu
+                      label={`更多操作 (${item.title})`}
+                      className="h-8 w-8"
+                      items={[
+                        {
+                          label: "上移",
+                          icon: <ArrowUp className="h-3.5 w-3.5" aria-hidden />,
+                          onSelect: () => moveRow(item.id, -1),
+                        },
+                        {
+                          label: "下移",
+                          icon: <ArrowDown className="h-3.5 w-3.5" aria-hidden />,
+                          onSelect: () => moveRow(item.id, 1),
+                        },
+                        {
+                          label: "删除指令",
+                          icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
+                          danger: true,
+                          onSelect: () => deleteRow(item.id),
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+                <div className="flex h-6 items-center justify-between gap-2 text-xs">
+                  <span className="min-w-0 truncate text-[#8A90A6]">{item.group || "未分组"}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Badge tone={summary.tone} className="whitespace-nowrap">{summary.badge}</Badge>
+                    {summary.detail && (
+                      <span className="max-w-[120px] truncate text-[#5B6075]">{summary.detail}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex h-8 items-center rounded-lg bg-[#F7F8FC] px-2.5 font-mono text-xs text-[#14161F]">
+                  <span className="block min-w-0 truncate">{renderHighlightedCommand(item.command)}</span>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop 4-Column Command Table */}
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="游戏指令列表">
+        <table className="w-full min-w-[680px] text-left text-sm">
           <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
             <tr>
               <th className="w-[24%] px-6 py-3 font-medium">指令名称</th>

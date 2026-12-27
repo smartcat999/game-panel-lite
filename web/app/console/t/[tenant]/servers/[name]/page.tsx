@@ -535,10 +535,10 @@ function ServerDetail() {
               </h1>
               <StatusPill phase={phase} surface="dark" />
             </div>
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/35 py-1 pl-3 pr-1.5 text-[13px] backdrop-blur-sm">
+            <div className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/15 bg-black/35 py-1 pl-3 pr-1.5 text-[13px] backdrop-blur-sm">
               {endpoint ? (
                 <>
-                  <Mono>{endpoint}</Mono>
+                  <Mono className="min-w-0 truncate">{endpoint}</Mono>
                   <CopyButton
                     text={endpoint}
                     label="复制连接地址"
@@ -857,7 +857,7 @@ function ServerDetail() {
         }).map((t) => (t.value === "addons" ? { ...t, label: addonTabLabel } : t))}
       />
 
-      <div role="tabpanel" className="min-h-[560px]" aria-label={tab === "addons" ? addonTabLabel : TABS.find((t) => t.value === tab)?.label}>
+      <div role="tabpanel" className="sm:min-h-[560px]" aria-label={tab === "addons" ? addonTabLabel : TABS.find((t) => t.value === tab)?.label}>
         {tab === "overview" && <OverviewTab inst={inst} nodes={nodes} />}
         {tab === "console" && <ConsoleTab key={name} name={name} running={running} />}
         {tab === "files" && canOperateInstances && <FilesTab key={name} name={name} />}

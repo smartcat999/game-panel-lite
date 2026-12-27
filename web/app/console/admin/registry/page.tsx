@@ -1157,11 +1157,12 @@ export default function AdminRegistryPage() {
   return (
     <div>
       <PageHeader
+        mobileStackActions
         title="镜像站"
         description={headerSubtitle}
         actions={
           isExternalRegistry ? (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <Link href="/console/admin/settings?tab=registry">
                 <Button type="button" variant="secondary" icon={<Settings className="h-4 w-4" />}>
                   镜像源设置
@@ -1171,13 +1172,14 @@ export default function AdminRegistryPage() {
                 type="button"
                 variant="secondary"
                 icon={<RefreshCw className="h-4 w-4" />}
+                aria-label="刷新"
                 onClick={() => void loadData(false)}
               >
-                刷新
+                <span className="hidden sm:inline">刷新</span>
               </Button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <Button
                 type="button"
                 variant="secondary"
@@ -1200,7 +1202,8 @@ export default function AdminRegistryPage() {
         }
       />
 
-      <search aria-label="镜像站缓存筛选" className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <search aria-label="镜像站缓存筛选" className="mb-5 flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
           <Segmented
             label="缓存资源类型"
             value={category}
@@ -1211,50 +1214,51 @@ export default function AdminRegistryPage() {
               { value: "mod", label: "模组" },
             ]}
           />
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="w-36 shrink-0">
-              <Select
-                aria-label="状态筛选"
-                value={statusFilter}
-                onChange={(e) => changeStatusFilter(e.target.value as StatusFilter)}
-              >
-                <option value="all">全部状态</option>
-                <option value="syncing">同步中</option>
-                <option value="failed">异常</option>
-                <option value="ready">已就绪</option>
-              </Select>
-            </div>
-            <div className="w-44 shrink-0">
-              <Select
-                aria-label="所属游戏筛选"
-                value={appFilter}
-                onChange={(e) => changeAppFilter(e.target.value)}
-              >
-                <option value="all">全部游戏</option>
-                {gameFilterOptions.map((g) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-              <Input
-                type="search"
-                name="q"
-                aria-label="搜索缓存文件"
-                placeholder="搜索名称、版本号或模组编号..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="pl-10"
-              />
-            </div>
+        </div>
+        <div className="order-3 grid w-full grid-cols-2 gap-2 sm:order-2 sm:ml-auto sm:flex sm:w-auto sm:items-center sm:gap-2.5">
+          <div className="sm:w-36 sm:shrink-0">
+            <Select
+              aria-label="状态筛选"
+              value={statusFilter}
+              onChange={(e) => changeStatusFilter(e.target.value as StatusFilter)}
+            >
+              <option value="all">全部状态</option>
+              <option value="syncing">同步中</option>
+              <option value="failed">异常</option>
+              <option value="ready">已就绪</option>
+            </Select>
           </div>
-        </search>
+          <div className="sm:w-44 sm:shrink-0">
+            <Select
+              aria-label="所属游戏筛选"
+              value={appFilter}
+              onChange={(e) => changeAppFilter(e.target.value)}
+            >
+              <option value="all">全部游戏</option>
+              {gameFilterOptions.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div className="order-1 relative w-full sm:order-3 sm:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
+          <Input
+            type="search"
+            name="q"
+            aria-label="搜索缓存文件"
+            placeholder="搜索名称、版本号或模组编号..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-10"
+          />
+        </div>
+      </search>
 
       <Card className="flex flex-col overflow-hidden sm:min-h-[460px]">
         {loading && pagedGroups.length === 0 ? (
@@ -1354,11 +1358,254 @@ export default function AdminRegistryPage() {
               pageTransitioning ? "opacity-60" : "opacity-100"
             }`}
           >
+            {/* Mobile: Registry Cache Key-Value Cards (Plan A) */}
+            <div className="divide-y divide-[#EEF0F7] md:hidden">
+              {pagedGroups.map((group) => {
+                const activeArt = group.activeArtifact;
+                const failedArt = group.failedArtifact;
+                const logTarget = activeArt || failedArt || group.artifacts[0];
+                const singleArt = group.artifacts.length === 1 ? group.artifacts[0] : null;
+                const activeProgress = activeArt?.status?.progress ?? 0;
+                const activeProcessed = activeArt?.status?.processedBytes ?? 0;
+                const activeTotal = activeArt?.status?.totalBytes ?? 0;
+                const activeSpeed = activeArt?.status?.speedBytesPerSec ?? 0;
+                const isIndeterminate =
+                  Boolean(activeArt) &&
+                  (activeArt?.status?.stage === "Queued" ||
+                    activeArt?.status?.stage === "Resolving" ||
+                    activeArt?.status?.stage === "Archiving" ||
+                    (activeProgress <= 0 && activeTotal <= 0));
+                const activeTelemetry =
+                  activeSpeed > 0
+                    ? `${formatByteValue(activeSpeed)}/s`
+                    : activeTotal > 0
+                      ? `${formatByteValue(activeProcessed)} / ${formatByteValue(activeTotal)}`
+                      : `${activeProgress}%`;
+                const versionSummaryText = group.isGamePkg
+                  ? singleArt &&
+                    isFloatingVersionAlias(singleArt.spec.version) &&
+                    singleArt.status?.build
+                    ? `${singleArt.spec.version} (Build ${singleArt.status.build.slice(0, 12)})`
+                    : group.latestVersion
+                  : formatAddonVersion(group.latestVersion);
+                const versionPrimaryText =
+                  group.artifacts.length > 1
+                    ? `${versionSummaryText} 等 ${group.artifacts.length} 个版本`
+                    : versionSummaryText;
+                const sizeSummaryText = formatByteValue(group.totalSizeBytes);
+                const newerLabel = group.upstreamNewerVersion
+                  ? group.isGamePkg
+                    ? group.upstreamNewerVersion
+                    : formatAddonVersion(group.upstreamNewerVersion)
+                  : "";
+                const isRowBusy = Boolean(
+                  (failedArt && busyCoord === failedArt.metadata.name) ||
+                    (singleArt && busyCoord === singleArt.metadata.name) ||
+                    busyCoord === group.artifacts[0]?.metadata.name,
+                );
+                const floatingArt =
+                  !group.isLocalUpload &&
+                  !activeArt &&
+                  !failedArt &&
+                  !newerLabel &&
+                  group.isGamePkg
+                    ? group.artifacts.find(
+                        (a) =>
+                          isFloatingVersionAlias(a.spec.version) &&
+                          a.status?.phase === "Ready",
+                      )
+                    : undefined;
+                const overflowItems: MenuItem[] = [
+                  {
+                    label: "版本管理",
+                    icon: <Layers className="h-4 w-4" />,
+                    onSelect: () => selectGroup(group.key),
+                  },
+                ];
+                if (!isExternalRegistry) {
+                  if (!group.isLocalUpload && activeArt?.status?.activeTaskID) {
+                    overflowItems.push({
+                      label: "取消拉取",
+                      icon: <Square className="h-3.5 w-3.5" />,
+                      danger: true,
+                      disabled: isRowBusy,
+                      onSelect: () => void handleCancelArtifact(activeArt),
+                    });
+                  }
+                  if (!group.isLocalUpload && !activeArt && failedArt) {
+                    overflowItems.push({
+                      label: "重新拉取",
+                      icon: <RefreshCw className="h-4 w-4" />,
+                      disabled: isRowBusy,
+                      onSelect: () => void handleRefreshArtifact(failedArt),
+                    });
+                  } else if (!group.isLocalUpload && !activeArt && !failedArt && newerLabel) {
+                    overflowItems.push({
+                      label: `更新至 ${newerLabel}`,
+                      icon: <ArrowUpCircle className="h-4 w-4" />,
+                      disabled: isRowBusy,
+                      onSelect: () => void handleUpdateToLatest(group),
+                    });
+                  } else if (floatingArt) {
+                    overflowItems.push({
+                      label: "检查更新",
+                      icon: <RefreshCw className="h-4 w-4" />,
+                      disabled: busyCoord === floatingArt.metadata.name,
+                      onSelect: () => void handleRefreshArtifact(floatingArt),
+                    });
+                  } else if (
+                    !group.isGamePkg &&
+                    !group.isLocalUpload &&
+                    !activeArt &&
+                    !failedArt
+                  ) {
+                    overflowItems.push({
+                      label: "检查更新",
+                      icon: <RefreshCw className="h-4 w-4" />,
+                      disabled: isRowBusy,
+                      onSelect: () => void handleUpdateToLatest(group),
+                    });
+                  }
+                  if (logTarget && !group.isLocalUpload) {
+                    overflowItems.push({
+                      label: "查看日志",
+                      icon: <LogIcon className="h-4 w-4" />,
+                      onSelect: () => setLogArtifactName(logTarget.metadata.name),
+                    });
+                  }
+                  if (!group.isLocalUpload) {
+                    overflowItems.push({
+                      label: "清理缓存",
+                      icon: <Trash2 className="h-4 w-4" />,
+                      danger: true,
+                      onSelect: () =>
+                        setCleaningTarget({
+                          artifactNames: group.artifactNames,
+                          label: group.title,
+                        }),
+                    });
+                  }
+                }
+
+                return (
+                  <div key={`${group.key}-m`} className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {group.iconUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={group.iconUrl}
+                            alt=""
+                            className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-[#E3E6F2]"
+                          />
+                        ) : (
+                          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#F4F6FC] text-[#5B6075] ring-1 ring-[#E3E6F2]">
+                            <PackageIcon className="h-4 w-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => selectGroup(group.key)}
+                            className="block max-w-full truncate text-left text-[14px] font-semibold text-[#14161F] hover:text-[#2B3AE8]"
+                            title={group.title}
+                          >
+                            {group.title}
+                          </button>
+                          <div
+                            className={`mt-0.5 truncate text-[11px] ${
+                              group.overallPhase === "Failed" ? "text-[#B42318]" : "text-[#8A90A6]"
+                            }`}
+                            title={group.subtitle}
+                          >
+                            {group.subtitle}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {group.overallPhase === "Syncing" && activeArt ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#2B3AE8]">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            {artifactStageShortLabel(activeArt)}
+                          </span>
+                        ) : group.overallPhase === "Failed" ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B42318]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#D92D20]" aria-hidden />
+                            异常
+                          </span>
+                        ) : group.overallPhase === "Local" ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#9CA3AF]" aria-hidden />
+                            本地上传
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#067647]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
+                            已就绪
+                          </span>
+                        )}
+                        <MoreMenu
+                          label={`更多操作 (${group.title})`}
+                          className="h-7 w-7 bg-transparent"
+                          items={overflowItems}
+                        />
+                      </div>
+                    </div>
+
+                    {activeArt && (
+                      <div className="space-y-1">
+                        {isIndeterminate ? (
+                          <progress max={100} className="gp-progress h-[5px] w-full" aria-label="同步进度" />
+                        ) : (
+                          <progress
+                            max={100}
+                            value={Math.min(100, Math.max(0, activeProgress))}
+                            className="gp-progress h-[5px] w-full"
+                            aria-label="同步进度"
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                      <div className="flex items-center justify-between gap-3 py-2">
+                        <dt className="shrink-0 text-[#8A90A6]">所属游戏</dt>
+                        <dd className="min-w-0 truncate text-right text-[#5B6075]">{group.appLabel}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 py-2">
+                        <dt className="shrink-0 text-[#8A90A6]">{activeArt ? "同步进度" : "版本与大小"}</dt>
+                        <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
+                          {activeArt
+                            ? `${activeArt.spec.version} · ${activeTelemetry}`
+                            : `${versionPrimaryText} · ${sizeSummaryText}`}
+                        </dd>
+                      </div>
+                      {!activeArt && newerLabel && (
+                        <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                          <dt className="shrink-0 text-[#8A90A6]">上游更新</dt>
+                          <dd className="min-w-0 truncate text-right">
+                            <button
+                              type="button"
+                              disabled={isRowBusy}
+                              onClick={() => void handleUpdateToLatest(group)}
+                              className="font-medium text-[#2B3AE8] hover:underline disabled:opacity-50"
+                            >
+                              可升级至 {newerLabel}
+                            </button>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                );
+              })}
+            </div>
+
             <div
               tabIndex={0}
               role="region"
               aria-label="镜像缓存列表"
-              className="flex-1 overflow-x-auto [scrollbar-gutter:stable] focus:outline-none"
+              className="hidden flex-1 overflow-x-auto [scrollbar-gutter:stable] focus:outline-none md:block"
             >
                 <table className="w-full min-w-[840px] table-fixed text-left text-sm">
                   <colgroup>

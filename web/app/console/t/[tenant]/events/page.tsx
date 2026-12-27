@@ -461,38 +461,42 @@ export default function WorkspaceEventsPage() {
         ]}
       />
 
-      <search aria-label="告警筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <search aria-label="告警筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="order-2 flex max-w-full flex-wrap items-center gap-2.5 sm:order-1">
           {tab === "alerts" && (
-            <Segmented
-              label="告警状态筛选"
-              value={alertStatusFilter}
-              onChange={(v) => setAlertStatusFilter(v as "all" | "firing" | "resolved")}
-              items={[
-                { value: "all", label: "全部" },
-                { value: "firing", label: "触发中" },
-                { value: "resolved", label: "已恢复" },
-              ]}
-            />
+            <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <Segmented
+                label="告警状态筛选"
+                value={alertStatusFilter}
+                onChange={(v) => setAlertStatusFilter(v as "all" | "firing" | "resolved")}
+                items={[
+                  { value: "all", label: "全部" },
+                  { value: "firing", label: "触发中" },
+                  { value: "resolved", label: "已恢复" },
+                ]}
+              />
+            </div>
           )}
 
           {tab === "deliveries" && (
             <>
-              <Segmented
-                label="通知送达状态筛选"
-                value={deliveryStatusFilter}
-                onChange={(v) => {
-                  const next = v as "all" | "delivered" | "retrying" | "failed";
-                  setDeliveryStatusFilter(next);
-                  patchUrlParams({ status: next === "all" ? null : next });
-                }}
-                items={[
-                  { value: "all", label: "全部" },
-                  { value: "delivered", label: "已送达" },
-                  { value: "retrying", label: "重试中" },
-                  { value: "failed", label: "发送失败" },
-                ]}
-              />
+              <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <Segmented
+                  label="通知送达状态筛选"
+                  value={deliveryStatusFilter}
+                  onChange={(v) => {
+                    const next = v as "all" | "delivered" | "retrying" | "failed";
+                    setDeliveryStatusFilter(next);
+                    patchUrlParams({ status: next === "all" ? null : next });
+                  }}
+                  items={[
+                    { value: "all", label: "全部" },
+                    { value: "delivered", label: "已送达" },
+                    { value: "retrying", label: "重试中" },
+                    { value: "failed", label: "发送失败" },
+                  ]}
+                />
+              </div>
               {activeChannelObj && (
                 <button
                   type="button"
@@ -510,7 +514,7 @@ export default function WorkspaceEventsPage() {
           )}
         </div>
 
-        <div className="relative w-64 sm:w-72">
+        <div className="order-1 relative w-full sm:order-2 sm:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
           <Input
             type="search"
@@ -523,7 +527,7 @@ export default function WorkspaceEventsPage() {
         </div>
       </search>
 
-      <Card className="flex min-h-[460px] flex-col overflow-hidden">
+      <Card className="flex flex-col overflow-hidden sm:min-h-[460px]">
 
         {tab === "alerts" ? (
           <AlertsTimelinePanel
@@ -596,7 +600,7 @@ export default function WorkspaceEventsPage() {
         title={editingId ? "编辑通知渠道" : "添加通知渠道"}
         width="max-w-lg"
         footer={
-          <div className="flex w-full items-center justify-between">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <Button
               variant="secondary"
               onClick={() => void handleSaveChannel(true)}

@@ -190,7 +190,22 @@ export function QuotaChangesSection({
         />
       ) : (
         <>
-          <div tabIndex={0} role="region" aria-label="变更记录" className="overflow-x-auto">
+          {/* Mobile Uniform 3-Line Expandable Quota Change Cards */}
+          <div className="divide-y divide-[#EEF0F7] md:hidden">
+            {changes.map((c) => (
+              <ChangeCard
+                key={c.metadata.uid || c.metadata.name}
+                change={c}
+                orders={orders}
+                planLabel={planLabel}
+                open={expanded === c.metadata.name}
+                onToggle={() => setExpanded((cur) => (cur === c.metadata.name ? "" : c.metadata.name))}
+              />
+            ))}
+          </div>
+
+          {/* Desktop 5-Column Quota Change Table */}
+          <div tabIndex={0} role="region" aria-label="变更记录" className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#5B6075]">
@@ -216,7 +231,7 @@ export function QuotaChangesSection({
             </table>
           </div>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-[#EEF0F7] px-6 py-3 text-[13px] text-[#5B6075]">
+            <div className="flex flex-col items-center justify-between gap-2 border-t border-[#EEF0F7] px-4 py-3 text-[13px] text-[#5B6075] sm:flex-row sm:px-6">
               <span className="tabular-nums">
                 第 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, total)} 条，共 {total} 条
               </span>
@@ -248,6 +263,88 @@ export function QuotaChangesSection({
         </>
       )}
     </>
+  );
+}
+
+function ChangeCard({
+  change: c,
+  orders,
+  planLabel,
+  open,
+  onToggle,
+}: {
+  change: QuotaPolicyChangeItem;
+  orders: Map<string, QuotaOrderItem>;
+  planLabel: (name: string) => string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const triggers = useMemo(() => triggerOrders(c, orders), [c, orders]);
+  const reason = changeReason(c, triggers);
+  const linked = (c.orderIDs || []).map((id) => orders.get(id)).filter((o): o is QuotaOrderItem => !!o);
+  const expiredBase = c.changeKind === "Expiry" ? linked.find((o) => o.orderKind === "BasePlan") : undefined;
+  const sourceOrder = triggers[0] || expiredBase;
+  const sourceLabel = sourceOrder
+    ? `${expiredBase && !triggers[0] ? "到期：" : ""}${orderSourceText(sourceOrder, planLabel(sourceOrder.planName))}`
+    : "";
+  const expiryLabel = c.target?.expiresAt ? `至 ${formatDateTime(c.target.expiresAt)}` : "";
+  const summaryItems = changeSummary(c)
+    .split(" · ")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="px-4 py-3.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="w-full space-y-2 text-left"
+      >
+        <div className="flex h-6 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Badge tone={reason.tone} className="shrink-0 whitespace-nowrap">
+              {reason.label}
+            </Badge>
+            <span className="truncate text-xs tabular-nums text-[#8A90A6]">
+              {formatDateTime(c.metadata.creationTimestamp)}
+            </span>
+          </div>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#8A90A6] transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {summaryItems.map((item) => (
+            <span
+              key={item}
+              className="rounded-md bg-[#F4F6FB] px-2 py-0.5 text-xs font-medium tabular-nums text-[#14161F]"
+            >
+              {item}
+            </span>
+          ))}
+        </div>
+        {(sourceLabel || expiryLabel) && (
+          <div className="flex items-center justify-between gap-2 text-xs leading-5 text-[#5B6075]">
+            {sourceLabel ? (
+              <span className="min-w-0 truncate" title={sourceLabel}>
+                {sourceLabel}
+                {triggers.length > 1 ? ` (+${triggers.length - 1})` : ""}
+              </span>
+            ) : (
+              <span />
+            )}
+            {expiryLabel && <span className="shrink-0 tabular-nums text-[#8A90A6]">{expiryLabel}</span>}
+          </div>
+        )}
+      </button>
+      {open && (
+        <div className="mt-3 rounded-xl bg-[#F7F8FC] p-3">
+          <ChangeDetail change={c} linked={linked} planLabel={planLabel} />
+        </div>
+      )}
+    </div>
   );
 }
 

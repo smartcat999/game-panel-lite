@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useId, useMemo, useState, type React
 import {
   Activity,
   ArrowLeft,
+  Eye,
   Globe,
   KeyRound,
   LayoutGrid,
@@ -24,9 +25,15 @@ import {
   GatewayMetricsModal,
   GatewayStatusBadge,
 } from "../../../components/console/admin/GatewayCharts";
+import {
+  GatewayP2PComponentRow,
+  GatewayP2PPeersModal,
+  GatewayP2PRoomsTable,
+  GatewayProbeModal,
+} from "../../../components/console/admin/GatewayP2POps";
 import { validateName } from "../../../components/console/admin/validation";
 import { openFloatingToolbox } from "../../../components/console/FloatingToolbox";
-import { formatRateBytes, relativeTime } from "../../lib/format";
+import { formatBytes, formatRateBytes, relativeTime } from "../../lib/format";
 import { tenantRoute, tenantServerRoute } from "../../lib/routes";
 import { errorMessage } from "../../lib/session";
 import { patchUrlParams, readUrlEnum, readUrlParam } from "../../lib/urlState";
@@ -36,8 +43,11 @@ import type {
   GatewayItem,
   GatewayMetricSample,
   GatewayMetricsResponse,
+  GatewayP2PMetricsResponse,
+  GatewayProbeResult,
   GatewayProvider,
   KubeList,
+  P2PActiveRoomItem,
   RelayLeaseItem,
 } from "../../lib/types";
 import {
@@ -119,6 +129,22 @@ function validateRelayEndpoint(raw: string): string {
   return "";
 }
 
+function formatRelayEntryDisplay(endpoint: string, fallbackHost: string): { hostPort: string; schemeLabel: string } {
+  const trimmed = endpoint.trim();
+  if (trimmed) {
+    try {
+      const u = new URL(trimmed);
+      return {
+        hostPort: u.host || fallbackHost || trimmed,
+        schemeLabel: u.protocol === "wss:" ? "WSS" : "WS",
+      };
+    } catch {
+      // Fallback to raw display if not a standard URL
+    }
+  }
+  return { hostPort: trimmed || fallbackHost || "—", schemeLabel: "WS" };
+}
+
 function validateRelayPortBounds(
   relayMinRaw: string,
   relayMaxRaw: string,
@@ -141,6 +167,8 @@ function validateRelayPortBounds(
 
 const DEFAULT_RELAY_IMAGE =
   "registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-relay-server:latest";
+const DEFAULT_P2P_NODE_IMAGE =
+  "registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/gamepanel-p2p-node:latest";
 
 function defaultXdsEndpoint(): string {
   if (typeof window === "undefined") return "127.0.0.1:18000";
@@ -202,8 +230,9 @@ function buildGatewayDockerCommand(opts: {
   apiEndpointRaw: string;
   token: string;
   relay?: GatewayItem["relay"];
+  p2p?: GatewayItem["p2p"];
 }): string {
-  const { gatewayName, provider, xdsEndpointRaw, apiEndpointRaw, token, relay } = opts;
+  const { gatewayName, provider, xdsEndpointRaw, apiEndpointRaw, token, relay, p2p } = opts;
   const parts: string[] = [
     "sudo sysctl -w net.core.rmem_max=16777216 net.core.wmem_max=16777216 >/dev/null 2>&1 || true",
   ];
@@ -304,6 +333,22 @@ function buildGatewayDockerCommand(opts: {
         DEFAULT_RELAY_IMAGE,
     );
   }
+  if (p2p?.enabled) {
+    const p2pPort = p2p.port || 11010;
+    const p2pBw = p2p.bandwidthLimitMB || 10;
+    const apiUrl = apiEndpointRaw.trim().replace(/\/+$/, "") || defaultApiEndpoint();
+    parts.push(
+      `docker pull ${DEFAULT_P2P_NODE_IMAGE}`,
+      `(docker rm -f gamepanel-p2p-${gatewayName} >/dev/null 2>&1 || true)`,
+      `docker run -d --name gamepanel-p2p-${gatewayName} --restart unless-stopped --network host ` +
+        `-e GP_P2P_SIGNAL_PORT=${p2pPort} ` +
+        `-e GP_P2P_BW_LIMIT_MB=${p2pBw} ` +
+        `-e GP_P2P_CONTROL_PLANE_URL=${shellQuote(apiUrl)} ` +
+        `-e GP_P2P_GATEWAY_NAME=${shellQuote(gatewayName)} ` +
+        `-e GP_P2P_GATEWAY_TOKEN=${shellQuote(token)} ` +
+        DEFAULT_P2P_NODE_IMAGE,
+    );
+  }
   return parts.join(" && ");
 }
 
@@ -333,6 +378,13 @@ function customRelayEndpointOf(gw: GatewayItem): string {
   return ep;
 }
 
+function formatHeartbeatTooltip(iso?: string): string | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return `最近心跳：${d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+}
+
 function CardStat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -356,7 +408,15 @@ export default function AdminGatewaysPage() {
 
   const [selectedGatewayName, setSelectedGatewayName] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<GatewayDetailTab>("overview");
+  const [channelFilter, setChannelFilter] = useState<"ports" | "p2p">("ports");
   const [urlHydrated, setUrlHydrated] = useState(false);
+
+  const [p2pMetrics, setP2PMetrics] = useState<GatewayP2PMetricsResponse | null>(null);
+  const [drainingBusy, setDrainingBusy] = useState(false);
+  const [inspectP2PRoom, setInspectP2PRoom] = useState<P2PActiveRoomItem | null>(null);
+  const [probeOpen, setProbeOpen] = useState(false);
+  const [probeLoading, setProbeLoading] = useState(false);
+  const [probeResult, setProbeResult] = useState<GatewayProbeResult | null>(null);
 
   const [metricsGateway, setMetricsGateway] = useState<GatewayItem | null>(null);
   const [metricsWindow, setMetricsWindow] = useState<"15m" | "1h" | "6h">("15m");
@@ -380,6 +440,11 @@ export default function AdminGatewaysPage() {
   const [formRelayEndpoint, setFormRelayEndpoint] = useState("");
   const [formRelayPortMin, setFormRelayPortMin] = useState("30001");
   const [formRelayPortMax, setFormRelayPortMax] = useState("39999");
+  const [formP2PEnabled, setFormP2PEnabled] = useState(false);
+  const [formP2PPort, setFormP2PPort] = useState("11010");
+  const [formP2PDraining, setFormP2PDraining] = useState(false);
+  const [formP2PRelayMode, setFormP2PRelayMode] = useState<"auto" | "coordinate-only">("auto");
+  const [formP2PBwLimitMB, setFormP2PBwLimitMB] = useState("10");
   const [formDisabled, setFormDisabled] = useState(false);
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [blurred, setBlurred] = useState<Record<string, boolean>>({});
@@ -399,6 +464,7 @@ export default function AdminGatewaysPage() {
     portMin?: number;
     portMax?: number;
     relay?: GatewayItem["relay"];
+    p2p?: GatewayItem["p2p"];
   } | null>(null);
   const [xdsEndpoint, setXdsEndpoint] = useState(() => defaultXdsEndpoint());
   const [apiEndpoint, setApiEndpoint] = useState(() => defaultApiEndpoint());
@@ -564,6 +630,98 @@ export default function AdminGatewaysPage() {
     return () => window.clearInterval(id);
   }, [activeMetricsGatewayName, metricsWindow, loadGatewayMetrics]);
 
+  const loadP2PMetrics = useCallback(
+    async (gwName: string, win: "15m" | "1h" | "6h") => {
+      try {
+        const res = await apiFetch(
+          `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}/p2p-metrics?window=${win}`,
+        );
+        if (!res.ok) return;
+        const body = (await res.json()) as GatewayP2PMetricsResponse;
+        setP2PMetrics(body);
+      } catch {
+        // transient polling blip
+      }
+    },
+    [apiFetch],
+  );
+
+  useEffect(() => {
+    if (!selectedGateway || (detailTab !== "overview" && detailTab !== "mappings")) return;
+    const gwName = selectedGateway.metadata.name;
+    void loadP2PMetrics(gwName, metricsWindow);
+    const id = window.setInterval(() => {
+      void loadP2PMetrics(gwName, metricsWindow);
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [selectedGateway, detailTab, metricsWindow, loadP2PMetrics]);
+
+  const runGatewayProbe = useCallback(
+    async (gwName: string) => {
+      setProbeOpen(true);
+      setProbeLoading(true);
+      try {
+        const res = await apiFetch(
+          `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}/p2p-probe`,
+          { method: "POST" },
+        );
+        if (!res.ok) throw new Error(await errorMessage(res, "连通性检测失败"));
+        setProbeResult((await res.json()) as GatewayProbeResult);
+      } catch (err) {
+        toast("error", err instanceof Error ? err.message : "连通性检测失败");
+      } finally {
+        setProbeLoading(false);
+      }
+    },
+    [apiFetch, toast],
+  );
+
+  const toggleGatewayP2PDrain = useCallback(
+    async (gw: GatewayItem) => {
+      setDrainingBusy(true);
+      try {
+        const nextDraining = !Boolean(gw.p2p?.draining);
+        const res = await apiFetch(
+          `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gw.metadata.name)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              p2p: {
+                enabled: true,
+                port: gw.p2p?.port || 11010,
+                relayMode: gw.p2p?.relayMode || "auto",
+                bandwidthLimitMB: gw.p2p?.bandwidthLimitMB || 10,
+                draining: nextDraining,
+              },
+            }),
+          },
+        );
+        if (!res.ok) throw new Error(await errorMessage(res, "更新 P2P 调度状态失败"));
+        toast("success", nextDraining ? "已设为维护摘除" : "已恢复 P2P 调度");
+        await Promise.all([reload(), loadGatewaySnapshots(), loadP2PMetrics(gw.metadata.name, metricsWindow)]);
+      } catch (err) {
+        toast("error", err instanceof Error ? err.message : "更新 P2P 调度状态失败");
+      } finally {
+        setDrainingBusy(false);
+      }
+    },
+    [apiFetch, loadGatewaySnapshots, loadP2PMetrics, metricsWindow, reload, toast],
+  );
+
+  const disconnectGatewayP2PRoom = useCallback(
+    async (gwName: string, room: P2PActiveRoomItem) => {
+      if (!room.lobbyName) return;
+      const res = await apiFetch(
+        `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}/p2p-rooms/${encodeURIComponent(room.lobbyName)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) throw new Error(await errorMessage(res, "强制下架房间失败"));
+      toast("success", `已强制下架「${room.title}」`);
+      await loadP2PMetrics(gwName, metricsWindow);
+    },
+    [apiFetch, loadP2PMetrics, metricsWindow, toast],
+  );
+
   const populateFormFields = useCallback((gw: GatewayItem) => {
     setFormName(gw.metadata.name);
     setFormProvider(gw.provider);
@@ -583,6 +741,11 @@ export default function AdminGatewaysPage() {
       : 30001;
     setFormRelayPortMin(gw.relay?.portRange?.min ? String(gw.relay.portRange.min) : String(fallbackRelayMin));
     setFormRelayPortMax(gw.relay?.portRange?.max ? String(gw.relay.portRange.max) : "39999");
+    setFormP2PEnabled(Boolean(gw.p2p?.enabled));
+    setFormP2PPort(gw.p2p?.port ? String(gw.p2p.port) : "11010");
+    setFormP2PDraining(Boolean(gw.p2p?.draining));
+    setFormP2PRelayMode(gw.p2p?.relayMode === "coordinate-only" ? "coordinate-only" : "auto");
+    setFormP2PBwLimitMB(gw.p2p?.bandwidthLimitMB ? String(gw.p2p.bandwidthLimitMB) : "10");
     setFormDisabled(Boolean(gw.disabled));
     setDirty({});
     setBlurred({});
@@ -762,6 +925,14 @@ export default function AdminGatewaysPage() {
       const origRelayMax = target.relay?.portRange?.max ? String(target.relay.portRange.max) : "39999";
       if (formRelayPortMin.trim() !== origRelayMin || formRelayPortMax.trim() !== origRelayMax) return true;
     }
+    const origP2PEnabled = Boolean(target.p2p?.enabled);
+    if (formP2PEnabled !== origP2PEnabled) return true;
+    if (formP2PEnabled) {
+      if (formP2PPort.trim() !== String(target.p2p?.port || 11010)) return true;
+      if (formP2PDraining !== Boolean(target.p2p?.draining)) return true;
+      if (formP2PRelayMode !== (target.p2p?.relayMode === "coordinate-only" ? "coordinate-only" : "auto")) return true;
+      if (formP2PBwLimitMB.trim() !== String(target.p2p?.bandwidthLimitMB || 10)) return true;
+    }
     return false;
   }
 
@@ -835,6 +1006,15 @@ export default function AdminGatewaysPage() {
           portRange: { min: parseInt(formRelayPortMin.trim(), 10), max: parseInt(formRelayPortMax.trim(), 10) },
         }
       : { enabled: false };
+    payload.p2p = formP2PEnabled
+      ? {
+          enabled: true,
+          port: parseInt(formP2PPort.trim(), 10) || 11010,
+          draining: formP2PDraining,
+          relayMode: formP2PRelayMode,
+          bandwidthLimitMB: parseInt(formP2PBwLimitMB.trim(), 10) || 10,
+        }
+      : { enabled: false };
 
     setSaving(true);
     try {
@@ -906,6 +1086,7 @@ export default function AdminGatewaysPage() {
         portMin: gw.portRange?.min,
         portMax: gw.portRange?.max,
         relay: gw.relay,
+        p2p: gw.p2p,
       });
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "签发网关接入凭证失败");
@@ -997,57 +1178,76 @@ export default function AdminGatewaysPage() {
           />
 
           {gateways.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-3">
-              <Segmented<ProviderFilter>
-                label="按接入方式筛选"
-                value={filter}
-                onChange={changeFilter}
-                items={[
-                  { value: "all", label: "全部" },
-                  { value: "direct", label: "节点直连" },
-                  { value: "envoy", label: "Envoy 转发" },
-                  { value: "cloudlb", label: "云负载均衡" },
-                ]}
-              />
-              <div className="relative ml-auto w-full sm:w-64">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
-                  aria-hidden
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜索名称、连接地址或地域"
-                  aria-label="搜索网络接入"
-                  className="pl-9"
+            <div className="mb-5 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:gap-3">
+              <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
+                <Segmented<ProviderFilter>
+                  label="按接入方式筛选"
+                  value={filter}
+                  onChange={changeFilter}
+                  items={[
+                    { value: "all", label: "全部" },
+                    { value: "direct", label: "节点直连" },
+                    { value: "envoy", label: "Envoy 转发" },
+                    { value: "cloudlb", label: "云负载均衡" },
+                  ]}
                 />
               </div>
-              <Segmented<ViewMode>
-                label="显示方式"
-                value={view}
-                onChange={changeView}
-                items={[
-                  {
-                    value: "cards",
-                    label: (
-                      <>
-                        <LayoutGrid className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">卡片视图</span>
-                      </>
-                    ),
-                  },
-                  {
-                    value: "table",
-                    label: (
-                      <>
-                        <List className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">列表视图</span>
-                      </>
-                    ),
-                  },
-                ]}
-              />
+              <div className="order-1 flex w-full items-center gap-2 sm:order-2 sm:ml-auto sm:w-auto">
+                <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
+                    aria-hidden
+                  />
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="搜索名称、连接地址或地域"
+                    aria-label="搜索网络接入"
+                    className="pl-9"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => changeView(view === "cards" ? "table" : "cards")}
+                  aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
+                >
+                  {view === "cards" ? (
+                    <List className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <LayoutGrid className="h-4 w-4" aria-hidden />
+                  )}
+                </button>
+              </div>
+              <div className="hidden sm:order-3 sm:block">
+                <Segmented<ViewMode>
+                  label="显示方式"
+                  value={view}
+                  onChange={changeView}
+                  items={[
+                    {
+                      value: "cards",
+                      label: (
+                        <>
+                          <LayoutGrid className="h-4 w-4" aria-hidden />
+                          <span className="sr-only">卡片视图</span>
+                        </>
+                      ),
+                    },
+                    {
+                      value: "table",
+                      label: (
+                        <>
+                          <List className="h-4 w-4" aria-hidden />
+                          <span className="sr-only">列表视图</span>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
             </div>
           )}
 
@@ -1183,7 +1383,7 @@ export default function AdminGatewaysPage() {
                           <span className="text-[#8A90A6]">不经过转发代理</span>
                         )}
                       </CardStat>
-                      <CardStat label="活跃连接 / 会话">
+                      <CardStat label="活跃连接">
                         {isEnvoy || gw.relay?.enabled ? (
                           <Mono>{`TCP ${rt?.activeTcpConnections ?? 0} · UDP ${rt?.activeUdpSessions ?? 0}`}</Mono>
                         ) : (
@@ -1207,12 +1407,18 @@ export default function AdminGatewaysPage() {
                           "正常"
                         )}
                       </CardStat>
-                      <CardStat label="最近同步">
-                        {isEnvoy
-                          ? rt?.lastSeenTime
-                            ? `${relativeTime(rt.lastSeenTime)}活跃${rt.ackedVersion ? ` · v${rt.ackedVersion}` : ""}`
-                            : "等待首次同步"
-                          : `${u.ports} 个生效端口`}
+                      <CardStat label={isEnvoy ? "配置版本" : "生效端口"}>
+                        {isEnvoy ? (
+                          rt?.lastSeenTime ? (
+                            <span title={formatHeartbeatTooltip(rt.lastSeenTime)}>
+                              <Mono>{rt.ackedVersion ? `xDS v${rt.ackedVersion}` : "已同步"}</Mono>
+                            </span>
+                          ) : (
+                            "等待首次同步"
+                          )
+                        ) : (
+                          `${u.ports} 个端口`
+                        )}
                       </CardStat>
                     </div>
 
@@ -1428,8 +1634,9 @@ export default function AdminGatewaysPage() {
               </button>
 
               <PageHeader
+                mobileStackActions
                 title={
-                  <span className="inline-flex flex-wrap items-center gap-3">
+                  <span className="inline-flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <span>{gw.metadata.name}</span>
                     <GatewayStatusBadge gw={gw} />
                   </span>
@@ -1449,25 +1656,89 @@ export default function AdminGatewaysPage() {
                   </span>
                 }
                 actions={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      icon={<LogIcon className="h-4 w-4" aria-hidden />}
-                      onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
-                    >
-                      网关日志
-                    </Button>
-                    {(isEnvoy || Boolean(gw.relay?.enabled)) && (
+                  <>
+                    {/* Mobile: fixed 2 direct actions + overflow MoreMenu (infinite scalability) */}
+                    <div className="flex w-full items-center gap-2 sm:hidden">
+                      {isEnvoy || Boolean(gw.relay?.enabled) || Boolean(gw.p2p?.enabled) ? (
+                        <>
+                          <Button
+                            variant={(rt?.connectedReplicas ?? 0) > 0 ? "secondary" : "primary"}
+                            className="min-w-0 flex-1"
+                            icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                            loading={tokenBusy === gw.metadata.name}
+                            onClick={() => requestGatewayToken(gw)}
+                          >
+                            {(rt?.connectedReplicas ?? 0) > 0 ? "接入凭证" : "签发凭证"}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="min-w-0 flex-1"
+                            icon={<Activity className="h-4 w-4" aria-hidden />}
+                            onClick={() => void runGatewayProbe(gw.metadata.name)}
+                          >
+                            连通性检测
+                          </Button>
+                          <MoreMenu
+                            label="更多网关操作"
+                            className="h-9 w-9 shrink-0 rounded-lg border border-[#D5DAEE] bg-white hover:bg-[#F5F7FD]"
+                            items={[
+                              {
+                                label: "网关日志",
+                                icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                onSelect: () => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name }),
+                              },
+                            ]}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <Button
+                            variant="secondary"
+                            className="min-w-0 flex-1"
+                            icon={<Activity className="h-4 w-4" aria-hidden />}
+                            onClick={() => void runGatewayProbe(gw.metadata.name)}
+                          >
+                            连通性检测
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="min-w-0 flex-1"
+                            icon={<LogIcon className="h-4 w-4" aria-hidden />}
+                            onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
+                          >
+                            网关日志
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                    {/* Desktop: all actions expanded */}
+                    <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                       <Button
-                        variant={(rt?.connectedReplicas ?? 0) > 0 ? "secondary" : "primary"}
-                        icon={<KeyRound className="h-4 w-4" aria-hidden />}
-                        loading={tokenBusy === gw.metadata.name}
-                        onClick={() => requestGatewayToken(gw)}
+                        variant="secondary"
+                        icon={<Activity className="h-4 w-4" aria-hidden />}
+                        onClick={() => void runGatewayProbe(gw.metadata.name)}
                       >
-                        {(rt?.connectedReplicas ?? 0) > 0 ? "部署与凭证" : "签发接入凭证"}
+                        连通性检测
                       </Button>
-                    )}
-                  </div>
+                      <Button
+                        variant="secondary"
+                        icon={<LogIcon className="h-4 w-4" aria-hidden />}
+                        onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
+                      >
+                        网关日志
+                      </Button>
+                      {(isEnvoy || Boolean(gw.relay?.enabled) || Boolean(gw.p2p?.enabled)) && (
+                        <Button
+                          variant={(rt?.connectedReplicas ?? 0) > 0 ? "secondary" : "primary"}
+                          icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                          loading={tokenBusy === gw.metadata.name}
+                          onClick={() => requestGatewayToken(gw)}
+                        >
+                          {(rt?.connectedReplicas ?? 0) > 0 ? "接入凭证" : "签发凭证"}
+                        </Button>
+                      )}
+                    </div>
+                  </>
                 }
               />
 
@@ -1482,8 +1753,8 @@ export default function AdminGatewaysPage() {
                 }}
                 items={[
                   { value: "overview", label: "概览" },
-                  { value: "mappings", label: "端口映射" },
-                  { value: "nodes", label: "关联节点" },
+                  { value: "mappings", label: "连接" },
+                  { value: "nodes", label: "节点" },
                   { value: "settings", label: "设置" },
                 ]}
               />
@@ -1524,21 +1795,27 @@ export default function AdminGatewaysPage() {
                   gw.parameters?.udpIdleTimeout ? `UDP 超时 ${gw.parameters.udpIdleTimeout}` : "",
                 ].filter(Boolean);
 
+                const showForwardingCharts = isEnvoy || relayEnabled;
+                const showP2PCharts = Boolean(gw.p2p?.enabled) || Boolean(p2pMetrics?.healthy);
+
                 return (
                   <div className="space-y-4">
                     <Card>
-                      {(isEnvoy || relayEnabled) && (
+                      {(showForwardingCharts || showP2PCharts) && (
                         <GatewayMetricsCard
                           gw={gw}
                           samples={metricsSamples}
                           loading={metricsLoading}
                           windowValue={metricsWindow}
                           onWindowChange={setMetricsWindow}
+                          showForwarding={showForwardingCharts}
+                          showP2P={showP2PCharts}
+                          p2pMetrics={p2pMetrics}
                         />
                       )}
                       <div
                         className={`grid grid-cols-1 gap-4 px-6 py-4 sm:grid-cols-2 lg:grid-cols-3 ${
-                          isEnvoy || relayEnabled ? "border-t border-[#EEF0F7]" : ""
+                          showForwardingCharts || showP2PCharts ? "border-t border-[#EEF0F7]" : ""
                         }`}
                       >
                         <div className="min-w-0">
@@ -1585,30 +1862,324 @@ export default function AdminGatewaysPage() {
                     </Card>
 
                     <Card className="overflow-hidden">
-                      <CardHeader
-                        title="数据面组件"
-                        description={
-                          relayEnabled
-                            ? "同机共部署的云服转发与桌面端公网中继引擎"
-                            : "当前网络接入的数据面转发引擎"
-                        }
-                      />
-                      <div tabIndex={0} role="region" aria-label="数据面组件" className="overflow-x-auto">
-                        <table className="w-full min-w-[880px] table-fixed text-left text-sm">
+                      <CardHeader title="接入服务" />
+                      {/* Mobile: Key-Value Detail Rows (Plan 2 — zero truncation & clear layering) */}
+                      <div className="divide-y divide-[#EEF0F7] md:hidden">
+                        {/* 1. Primary forwarder component */}
+                        <div className="space-y-2 p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="truncate text-[14px] font-semibold text-[#14161F]">
+                                {isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}
+                              </span>
+                              <span title={formatHeartbeatTooltip(rt?.lastSeenTime)} className="shrink-0">
+                                <GatewayStatusBadge gw={gw} />
+                              </span>
+                            </div>
+                            <MoreMenu
+                              label={`${isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}操作`}
+                              className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
+                              items={[
+                                {
+                                  label: "查看端口映射",
+                                  icon: <Eye className="h-4 w-4" aria-hidden />,
+                                  onSelect: () => {
+                                    setChannelFilter("ports");
+                                    setDetailTab("mappings");
+                                    syncGatewayUrl(gw.metadata.name, "mappings");
+                                  },
+                                },
+                                ...(isEnvoy
+                                  ? [
+                                      {
+                                        label: "查看转发监控",
+                                        icon: <Activity className="h-4 w-4" aria-hidden />,
+                                        onSelect: () => setMetricsGateway(gw),
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  label: "查看组件日志",
+                                  icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                  onSelect: () =>
+                                    openFloatingToolbox({
+                                      tool: "logs",
+                                      gateway: gw.metadata.name,
+                                      service: isEnvoy ? "gateway-envoy" : undefined,
+                                    }),
+                                },
+                              ]}
+                            />
+                          </div>
+                          <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                            <div className="flex items-center justify-between gap-3 py-2">
+                              <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                              <dd className="min-w-0 text-right text-[#3D4258]">
+                                <div className="flex items-center justify-end gap-1">
+                                  <span className="truncate" title={gw.address}>
+                                    <Mono>{gw.address}</Mono>
+                                  </span>
+                                  <CopyButton text={gw.address} label="复制公网地址" />
+                                </div>
+                                {isEnvoy ? (
+                                  rt?.lastSyncError ? (
+                                    <div className="mt-0.5 truncate font-medium text-[#B42318]" title={rt.lastSyncError}>
+                                      同步异常：{rt.lastSyncError}
+                                    </div>
+                                  ) : rt?.connectedPeers?.length ? (
+                                    <div
+                                      className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]"
+                                      title={`控制面副本 ${rt.connectedPeers.join(", ")}${rt.ackedVersion ? ` · 配置 v${rt.ackedVersion}` : ""}`}
+                                    >
+                                      TCP/UDP · {rt.connectedPeers.length} 个副本
+                                    </div>
+                                  ) : (
+                                    <div className="mt-0.5 truncate text-[11px] text-[#B54708]">等待控制面连接</div>
+                                  )
+                                ) : (
+                                  <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">TCP/UDP</div>
+                                )}
+                              </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 py-2">
+                              <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                              <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
+                                {gw.provider === "direct"
+                                  ? "复用计算节点端口"
+                                  : gw.portRange
+                                    ? `${gw.portRange.min}–${gw.portRange.max} · ${
+                                        gw.maxPorts !== undefined && gw.maxPorts !== null
+                                          ? `${allocatedPortsCount}/${gw.maxPorts}`
+                                          : `已用 ${allocatedPortsCount}`
+                                      }`
+                                    : "—"}
+                              </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                              <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                              <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
+                                {isEnvoy
+                                  ? `TCP ${envoyTcp} · UDP ${envoyUdp} · ↓${formatRateBytes(envoyRx)} ↑${formatRateBytes(envoyTx)}`
+                                  : `${gwExposures.length} 路映射 · ${allocatedPortsCount} 端口`}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+
+                        {/* 2. Desktop Relay component */}
+                        {relayEnabled && (
+                          <div className="space-y-2 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="truncate text-[14px] font-semibold text-[#14161F]">
+                                  桌面端公网中继
+                                </span>
+                                <span
+                                  title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}
+                                  className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
+                                    relayConnected ? "text-[#067647]" : "text-[#B54708]"
+                                  }`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      relayConnected ? "bg-[#1F9D55]" : "bg-[#F59E0B]"
+                                    }`}
+                                    aria-hidden
+                                  />
+                                  {relayConnected ? "正常" : "待连接"}
+                                </span>
+                              </div>
+                              <MoreMenu
+                                label="桌面端公网中继操作"
+                                className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
+                                items={[
+                                  {
+                                    label: "查看中继隧道",
+                                    icon: <Eye className="h-4 w-4" aria-hidden />,
+                                    onSelect: () => {
+                                      setChannelFilter("ports");
+                                      setDetailTab("mappings");
+                                      syncGatewayUrl(gw.metadata.name, "mappings");
+                                    },
+                                  },
+                                  {
+                                    label: "查看中继日志",
+                                    icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                    onSelect: () =>
+                                      openFloatingToolbox({
+                                        tool: "logs",
+                                        gateway: gw.metadata.name,
+                                        service: "gateway-relay",
+                                      }),
+                                  },
+                                ]}
+                              />
+                            </div>
+                            <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                              <div className="flex items-center justify-between gap-3 py-2">
+                                <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                                {(() => {
+                                  const rd = formatRelayEntryDisplay(relayEndpoint, gw.address);
+                                  return (
+                                    <dd className="min-w-0 text-right text-[#14161F]">
+                                      <div className="flex items-center justify-end gap-1 font-mono">
+                                        <span className="truncate" title={relayEndpoint}>
+                                          <Mono>{rd.hostPort}</Mono>
+                                        </span>
+                                        <CopyButton text={relayEndpoint} label="复制中继地址" />
+                                      </div>
+                                      <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">
+                                        {rd.schemeLabel} · TCP/UDP
+                                      </div>
+                                    </dd>
+                                  );
+                                })()}
+                              </div>
+                              <div className="flex items-center justify-between gap-3 py-2">
+                                <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                                <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
+                                  {gw.relay?.portRange
+                                    ? `${gw.relay.portRange.min}–${gw.relay.portRange.max} · 已用 ${gwRelays.length}`
+                                    : "—"}
+                                </dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                                <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                                <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
+                                  {relayConnected ? (
+                                    `TCP ${relayTcp} · UDP ${relayUdp} · ↓${formatRateBytes(relayRx)} ↑${formatRateBytes(relayTx)}`
+                                  ) : (
+                                    <span className="font-sans text-[#B54708]">等待 relay-server 心跳上报</span>
+                                  )}
+                                </dd>
+                              </div>
+                            </dl>
+                          </div>
+                        )}
+
+                        {/* 3. Smart P2P component (read-only view matching GatewayP2PComponentRow) */}
+                        {(Boolean(gw.p2p?.enabled) || Boolean(p2pMetrics?.healthy)) && (() => {
+                          const p2pPort = gw.p2p?.port || p2pMetrics?.signalPort || 11010;
+                          const p2pEndpoint = `${gw.address}:${p2pPort}`;
+                          const p2pDraining = Boolean(gw.p2p?.draining);
+                          const p2pHealthy = Boolean(p2pMetrics?.healthy);
+                          const p2pDirectPct =
+                            p2pMetrics && p2pMetrics.onlinePeers > 0 ? Math.round(p2pMetrics.directRatePercent) : 0;
+                          return (
+                            <div className="space-y-2 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="truncate text-[14px] font-semibold text-[#14161F]">
+                                      智能 P2P 联机
+                                    </span>
+                                    <span
+                                      className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
+                                        p2pDraining || !p2pHealthy ? "text-[#B54708]" : "text-[#067647]"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full ${
+                                          p2pDraining || !p2pHealthy ? "bg-[#F59E0B]" : "bg-[#1F9D55]"
+                                        }`}
+                                        aria-hidden
+                                      />
+                                      {p2pDraining ? "已摘除" : p2pHealthy ? "正常" : "待连接"}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">
+                                    {p2pMetrics?.engineVersion
+                                      ? `EasyTier v${p2pMetrics.engineVersion.replace(/^v/i, "")}`
+                                      : "EasyTier"}
+                                  </div>
+                                </div>
+                                <MoreMenu
+                                  label="智能 P2P 联机操作"
+                                  className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
+                                  items={[
+                                    {
+                                      label: "查看活跃房间",
+                                      icon: <Eye className="h-4 w-4" aria-hidden />,
+                                      onSelect: () => {
+                                        setChannelFilter("p2p");
+                                        setDetailTab("mappings");
+                                        syncGatewayUrl(gw.metadata.name, "mappings");
+                                      },
+                                    },
+                                    {
+                                      label: "查看引擎日志",
+                                      icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                      onSelect: () =>
+                                        openFloatingToolbox({
+                                          tool: "logs",
+                                          gateway: gw.metadata.name,
+                                          service: "gateway-p2p",
+                                        }),
+                                    },
+                                    {
+                                      label: p2pDraining ? "恢复调度" : "维护摘除",
+                                      icon: p2pDraining ? (
+                                        <PlayCircle className="h-4 w-4" aria-hidden />
+                                      ) : (
+                                        <PauseCircle className="h-4 w-4" aria-hidden />
+                                      ),
+                                      disabled: drainingBusy,
+                                      onSelect: () => void toggleGatewayP2PDrain(gw),
+                                    },
+                                  ]}
+                                />
+                              </div>
+                              <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                                  <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
+                                    <span className="truncate" title={`${p2pEndpoint} (TCP/UDP)`}>
+                                      <Mono>{p2pEndpoint}</Mono>
+                                    </span>
+                                    <CopyButton text={p2pEndpoint} label="复制 P2P 入口" />
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
+                                    {p2pMetrics?.activeRooms ?? 0} 房 ·{" "}
+                                    {p2pMetrics && p2pMetrics.onlinePeers > 0 ? `直连 ${p2pDirectPct}%` : "空闲"}
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                                  <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
+                                    {p2pHealthy ? (
+                                      `在线 ${p2pMetrics?.onlinePeers ?? 0} 端 · 中继 ${formatRateBytes(p2pMetrics?.forwardedBytesPerSec ?? 0)} · 今日 ${formatBytes(p2pMetrics?.todayForwardedBytes ?? 0)}`
+                                    ) : (
+                                      <span className="font-sans text-[#B54708]">等待引擎心跳上报</span>
+                                    )}
+                                  </dd>
+                                </div>
+                              </dl>
+                            </div>
+                          );
+                        })()}
+                      </div>
+
+                      <div tabIndex={0} role="region" aria-label="接入服务" className="hidden overflow-x-auto md:block">
+                        <table className="w-full min-w-[920px] table-fixed text-left text-sm">
                           <colgroup>
-                            <col className="w-[156px]" />
+                            <col className="w-[152px]" />
                             <col className="w-[100px]" />
                             <col />
-                            <col className="w-[184px]" />
-                            <col className="w-[290px]" />
+                            <col className="w-[176px]" />
+                            <col className="w-[260px]" />
+                            <col className="w-[84px]" />
                           </colgroup>
                           <thead>
                             <tr className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
-                              <th scope="col" className="px-6 py-3 font-medium">组件</th>
-                              <th scope="col" className="px-4 py-3 font-medium">状态</th>
-                              <th scope="col" className="px-4 py-3 font-medium">入口 / 同步信息</th>
-                              <th scope="col" className="px-4 py-3 font-medium">端口池</th>
-                              <th scope="col" className="px-6 py-3 font-medium">实时负载</th>
+                              <th scope="col" className="whitespace-nowrap px-6 py-3 font-medium">服务</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">状态</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">入口</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">容量</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">实时负载</th>
+                              <th scope="col" className="whitespace-nowrap px-6 py-3 text-right font-medium">操作</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#EEF0F7]">
@@ -1617,31 +2188,37 @@ export default function AdminGatewaysPage() {
                                 {isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}
                               </td>
                               <td className="px-4 py-4 whitespace-nowrap">
-                                <GatewayStatusBadge gw={gw} />
+                                <span title={formatHeartbeatTooltip(rt?.lastSeenTime)}>
+                                  <GatewayStatusBadge gw={gw} />
+                                </span>
                               </td>
                               <td className="px-4 py-4 text-xs text-[#3D4258]">
-                                {isEnvoy ? (
-                                  rt?.lastSyncError ? (
-                                    <span className="block truncate font-medium text-[#B42318]" title={rt.lastSyncError}>
-                                      同步异常：{rt.lastSyncError}
-                                    </span>
-                                  ) : rt?.connectedPeers?.length ? (
-                                    <span
-                                      className="block truncate"
-                                      title={`副本 ${rt.connectedPeers.join(", ")}${rt.ackedVersion ? ` · xDS v${rt.ackedVersion}` : " · 待下发"}`}
-                                    >
-                                      <Mono>
-                                        {`副本 ${rt.connectedPeers.join(", ")}`}
-                                        {rt.ackedVersion ? ` · xDS v${rt.ackedVersion}` : " · 待下发"}
-                                      </Mono>
-                                    </span>
-                                  ) : (
-                                    <span className="block truncate text-[#B54708]">等待 xDS 连接（18000/TCP）</span>
-                                  )
-                                ) : (
-                                  <span className="block truncate" title={gw.address}>
+                                <div className="flex min-w-0 items-center gap-0.5">
+                                  <span className="min-w-0 truncate" title={gw.address}>
                                     <Mono>{gw.address}</Mono>
                                   </span>
+                                  <CopyButton text={gw.address} label="复制公网地址" />
+                                </div>
+                                {isEnvoy ? (
+                                  rt?.lastSyncError ? (
+                                    <div
+                                      className="mt-0.5 truncate text-[11.5px] font-medium text-[#B42318]"
+                                      title={rt.lastSyncError}
+                                    >
+                                      同步异常：{rt.lastSyncError}
+                                    </div>
+                                  ) : rt?.connectedPeers?.length ? (
+                                    <div
+                                      className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]"
+                                      title={`控制面副本 ${rt.connectedPeers.join(", ")}${rt.ackedVersion ? ` · 配置 v${rt.ackedVersion}` : ""}`}
+                                    >
+                                      TCP/UDP · {rt.connectedPeers.length} 个副本
+                                    </div>
+                                  ) : (
+                                    <div className="mt-0.5 truncate text-[11.5px] text-[#B54708]">等待控制面连接</div>
+                                  )
+                                ) : (
+                                  <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">TCP/UDP</div>
                                 )}
                               </td>
                               <td className="px-4 py-4">
@@ -1668,26 +2245,60 @@ export default function AdminGatewaysPage() {
                                   <span className="text-xs text-[#8A90A6]">—</span>
                                 )}
                               </td>
-                              <td className="px-6 py-4 text-xs">
+                              <td className="px-4 py-4 text-xs">
                                 {isEnvoy ? (
-                                  <div className="space-y-0.5 tabular-nums">
-                                    <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-                                      <span className="font-mono text-[#14161F]">{`TCP ${envoyTcp} · UDP ${envoyUdp}`}</span>
-                                      {rt?.lastSeenTime && (
-                                        <span className="text-[11.5px] text-[#8A90A6]">
-                                          {relativeTime(rt.lastSeenTime)}活跃
-                                        </span>
-                                      )}
+                                  <div className="space-y-1 font-mono tabular-nums">
+                                    <div className="grid grid-cols-2 gap-x-3 text-[#14161F]">
+                                      <span className="min-w-0 truncate">TCP {envoyTcp}</span>
+                                      <span className="min-w-0 truncate">UDP {envoyUdp}</span>
                                     </div>
-                                    <div className="font-mono whitespace-nowrap text-[#5B6075]">
-                                      {`↓ ${formatRateBytes(envoyRx)} · ↑ ${formatRateBytes(envoyTx)}`}
+                                    <div className="grid grid-cols-2 gap-x-3 text-[#5B6075]">
+                                      <span className="min-w-0 truncate">↓ {formatRateBytes(envoyRx)}</span>
+                                      <span className="min-w-0 truncate">↑ {formatRateBytes(envoyTx)}</span>
                                     </div>
                                   </div>
                                 ) : (
-                                  <span className="whitespace-nowrap text-[#5B6075]">
-                                    {gwExposures.length} 路映射 · {allocatedPortsCount} 端口
-                                  </span>
+                                  <div className="grid grid-cols-2 gap-x-3 font-mono text-[#5B6075] tabular-nums">
+                                    <span className="min-w-0 truncate">{gwExposures.length} 路映射</span>
+                                    <span className="min-w-0 truncate">{allocatedPortsCount} 端口</span>
+                                  </div>
                                 )}
+                              </td>
+                              <td className="px-6 py-4 text-right whitespace-nowrap">
+                                <MoreMenu
+                                  label={`${isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}操作`}
+                                  className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
+                                  items={[
+                                    {
+                                      label: "查看端口映射",
+                                      icon: <Eye className="h-4 w-4" aria-hidden />,
+                                      onSelect: () => {
+                                        setChannelFilter("ports");
+                                        setDetailTab("mappings");
+                                        syncGatewayUrl(gw.metadata.name, "mappings");
+                                      },
+                                    },
+                                    ...(isEnvoy
+                                      ? [
+                                          {
+                                            label: "查看转发监控",
+                                            icon: <Activity className="h-4 w-4" aria-hidden />,
+                                            onSelect: () => setMetricsGateway(gw),
+                                          },
+                                        ]
+                                      : []),
+                                    {
+                                      label: "查看组件日志",
+                                      icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                      onSelect: () =>
+                                        openFloatingToolbox({
+                                          tool: "logs",
+                                          gateway: gw.metadata.name,
+                                          service: isEnvoy ? "gateway-envoy" : undefined,
+                                        }),
+                                    },
+                                  ]}
+                                />
                               </td>
                             </tr>
 
@@ -1697,17 +2308,34 @@ export default function AdminGatewaysPage() {
                                   桌面端公网中继
                                 </td>
                                 <td className="px-4 py-4 whitespace-nowrap">
-                                  <Badge tone={relayConnected ? "success" : "warning"}>
-                                    {relayConnected ? "已连接" : "待连接"}
-                                  </Badge>
+                                  <span title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}>
+                                    <Badge tone={relayConnected ? "success" : "warning"}>
+                                      {relayConnected ? "正常" : "待连接"}
+                                    </Badge>
+                                  </span>
+                                  {!relayConnected && rt?.relay?.lastSeenTime && (
+                                    <div className="mt-1 text-[11px] text-[#8A90A6]">
+                                      {relativeTime(rt.relay.lastSeenTime)}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="px-4 py-4 text-xs text-[#3D4258]">
-                                  <div className="flex min-w-0 items-center gap-0.5">
-                                    <span className="min-w-0 truncate" title={relayEndpoint}>
-                                      <Mono>{relayEndpoint}</Mono>
-                                    </span>
-                                    <CopyButton text={relayEndpoint} label="复制中继地址" />
-                                  </div>
+                                  {(() => {
+                                    const rd = formatRelayEntryDisplay(relayEndpoint, gw.address);
+                                    return (
+                                      <>
+                                        <div className="flex min-w-0 items-center gap-0.5">
+                                          <span className="min-w-0 truncate" title={relayEndpoint}>
+                                            <Mono>{rd.hostPort}</Mono>
+                                          </span>
+                                          <CopyButton text={relayEndpoint} label="复制中继地址" />
+                                        </div>
+                                        <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">
+                                          {rd.schemeLabel} · TCP/UDP
+                                        </div>
+                                      </>
+                                    );
+                                  })()}
                                 </td>
                                 <td className="px-4 py-4">
                                   {gw.relay?.portRange ? (
@@ -1727,28 +2355,71 @@ export default function AdminGatewaysPage() {
                                     <span className="text-xs text-[#8A90A6]">—</span>
                                   )}
                                 </td>
-                                <td className="px-6 py-4 text-xs">
+                                <td className="px-4 py-4 text-xs">
                                   {relayConnected ? (
-                                    <div className="space-y-0.5 tabular-nums">
-                                      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-                                        <span className="font-mono text-[#14161F]">
-                                          {`${rt?.relay?.activeLeases ?? 0} 隧道 · TCP ${relayTcp} · UDP ${relayUdp}`}
-                                        </span>
-                                        {rt?.relay?.lastSeenTime && (
-                                          <span className="text-[11.5px] text-[#8A90A6]">
-                                            {relativeTime(rt.relay.lastSeenTime)}活跃
-                                          </span>
-                                        )}
+                                    <div className="space-y-1 font-mono tabular-nums">
+                                      <div className="grid grid-cols-2 gap-x-3 text-[#14161F]">
+                                        <span className="min-w-0 truncate">TCP {relayTcp}</span>
+                                        <span className="min-w-0 truncate">UDP {relayUdp}</span>
                                       </div>
-                                      <div className="font-mono whitespace-nowrap text-[#5B6075]">
-                                        {`↓ ${formatRateBytes(relayRx)} · ↑ ${formatRateBytes(relayTx)}`}
+                                      <div className="grid grid-cols-2 gap-x-3 text-[#5B6075]">
+                                        <span className="min-w-0 truncate">↓ {formatRateBytes(relayRx)}</span>
+                                        <span className="min-w-0 truncate">↑ {formatRateBytes(relayTx)}</span>
                                       </div>
                                     </div>
                                   ) : (
                                     <span className="whitespace-nowrap text-[#B54708]">等待 relay-server 心跳上报</span>
                                   )}
                                 </td>
+                                <td className="px-6 py-4 text-right whitespace-nowrap">
+                                  <MoreMenu
+                                    label="桌面端公网中继操作"
+                                    className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
+                                    items={[
+                                      {
+                                        label: "查看中继隧道",
+                                        icon: <Eye className="h-4 w-4" aria-hidden />,
+                                        onSelect: () => {
+                                          setChannelFilter("ports");
+                                          setDetailTab("mappings");
+                                          syncGatewayUrl(gw.metadata.name, "mappings");
+                                        },
+                                      },
+                                      {
+                                        label: "查看中继日志",
+                                        icon: <LogIcon className="h-4 w-4" aria-hidden />,
+                                        onSelect: () =>
+                                          openFloatingToolbox({
+                                            tool: "logs",
+                                            gateway: gw.metadata.name,
+                                            service: "gateway-relay",
+                                          }),
+                                      },
+                                    ]}
+                                  />
+                                </td>
                               </tr>
+                            )}
+
+                            {(Boolean(gw.p2p?.enabled) || Boolean(p2pMetrics?.healthy)) && (
+                              <GatewayP2PComponentRow
+                                gw={gw}
+                                p2pMetrics={p2pMetrics}
+                                drainingBusy={drainingBusy}
+                                onOpenRooms={() => {
+                                  setChannelFilter("p2p");
+                                  setDetailTab("mappings");
+                                  syncGatewayUrl(gw.metadata.name, "mappings");
+                                }}
+                                onOpenLogs={() =>
+                                  openFloatingToolbox({
+                                    tool: "logs",
+                                    gateway: gw.metadata.name,
+                                    service: "gateway-p2p",
+                                  })
+                                }
+                                onToggleDrain={() => void toggleGatewayP2PDrain(gw)}
+                              />
                             )}
                           </tbody>
                         </table>
@@ -1761,17 +2432,153 @@ export default function AdminGatewaysPage() {
               {detailTab === "mappings" && (
                 <Card>
                   <CardHeader
-                    title="公网端口映射明细"
-                    description={`共 ${gwExposures.length} 台服务器 · ${allocatedPortsCount} 个转发端口${gwRelays.length > 0 ? ` · ${gwRelays.length} 个桌面中继端口` : ""}`}
+                    title="连接"
+                    actions={
+                      <Segmented<"ports" | "p2p">
+                        label="连接类型"
+                        value={channelFilter}
+                        onChange={setChannelFilter}
+                        items={[
+                          { value: "ports", label: "转发" },
+                          { value: "p2p", label: "P2P" },
+                        ]}
+                      />
+                    }
                   />
-                  {gwExposures.length === 0 && gwRelays.length === 0 ? (
+                  {channelFilter === "p2p" ? (
+                    <GatewayP2PRoomsTable
+                      rooms={p2pMetrics?.rooms ?? []}
+                      onInspectRoom={setInspectP2PRoom}
+                      onDisconnectRoom={(room) => disconnectGatewayP2PRoom(gw.metadata.name, room)}
+                    />
+                  ) : gwExposures.length === 0 && gwRelays.length === 0 ? (
                     <EmptyState
                       image={null}
                       title="暂无端口映射"
-                      body="当关联计算节点上有运行中或待调度的服务器，或桌面端房间开启公网联机时，端口映射会自动出现在这里。"
                     />
                   ) : (
-                    <div tabIndex={0} role="region" aria-label="公网端口映射明细" className="overflow-x-auto">
+                    <>
+                      {/* Mobile: Key-Value Detail Cards (Plan A) */}
+                      <div className="divide-y divide-[#EEF0F7] md:hidden">
+                        {gwExposures.map((exp) => {
+                          const ph = exposurePhaseMeta(exp.status?.phase);
+                          const tenantName = exp.metadata.tenant || "default";
+                          const host = exp.status?.host || gw.address;
+                          const firstPort = exp.spec.ports?.[0];
+                          const epText = firstPort ? `${host}:${firstPort.publishedPort}` : host;
+                          const condMsg = exp.status?.conditions?.find((c) => c.type === "Ready")?.message;
+                          const toneCls =
+                            ph.tone === "success"
+                              ? { text: "text-[#067647]", dot: "bg-[#1F9D55]" }
+                              : ph.tone === "danger"
+                                ? { text: "text-[#B42318]", dot: "bg-[#D92D20]" }
+                                : ph.tone === "warning"
+                                  ? { text: "text-[#B54708]", dot: "bg-[#F59E0B]" }
+                                  : { text: "text-[#5B6075]", dot: "bg-[#9CA3AF]" };
+                          return (
+                            <div key={`exp-m/${tenantName}/${exp.metadata.name}`} className="space-y-2 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <Link
+                                    href={tenantServerRoute(tenantName, exp.metadata.name)}
+                                    onClick={() => setTenant(tenantName)}
+                                    className="block truncate text-[14px] font-semibold text-[#14161F] hover:text-[#2B3AE8]"
+                                  >
+                                    {exp.metadata.name}
+                                  </Link>
+                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">工作区：{tenantName}</div>
+                                </div>
+                                <span
+                                  title={exp.status?.phase === "Failed" ? condMsg : undefined}
+                                  className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${toneCls.text}`}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${toneCls.dot}`} aria-hidden />
+                                  {ph.label}
+                                </span>
+                              </div>
+                              <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">公网入口</dt>
+                                  <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
+                                    <span className="truncate">
+                                      <Mono>{epText}</Mono>
+                                    </span>
+                                    <CopyButton text={epText} label="复制公网地址" />
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">回源目标</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono text-[#5B6075]">
+                                    {exp.spec.backendAddress || "未配置内网 IP"}
+                                    {exp.spec.nodeName ? ` (${exp.spec.nodeName})` : ""}
+                                  </dd>
+                                </div>
+                                <div className="flex items-start justify-between gap-3 pt-2 pb-0.5">
+                                  <dt className="shrink-0 text-[#8A90A6]">端口链路</dt>
+                                  <dd className="min-w-0 space-y-1 text-right font-mono text-[#14161F] tabular-nums">
+                                    {exp.spec.ports.map((p) => (
+                                      <div key={`${p.name}-${p.publishedPort}`} className="truncate">
+                                        {p.protocol} {p.publishedPort} → 节点 {p.nodePort} → 容器 {p.targetPort}
+                                      </div>
+                                    ))}
+                                  </dd>
+                                </div>
+                              </dl>
+                            </div>
+                          );
+                        })}
+                        {gwRelays.map((lease) => {
+                          const tenantName = lease.metadata.tenant || "default";
+                          const epText =
+                            lease.publicAddress ||
+                            (lease.publicPort ? `${lease.relayHost || gw.address}:${lease.publicPort}` : gw.address);
+                          return (
+                            <div key={`relay-m/${tenantName}/${lease.metadata.name}`} className="space-y-2 p-4">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <Link
+                                    href={tenantRoute(tenantName, `/devices/${encodeURIComponent(lease.edgeNodeName)}`)}
+                                    onClick={() => setTenant(tenantName)}
+                                    className="block truncate text-[14px] font-semibold text-[#14161F] hover:text-[#2B3AE8]"
+                                  >
+                                    {lease.instanceName}
+                                  </Link>
+                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">工作区：{tenantName}</div>
+                                </div>
+                                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#2B3AE8]">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[#2B3AE8]" aria-hidden />
+                                  桌面中继
+                                </span>
+                              </div>
+                              <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">公网入口</dt>
+                                  <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
+                                    <span className="truncate">
+                                      <Mono>{epText}</Mono>
+                                    </span>
+                                    <CopyButton text={epText} label="复制公网地址" />
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">回源目标</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono text-[#5B6075]">
+                                    {lease.edgeNodeName} (反向隧道)
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                                  <dt className="shrink-0 text-[#8A90A6]">端口链路</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono text-[#14161F] tabular-nums">
+                                    {lease.protocol} {lease.publicPort} → 桌面端 127.0.0.1:{lease.localPort}
+                                  </dd>
+                                </div>
+                              </dl>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div tabIndex={0} role="region" aria-label="公网端口映射明细" className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[720px] text-left text-sm">
                         <caption className="sr-only">公网端口映射明细</caption>
                         <thead className="sticky top-0 z-10 bg-white">
@@ -1879,6 +2686,7 @@ export default function AdminGatewaysPage() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </Card>
               )}
@@ -1893,7 +2701,63 @@ export default function AdminGatewaysPage() {
                       body="可在「计算节点 → 编辑配置」中选择此网络接入，让节点上的实例自动获取公网入口。"
                     />
                   ) : (
-                    <div tabIndex={0} role="region" aria-label="关联计算节点" className="overflow-x-auto">
+                    <>
+                      {/* Mobile: Key-Value Detail Cards (Plan A) */}
+                      <div className="divide-y divide-[#EEF0F7] md:hidden">
+                        {gwNodes.map((n) => {
+                          const ready = (n.status?.phase || "") === "Ready";
+                          const detectedInternal =
+                            n.status?.addresses?.find((a) => a.type === "InternalIP")?.address || "";
+                          const effectiveInternal = n.spec?.internalIP || detectedInternal;
+                          const hosted = instances.filter((i) => i.spec?.nodeName === n.metadata.name).length;
+                          return (
+                            <div key={`${n.metadata.name}-m`} className="space-y-2 p-4">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <Link
+                                    href={`/console/admin/nodes?node=${encodeURIComponent(n.metadata.name)}`}
+                                    className="truncate text-[14px] font-semibold text-[#14161F] hover:text-[#2B3AE8]"
+                                  >
+                                    {n.metadata.name}
+                                  </Link>
+                                  <span
+                                    className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
+                                      ready ? "text-[#067647]" : "text-[#B42318]"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full ${ready ? "bg-[#1F9D55]" : "bg-[#D92D20]"}`}
+                                      aria-hidden
+                                    />
+                                    {ready ? "在线" : "离线"}
+                                  </span>
+                                </div>
+                                <Link
+                                  href={`/console/admin/nodes?node=${encodeURIComponent(n.metadata.name)}`}
+                                  className="shrink-0 text-xs font-medium text-[#2B3AE8] hover:underline"
+                                >
+                                  查看节点
+                                </Link>
+                              </div>
+                              <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">回源内网</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono text-[#14161F]">
+                                    {effectiveInternal || "—"}
+                                    {n.spec?.internalIP ? " (已覆盖)" : ""}
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                                  <dt className="shrink-0 text-[#8A90A6]">运行服务器</dt>
+                                  <dd className="font-mono tabular-nums text-[#5B6075]">{hosted} 台</dd>
+                                </div>
+                              </dl>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div tabIndex={0} role="region" aria-label="关联计算节点" className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[640px] text-left text-sm">
                         <caption className="sr-only">关联计算节点</caption>
                         <thead className="sticky top-0 z-10 bg-white">
@@ -1949,6 +2813,7 @@ export default function AdminGatewaysPage() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </Card>
               )}
@@ -1964,382 +2829,464 @@ export default function AdminGatewaysPage() {
                 const deleteBlocked = deleteBlockedParts.length > 0;
 
                 return (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
+                    {gw.disabled && (
+                      <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs text-[#B54708]">
+                        当前接入已停用：云服转发、桌面端公网中继与智能 P2P 调度已暂停
+                      </div>
+                    )}
+
                     <form
                       onSubmit={(e) => void submitGatewayForm(e, gw, false)}
                       noValidate
-                      className="space-y-4"
+                      className="space-y-5"
                     >
-                      <Card>
-                        <CardHeader
-                          title="基础与转发"
-                          description="配置公网连接入口与云服务器映射端口池（需确保网关防火墙放行对应端口段）"
-                        />
-                        <div className="space-y-4 p-6">
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <Field
-                              label="公网连接地址"
-                              htmlFor="gw-address"
-                              error={showAddrErr ? <span id={addrErrId}>{addrErr}</span> : undefined}
-                            >
-                              <Input
-                                id="gw-address"
-                                required
-                                value={formAddress}
-                                onChange={(e) => {
-                                  setFormAddress(e.target.value);
-                                  setDirty((prev) => ({ ...prev, address: true }));
-                                }}
-                                onBlur={() => setBlurred((prev) => ({ ...prev, address: true }))}
-                                aria-invalid={showAddrErr ? "true" : "false"}
-                                aria-describedby={showAddrErr ? addrErrId : undefined}
-                                className="font-mono"
-                                autoComplete="off"
-                              />
-                            </Field>
-                            <Field
-                              label="所属地域"
-                              htmlFor="gw-region"
-                              error={showRegionErr ? <span id={regionErrId}>{regionErr}</span> : undefined}
-                            >
-                              <Input
-                                id="gw-region"
-                                required={isCloudLB}
-                                value={formRegion}
-                                onChange={(e) => {
-                                  setFormRegion(e.target.value);
-                                  setDirty((prev) => ({ ...prev, region: true }));
-                                }}
-                                onBlur={() => setBlurred((prev) => ({ ...prev, region: true }))}
-                                placeholder={meta.regionPlaceholder}
-                                autoComplete="off"
-                              />
-                            </Field>
-                          </div>
-
-                          {formProvider !== "direct" && (
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                              <Field
-                                label="公网端口池"
-                                htmlFor="gw-port-min"
-                                error={showPortsErr ? <span id={portsErrId}>{portsErr}</span> : undefined}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <Input
-                                    id="gw-port-min"
-                                    type="number"
-                                    min={1024}
-                                    max={65535}
-                                    required
-                                    value={formPortMin}
-                                    onChange={(e) => {
-                                      setFormPortMin(e.target.value);
-                                      setDirty((prev) => ({ ...prev, portMin: true }));
-                                    }}
-                                    onBlur={() => setBlurred((prev) => ({ ...prev, portMin: true }))}
-                                    className="font-mono"
-                                  />
-                                  <span className="shrink-0 text-sm text-[#8A90A6]">–</span>
-                                  <Input
-                                    id="gw-port-max"
-                                    type="number"
-                                    min={1024}
-                                    max={65535}
-                                    required
-                                    aria-label="结束公网端口"
-                                    value={formPortMax}
-                                    onChange={(e) => {
-                                      setFormPortMax(e.target.value);
-                                      setDirty((prev) => ({ ...prev, portMax: true }));
-                                    }}
-                                    onBlur={() => setBlurred((prev) => ({ ...prev, portMax: true }))}
-                                    className="font-mono"
-                                  />
-                                </div>
-                              </Field>
-                              {isCloudLB && (
-                                <Field
-                                  label="负载均衡实例 ID"
-                                  htmlFor="gw-lb-id"
-                                  error={showLbErr ? <span id={lbErrId}>{lbErr}</span> : undefined}
-                                >
-                                  <Input
-                                    id="gw-lb-id"
-                                    required
-                                    value={formLoadBalancerId}
-                                    onChange={(e) => {
-                                      setFormLoadBalancerId(e.target.value);
-                                      setDirty((prev) => ({ ...prev, lbId: true }));
-                                    }}
-                                    onBlur={() => setBlurred((prev) => ({ ...prev, lbId: true }))}
-                                    className="font-mono"
-                                    autoComplete="off"
-                                  />
-                                </Field>
-                              )}
-                            </div>
-                          )}
-
-                          {formProvider === "aliyun-nlb" && (
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                              <Field
-                                label="专有网络 VPC ID"
-                                htmlFor="gw-vpc-id"
-                                error={showVpcErr ? <span id={vpcErrId}>{vpcErr}</span> : undefined}
-                              >
-                                <Input
-                                  id="gw-vpc-id"
-                                  required
-                                  value={formVpcId}
-                                  onChange={(e) => {
-                                    setFormVpcId(e.target.value);
-                                    setDirty((prev) => ({ ...prev, vpcId: true }));
-                                  }}
-                                  onBlur={() => setBlurred((prev) => ({ ...prev, vpcId: true }))}
-                                  className="font-mono"
-                                  autoComplete="off"
-                                />
-                              </Field>
-                            </div>
-                          )}
-                        </div>
-                      </Card>
-
-                      <Card>
-                        <CardHeader
-                          title="桌面端公网中继"
-                          description="开启后，此接入节点可兼作 GamePanel Desktop 本机房间的公网联机入口"
-                          actions={
-                            <Switch
-                              checked={formRelayEnabled}
-                              onChange={setFormRelayEnabled}
-                              label="开启桌面端公网中继"
-                            />
-                          }
-                        />
+                      <Card className="overflow-hidden">
+                        <CardHeader title="基础配置" />
                         <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
                           <Field
-                            label="中继端口池"
-                            htmlFor="gw-relay-port-min"
-                            error={showRelayPortsErr ? <span id={relayPortsErrId}>{relayPortsErr}</span> : undefined}
-                          >
-                            <div className="flex items-center gap-2">
-                              <Input
-                                id="gw-relay-port-min"
-                                type="number"
-                                min={1024}
-                                max={65535}
-                                required={formRelayEnabled}
-                                disabled={!formRelayEnabled}
-                                value={formRelayPortMin}
-                                onChange={(e) => {
-                                  setFormRelayPortMin(e.target.value);
-                                  setDirty((prev) => ({ ...prev, relayPortMin: true }));
-                                }}
-                                onBlur={() => setBlurred((prev) => ({ ...prev, relayPortMin: true }))}
-                                aria-invalid={showRelayPortsErr ? "true" : "false"}
-                                aria-describedby={showRelayPortsErr ? relayPortsErrId : undefined}
-                                placeholder="30001"
-                                className="font-mono"
-                              />
-                              <span className="shrink-0 text-sm text-[#8A90A6]">–</span>
-                              <Input
-                                id="gw-relay-port-max"
-                                type="number"
-                                min={1024}
-                                max={65535}
-                                required={formRelayEnabled}
-                                disabled={!formRelayEnabled}
-                                aria-label="结束中继端口"
-                                value={formRelayPortMax}
-                                onChange={(e) => {
-                                  setFormRelayPortMax(e.target.value);
-                                  setDirty((prev) => ({ ...prev, relayPortMax: true }));
-                                }}
-                                onBlur={() => setBlurred((prev) => ({ ...prev, relayPortMax: true }))}
-                                aria-invalid={showRelayPortsErr ? "true" : "false"}
-                                aria-describedby={showRelayPortsErr ? relayPortsErrId : undefined}
-                                placeholder="39999"
-                                className="font-mono"
-                              />
-                            </div>
-                          </Field>
-
-                          <div className="min-w-0">
-                            <div className="text-[13px] font-medium text-[#3D4258]">当前生效隧道入口</div>
-                            <div
-                              className={`mt-1.5 flex h-[38px] items-center justify-between gap-2 rounded-lg border border-[#EEF0F7] bg-[#FAFBFD] px-3 text-xs ${
-                                formRelayEnabled ? "text-[#3D4258]" : "text-[#9AA0B4]"
-                              }`}
-                            >
-                              <Mono className="truncate">
-                                {effectiveRelayEndpoint || "请先填写公网连接地址"}
-                              </Mono>
-                              {formRelayEnabled && effectiveRelayEndpoint && (
-                                <CopyButton text={effectiveRelayEndpoint} label="复制中继地址" />
-                              )}
-                            </div>
-                            <p className="mt-1 text-xs text-[#8A90A6]">
-                              {formRelayEndpoint.trim()
-                                ? "已使用下方自定义覆盖地址"
-                                : "默认自动跟随公网连接地址"}
-                            </p>
-                          </div>
-                        </div>
-                      </Card>
-
-                      <Card>
-                        <CardHeader
-                          title="高级选项"
-                          description="留空均使用系统默认推荐值，绝大多数场景无需修改"
-                        />
-                        <div className="space-y-4 p-6">
-                          {formProvider !== "direct" && (
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                              <Field
-                                label="端口上限"
-                                htmlFor="gw-max-ports"
-                                error={showMaxPortsErr ? <span id={maxPortsErrId}>{maxPortsErr}</span> : undefined}
-                              >
-                                <Input
-                                  id="gw-max-ports"
-                                  type="number"
-                                  min={0}
-                                  value={formMaxPorts}
-                                  onChange={(e) => {
-                                    setFormMaxPorts(e.target.value);
-                                    setDirty((prev) => ({ ...prev, maxPorts: true }));
-                                  }}
-                                  onBlur={() => setBlurred((prev) => ({ ...prev, maxPorts: true }))}
-                                  placeholder="不限"
-                                  className="font-mono"
-                                />
-                              </Field>
-                              {formProvider === "envoy" && (
-                                <>
-                                  <Field
-                                    label="回源连接超时"
-                                    htmlFor="gw-connect-timeout"
-                                    error={
-                                      showConnTimeoutErr ? <span id={connTimeoutErrId}>{connTimeoutErr}</span> : undefined
-                                    }
-                                  >
-                                    <Input
-                                      id="gw-connect-timeout"
-                                      value={formConnectTimeout}
-                                      onChange={(e) => {
-                                        setFormConnectTimeout(e.target.value);
-                                        setDirty((prev) => ({ ...prev, connectTimeout: true }));
-                                      }}
-                                      onBlur={() => setBlurred((prev) => ({ ...prev, connectTimeout: true }))}
-                                      placeholder="默认 5s"
-                                      className="font-mono"
-                                      autoComplete="off"
-                                    />
-                                  </Field>
-                                  <Field
-                                    label="UDP 会话保持超时"
-                                    htmlFor="gw-udp-idle-timeout"
-                                    error={showUdpIdleErr ? <span id={udpIdleErrId}>{udpIdleErr}</span> : undefined}
-                                  >
-                                    <Input
-                                      id="gw-udp-idle-timeout"
-                                      value={formUdpIdleTimeout}
-                                      onChange={(e) => {
-                                        setFormUdpIdleTimeout(e.target.value);
-                                        setDirty((prev) => ({ ...prev, udpIdleTimeout: true }));
-                                      }}
-                                      onBlur={() => setBlurred((prev) => ({ ...prev, udpIdleTimeout: true }))}
-                                      placeholder="默认 60s"
-                                      className="font-mono"
-                                      autoComplete="off"
-                                    />
-                                  </Field>
-                                </>
-                              )}
-                            </div>
-                          )}
-
-                          <Field
-                            label="自定义中继隧道地址"
-                            htmlFor="gw-relay-endpoint"
-                            hint="仅在使用域名 HTTPS 反代（wss://）时填写；留空自动跟随公网连接地址"
-                            error={showRelayEndpointErr ? <span id={relayEndpointErrId}>{relayEndpointErr}</span> : undefined}
+                            label="公网连接地址"
+                            htmlFor="gw-address"
+                            error={showAddrErr ? <span id={addrErrId}>{addrErr}</span> : undefined}
                           >
                             <Input
-                              id="gw-relay-endpoint"
-                              disabled={!formRelayEnabled}
-                              value={formRelayEndpoint}
+                              id="gw-address"
+                              required
+                              value={formAddress}
                               onChange={(e) => {
-                                setFormRelayEndpoint(e.target.value);
-                                setDirty((prev) => ({ ...prev, relayEndpoint: true }));
+                                setFormAddress(e.target.value);
+                                setDirty((prev) => ({ ...prev, address: true }));
                               }}
-                              onBlur={() => setBlurred((prev) => ({ ...prev, relayEndpoint: true }))}
-                              aria-invalid={showRelayEndpointErr ? "true" : "false"}
-                              aria-describedby={showRelayEndpointErr ? relayEndpointErrId : undefined}
-                              placeholder={derivedRelayEndpoint || "留空自动跟随公网连接地址"}
+                              onBlur={() => setBlurred((prev) => ({ ...prev, address: true }))}
+                              aria-invalid={showAddrErr ? "true" : "false"}
+                              aria-describedby={showAddrErr ? addrErrId : undefined}
                               className="font-mono"
+                              autoComplete="off"
+                            />
+                          </Field>
+                          <Field
+                            label="所属地域"
+                            htmlFor="gw-region"
+                            error={showRegionErr ? <span id={regionErrId}>{regionErr}</span> : undefined}
+                          >
+                            <Input
+                              id="gw-region"
+                              required={isCloudLB}
+                              value={formRegion}
+                              onChange={(e) => {
+                                setFormRegion(e.target.value);
+                                setDirty((prev) => ({ ...prev, region: true }));
+                              }}
+                              onBlur={() => setBlurred((prev) => ({ ...prev, region: true }))}
+                              placeholder={meta.regionPlaceholder}
                               autoComplete="off"
                             />
                           </Field>
                         </div>
                       </Card>
 
-                      {settingsDirty && (
-                        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D5DCFB] bg-white/95 px-5 py-3 shadow-[0_8px_24px_rgba(43,58,232,0.1)] backdrop-blur-sm">
-                          <span className="text-sm text-[#3D4258]">有未保存的配置更改</span>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="secondary"
-                              type="button"
-                              disabled={saving}
-                              onClick={() => populateFormFields(gw)}
-                            >
-                              放弃更改
-                            </Button>
-                            <Button variant="primary" type="submit" loading={saving}>
-                              保存配置
-                            </Button>
+                      <Card className="overflow-hidden">
+                        <CardHeader title="接入服务" />
+                        <div className="divide-y divide-[#EEF0F7]">
+                          {/* 1. 云服转发 */}
+                          <div className="space-y-4 p-6">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[14px] font-semibold text-[#14161F]">云服转发</span>
+                                <Badge tone="neutral">{providerLabel(formProvider)}</Badge>
+                              </div>
+                              {gw.disabled && <Badge tone="warning">随网关停用</Badge>}
+                            </div>
+
+                            {formProvider === "direct" ? (
+                              <div className="flex flex-col gap-1.5 rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#8A90A6]">复用计算节点宿主机端口，无需分配网关端口池</span>
+                                <Mono className="shrink-0 text-[#14161F]">
+                                  {formAddress.trim() || gw.address || "—"}
+                                </Mono>
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <Field
+                                  label="公网端口池"
+                                  htmlFor="gw-port-min"
+                                  error={showPortsErr ? <span id={portsErrId}>{portsErr}</span> : undefined}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Input
+                                      id="gw-port-min"
+                                      type="number"
+                                      min={1024}
+                                      max={65535}
+                                      required
+                                      value={formPortMin}
+                                      onChange={(e) => {
+                                        setFormPortMin(e.target.value);
+                                        setDirty((prev) => ({ ...prev, portMin: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, portMin: true }))}
+                                      className="font-mono"
+                                    />
+                                    <span className="shrink-0 text-sm text-[#8A90A6]">–</span>
+                                    <Input
+                                      id="gw-port-max"
+                                      type="number"
+                                      min={1024}
+                                      max={65535}
+                                      required
+                                      aria-label="结束公网端口"
+                                      value={formPortMax}
+                                      onChange={(e) => {
+                                        setFormPortMax(e.target.value);
+                                        setDirty((prev) => ({ ...prev, portMax: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, portMax: true }))}
+                                      className="font-mono"
+                                    />
+                                  </div>
+                                </Field>
+
+                                <Field
+                                  label="端口上限"
+                                  htmlFor="gw-max-ports"
+                                  error={showMaxPortsErr ? <span id={maxPortsErrId}>{maxPortsErr}</span> : undefined}
+                                >
+                                  <Input
+                                    id="gw-max-ports"
+                                    type="number"
+                                    min={0}
+                                    value={formMaxPorts}
+                                    onChange={(e) => {
+                                      setFormMaxPorts(e.target.value);
+                                      setDirty((prev) => ({ ...prev, maxPorts: true }));
+                                    }}
+                                    onBlur={() => setBlurred((prev) => ({ ...prev, maxPorts: true }))}
+                                    placeholder="留空表示不限"
+                                    className="font-mono"
+                                  />
+                                </Field>
+
+                                {formProvider === "envoy" && (
+                                  <>
+                                    <Field
+                                      label="回源连接超时"
+                                      htmlFor="gw-connect-timeout"
+                                      error={
+                                        showConnTimeoutErr ? (
+                                          <span id={connTimeoutErrId}>{connTimeoutErr}</span>
+                                        ) : undefined
+                                      }
+                                    >
+                                      <Input
+                                        id="gw-connect-timeout"
+                                        value={formConnectTimeout}
+                                        onChange={(e) => {
+                                          setFormConnectTimeout(e.target.value);
+                                          setDirty((prev) => ({ ...prev, connectTimeout: true }));
+                                        }}
+                                        onBlur={() => setBlurred((prev) => ({ ...prev, connectTimeout: true }))}
+                                        placeholder="默认 5s"
+                                        className="font-mono"
+                                        autoComplete="off"
+                                      />
+                                    </Field>
+                                    <Field
+                                      label="UDP 会话保持超时"
+                                      htmlFor="gw-udp-idle-timeout"
+                                      error={showUdpIdleErr ? <span id={udpIdleErrId}>{udpIdleErr}</span> : undefined}
+                                    >
+                                      <Input
+                                        id="gw-udp-idle-timeout"
+                                        value={formUdpIdleTimeout}
+                                        onChange={(e) => {
+                                          setFormUdpIdleTimeout(e.target.value);
+                                          setDirty((prev) => ({ ...prev, udpIdleTimeout: true }));
+                                        }}
+                                        onBlur={() => setBlurred((prev) => ({ ...prev, udpIdleTimeout: true }))}
+                                        placeholder="默认 60s"
+                                        className="font-mono"
+                                        autoComplete="off"
+                                      />
+                                    </Field>
+                                  </>
+                                )}
+
+                                {isCloudLB && (
+                                  <Field
+                                    label="负载均衡实例 ID"
+                                    htmlFor="gw-lb-id"
+                                    error={showLbErr ? <span id={lbErrId}>{lbErr}</span> : undefined}
+                                  >
+                                    <Input
+                                      id="gw-lb-id"
+                                      required
+                                      value={formLoadBalancerId}
+                                      onChange={(e) => {
+                                        setFormLoadBalancerId(e.target.value);
+                                        setDirty((prev) => ({ ...prev, lbId: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, lbId: true }))}
+                                      className="font-mono"
+                                      autoComplete="off"
+                                    />
+                                  </Field>
+                                )}
+
+                                {formProvider === "aliyun-nlb" && (
+                                  <Field
+                                    label="专有网络 VPC ID"
+                                    htmlFor="gw-vpc-id"
+                                    error={showVpcErr ? <span id={vpcErrId}>{vpcErr}</span> : undefined}
+                                  >
+                                    <Input
+                                      id="gw-vpc-id"
+                                      required
+                                      value={formVpcId}
+                                      onChange={(e) => {
+                                        setFormVpcId(e.target.value);
+                                        setDirty((prev) => ({ ...prev, vpcId: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, vpcId: true }))}
+                                      className="font-mono"
+                                      autoComplete="off"
+                                    />
+                                  </Field>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 2. 桌面端公网中继 */}
+                          <div className="space-y-4 p-6">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[14px] font-semibold text-[#14161F]">桌面端公网中继</span>
+                                {gw.disabled && formRelayEnabled && <Badge tone="warning">随网关停用</Badge>}
+                              </div>
+                              <Switch
+                                checked={formRelayEnabled}
+                                onChange={setFormRelayEnabled}
+                                label="开启桌面端公网中继"
+                              />
+                            </div>
+
+                            {formRelayEnabled && (
+                              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <Field
+                                  label="中继端口池"
+                                  htmlFor="gw-relay-port-min"
+                                  error={showRelayPortsErr ? <span id={relayPortsErrId}>{relayPortsErr}</span> : undefined}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Input
+                                      id="gw-relay-port-min"
+                                      type="number"
+                                      min={1024}
+                                      max={65535}
+                                      required
+                                      value={formRelayPortMin}
+                                      onChange={(e) => {
+                                        setFormRelayPortMin(e.target.value);
+                                        setDirty((prev) => ({ ...prev, relayPortMin: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, relayPortMin: true }))}
+                                      aria-invalid={showRelayPortsErr ? "true" : "false"}
+                                      aria-describedby={showRelayPortsErr ? relayPortsErrId : undefined}
+                                      placeholder="30001"
+                                      className="font-mono"
+                                    />
+                                    <span className="shrink-0 text-sm text-[#8A90A6]">–</span>
+                                    <Input
+                                      id="gw-relay-port-max"
+                                      type="number"
+                                      min={1024}
+                                      max={65535}
+                                      required
+                                      aria-label="结束中继端口"
+                                      value={formRelayPortMax}
+                                      onChange={(e) => {
+                                        setFormRelayPortMax(e.target.value);
+                                        setDirty((prev) => ({ ...prev, relayPortMax: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, relayPortMax: true }))}
+                                      aria-invalid={showRelayPortsErr ? "true" : "false"}
+                                      aria-describedby={showRelayPortsErr ? relayPortsErrId : undefined}
+                                      placeholder="39999"
+                                      className="font-mono"
+                                    />
+                                  </div>
+                                </Field>
+
+                                <Field
+                                  label="隧道入口地址"
+                                  htmlFor="gw-relay-endpoint"
+                                  hint="留空跟随公网地址，HTTPS 反代时填写 wss://"
+                                  error={
+                                    showRelayEndpointErr ? (
+                                      <span id={relayEndpointErrId}>{relayEndpointErr}</span>
+                                    ) : undefined
+                                  }
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <Input
+                                      id="gw-relay-endpoint"
+                                      value={formRelayEndpoint}
+                                      onChange={(e) => {
+                                        setFormRelayEndpoint(e.target.value);
+                                        setDirty((prev) => ({ ...prev, relayEndpoint: true }));
+                                      }}
+                                      onBlur={() => setBlurred((prev) => ({ ...prev, relayEndpoint: true }))}
+                                      aria-invalid={showRelayEndpointErr ? "true" : "false"}
+                                      aria-describedby={showRelayEndpointErr ? relayEndpointErrId : undefined}
+                                      placeholder={derivedRelayEndpoint || "留空自动跟随公网连接地址"}
+                                      className="min-w-0 flex-1 font-mono"
+                                      autoComplete="off"
+                                    />
+                                    {effectiveRelayEndpoint && (
+                                      <CopyButton text={effectiveRelayEndpoint} label="复制中继地址" />
+                                    )}
+                                  </div>
+                                </Field>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 3. 智能 P2P 联机 */}
+                          <div className="space-y-4 p-6">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[14px] font-semibold text-[#14161F]">智能 P2P 联机</span>
+                                {gw.disabled && formP2PEnabled && <Badge tone="warning">随网关停用</Badge>}
+                              </div>
+                              <Switch
+                                checked={formP2PEnabled}
+                                onChange={setFormP2PEnabled}
+                                label="开启智能 P2P 联机"
+                              />
+                            </div>
+
+                            {formP2PEnabled && (
+                              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <Field label="监听端口（TCP / UDP）" htmlFor="gw-p2p-port">
+                                  <Input
+                                    id="gw-p2p-port"
+                                    type="number"
+                                    min={1024}
+                                    max={65535}
+                                    value={formP2PPort}
+                                    onChange={(e) => setFormP2PPort(e.target.value)}
+                                    placeholder="11010"
+                                    className="font-mono"
+                                  />
+                                </Field>
+
+                                <Field label="带宽警戒上限（MB/s）" htmlFor="gw-p2p-bw">
+                                  <Input
+                                    id="gw-p2p-bw"
+                                    type="number"
+                                    min={1}
+                                    max={10000}
+                                    value={formP2PBwLimitMB}
+                                    onChange={(e) => setFormP2PBwLimitMB(e.target.value)}
+                                    placeholder="10"
+                                    className="font-mono"
+                                  />
+                                </Field>
+
+                                <div className="space-y-1.5">
+                                  <div className="text-[13px] font-medium text-[#3D4258]">调度状态</div>
+                                  <Segmented<"active" | "drain">
+                                    label="调度状态"
+                                    value={formP2PDraining ? "drain" : "active"}
+                                    onChange={(v) => setFormP2PDraining(v === "drain")}
+                                    items={[
+                                      { value: "active", label: "正常调度" },
+                                      { value: "drain", label: "维护摘除" },
+                                    ]}
+                                  />
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <div className="text-[13px] font-medium text-[#3D4258]">转发策略</div>
+                                  <Segmented<"auto" | "coordinate-only">
+                                    label="转发策略"
+                                    value={formP2PRelayMode}
+                                    onChange={setFormP2PRelayMode}
+                                    items={[
+                                      { value: "auto", label: "允许中继" },
+                                      { value: "coordinate-only", label: "仅穿透" },
+                                    ]}
+                                  />
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
-                      )}
+
+                        <div className="flex items-center justify-end gap-2 border-t border-[#EEF0F7] bg-[#FAFBFD] px-6 py-3">
+                          <Button
+                            variant="secondary"
+                            type="button"
+                            disabled={!settingsDirty || saving}
+                            onClick={() => populateFormFields(gw)}
+                          >
+                            重置
+                          </Button>
+                          <Button
+                            variant="primary"
+                            type="submit"
+                            disabled={!settingsDirty || saving}
+                            loading={saving}
+                          >
+                            保存更改
+                          </Button>
+                        </div>
+                      </Card>
                     </form>
 
-                    <Card>
-                      <CardHeader title="危险操作" />
+                    <Card className="overflow-hidden border-[#FECDCA]">
+                      <div className="border-b border-[#FECDCA]/70 bg-[#FEF3F2]/60 px-6 py-4">
+                        <h3 className="text-[15px] font-semibold text-[#B42318]">危险操作</h3>
+                      </div>
                       <div className="divide-y divide-[#EEF0F7]">
-                        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-                          <div>
+                        <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                          <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-[#14161F]">
                               {gw.disabled ? "恢复网络接入" : "停用网络接入"}
                             </div>
                             <div className="mt-0.5 text-xs text-[#8A90A6]">
-                              停用后将撤销公网转发映射，计算节点与游戏实例自身仍可继续运行。
+                              {gw.disabled
+                                ? "恢复云服转发、公网中继与 P2P 调度"
+                                : "暂停云服转发、公网中继与 P2P 调度，节点与实例不受影响"}
                             </div>
                           </div>
-                          <Button variant="secondary" onClick={() => setToggleTarget(gw)}>
-                            {gw.disabled ? "恢复启用" : "停用接入"}
-                          </Button>
+                          <div className="shrink-0 self-start sm:self-center">
+                            <Button variant="secondary" onClick={() => setToggleTarget(gw)}>
+                              {gw.disabled ? "恢复启用" : "停用接入"}
+                            </Button>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-                          <div>
+                        <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                          <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-[#B42318]">删除网络接入</div>
                             <div className="mt-0.5 text-xs text-[#8A90A6]">
                               {deleteBlocked
-                                ? `当前仍关联 ${deleteBlockedParts.join("与")}，请先解绑后再删除。`
-                                : "删除后无法恢复，将同时释放此接入的端口池配置。"}
+                                ? `当前仍关联 ${deleteBlockedParts.join("与")}，请先解绑后再删除`
+                                : "不可恢复，释放全部端口池"}
                             </div>
                           </div>
-                          <Button
-                            variant="danger"
-                            disabled={deleteBlocked}
-                            title={deleteBlocked ? `需先解绑 ${deleteBlockedParts.join("与")}` : undefined}
-                            icon={<Trash2 className="h-4 w-4" aria-hidden />}
-                            onClick={() => setDeleteTarget(gw)}
-                          >
-                            删除接入
-                          </Button>
+                          <div className="shrink-0 self-start sm:self-center">
+                            <Button
+                              variant="danger"
+                              disabled={deleteBlocked}
+                              title={deleteBlocked ? `需先解绑 ${deleteBlockedParts.join("与")}` : undefined}
+                              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+                              onClick={() => setDeleteTarget(gw)}
+                            >
+                              删除接入
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </Card>
@@ -2686,7 +3633,7 @@ export default function AdminGatewaysPage() {
                     placeholder={
                       formAddress.trim()
                         ? `ws://${formAddress.trim()}:18443/relay/v1/connect`
-                        : "ws://106.55.4.182:18443/relay/v1/connect"
+                        : "ws://203.0.113.10:18443/relay/v1/connect"
                     }
                     className="font-mono"
                     autoComplete="off"
@@ -2763,8 +3710,8 @@ export default function AdminGatewaysPage() {
         }
         body={
           toggleTarget?.disabled
-            ? "启用后，系统将为绑定该接入的运行中服务器重新同步公网连接地址。"
-            : "停用后，通过该接入对外服务的服务器将停止公网映射，计算节点自身仍可继续运行。"
+            ? "启用后将恢复云服转发、桌面端公网中继与智能 P2P 调度。"
+            : "停用后将暂停云服转发、桌面端公网中继与智能 P2P 调度，计算节点与游戏实例不受影响。"
         }
         confirmLabel={toggleTarget?.disabled ? "确认启用" : "确认停用"}
         loading={toggleBusy}
@@ -2786,7 +3733,7 @@ export default function AdminGatewaysPage() {
       <ConfirmDialog
         open={Boolean(rotateTarget)}
         title={`重置 ${rotateTarget?.metadata.name ?? ""} 的接入凭证？`}
-        body="重置后将生成新的专属接入凭证，旧凭证会立即失效（同时影响 Envoy 转发与桌面端中继），需在接入服务器重新执行启动命令。"
+        body="重置后将生成新的专属接入凭证，旧凭证会立即失效（同时影响 Envoy 转发、桌面端中继与智能 P2P），需在接入服务器重新执行启动命令。"
         confirmLabel="确认重置"
         danger
         loading={Boolean(tokenBusy)}
@@ -2802,7 +3749,7 @@ export default function AdminGatewaysPage() {
       <Modal
         open={Boolean(issued)}
         onClose={() => setIssued(null)}
-        title={`接入凭证与一键部署 · ${issued?.gateway ?? ""}`}
+        title={`接入凭证 · ${issued?.gateway ?? ""}`}
         width="max-w-xl"
         footer={
           <Button variant="primary" onClick={() => setIssued(null)}>
@@ -2813,6 +3760,8 @@ export default function AdminGatewaysPage() {
         {issued && (() => {
           const isEnvoyIssued = issued.provider === "envoy";
           const relayEnabled = Boolean(issued.relay?.enabled);
+          const p2pEnabled = Boolean(issued.p2p?.enabled);
+          const needsApiEndpoint = relayEnabled || p2pEnabled;
           const deployCmd = buildGatewayDockerCommand({
             gatewayName: issued.gateway,
             provider: issued.provider,
@@ -2820,34 +3769,41 @@ export default function AdminGatewaysPage() {
             apiEndpointRaw: apiEndpoint,
             token: issued.token,
             relay: issued.relay,
+            p2p: issued.p2p,
           });
           const pMin = issued.portMin ?? 20000;
           const pMax = issued.portMax ?? 40000;
           const relayPort = parseRelayListenPort(issued.relay?.endpoint);
           const rMin = issued.relay?.portRange?.min ?? 30001;
           const rMax = issued.relay?.portRange?.max ?? 39999;
+          const p2pPort = issued.p2p?.port || 11010;
+          const firewallPorts = [
+            isEnvoyIssued ? `转发端口 TCP/UDP ${pMin}–${pMax}` : "",
+            relayEnabled ? `中继控制 ${relayPort}/TCP 及端口 TCP/UDP ${rMin}–${rMax}` : "",
+            p2pEnabled ? `智能 P2P TCP/UDP ${p2pPort}` : "",
+          ].filter(Boolean);
           return (
             <div className="space-y-4">
-              <div className={`grid grid-cols-1 gap-3.5 ${isEnvoyIssued && relayEnabled ? "sm:grid-cols-2" : ""}`}>
+              <div className={`grid grid-cols-1 gap-3.5 ${isEnvoyIssued && needsApiEndpoint ? "sm:grid-cols-2" : ""}`}>
                 {isEnvoyIssued && (
                   <Field label="控制面 xDS 地址" htmlFor="gw-xds-endpoint">
                     <Input
                       id="gw-xds-endpoint"
                       value={xdsEndpoint}
                       onChange={(e) => setXdsEndpoint(e.target.value)}
-                      placeholder="100.88.0.2:18000"
+                      placeholder="10.0.0.10:18000"
                       className="font-mono"
                       autoComplete="off"
                     />
                   </Field>
                 )}
-                {relayEnabled && (
+                {needsApiEndpoint && (
                   <Field label="控制面 API 地址" htmlFor="gw-api-endpoint">
                     <Input
                       id="gw-api-endpoint"
                       value={apiEndpoint}
                       onChange={(e) => setApiEndpoint(e.target.value)}
-                      placeholder="http://100.88.0.2:28080"
+                      placeholder="https://cloud.gamepanel.site"
                       className="font-mono"
                       autoComplete="off"
                     />
@@ -2862,29 +3818,31 @@ export default function AdminGatewaysPage() {
                 </div>
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">
-                  {isEnvoyIssued && relayEnabled
-                    ? "接入服务器一键启动命令（含 Envoy 转发与桌面端中继）"
-                    : relayEnabled
-                      ? "桌面端中继启动命令"
-                      : "转发服务器启动命令"}
-                </div>
+                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">一键启动命令</div>
                 <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
                   <Mono className="min-w-0 flex-1 break-all text-[12px] text-[#14161F]">{deployCmd}</Mono>
                   <CopyButton text={deployCmd} label="复制启动命令" />
                 </div>
               </div>
               <p className="text-[13px] text-[#B54708]">
-                {isEnvoyIssued && relayEnabled
-                  ? `请放行转发端口 TCP/UDP ${pMin}–${pMax}、中继控制端口 ${relayPort}/TCP 及中继端口 TCP/UDP ${rMin}–${rMax}；凭证仅显示一次。`
-                  : relayEnabled
-                    ? `请放行中继控制端口 ${relayPort}/TCP 及中继端口 TCP/UDP ${rMin}–${rMax}；凭证仅显示一次。`
-                    : `请确保转发机已放行 TCP/UDP ${pMin}–${pMax} 端口；凭证仅显示一次。`}
+                {firewallPorts.length > 0
+                  ? `请放行 ${firewallPorts.join("、")}；凭证仅显示一次。`
+                  : "凭证仅显示一次，请妥善保存。"}
               </p>
             </div>
           );
         })()}
       </Modal>
+      <GatewayP2PPeersModal room={inspectP2PRoom} onClose={() => setInspectP2PRoom(null)} />
+
+      <GatewayProbeModal
+        open={probeOpen}
+        gatewayName={selectedGateway?.metadata.name ?? ""}
+        loading={probeLoading}
+        result={probeResult}
+        onRerun={() => selectedGateway && void runGatewayProbe(selectedGateway.metadata.name)}
+        onClose={() => setProbeOpen(false)}
+      />
     </div>
   );
 }

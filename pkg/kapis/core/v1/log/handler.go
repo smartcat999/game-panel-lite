@@ -30,6 +30,7 @@ func (h *handler) ListPlatformLogs(w http.ResponseWriter, r *http.Request) {
 		Level:       q.Get("level"),
 		Tenant:      q.Get("tenant"),
 		Instance:    q.Get("instance"),
+		Gateway:     q.Get("gateway"),
 		Window:      q.Get("window"),
 		Since:       q.Get("since"),
 		Until:       q.Get("until"),

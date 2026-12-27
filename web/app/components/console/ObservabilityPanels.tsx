@@ -734,7 +734,7 @@ export function ChannelsGridPanel({
 
   if (channels.length === 0) {
     return (
-      <div className="flex flex-1 min-h-[380px] items-center justify-center">
+      <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
         <EmptyState
           title={emptyTitle}
           body={emptyBody}
@@ -786,6 +786,13 @@ export function ChannelsGridPanel({
                     className="mt-0.5 truncate font-mono text-xs text-[#697089]"
                   >
                     {maskChannelUrl(ch.url)}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5B6075] lg:hidden">
+                    <span className="rounded bg-[#F2F4FA] px-1.5 py-0.5 text-[11px]">{typeText}</span>
+                    <span className="rounded bg-[#F2F4FA] px-1.5 py-0.5 text-[11px]">{sevText}</span>
+                    <span className={`text-[11px] font-medium tabular-nums ${st.deliveryTextColor}`}>
+                      {st.deliveryLabel}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -921,10 +928,15 @@ export function DeliveriesGridPanel({
             <div
               key={rec.id}
               onClick={() => onSelectDelivery(rec)}
-              className="group grid cursor-pointer grid-cols-1 items-center gap-2.5 px-5 py-3.5 transition-colors hover:bg-[#FAFBFD] lg:grid-cols-[152px_156px_minmax(0,1fr)_92px_64px] lg:gap-4"
+              className="group grid cursor-pointer grid-cols-1 items-center gap-2 px-4 py-3.5 transition-colors hover:bg-[#FAFBFD] sm:px-5 lg:grid-cols-[152px_156px_minmax(0,1fr)_92px_64px] lg:gap-4"
             >
-              <div className="whitespace-nowrap font-mono text-xs tabular-nums text-[#697089]">
-                {formatDateTime(rec.timestamp)}
+              <div className="flex items-center justify-between gap-2 lg:block">
+                <div className="whitespace-nowrap font-mono text-xs tabular-nums text-[#697089]">
+                  {formatDateTime(rec.timestamp)}
+                </div>
+                <div className="whitespace-nowrap lg:hidden">
+                  <Badge tone={badgeTone}>{badgeLabel}</Badge>
+                </div>
               </div>
 
               <div className="min-w-0">
@@ -951,7 +963,7 @@ export function DeliveriesGridPanel({
                 </div>
               </div>
 
-              <div className="whitespace-nowrap">
+              <div className="hidden whitespace-nowrap lg:block">
                 <Badge tone={badgeTone}>{badgeLabel}</Badge>
               </div>
 

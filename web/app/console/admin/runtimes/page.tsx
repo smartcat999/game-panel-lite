@@ -1030,7 +1030,7 @@ function AdminRuntimesInner() {
                 { value: "custom", label: "自定义" },
               ]}
             />
-            <div className="relative w-72">
+            <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
               <Input
                 placeholder="搜索游戏名称或标识..."
@@ -1530,45 +1530,53 @@ function AdminRuntimesInner() {
                     </div>
                     <div className="space-y-2.5">
                       {appPorts.map((p, idx) => (
-                        <div key={idx} className="grid grid-cols-[1fr_140px_160px_auto] items-center gap-3">
-                          <Input
-                            placeholder="端口名 (如 game)"
-                            value={p.name || ""}
-                            className="font-mono"
-                            onChange={(e) =>
-                              setAppPorts((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
-                            }
-                          />
-                          <Select
-                            value={(p.protocol || "TCP").toUpperCase()}
-                            onChange={(e) =>
-                              setAppPorts((prev) =>
-                                prev.map((x, i) => (i === idx ? { ...x, protocol: e.target.value } : x)),
-                              )
-                            }
-                          >
-                            <option value="TCP">TCP</option>
-                            <option value="UDP">UDP</option>
-                          </Select>
-                          <Input
-                            type="number"
-                            placeholder="容器端口"
-                            value={String(p.targetPort || "")}
-                            className="font-mono"
-                            onChange={(e) =>
-                              setAppPorts((prev) =>
-                                prev.map((x, i) => (i === idx ? { ...x, targetPort: Number(e.target.value) } : x)),
-                              )
-                            }
-                          />
-                          {appPorts.length > 1 && (
-                            <IconButton
-                              label="删除端口"
-                              onClick={() => setAppPorts((prev) => prev.filter((_, i) => i !== idx))}
+                        <div
+                          key={idx}
+                          className="grid grid-cols-1 items-center gap-2.5 rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] p-3 sm:grid-cols-[1fr_140px_160px_auto] sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0"
+                        >
+                          <div className="flex items-center gap-2 sm:contents">
+                            <Input
+                              placeholder="端口名 (如 game)"
+                              value={p.name || ""}
+                              className="font-mono"
+                              onChange={(e) =>
+                                setAppPorts((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                              }
+                            />
+                            {appPorts.length > 1 && (
+                              <IconButton
+                                label="删除端口"
+                                className="sm:order-4"
+                                onClick={() => setAppPorts((prev) => prev.filter((_, i) => i !== idx))}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </IconButton>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 sm:contents">
+                            <Select
+                              value={(p.protocol || "TCP").toUpperCase()}
+                              onChange={(e) =>
+                                setAppPorts((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, protocol: e.target.value } : x)),
+                                )
+                              }
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </IconButton>
-                          )}
+                              <option value="TCP">TCP</option>
+                              <option value="UDP">UDP</option>
+                            </Select>
+                            <Input
+                              type="number"
+                              placeholder="容器端口"
+                              value={String(p.targetPort || "")}
+                              className="font-mono"
+                              onChange={(e) =>
+                                setAppPorts((prev) =>
+                                  prev.map((x, i) => (i === idx ? { ...x, targetPort: Number(e.target.value) } : x)),
+                                )
+                              }
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1640,7 +1648,7 @@ function AdminRuntimesInner() {
               ) : (
                 <>
                   {/* Single-row Filter Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:px-6">
                     <div className="flex flex-wrap items-center gap-2.5">
                       {hasMultiScope && (
                         <Segmented
@@ -1700,7 +1708,7 @@ function AdminRuntimesInner() {
                       )}
                     </div>
 
-                    <div className="relative w-60">
+                    <div className="relative w-full sm:w-60">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                       <Input
                         placeholder="搜索字段..."
@@ -1773,9 +1781,73 @@ function AdminRuntimesInner() {
                     </div>
                   )}
 
-                  {/* Full-Bleed 5-Column Schema Table */}
-                  <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="字段定义列表">
-                    <table className="w-full table-fixed text-left text-sm">
+                  {/* Mobile Uniform 3-Line Schema Cards */}
+                  <div className="divide-y divide-[#EEF0F7] md:hidden">
+                    {visibleSchemaFields.length === 0 ? (
+                      <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">暂无匹配字段</div>
+                    ) : (
+                      visibleSchemaFields.map((f) => {
+                        const typeLabel =
+                          f.type === "number" && f.min !== undefined
+                            ? "滑块"
+                            : f.type === "number"
+                              ? "数值"
+                              : f.type === "select"
+                                ? "下拉"
+                                : f.type === "boolean"
+                                  ? "开关"
+                                  : f.type === "password"
+                                    ? "密码"
+                                    : "文本";
+                        const bounds =
+                          f.type === "number" && f.min !== undefined && f.max !== undefined
+                            ? `范围 ${f.min} ~ ${f.max}`
+                            : f.options && f.options.length > 0
+                              ? `${f.options
+                                  .slice(0, 4)
+                                  .map((o) => o.label)
+                                  .join(" / ")}${f.options.length > 4 ? ` 等 ${f.options.length} 项` : ""}`
+                              : f.type === "boolean"
+                                ? "True / False"
+                                : f.envKey
+                                  ? `映射 ${f.envKey}`
+                                  : "-";
+                        const defaultText = f.default !== undefined && f.default !== "" ? String(f.default) : "-";
+                        return (
+                          <div key={f.name} className="space-y-1.5 px-4 py-3">
+                            <div className="flex h-7 items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="truncate text-sm font-medium text-[#14161F]" title={`${f.label} (${f.name})`}>
+                                  {f.label}
+                                </span>
+                                <Badge tone="neutral" className="shrink-0">{typeLabel}</Badge>
+                              </div>
+                              <IconButton
+                                label={`删除字段 ${f.name}`}
+                                onClick={() => setAppSchema((prev) => prev.filter((x) => x.name !== f.name))}
+                                className="shrink-0 hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                              </IconButton>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 text-xs leading-5">
+                              <Mono className="min-w-0 truncate text-[#8A90A6]">{f.name}</Mono>
+                              <span className="max-w-[52%] shrink-0 truncate text-[#5B6075]" title={defaultText}>
+                                默认 <Mono className="text-[#14161F]">{defaultText}</Mono>
+                              </span>
+                            </div>
+                            <div className="truncate text-xs leading-5 text-[#5B6075]" title={bounds}>
+                              {bounds}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Desktop Full-Bleed 5-Column Schema Table */}
+                  <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="字段定义列表">
+                    <table className="w-full min-w-[680px] table-fixed text-left text-sm">
                       <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
                         <tr>
                           <th className="w-[38%] px-6 py-3 font-medium">字段名称</th>
@@ -1870,7 +1942,7 @@ function AdminRuntimesInner() {
           {modalTab === "presets" && (
             <div>
               {/* Mutually Exclusive Sub-View Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:px-6">
                 <div className="flex flex-wrap items-center gap-3">
                   <Segmented
                     size="sm"
@@ -2009,32 +2081,67 @@ function AdminRuntimesInner() {
                   ) : (
                     <div className="divide-y divide-[#EEF0F7]">
                       {appPresets.map((p, idx) => (
-                        <div
-                          key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD]"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-[#14161F]">{p.name}</span>
-                              <Mono className="text-xs text-[#8A90A6]">{p.id}</Mono>
+                        <div key={p.id}>
+                          {/* Mobile Uniform 3-Line Preset Card */}
+                          <div className="space-y-1.5 px-4 py-3.5 sm:hidden">
+                            <div className="flex h-7 items-center justify-between gap-2">
+                              <span className="min-w-0 truncate text-sm font-medium text-[#14161F]" title={p.name}>
+                                {p.name}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <IconButton label={`编辑预设 ${p.name}`} onClick={() => openEditPreset(idx)}>
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                </IconButton>
+                                <IconButton
+                                  label={`删除预设 ${p.name}`}
+                                  onClick={() => setAppPresets((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                </IconButton>
+                              </div>
                             </div>
-                            {p.description && (
-                              <div className="mt-0.5 truncate text-xs text-[#5B6075]">{p.description}</div>
-                            )}
+                            <div
+                              className={`truncate text-xs leading-5 ${p.description ? "text-[#5B6075]" : "text-[#8A90A6]"}`}
+                              title={p.description || undefined}
+                            >
+                              {p.description || "暂无简介"}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <Mono className="min-w-0 truncate rounded bg-[#F4F6FB] px-2 py-0.5 text-[11px] text-[#5B6075]">
+                                {p.id}
+                              </Mono>
+                              <Badge tone="neutral" className="shrink-0">
+                                {Object.keys(p.values || {}).length} 项参数
+                              </Badge>
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-3">
-                            <Badge tone="neutral">{Object.keys(p.values || {}).length} 项参数</Badge>
-                            <div className="flex items-center gap-1">
-                              <IconButton label={`编辑预设 ${p.name}`} onClick={() => openEditPreset(idx)}>
-                                <Pencil className="h-3.5 w-3.5" aria-hidden />
-                              </IconButton>
-                              <IconButton
-                                label={`删除预设 ${p.name}`}
-                                onClick={() => setAppPresets((prev) => prev.filter((_, i) => i !== idx))}
-                                className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                              </IconButton>
+
+                          {/* Desktop Row */}
+                          <div className="hidden flex-wrap items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-[#FAFBFD] sm:flex">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-[#14161F]">{p.name}</span>
+                                <Mono className="text-xs text-[#8A90A6]">{p.id}</Mono>
+                              </div>
+                              {p.description && (
+                                <div className="mt-0.5 truncate text-xs text-[#5B6075]">{p.description}</div>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-3">
+                              <Badge tone="neutral">{Object.keys(p.values || {}).length} 项参数</Badge>
+                              <div className="flex items-center gap-1">
+                                <IconButton label={`编辑预设 ${p.name}`} onClick={() => openEditPreset(idx)}>
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                </IconButton>
+                                <IconButton
+                                  label={`删除预设 ${p.name}`}
+                                  onClick={() => setAppPresets((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                </IconButton>
+                              </div>
                             </div>
                           </div>
                         </div>

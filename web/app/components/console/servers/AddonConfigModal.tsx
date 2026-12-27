@@ -707,7 +707,7 @@ export function AddonConfigModal({
         ) : (
           <span className="text-xs text-[#5B6075]">共 {schema.length} 项可配置参数</span>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {schemaModifiedCount > 0 && (
             <span className="text-xs font-medium text-[#2B3AE8]">已修改 {schemaModifiedCount} 项</span>
           )}
@@ -745,7 +745,7 @@ export function AddonConfigModal({
             <span className="text-xs text-[#5B6075]">新建配置文件</span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isJsonFormTarget && selectedFile && !creatingOpen && (
             <Segmented
               label="编辑视图"

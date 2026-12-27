@@ -18,6 +18,7 @@ import {
   ListSurface,
   Modal,
   Mono,
+  MoreMenu,
   Skeleton,
   Textarea,
 } from "../ui";
@@ -324,79 +325,123 @@ export function FilesTab({ name }: { name: string }) {
             <p className="mt-1 text-xs text-[#5B6075]">支持拖拽单个或多个文件快速上传</p>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-4">
-          <nav aria-label="当前路径" className="flex min-w-0 flex-wrap items-center gap-1 text-base">
-            <button
-              type="button"
-              onClick={() => void load(".")}
-              className={cx(
-                "rounded-md font-semibold",
-                segments.length
-                  ? "-ml-1.5 px-1.5 py-0.5 text-[#2B3AE8] hover:bg-[#EEF1FF]"
-                  : "text-[#14161F]",
-                focusRing,
-              )}
+        <div className="space-y-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-6 sm:py-4">
+          <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
+            <nav
+              aria-label="当前路径"
+              className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap text-base [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
             >
-              根目录
-            </button>
-            {segments.map((seg, i) => {
-              const target = segments.slice(0, i + 1).join("/");
-              const last = i === segments.length - 1;
-              return (
-                <span key={target} className="inline-flex items-center gap-1">
-                  <ChevronRight className="h-4 w-4 text-[#8A90A6]" aria-hidden />
-                  <button
-                    type="button"
-                    disabled={last}
-                    onClick={() => void load(target)}
-                    className={cx(
-                      "rounded-md px-1.5 py-0.5 font-mono text-sm font-medium",
-                      last ? "text-[#14161F]" : "text-[#2B3AE8] hover:bg-[#EEF1FF]",
-                      focusRing,
-                    )}
-                  >
-                    {seg}
-                  </button>
-                </span>
-              );
-            })}
-          </nav>
-          <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void load(".")}
+                className={cx(
+                  "shrink-0 rounded-md font-semibold",
+                  segments.length
+                    ? "-ml-1.5 px-1.5 py-0.5 text-[#2B3AE8] hover:bg-[#EEF1FF]"
+                    : "text-[#14161F]",
+                  focusRing,
+                )}
+              >
+                根目录
+              </button>
+              {segments.map((seg, i) => {
+                const target = segments.slice(0, i + 1).join("/");
+                const last = i === segments.length - 1;
+                return (
+                  <span key={target} className="inline-flex shrink-0 items-center gap-1">
+                    <ChevronRight className="h-4 w-4 text-[#8A90A6]" aria-hidden />
+                    <button
+                      type="button"
+                      disabled={last}
+                      onClick={() => void load(target)}
+                      className={cx(
+                        "rounded-md px-1.5 py-0.5 font-mono text-sm font-medium",
+                        last ? "text-[#14161F]" : "text-[#2B3AE8] hover:bg-[#EEF1FF]",
+                        focusRing,
+                      )}
+                    >
+                      {seg}
+                    </button>
+                  </span>
+                );
+              })}
+            </nav>
+
+            {/* Mobile Row-1 Compact Actions: Upload + MoreMenu (New File / New Folder / Refresh) */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+              <Button
+                size="sm"
+                variant="primary"
+                icon={<Upload className="h-3.5 w-3.5" />}
+                loading={uploading}
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                上传
+              </Button>
+              <MoreMenu
+                label="更多文件操作"
+                className="h-8 w-8"
+                items={[
+                  {
+                    label: "新建文件",
+                    icon: <FilePlus className="h-4 w-4" />,
+                    onSelect: () => setNewFileOpen(true),
+                  },
+                  {
+                    label: "新建文件夹",
+                    icon: <FolderPlus className="h-4 w-4" />,
+                    onSelect: () => setFolderOpen(true),
+                  },
+                  {
+                    label: "刷新目录",
+                    icon: <RefreshCw className={cx("h-4 w-4", loading && "animate-spin")} />,
+                    disabled: loading,
+                    onSelect: () => void load(dir),
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          <input
+            ref={uploadInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => void handleUploadChange(e)}
+          />
+
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {entries.length > 0 && (
-              <div className="relative w-48">
+              <div className="relative w-full sm:w-48">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                 <Input
                   placeholder="过滤文件或目录..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-9 pl-8 text-[13px]"
+                  className="h-8 bg-[#F7F8FC] pl-8 text-[13px] focus:bg-white sm:h-9 sm:bg-white"
                 />
               </div>
             )}
-            <input
-              ref={uploadInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => void handleUploadChange(e)}
-            />
-            <Button
-              size="sm"
-              icon={<Upload className="h-3.5 w-3.5" />}
-              loading={uploading}
-              onClick={() => uploadInputRef.current?.click()}
-            >
-              上传文件
-            </Button>
-            <Button size="sm" icon={<FilePlus className="h-3.5 w-3.5" />} onClick={() => setNewFileOpen(true)}>
-              新建文件
-            </Button>
-            <Button size="sm" icon={<FolderPlus className="h-3.5 w-3.5" />} onClick={() => setFolderOpen(true)}>
-              新建文件夹
-            </Button>
-            <IconButton label="刷新" onClick={() => void load(dir)} disabled={loading}>
-              <RefreshCw className={cx("h-4 w-4", loading && "animate-spin")} />
-            </IconButton>
+            <div className="hidden items-center gap-2 sm:flex">
+              <Button
+                size="sm"
+                icon={<Upload className="h-3.5 w-3.5" />}
+                loading={uploading}
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                上传文件
+              </Button>
+              <Button size="sm" icon={<FilePlus className="h-3.5 w-3.5" />} onClick={() => setNewFileOpen(true)}>
+                新建文件
+              </Button>
+              <Button size="sm" icon={<FolderPlus className="h-3.5 w-3.5" />} onClick={() => setFolderOpen(true)}>
+                新建文件夹
+              </Button>
+              <IconButton label="刷新" onClick={() => void load(dir)} disabled={loading}>
+                <RefreshCw className={cx("h-4 w-4", loading && "animate-spin")} />
+              </IconButton>
+            </div>
           </div>
         </div>
 
@@ -444,7 +489,7 @@ export function FilesTab({ name }: { name: string }) {
                   <li
                     key={p}
                     className={cx(
-                      "group flex items-center gap-3 px-6 py-3.5 transition-colors hover:bg-[#FAFBFD]",
+                      "group flex items-center gap-2 px-4 py-3 transition-colors hover:bg-[#FAFBFD] sm:gap-3 sm:px-6 sm:py-3.5",
                       active && "bg-[#F5F7FF]",
                     )}
                   >
@@ -464,7 +509,12 @@ export function FilesTab({ name }: { name: string }) {
                       ) : (
                         <File className="h-4 w-4 shrink-0 text-[#8A90A6]" aria-hidden />
                       )}
-                      <Mono className="min-w-0 flex-1 truncate text-[#14161F]">{e.name}</Mono>
+                      <div className="min-w-0 flex-1">
+                        <Mono className="block truncate text-[#14161F]">{e.name}</Mono>
+                        <div className="mt-0.5 text-[11px] tabular-nums text-[#8A90A6] sm:hidden">
+                          {e.isDir ? "文件夹" : formatBytes(e.size)} · {relativeTime(e.modTime)}
+                        </div>
+                      </div>
                       <span className="hidden w-24 shrink-0 text-right text-[13px] tabular-nums text-[#8A90A6] sm:block">
                         {e.isDir ? "—" : formatBytes(e.size)}
                       </span>
@@ -472,7 +522,36 @@ export function FilesTab({ name }: { name: string }) {
                         {relativeTime(e.modTime)}
                       </span>
                     </button>
-                    <div className="flex w-[104px] shrink-0 items-center justify-end gap-1">
+                    <div className="shrink-0 sm:hidden">
+                      <MoreMenu
+                        label={`更多操作 (${e.name})`}
+                        className="h-8 w-8 bg-transparent"
+                        items={[
+                          {
+                            label: "重命名",
+                            icon: <Pencil className="h-4 w-4" />,
+                            onSelect: () => openRenameModal({ path: p, name: e.name, isDir: e.isDir }),
+                          },
+                          ...(!e.isDir
+                            ? [
+                                {
+                                  label: "下载文件",
+                                  icon: <Download className="h-4 w-4" />,
+                                  disabled: downloadingPath === p,
+                                  onSelect: () => void handleDownload(p, e.name),
+                                },
+                              ]
+                            : []),
+                          {
+                            label: "删除",
+                            icon: <Trash2 className="h-4 w-4" />,
+                            danger: true,
+                            onSelect: () => setToDelete({ path: p, name: e.name, isDir: e.isDir }),
+                          },
+                        ]}
+                      />
+                    </div>
+                    <div className="hidden w-[116px] shrink-0 items-center justify-end gap-1 sm:flex">
                       <IconButton
                         label={`重命名 ${e.name}`}
                         onClick={() => openRenameModal({ path: p, name: e.name, isDir: e.isDir })}

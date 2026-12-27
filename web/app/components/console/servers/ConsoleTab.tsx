@@ -243,13 +243,13 @@ export function ConsoleTab({
           </div>
         }
       />
-      <div className="p-5">
+      <div className="p-2.5 sm:p-5">
         <pre
           ref={logRef}
           aria-label="服务器日志"
           tabIndex={0}
           className={cx(
-            "h-[440px] overflow-auto [overflow-anchor:none] rounded-[16px] bg-[#F7F8FC] px-5 py-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap break-all text-[#14161F]",
+            "h-[min(58dvh,440px)] overflow-auto [overflow-anchor:none] rounded-[12px] bg-[#F7F8FC] px-3 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all text-[#14161F] sm:h-[440px] sm:rounded-[16px] sm:px-5 sm:py-4 sm:text-[12.5px]",
             chunks.length === 0 && "text-[#8A90A6]",
             focusRing,
           )}

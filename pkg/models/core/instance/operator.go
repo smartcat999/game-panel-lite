@@ -458,6 +458,7 @@ func (o *operator) Create(ctx context.Context, tenant string, in *corev1.Instanc
 		}
 	}
 	inst.DefaultMeta()
+	stampScheduleTimestamps(nil, inst.Spec.Schedules, time.Now().UTC())
 	if err := o.renderAndValidateInstanceSpec(ctx, inst, true); err != nil {
 		return nil, err
 	}
@@ -572,6 +573,7 @@ func (o *operator) Update(ctx context.Context, tenant, name string, in *corev1.I
 		return nil, err
 	}
 	preserveBackupPolicyStorageFields(current.Spec.BackupPolicy, incoming.Spec.BackupPolicy)
+	stampScheduleTimestamps(current.Spec.Schedules, incoming.Spec.Schedules, time.Now().UTC())
 	current.Spec = incoming.Spec
 	current.Metadata.Labels = incoming.Metadata.Labels
 	current.Metadata.Annotations = incoming.Metadata.Annotations
@@ -772,6 +774,30 @@ func preserveBackupPolicyStorageFields(existing, incoming *corev1.InstanceBackup
 	}
 	if !incoming.BackupRequiresStop && existing.BackupRequiresStop {
 		incoming.BackupRequiresStop = true
+	}
+}
+
+func stampScheduleTimestamps(existing, incoming []corev1.InstanceSchedule, now time.Time) {
+	if len(incoming) == 0 {
+		return
+	}
+	prevCreated := make(map[string]*time.Time, len(existing))
+	for _, s := range existing {
+		if id := strings.TrimSpace(s.ID); id != "" && s.CreatedAt != nil && !s.CreatedAt.IsZero() {
+			t := s.CreatedAt.UTC()
+			prevCreated[id] = &t
+		}
+	}
+	utcNow := now.UTC()
+	for i := range incoming {
+		id := strings.TrimSpace(incoming[i].ID)
+		if prev, ok := prevCreated[id]; ok {
+			t := *prev
+			incoming[i].CreatedAt = &t
+		} else if incoming[i].CreatedAt == nil || incoming[i].CreatedAt.IsZero() {
+			t := utcNow
+			incoming[i].CreatedAt = &t
+		}
 	}
 }
 

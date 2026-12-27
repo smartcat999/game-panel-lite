@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
+  Activity,
+  Archive,
   Bell,
   Box,
   Building2,
@@ -18,6 +20,7 @@ import {
   Laptop,
   LayoutGrid,
   LogOut,
+  MoreHorizontal,
   Network,
   Plus,
   Search,
@@ -28,9 +31,12 @@ import {
   SlidersHorizontal,
   User,
   Users,
+  Wrench,
+  X,
 } from "lucide-react";
 import LogoMark from "../landing/LogoMark";
 import { useAppearance } from "./AppearanceProvider";
+import { openFloatingToolbox } from "./FloatingToolbox";
 import { isSameDisplayIdentifier } from "../../console/lib/format";
 import { useConsole } from "../../console/ConsoleProvider";
 import { phaseLabel, phaseOf, relativeTime as relTime } from "../../console/lib/format";
@@ -181,7 +187,7 @@ function WorkspaceSwitcher() {
   const workspaceInitial = (label || tenant || "?").trim().slice(0, 1).toUpperCase();
 
   return (
-    <div className="relative shrink-0 lg:w-[168px]" ref={ref}>
+    <div className="relative min-w-0 shrink lg:w-[168px] lg:shrink-0" ref={ref}>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -189,7 +195,7 @@ function WorkspaceSwitcher() {
         title={inAdmin ? "平台管理（全局）" : `${label} (${isOrg ? "团队" : "个人"} · ${tenant})`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          "inline-flex h-8 w-full max-w-[168px] items-center justify-between gap-2 rounded-lg px-2 text-[13px] transition-colors",
+          "inline-flex h-8 w-full max-w-[144px] items-center justify-between gap-1.5 rounded-lg px-2 text-[13px] transition-colors sm:max-w-[168px] sm:gap-2",
           open
             ? "bg-[#EEF1FA] text-[#14161F]"
             : "bg-transparent text-[#14161F] hover:bg-[#F1F3FB]",
@@ -213,7 +219,7 @@ function WorkspaceSwitcher() {
       </button>
 
       {open && (
-        <div className="gp-popover-in absolute left-0 top-10 z-50 w-[min(18rem,calc(100dvw-1.5rem))] overflow-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)]">
+        <div className="gp-popover-in fixed inset-x-3 top-[60px] z-50 overflow-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)] sm:absolute sm:inset-x-auto sm:left-0 sm:top-10 sm:w-72">
           {isAdmin && (
             <div className="border-b border-[#EEF0F7] p-1.5">
               <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold tracking-wider text-[#8A90A6]">
@@ -455,7 +461,7 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
   if (!open) return null;
   let lastGroup = "";
   return (
-    <div className="fixed inset-0 z-[95] flex items-start justify-center px-4 pt-[12vh]">
+    <div className="fixed inset-0 z-[95] flex items-start justify-center px-3 pt-4 sm:px-4 sm:pt-[12vh]">
       <div className="absolute inset-0 bg-[#14161F]/30 backdrop-blur-[2px]" onClick={onClose} />
       <div
         role="dialog"
@@ -730,7 +736,7 @@ function NotificationMenu() {
         <div
           role="dialog"
           aria-label="消息通知"
-          className="gp-popover-in fixed inset-x-3 top-[60px] z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto overflow-x-clip rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:max-h-none sm:w-[384px] sm:overflow-clip"
+          className="gp-popover-in fixed inset-x-3 top-[60px] z-50 flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:max-h-none sm:w-[384px]"
         >
           {activeMessage ? (
             <div className="flex flex-col">
@@ -831,7 +837,7 @@ function NotificationMenu() {
                 />
               </div>
 
-              <div className="max-h-80 divide-y divide-[#F1F3FB] overflow-y-auto overscroll-contain p-1.5">
+              <div className="min-h-0 flex-1 divide-y divide-[#F1F3FB] overflow-y-auto overscroll-contain p-1.5 sm:max-h-80">
                 {filteredMessages.length > 0 ? (
                   filteredMessages.map((n) => {
                     const cat = messageCategoryMeta(n.category, n.title);
@@ -1063,6 +1069,70 @@ export default function TopBar() {
     [capabilities.features, isOrg, tenant],
   );
 
+  const [moreNavOpen, setMoreNavOpen] = useState(false);
+
+  const mobileNavItems = useMemo(() => {
+    if (inAdmin) {
+      return adminSections.map((s) => {
+        const shortLabel =
+          s.href === "/console/admin/nodes"
+            ? isLite
+              ? "节点"
+              : "节点"
+            : s.href === "/console/admin/registry"
+              ? "镜像站"
+              : s.href === "/console/admin/runtimes"
+                ? "应用"
+                : s.href === "/console/admin/users"
+                  ? isLite
+                    ? "权限"
+                    : "用户"
+                  : "观测";
+        const icon =
+          s.href === "/console/admin/nodes" ? (
+            <Cpu className="h-[18px] w-[18px]" />
+          ) : s.href === "/console/admin/registry" ? (
+            <Globe className="h-[18px] w-[18px]" />
+          ) : s.href === "/console/admin/runtimes" ? (
+            <LayoutGrid className="h-[18px] w-[18px]" />
+          ) : s.href === "/console/admin/users" ? (
+            <Users className="h-[18px] w-[18px]" />
+          ) : (
+            <Activity className="h-[18px] w-[18px]" />
+          );
+        const active = s.match ? s.match(pathname) : pathname === s.href || pathname.startsWith(`${s.href}/`);
+        return { id: s.href, href: s.href, label: shortLabel, fullLabel: isLite && s.liteLabel ? s.liteLabel : s.label, icon, active };
+      });
+    }
+    return workspaceSections.map((s) => {
+      const icon =
+        s.id === "servers" ? (
+          <Server className="h-[18px] w-[18px]" />
+        ) : s.id === "saves" ? (
+          <Archive className="h-[18px] w-[18px]" />
+        ) : s.id === "devices" ? (
+          <Laptop className="h-[18px] w-[18px]" />
+        ) : s.id === "usage" ? (
+          <Gauge className="h-[18px] w-[18px]" />
+        ) : s.id === "events" ? (
+          <Bell className="h-[18px] w-[18px]" />
+        ) : (
+          <Users className="h-[18px] w-[18px]" />
+        );
+      const shortLabel =
+        s.id === "devices" ? "设备" : s.id === "usage" ? "用量" : s.id === "events" ? "告警" : s.label;
+      return { id: s.id, href: s.href, label: shortLabel, fullLabel: s.label, icon, active: s.match(pathname) };
+    });
+  }, [adminSections, inAdmin, isLite, pathname, workspaceSections]);
+
+  const primaryMobileNav = mobileNavItems.length > 5 ? mobileNavItems.slice(0, 4) : mobileNavItems;
+  const overflowMobileNav = mobileNavItems.length > 5 ? mobileNavItems.slice(4) : [];
+  const overflowActive = overflowMobileNav.some((it) => it.active);
+
+  useEffect(() => {
+    setMoreNavOpen(false);
+  }, [pathname]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -1168,13 +1238,14 @@ export default function TopBar() {
                 })}
           </nav>
 
-          {/* Right: Search (⌘K) + Notifications (Bell) + User Avatar */}
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+          {/* Right: Search (⌘K) + Mobile Toolbox + Tasks + Notifications + User Avatar */}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
+              aria-label="全局搜索"
               onClick={() => setCmdOpen(true)}
               className={cx(
-                "inline-flex h-8.5 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] px-3 text-[13px] font-medium text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F]",
+                "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] px-0 text-[13px] font-medium text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F] sm:w-auto sm:px-3",
                 focusRing,
               )}
             >
@@ -1185,6 +1256,19 @@ export default function TopBar() {
               </kbd>
             </button>
 
+            <button
+              type="button"
+              aria-label="打开工具箱"
+              title="打开工具箱"
+              onClick={() => openFloatingToolbox({ menu: true })}
+              className={cx(
+                "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F] lg:hidden",
+                focusRing,
+              )}
+            >
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
             <TaskActivityMenu />
 
             {capabilities.features.alerts && <NotificationMenu />}
@@ -1193,6 +1277,94 @@ export default function TopBar() {
           </div>
         </div>
       </header>
+
+      {/* Mobile Bottom TabBar (< lg) */}
+      <nav
+        aria-label={inAdmin ? "移动端平台管理导航" : "移动端工作区导航"}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E3E6F2] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+      >
+        <div
+          className="mx-auto grid h-14 max-w-[640px] items-center px-1"
+          style={{
+            gridTemplateColumns: `repeat(${primaryMobileNav.length + (overflowMobileNav.length > 0 ? 1 : 0)}, minmax(0, 1fr))`,
+          }}
+        >
+          {primaryMobileNav.map((item) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              aria-current={item.active ? "page" : undefined}
+              className={cx(
+                "flex h-full flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] transition-colors",
+                item.active ? "font-semibold text-[var(--gp-accent)]" : "font-medium text-[#5B6075]",
+                focusRing,
+              )}
+            >
+              {item.icon}
+              <span className="truncate">{item.label}</span>
+            </Link>
+          ))}
+          {overflowMobileNav.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={moreNavOpen}
+              onClick={() => setMoreNavOpen((v) => !v)}
+              className={cx(
+                "flex h-full flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] transition-colors",
+                moreNavOpen || overflowActive ? "font-semibold text-[var(--gp-accent)]" : "font-medium text-[#5B6075]",
+                focusRing,
+              )}
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" />
+              <span>更多</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {/* Mobile Bottom Overflow Sheet */}
+      {moreNavOpen && overflowMobileNav.length > 0 && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-[#14161F]/30 backdrop-blur-[2px]" onClick={() => setMoreNavOpen(false)} />
+          <div
+            role="dialog"
+            aria-label="更多导航"
+            className="gp-modal-in fixed inset-x-0 bottom-0 rounded-t-2xl border-t border-[#E3E6F2] bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-16px_40px_-16px_rgba(20,22,31,0.3)]"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-semibold text-[#14161F]">更多页面</span>
+              <button
+                type="button"
+                aria-label="关闭"
+                onClick={() => setMoreNavOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6075] hover:bg-[#F2F4FA]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {overflowMobileNav.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setMoreNavOpen(false)}
+                  className={cx(
+                    "flex items-center gap-2.5 rounded-xl border px-3 py-3 text-sm font-medium transition-colors",
+                    item.active
+                      ? "border-[var(--gp-accent)] bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
+                      : "border-[#E3E6F2] bg-[#FAFBFD] text-[#14161F] hover:bg-[#F2F4FA]",
+                    focusRing,
+                  )}
+                >
+                  {item.icon}
+                  <span className="truncate">{item.fullLabel}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <CommandMenu open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </>
   );

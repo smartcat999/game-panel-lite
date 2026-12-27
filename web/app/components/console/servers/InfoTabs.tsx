@@ -76,8 +76,60 @@ export function PortsTable({
   const pendingLabel = endpointPendingHint(inst, nodes, exposures);
   if (!ports.length) return <p className="px-6 py-6 text-sm text-[#8A90A6]">未配置对外开放端口。</p>;
   return (
-    <div tabIndex={0} role="region" aria-label="端口映射列表" className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-sm">
+    <>
+      {/* Mobile Uniform 2-Row Port Cards */}
+      <div className="divide-y divide-[#EEF0F7] md:hidden">
+        {ports.map((p, idx) => {
+          const addr = host && p.publishedPort ? `${host}:${p.publishedPort}` : "";
+          const proto = (p.protocol || "TCP").toUpperCase();
+          return (
+            <div key={`${p.name}-${p.targetPort}-${proto}`} className="space-y-1.5 px-4 py-3.5">
+              <div className="flex h-7 items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm font-medium text-[#14161F]">{p.name || "—"}</span>
+                  {idx === 0 && ports.length > 1 && <Badge tone="neutral" className="shrink-0">主端口</Badge>}
+                  <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 font-mono text-[11px] text-[#5B6075]">
+                    {proto}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1 text-xs">
+                  <Mono className="text-[#3D4258]">{p.targetPort}</Mono>
+                  <span className="text-[#8A90A6]">→</span>
+                  {p.publishedPort ? (
+                    <Mono className="font-semibold text-[#14161F]">{p.publishedPort}</Mono>
+                  ) : (
+                    <span className="text-[#8A90A6]">{stopped ? "动态" : "分配中"}</span>
+                  )}
+                  {onRemovePort && ports.length > 1 && idx > 0 && (
+                    <IconButton
+                      label={`删除端口 ${p.targetPort}`}
+                      disabled={busy}
+                      onClick={() => onRemovePort(p.targetPort, proto)}
+                      className="ml-1 h-7 w-7 bg-transparent hover:bg-[#FEF3F2] hover:text-[#D92D20]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  )}
+                </div>
+              </div>
+              <div className="flex h-7 items-center justify-between gap-2 text-xs">
+                {addr ? (
+                  <>
+                    <Mono className="min-w-0 truncate text-[#5B6075]">{addr}</Mono>
+                    <CopyButton text={addr} label="复制连接地址" />
+                  </>
+                ) : (
+                  <span className="truncate text-[#8A90A6]">{pendingLabel}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop 5-Column Port Table */}
+      <div tabIndex={0} role="region" aria-label="端口映射列表" className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[560px] text-left text-sm">
         <thead>
           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
             <th scope="col" className="px-6 py-3.5 font-medium">名称</th>
@@ -140,7 +192,8 @@ export function PortsTable({
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -637,7 +690,7 @@ export function SettingsTab({
         }
       />
       {hasGameSchema && subTab === "game" && matchedApp ? (
-        <div className="space-y-4 px-6 py-5">
+        <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
           {addonVersionChangeCount > 0 && bindingMeta && (
             <div
               role="status"

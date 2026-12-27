@@ -1958,58 +1958,77 @@ export default function AdminNodesPage() {
 
           {/* Top Single-Row Filter Bar */}
           {nodes.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-3">
-              <Segmented<StatusFilter>
-                label="按状态筛选"
-                value={statusFilter}
-                onChange={changeStatusFilter}
-                items={[
-                  { value: "all", label: "全部" },
-                  { value: "ready", label: "可调度" },
-                  { value: "paused", label: "暂停调度" },
-                ]}
-              />
-
-              <div className="relative ml-auto w-full sm:w-64">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
-                  aria-hidden
-                />
-                <Input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜索节点名称或 IP 地址"
-                  aria-label="搜索计算节点"
-                  className="pl-9"
+            <div className="mb-5 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:gap-3">
+              <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
+                <Segmented<StatusFilter>
+                  label="按状态筛选"
+                  value={statusFilter}
+                  onChange={changeStatusFilter}
+                  items={[
+                    { value: "all", label: "全部" },
+                    { value: "ready", label: "可调度" },
+                    { value: "paused", label: "暂停调度" },
+                  ]}
                 />
               </div>
 
-              <Segmented<ViewMode>
-                label="显示方式"
-                value={view}
-                onChange={changeView}
-                items={[
-                  {
-                    value: "cards",
-                    label: (
-                      <>
-                        <LayoutGrid className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">卡片视图</span>
-                      </>
-                    ),
-                  },
-                  {
-                    value: "table",
-                    label: (
-                      <>
-                        <List className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">列表视图</span>
-                      </>
-                    ),
-                  },
-                ]}
-              />
+              <div className="order-1 flex w-full items-center gap-2 sm:order-2 sm:ml-auto sm:w-auto">
+                <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
+                    aria-hidden
+                  />
+                  <Input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="搜索节点名称或 IP 地址"
+                    aria-label="搜索计算节点"
+                    className="pl-9"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => changeView(view === "cards" ? "table" : "cards")}
+                  aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
+                >
+                  {view === "cards" ? (
+                    <List className="h-4 w-4" aria-hidden />
+                  ) : (
+                    <LayoutGrid className="h-4 w-4" aria-hidden />
+                  )}
+                </button>
+              </div>
+
+              <div className="hidden sm:order-3 sm:block">
+                <Segmented<ViewMode>
+                  label="显示方式"
+                  value={view}
+                  onChange={changeView}
+                  items={[
+                    {
+                      value: "cards",
+                      label: (
+                        <>
+                          <LayoutGrid className="h-4 w-4" aria-hidden />
+                          <span className="sr-only">卡片视图</span>
+                        </>
+                      ),
+                    },
+                    {
+                      value: "table",
+                      label: (
+                        <>
+                          <List className="h-4 w-4" aria-hidden />
+                          <span className="sr-only">列表视图</span>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
             </div>
           )}
 
@@ -2653,8 +2672,9 @@ export default function AdminNodesPage() {
               </button>
 
               <PageHeader
+                mobileStackActions
                 title={
-                  <span className="inline-flex flex-wrap items-center gap-3">
+                  <span className="inline-flex flex-wrap items-center gap-2.5 sm:gap-3">
                     <span>{selectedNode.metadata.name}</span>
                     <NodeStatus
                       phase={selectedNode.status?.phase}
@@ -2678,56 +2698,132 @@ export default function AdminNodesPage() {
                   </span>
                 }
                 actions={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      icon={<Terminal className="h-4 w-4" aria-hidden />}
-                      onClick={() =>
-                        openFloatingToolbox({ tool: "terminal", node: selectedNode.metadata.name })
-                      }
-                    >
-                      节点终端
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      icon={paused ? <PlayCircle className="h-4 w-4" aria-hidden /> : <PauseCircle className="h-4 w-4" aria-hidden />}
-                      onClick={() => setToggleTarget(selectedNode)}
-                    >
-                      {paused ? "恢复调度" : "暂停调度"}
-                    </Button>
-                    {!isLite &&
-                      (isNodeConnected(selectedNode) ? (
-                        <Button
-                          variant="secondary"
-                          icon={<KeyRound className="h-4 w-4" aria-hidden />}
-                          loading={tokenBusy === selectedNode.metadata.name}
-                          onClick={() => setRotateTarget(selectedNode)}
-                        >
-                          重置接入凭证
-                        </Button>
-                      ) : (
+                  <>
+                    {/* Mobile: fixed 2 direct actions + overflow MoreMenu (infinite scalability) */}
+                    <div className="flex w-full items-center gap-2 sm:hidden">
+                      {!isLite && !isNodeConnected(selectedNode) ? (
                         <Button
                           variant="primary"
+                          className="min-w-0 flex-1"
                           icon={<KeyRound className="h-4 w-4" aria-hidden />}
                           loading={tokenBusy === selectedNode.metadata.name}
                           onClick={() => void issueToken(selectedNode.metadata.name)}
                         >
-                          签发接入凭证
+                          签发凭证
                         </Button>
-                      ))}
-                    {activeNodeAlerts.length > 0 && (
-                      <ResourceAlertBellButton
-                        alerts={activeNodeAlerts}
-                        muted={nodeMuted}
-                        silencedUntil={nodeSilencedUntil}
-                        surface="light"
-                        readOnly={isGlobalWildcardMuted}
-                        disabled={savingNodeSnooze}
-                        onSnooze={(hrs) => void toggleNodeSilence(selectedNode.metadata.name, hrs)}
-                        onResume={() => void toggleNodeSilence(selectedNode.metadata.name, 0)}
-                      />
-                    )}
-                  </div>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          className="min-w-0 flex-1"
+                          icon={paused ? <PlayCircle className="h-4 w-4" aria-hidden /> : <PauseCircle className="h-4 w-4" aria-hidden />}
+                          onClick={() => setToggleTarget(selectedNode)}
+                        >
+                          {paused ? "恢复调度" : "暂停调度"}
+                        </Button>
+                      )}
+                      <Button
+                        variant="secondary"
+                        className="min-w-0 flex-1"
+                        icon={<Terminal className="h-4 w-4" aria-hidden />}
+                        onClick={() =>
+                          openFloatingToolbox({ tool: "terminal", node: selectedNode.metadata.name })
+                        }
+                      >
+                        节点终端
+                      </Button>
+                      {activeNodeAlerts.length > 0 && (
+                        <ResourceAlertBellButton
+                          alerts={activeNodeAlerts}
+                          muted={nodeMuted}
+                          silencedUntil={nodeSilencedUntil}
+                          surface="light"
+                          readOnly={isGlobalWildcardMuted}
+                          disabled={savingNodeSnooze}
+                          onSnooze={(hrs) => void toggleNodeSilence(selectedNode.metadata.name, hrs)}
+                          onResume={() => void toggleNodeSilence(selectedNode.metadata.name, 0)}
+                        />
+                      )}
+                      {!isLite && (
+                        <MoreMenu
+                          label="更多节点操作"
+                          className="h-9 w-9 shrink-0 rounded-lg border border-[#D5DAEE] bg-white hover:bg-[#F5F7FD]"
+                          items={
+                            !isNodeConnected(selectedNode)
+                              ? [
+                                  {
+                                    label: paused ? "恢复调度" : "暂停调度",
+                                    icon: paused ? (
+                                      <PlayCircle className="h-4 w-4" aria-hidden />
+                                    ) : (
+                                      <PauseCircle className="h-4 w-4" aria-hidden />
+                                    ),
+                                    onSelect: () => setToggleTarget(selectedNode),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    label: "重置接入凭证",
+                                    icon: <KeyRound className="h-4 w-4" aria-hidden />,
+                                    disabled: tokenBusy === selectedNode.metadata.name,
+                                    onSelect: () => setRotateTarget(selectedNode),
+                                  },
+                                ]
+                          }
+                        />
+                      )}
+                    </div>
+                    {/* Desktop: all actions expanded */}
+                    <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                      <Button
+                        variant="secondary"
+                        icon={<Terminal className="h-4 w-4" aria-hidden />}
+                        onClick={() =>
+                          openFloatingToolbox({ tool: "terminal", node: selectedNode.metadata.name })
+                        }
+                      >
+                        节点终端
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        icon={paused ? <PlayCircle className="h-4 w-4" aria-hidden /> : <PauseCircle className="h-4 w-4" aria-hidden />}
+                        onClick={() => setToggleTarget(selectedNode)}
+                      >
+                        {paused ? "恢复调度" : "暂停调度"}
+                      </Button>
+                      {!isLite &&
+                        (isNodeConnected(selectedNode) ? (
+                          <Button
+                            variant="secondary"
+                            icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                            loading={tokenBusy === selectedNode.metadata.name}
+                            onClick={() => setRotateTarget(selectedNode)}
+                          >
+                            重置接入凭证
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            icon={<KeyRound className="h-4 w-4" aria-hidden />}
+                            loading={tokenBusy === selectedNode.metadata.name}
+                            onClick={() => void issueToken(selectedNode.metadata.name)}
+                          >
+                            签发接入凭证
+                          </Button>
+                        ))}
+                      {activeNodeAlerts.length > 0 && (
+                        <ResourceAlertBellButton
+                          alerts={activeNodeAlerts}
+                          muted={nodeMuted}
+                          silencedUntil={nodeSilencedUntil}
+                          surface="light"
+                          readOnly={isGlobalWildcardMuted}
+                          disabled={savingNodeSnooze}
+                          onSnooze={(hrs) => void toggleNodeSilence(selectedNode.metadata.name, hrs)}
+                          onResume={() => void toggleNodeSilence(selectedNode.metadata.name, 0)}
+                        />
+                      )}
+                    </div>
+                  </>
                 }
               />
 
@@ -3180,7 +3276,82 @@ export default function AdminNodesPage() {
                       body="当前节点上还没有调度任何游戏服务器。"
                     />
                   ) : (
-                    <div tabIndex={0} role="region" aria-label="节点服务器列表" className="overflow-x-auto">
+                    <>
+                      {/* Mobile: Key-Value Detail Cards (Plan A) */}
+                      <div className="divide-y divide-[#EEF0F7] md:hidden">
+                        {nodeInstances.map((inst) => {
+                          const game = gameOf(inst, apps);
+                          const ep = endpointOf(inst, nodes, apps, clusterExposures);
+                          const lim = inst.spec?.resources?.limits || {};
+                          const phase = phaseOf(inst);
+                          const phaseMeta =
+                            phase === "Running"
+                              ? { label: "运行中", text: "text-[#067647]", dot: "bg-[#1F9D55]" }
+                              : phase === "Failed"
+                                ? { label: "异常", text: "text-[#B42318]", dot: "bg-[#D92D20]" }
+                                : phase === "Starting" || phase === "Pending" || phase === "Stopping"
+                                  ? { label: phase === "Stopping" ? "停止中" : "启动中", text: "text-[#B54708]", dot: "bg-[#F59E0B]" }
+                                  : { label: "已停止", text: "text-[#5B6075]", dot: "bg-[#9CA3AF]" };
+                          return (
+                            <div
+                              key={`${inst.metadata.tenant}/${inst.metadata.name}-m`}
+                              className="space-y-2 p-4"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <Link
+                                    href={
+                                      inst.metadata.tenant
+                                        ? tenantServerRoute(inst.metadata.tenant, inst.metadata.name)
+                                        : "/console"
+                                    }
+                                    onClick={() => {
+                                      if (inst.metadata.tenant) setTenant(inst.metadata.tenant);
+                                    }}
+                                    className="block truncate text-[14px] font-semibold text-[#14161F] hover:text-[#2B3AE8]"
+                                  >
+                                    {inst.metadata.name}
+                                  </Link>
+                                  <div className="mt-0.5 truncate text-[11px] text-[#8A90A6]">
+                                    {game.title} · 工作区 {inst.metadata.tenant || "default"}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${phaseMeta.text}`}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${phaseMeta.dot}`} aria-hidden />
+                                  {phaseMeta.label}
+                                </span>
+                              </div>
+                              <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
+                                <div className="flex items-center justify-between gap-3 py-2">
+                                  <dt className="shrink-0 text-[#8A90A6]">连接地址</dt>
+                                  <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
+                                    {ep ? (
+                                      <>
+                                        <span className="truncate">
+                                          <Mono>{ep}</Mono>
+                                        </span>
+                                        <CopyButton text={ep} label="复制连接地址" />
+                                      </>
+                                    ) : (
+                                      <span className="text-[#8A90A6]">—</span>
+                                    )}
+                                  </dd>
+                                </div>
+                                <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
+                                  <dt className="shrink-0 text-[#8A90A6]">资源配置</dt>
+                                  <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#5B6075]">
+                                    {formatCpu(lim.cpu)} · {formatGB(lim.memory)} · {formatGB(lim.storage)}
+                                  </dd>
+                                </div>
+                              </dl>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div tabIndex={0} role="region" aria-label="节点服务器列表" className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[680px] text-left text-sm">
                         <thead>
                           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
@@ -3243,6 +3414,7 @@ export default function AdminNodesPage() {
                         </tbody>
                       </table>
                     </div>
+                    </>
                   )}
                 </Card>
               )}
@@ -3281,7 +3453,7 @@ export default function AdminNodesPage() {
                           placeholder={
                             addressOf(selectedNode, "InternalIP")
                               ? `留空自动（当前 ${addressOf(selectedNode, "InternalIP")}）`
-                              : "节点互通 IP，如 100.88.0.2"
+                              : "节点互通 IP，如 10.0.0.10"
                           }
                           autoComplete="off"
                           className="font-mono"
@@ -3459,7 +3631,7 @@ export default function AdminNodesPage() {
               id="node-int-ip"
               value={newInternalIP}
               onChange={(e) => setNewInternalIP(e.target.value)}
-              placeholder="留空自动探测，如 100.88.0.2"
+              placeholder="留空自动探测，如 10.0.0.10"
               autoComplete="off"
               className="font-mono"
             />
@@ -3524,7 +3696,7 @@ export default function AdminNodesPage() {
               placeholder={
                 editTarget && addressOf(editTarget, "InternalIP")
                   ? `留空自动（当前 ${addressOf(editTarget, "InternalIP")}）`
-                  : "节点互通 IP，如 100.88.0.2"
+                  : "节点互通 IP，如 10.0.0.10"
               }
               autoComplete="off"
               className="font-mono"

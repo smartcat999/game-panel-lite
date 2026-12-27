@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ExternalLink, Search, Sparkles, Undo2 } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check, ChevronDown, ExternalLink, Search, Sparkles, Undo2, X } from "lucide-react";
 import { Badge, Button, Input, Mono, Segmented, Select, Switch, focusRing } from "../ui";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
@@ -202,13 +203,23 @@ export function GameConfigEditor({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "modified">("all");
   const [activePresetId, setActivePresetId] = useState<string>("");
+  const [mobileSheet, setMobileSheet] = useState<null | "filter" | "presets">(null);
   const resultsWrapRef = useRef<HTMLDivElement>(null);
   const [lockedResultsMinHeight, setLockedResultsMinHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!mobileSheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileSheet(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileSheet]);
 
   function handleQueryChange(next: string) {
     const hadQuery = query.trim().length > 0;
     const hasNext = next.trim().length > 0;
-    if (!hadQuery && hasNext && resultsWrapRef.current) {
+    if (!hadQuery && hasNext && resultsWrapRef.current && typeof window !== "undefined" && window.innerWidth >= 640) {
       const measured = Math.ceil(resultsWrapRef.current.getBoundingClientRect().height);
       setLockedResultsMinHeight(Math.max(measured, 420));
     } else if (!hasNext) {
@@ -359,6 +370,15 @@ export function GameConfigEditor({
     onChange(next);
   }
 
+  const categoryCountMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of scopeFields) {
+      const { category } = parseGroupParts(f.group);
+      counts.set(category, (counts.get(category) || 0) + 1);
+    }
+    return counts;
+  }, [scopeFields]);
+
   if (fields.length === 0) return null;
 
   const newestVersion = versions.find((v) => !isFloatingVersionAlias(v)) || versions[0];
@@ -385,12 +405,14 @@ export function GameConfigEditor({
   const showSingleWorldGenBadge =
     visibleCategories.length === 1 &&
     (visibleCategories[0].startsWith("生成 ·") || visibleCategories[0].includes("世界生成"));
+  const hasPresetsOrVersion = presets.length > 0 || (versions.length > 0 && Boolean(onVersionChange));
+  const compactCategoryLabel = activeCategory.replace(/^(?:规则|生成)\s*·\s*/, "") || activeCategory;
 
   return (
-    <div className="space-y-4">
-      {/* Top Bar: Playstyle Presets & Version Picker */}
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* Desktop Top Bar: Playstyle Presets & Version Picker (hidden on mobile; accessed via clean bottom sheet) */}
       {(presets.length > 0 || (versions.length > 1 && onVersionChange)) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F7F8FC] px-4 py-2.5">
+        <div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F7F8FC] px-4 py-2.5 sm:flex">
           {presets.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075]">
@@ -472,9 +494,73 @@ export function GameConfigEditor({
         </div>
       )}
 
-      {/* Level 1 Navigation (基础设置 | 高级设置 + optional 世界维度) + Fixed Right Reset Action */}
+      {/* Mobile Compact Header Row (C3): Mode Switcher + Subtle Presets/Version Trigger */}
+      {(advancedFields.length > 0 || hasPresetsOrVersion) && (
+        <div className="flex items-center justify-between gap-2 sm:hidden">
+          {advancedFields.length > 0 ? (
+            <Segmented
+              size="sm"
+              label="配置模式切换"
+              value={activeView}
+              onChange={(v) => {
+                const next = v as "basic" | "advanced";
+                setActiveView(next);
+                syncEditorUrl({
+                  view: next === "basic" ? null : next,
+                  scope: next === "basic" ? null : activeScope,
+                });
+              }}
+              items={[
+                { value: "basic", label: "基础设置" },
+                { value: "advanced", label: "高级设置" },
+              ]}
+            />
+          ) : (
+            <div />
+          )}
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {hasPresetsOrVersion && (
+              <button
+                type="button"
+                onClick={() => setMobileSheet("presets")}
+                className={cx(
+                  "relative inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[#3D4258] transition-colors hover:bg-[#F4F6FB] hover:text-[#14161F]",
+                  focusRing,
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[var(--gp-accent)]" />
+                <span>{presets.length > 0 && versions.length > 0 && onVersionChange ? "预设 · 版本" : presets.length > 0 ? "预设" : "版本"}</span>
+                {upgradeAvailable && (
+                  <span
+                    aria-label="有新版本可升级"
+                    className="h-1.5 w-1.5 rounded-full bg-[#2B3AE8]"
+                  />
+                )}
+              </button>
+            )}
+            {!disabled && (
+              <button
+                type="button"
+                disabled={activeModifiedCount === 0}
+                title={restoreButtonTitle}
+                aria-label="恢复默认"
+                onClick={restoreActiveDefaults}
+                className={cx(
+                  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6075] transition-colors hover:bg-[#F4F6FB] hover:text-[#14161F] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#5B6075]",
+                  focusRing,
+                )}
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Level 1 Navigation (基础设置 | 高级设置 + optional 世界维度) + Fixed Right Reset Action */}
       {advancedFields.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="hidden flex-wrap items-center justify-between gap-3 sm:flex">
           <div className="flex flex-wrap items-center gap-2.5">
             <Segmented
               size="sm"
@@ -496,7 +582,7 @@ export function GameConfigEditor({
 
             {activeView === "advanced" && advancedScopes.length > 1 && (
               <>
-                <span className="hidden h-4 w-px shrink-0 bg-[#E3E6F2] sm:inline-block" aria-hidden />
+                <span className="h-4 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
                 <Segmented
                   size="sm"
                   label="世界或规则维度切换"
@@ -600,9 +686,108 @@ export function GameConfigEditor({
           )}
         </div>
       ) : (
-        /* VIEW B: Advanced Game Settings (Fixed-Slot Filter Bar + Left-Aligned Meta Strip + 2-Column Grid) */
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#EEF0F7] py-3">
+        /* VIEW B: Advanced Game Settings (Mobile C3 Clean Filter Strip + Desktop Filter Bar) */
+        <div className="space-y-3.5 sm:space-y-4">
+          {/* Mobile C3: Full-width Search + Understated Text Filter Strip */}
+          <div className="space-y-2.5 sm:hidden">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
+              <Input
+                placeholder="搜索参数名称或说明..."
+                value={query}
+                onChange={(e) => handleQueryChange(e.target.value)}
+                className="h-9 bg-[#F7F8FC] pl-8.5 pr-8 text-xs focus:bg-white"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => handleQueryChange("")}
+                  className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[#8A90A6] hover:bg-[#E8ECF5] hover:text-[#14161F]"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-y border-[#EEF0F7] py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {advancedScopes.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setMobileSheet("filter")}
+                      className={cx(
+                        "inline-flex shrink-0 items-center gap-0.5 font-medium text-[#14161F] transition-colors hover:text-[var(--gp-accent)]",
+                        focusRing,
+                      )}
+                    >
+                      <span>{activeScope}</span>
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8A90A6]" />
+                    </button>
+                    <span className="h-3 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
+                  </>
+                )}
+
+                {categories.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setMobileSheet("filter")}
+                      className={cx(
+                        "inline-flex min-w-0 items-center gap-0.5 font-medium transition-colors hover:text-[var(--gp-accent)]",
+                        normalizedQuery ? "text-[#8A90A6]" : "text-[#14161F]",
+                        focusRing,
+                      )}
+                    >
+                      <span className="truncate">{compactCategoryLabel}</span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" />
+                    </button>
+                    <span className="h-3 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setFilter((prev) => (prev === "modified" ? "all" : "modified"))}
+                  className={cx(
+                    "inline-flex shrink-0 items-center gap-1 transition-colors",
+                    filter === "modified"
+                      ? "font-semibold text-[var(--gp-accent)]"
+                      : "text-[#5B6075] hover:text-[#14161F]",
+                    focusRing,
+                  )}
+                >
+                  <span>仅看已改</span>
+                  {currentScopeModifiedCount > 0 && (
+                    <span
+                      className={cx(
+                        "rounded px-1 font-mono text-[10px] font-semibold",
+                        filter === "modified"
+                          ? "bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
+                          : "bg-[#EEF0F7] text-[#5B6075]",
+                      )}
+                    >
+                      {currentScopeModifiedCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <span className="shrink-0 pl-1 text-[11px] tabular-nums text-[#8A90A6]">
+                {matchedAdvancedFields.length} 项
+              </span>
+            </div>
+
+            {showSingleWorldGenBadge && (
+              <div className="flex items-center gap-2">
+                <Badge tone="warning">仅新世界生效</Badge>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Filter Bar */}
+          <div className="hidden flex-wrap items-center justify-between gap-3 border-y border-[#EEF0F7] py-3 sm:flex">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {categories.length > 1 &&
                 (categories.length <= 4 ? (
@@ -635,8 +820,8 @@ export function GameConfigEditor({
                 ))}
             </div>
 
-            <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
-              <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
+            <div className="ml-auto flex w-auto items-center gap-2">
+              <div className="relative w-44 flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                 <Input
                   placeholder="搜索参数..."
@@ -674,7 +859,7 @@ export function GameConfigEditor({
           </div>
 
           <div className="space-y-3">
-            <div className="flex min-h-6 flex-wrap items-center gap-2 text-xs text-[#8A90A6]">
+            <div className="hidden min-h-6 flex-wrap items-center gap-2 text-xs text-[#8A90A6] sm:flex">
               {showSingleWorldGenBadge && <Badge tone="warning">仅新世界生效</Badge>}
               <span className="tabular-nums">
                 共 {matchedAdvancedFields.length} 项
@@ -685,7 +870,7 @@ export function GameConfigEditor({
             <div
               ref={resultsWrapRef}
               style={lockedResultsMinHeight ? { minHeight: `${lockedResultsMinHeight}px` } : undefined}
-              className="min-h-[420px] space-y-5 [overflow-anchor:none]"
+              className="gp-scrollbar min-h-[clamp(240px,38dvh,360px)] max-h-[clamp(360px,54dvh,560px)] space-y-5 overflow-y-auto overscroll-contain pr-1.5 [overflow-anchor:none] sm:min-h-[420px] sm:max-h-none sm:overflow-visible sm:pr-0"
             >
               {visibleCategories.map((cat) => {
                 const groupFields = matchedAdvancedFields.filter(
@@ -726,15 +911,285 @@ export function GameConfigEditor({
               })}
 
               {matchedAdvancedFields.length === 0 && (
-                <div className="py-10 text-center text-sm text-[#8A90A6]">
-                  {filter === "modified" && !normalizedQuery ? "当前范围暂无已修改的参数" : "未找到匹配参数"}
+                <div className="flex min-h-[clamp(240px,38dvh,360px)] flex-col items-center justify-center gap-2 text-center text-sm text-[#8A90A6] sm:min-h-[320px]">
+                  <span>{filter === "modified" && !normalizedQuery ? "当前范围暂无已修改的参数" : "未找到匹配参数"}</span>
+                  {filter === "modified" && !normalizedQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setFilter("all")}
+                      className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
+                    >
+                      查看全部参数
+                    </button>
+                  )}
                 </div>
               )}
             </div>
           </div>
         </div>
       )}
+
+      {/* Mobile Dedicated Bottom Sheet 1: Scope & Category Picker (Airy, single-purpose) */}
+      <MobileConfigSheet
+        open={mobileSheet === "filter"}
+        title="切换范围与分类"
+        onClose={() => setMobileSheet(null)}
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            {!disabled ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={activeModifiedCount === 0}
+                icon={<Undo2 className="h-3.5 w-3.5" />}
+                onClick={() => {
+                  restoreActiveDefaults();
+                  setMobileSheet(null);
+                }}
+              >
+                恢复默认
+              </Button>
+            ) : (
+              <div />
+            )}
+            <Button type="button" size="sm" variant="primary" onClick={() => setMobileSheet(null)}>
+              完成
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          {advancedScopes.length > 1 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-[#5B6075]">世界维度</div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {advancedScopes.map((scope) => {
+                  const scopeDisabled = isDst && scope === "洞穴世界" && !cavesEnabled;
+                  const active = activeScope === scope;
+                  return (
+                    <button
+                      key={scope}
+                      type="button"
+                      disabled={scopeDisabled}
+                      title={scopeDisabled ? "请先在「基础设置」中开启「启用洞穴世界」" : undefined}
+                      onClick={() => {
+                        setActiveScope(scope);
+                        setQuery("");
+                        syncEditorUrl({ view: "advanced", scope });
+                      }}
+                      className={cx(
+                        "flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
+                        active
+                          ? "border-[var(--gp-accent)] bg-[var(--gp-accent-soft)] font-semibold text-[var(--gp-accent)]"
+                          : "border-[#E3E6F2] bg-white text-[#3D4258] hover:border-[#C6D4FF]",
+                        focusRing,
+                      )}
+                    >
+                      <span>{scope}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {categories.length > 1 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#5B6075]">参数分类</span>
+                <span className="text-[11px] text-[#8A90A6]">共 {categories.length} 个分类</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {categories.map((cat) => {
+                  const active = !normalizedQuery && activeCategory === cat;
+                  const count = categoryCountMap.get(cat) || 0;
+                  const shortCat = cat.replace(/^(?:规则|生成)\s*·\s*/, "") || cat;
+                  const isWorldGen = cat.startsWith("生成 ·") || cat.includes("世界生成");
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        handleQueryChange("");
+                        setActiveCategory(cat);
+                        setMobileSheet(null);
+                      }}
+                      className={cx(
+                        "flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition",
+                        active
+                          ? "border-[var(--gp-accent)] bg-[var(--gp-accent-soft)] text-[var(--gp-accent)]"
+                          : "border-[#E3E6F2] bg-white text-[#14161F] hover:border-[#C6D4FF]",
+                        focusRing,
+                      )}
+                    >
+                      <span className="line-clamp-1 text-[13px] font-semibold leading-snug">{shortCat}</span>
+                      <span className={cx("text-[11px] tabular-nums", active ? "text-[var(--gp-accent)]/80" : "text-[#8A90A6]")}>
+                        {count} 项{isWorldGen ? " · 仅新世界" : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </MobileConfigSheet>
+
+      {/* Mobile Dedicated Bottom Sheet 2: Presets & Game Version (Airy, spacious cards) */}
+      <MobileConfigSheet
+        open={mobileSheet === "presets"}
+        title={presets.length > 0 && versions.length > 0 && onVersionChange ? "玩法预设与版本" : presets.length > 0 ? "玩法预设" : "游戏版本"}
+        onClose={() => setMobileSheet(null)}
+        footer={
+          <div className="flex justify-end">
+            <Button type="button" size="sm" variant="primary" onClick={() => setMobileSheet(null)}>
+              完成
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          {versions.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label htmlFor={`${versionSelectId}-mobile`} className="text-xs font-semibold text-[#5B6075]">
+                  游戏版本
+                </label>
+                {upgradeAvailable && (
+                  <span className="rounded-full bg-[#EEF1FF] px-2 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
+                    可升级至 {newestVersion}
+                  </span>
+                )}
+              </div>
+              {onVersionChange ? (
+                <Select
+                  id={`${versionSelectId}-mobile`}
+                  name="gameVersionMobile"
+                  disabled={disabled}
+                  value={version && versions.includes(version) ? version : defaultVersion}
+                  onChange={(e) => onVersionChange(e.target.value)}
+                  className="h-10 font-mono text-xs font-semibold"
+                >
+                  {versions.map((ver) => {
+                    const isNewest = ver === newestVersion && !isFloatingVersionAlias(ver);
+                    const isPinnedDefault = ver === defaultVersion && defaultVersion !== newestVersion;
+                    return (
+                      <option key={ver} value={ver}>
+                        {ver}
+                        {isNewest ? " · 最新" : isPinnedDefault ? " · 默认" : ""}
+                      </option>
+                    );
+                  })}
+                </Select>
+              ) : (
+                <div className="rounded-xl border border-[#E3E6F2] bg-[#F7F8FC] px-3.5 py-2.5 font-mono text-xs font-semibold text-[#14161F]">
+                  {version || defaultVersion || versions[0]}
+                </div>
+              )}
+            </div>
+          )}
+
+          {presets.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-[#5B6075]">一键套用玩法预设</div>
+              <div className="space-y-2">
+                {presets.map((p) => {
+                  const active = activePresetId === p.id;
+                  const shortName = p.name.replace(/[（(].*[）)]$/, "").trim() || p.name;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        applyPreset(p.id);
+                        setMobileSheet(null);
+                      }}
+                      className={cx(
+                        "flex w-full items-start justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition disabled:opacity-50",
+                        active
+                          ? "border-[var(--gp-accent)] bg-[var(--gp-accent-soft)]"
+                          : "border-[#E3E6F2] bg-white hover:border-[#C6D4FF]",
+                        focusRing,
+                      )}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className={cx("text-sm font-semibold", active ? "text-[var(--gp-accent)]" : "text-[#14161F]")}>
+                          {shortName}
+                        </div>
+                        {p.description && (
+                          <div className="text-xs leading-relaxed text-[#5B6075]">{p.description}</div>
+                        )}
+                      </div>
+                      {active && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gp-accent)]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </MobileConfigSheet>
     </div>
+  );
+}
+
+function MobileConfigSheet({
+  open,
+  title,
+  onClose,
+  footer,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-end justify-center sm:hidden">
+      <div
+        aria-hidden
+        onClick={onClose}
+        className="gp-fade-in absolute inset-0 bg-[#14161F]/38 backdrop-blur-[2px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="gp-modal-in relative flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-[#E3E6F2] bg-white shadow-[0_-20px_50px_-20px_rgba(20,22,31,0.35)]"
+      >
+        <div className="flex shrink-0 flex-col items-center border-b border-[#EEF0F7] px-5 pb-3.5 pt-2.5">
+          <span className="mb-2.5 h-1 w-9 rounded-full bg-[#D5DAEE]" aria-hidden />
+          <div className="flex w-full items-center justify-between gap-3">
+            <h3 className="text-[15px] font-semibold text-[#14161F]">{title}</h3>
+            <button
+              type="button"
+              aria-label="关闭"
+              onClick={onClose}
+              className={cx(
+                "flex h-8 w-8 items-center justify-center rounded-full bg-[#F4F6FB] text-[#5B6075] transition-colors hover:bg-[#E8ECF5] hover:text-[#14161F]",
+                focusRing,
+              )}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <div className="gp-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {children}
+        </div>
+        {footer && (
+          <div className="shrink-0 border-t border-[#EEF0F7] bg-[#FAFBFD] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

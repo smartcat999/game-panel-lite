@@ -16,16 +16,30 @@ import (
 type ResourceName string
 
 const (
-	ResourceCPU           ResourceName = "cpu"
-	ResourceMemory        ResourceName = "memory"
-	ResourceStorage       ResourceName = "storage"
-	ResourceInstances     ResourceName = "instances"
-	ResourceBackups       ResourceName = "backups"
-	ResourceBackupStorage ResourceName = "backupStorage"
+	ResourceCPU            ResourceName = "cpu"
+	ResourceMemory         ResourceName = "memory"
+	ResourceStorage        ResourceName = "storage"
+	ResourceInstances      ResourceName = "instances"
+	ResourceBackups        ResourceName = "backups"
+	ResourceBackupStorage  ResourceName = "backupStorage"
+	ResourceRelayTraffic   ResourceName = "relayTraffic"
+	ResourceRelayBandwidth ResourceName = "relayBandwidth"
+	ResourceRelayRooms     ResourceName = "relayRooms"
+	ResourceP2PRooms       ResourceName = "p2pRooms"
 
 	MaxPortsPerPlacement = 32
 	maxQuantityLength    = 128
 )
+
+// IsRelayQuotaResource reports whether name is a network/relay entitlement dimension stored in ResourceList.
+func IsRelayQuotaResource(name ResourceName) bool {
+	switch name {
+	case ResourceRelayTraffic, ResourceRelayBandwidth, ResourceRelayRooms, ResourceP2PRooms:
+		return true
+	default:
+		return false
+	}
+}
 
 var (
 	decimalPattern     = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$`)
@@ -256,11 +270,11 @@ func (rl ResourceList) Validate() error {
 			if _, err := ParseCPU(q); err != nil {
 				return err
 			}
-		case ResourceMemory, ResourceStorage, ResourceBackupStorage:
+		case ResourceMemory, ResourceStorage, ResourceBackupStorage, ResourceRelayTraffic, ResourceRelayBandwidth:
 			if _, err := ParseBytes(q); err != nil {
 				return err
 			}
-		case ResourceInstances, ResourceBackups:
+		case ResourceInstances, ResourceBackups, ResourceRelayRooms, ResourceP2PRooms:
 			if _, err := ParseCount(q); err != nil {
 				return err
 			}
@@ -534,9 +548,9 @@ func parseResource(name ResourceName, value Quantity) (int64, error) {
 			mult = 1
 		}
 		return parseScaled("cpu", raw, s, mult, false)
-	case ResourceMemory, ResourceStorage, ResourceBackupStorage:
+	case ResourceMemory, ResourceStorage, ResourceBackupStorage, ResourceRelayTraffic, ResourceRelayBandwidth:
 		return parseBytesRaw(raw)
-	case ResourceInstances, ResourceBackups:
+	case ResourceInstances, ResourceBackups, ResourceRelayRooms, ResourceP2PRooms:
 		return parseScaled("count", raw, strings.TrimSpace(raw), 1, true)
 	default:
 		return 0, invalid("resource", string(name), "unknown resource dimension")

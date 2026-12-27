@@ -9,8 +9,13 @@ import { Button, Input, Skeleton } from "../ui";
 import {
   SUBSCRIPTION_STATE_META,
   daysUntil,
+  formatP2PRoomsQuota,
   formatPrice,
   formatQuotaValue,
+  formatRelayBandwidthBps,
+  formatRelayBandwidthQuota,
+  formatRelayRoomsQuota,
+  formatRelayTrafficQuota,
   quotaValue,
   trimNum,
   type QuotaDimension,
@@ -109,11 +114,58 @@ export function SubscriptionSection({
   const basePlans = useMemo(() => sortPlans(plans.filter((p) => p.planKind !== "Addon")), [plans]);
   const addonPlans = useMemo(() => sortPlans(plans.filter((p) => p.planKind === "Addon")), [plans]);
 
-  if (!isSubscription && !relayQuota) {
+  if (!isSubscription) {
+    const trafficText = relayQuota?.trafficUnlimited
+      ? "不限流量"
+      : relayQuota && relayQuota.limitBytes > 0
+        ? `${trimNum(Math.round((relayQuota.limitBytes / (1024 * 1024 * 1024)) * 10) / 10)} GB / 月`
+        : "3 GB / 月";
+    const speedText = relayQuota
+      ? formatRelayBandwidthBps(relayQuota.maxBandwidthBps, relayQuota.bandwidthUnlimited)
+      : "512 KB/s";
+    const roomsText = relayQuota?.roomsUnlimited
+      ? "不限房间数"
+      : `${relayQuota?.maxLeases || 1} 个房间`;
+    const p2pActive = Boolean(relayQuota?.p2pUnlimited || relayQuota?.p2pEnabled);
+    const p2pText = relayQuota?.p2pUnlimited
+      ? "已开启（不限房间数）"
+      : relayQuota?.p2pEnabled
+        ? `已开启（${relayQuota.maxP2PRooms || 1} 个房间）`
+        : "未开启";
     return (
-      <div className="p-6">
+      <div className="p-5 sm:p-6">
         <div className="text-[16px] font-semibold text-[#14161F]">手动配额模式</div>
-        <p className="mt-1 text-[13px] text-[#5B6075]">当前工作区的配额由平台管理员统一设置，不支持兑换套餐。</p>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[#5B6075]">
+          当前工作区由平台管理员直接配置配额，不支持通过兑换码变更套餐。
+        </p>
+        <dl className="mt-4 divide-y divide-[#EEF0F7] border-t border-[#EEF0F7] text-[13px] sm:grid sm:grid-cols-4 sm:gap-4 sm:divide-y-0 sm:pt-4">
+          <div className="flex items-center justify-between gap-3 py-3 sm:block sm:py-0">
+            <dt className="shrink-0 text-[#5B6075] sm:text-[12px] sm:text-[#8A90A6]">公网中继流量</dt>
+            <dd className="font-mono font-semibold tabular-nums text-[#14161F] sm:mt-1 sm:font-medium">{trafficText}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3 sm:block sm:py-0">
+            <dt className="shrink-0 text-[#5B6075] sm:text-[12px] sm:text-[#8A90A6]">单路中继限速</dt>
+            <dd className="font-mono font-semibold tabular-nums text-[#14161F] sm:mt-1 sm:font-medium">{speedText}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3 sm:block sm:py-0">
+            <dt className="shrink-0 text-[#5B6075] sm:text-[12px] sm:text-[#8A90A6]">同时公网房间</dt>
+            <dd className="font-mono font-semibold tabular-nums text-[#14161F] sm:mt-1 sm:font-medium">{roomsText}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 pt-3 pb-0.5 sm:block sm:py-0">
+            <dt className="shrink-0 text-[#5B6075] sm:text-[12px] sm:text-[#8A90A6]">智能 P2P 联机</dt>
+            <dd
+              className={`inline-flex items-center gap-1.5 text-right font-semibold sm:mt-1 sm:text-left sm:font-medium ${
+                p2pActive ? "text-[#14161F]" : "text-[#8A90A6]"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${p2pActive ? "bg-[#1F9D55]" : "bg-[#B8C0D6]"}`}
+                aria-hidden
+              />
+              <span>{p2pText}</span>
+            </dd>
+          </div>
+        </dl>
       </div>
     );
   }
@@ -303,8 +355,57 @@ function RelayTierCompareTable({ isVip }: { isVip: boolean }) {
     { label: "同时公网房间", free: "1 个", vip: "3 个" },
   ];
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="公网联机档位对比">
-      <table className="w-full min-w-[600px] table-fixed border-collapse text-left">
+    <>
+      {/* Mobile Stacked Relay Tier Cards */}
+      <div className="space-y-3 p-4 md:hidden">
+        {(
+          [
+            {
+              key: "free",
+              title: "免费体验版",
+              desc: "注册即享，适合轻度联机体验与存档同步",
+              active: !isVip,
+              values: rows.map((r) => ({ label: r.label, value: r.free })),
+            },
+            {
+              key: "vip",
+              title: "VIP 联机加速包",
+              desc: "高带宽大流量中继与多房间并发支持",
+              active: isVip,
+              values: rows.map((r) => ({ label: r.label, value: r.vip })),
+            },
+          ] as const
+        ).map((tier) => (
+          <div
+            key={tier.key}
+            className={`rounded-2xl border p-4 ${
+              tier.active ? "border-[#2B3AE8]/40 bg-[#F6F8FF]" : "border-[#EEF0F7] bg-white"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-semibold text-[#14161F]">{tier.title}</span>
+              {tier.active && (
+                <span className="rounded-full bg-[#EEF1FF] px-2 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
+                  当前
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-[#8A90A6]">{tier.desc}</p>
+            <dl className="mt-3 divide-y divide-[#EEF0F7] text-xs">
+              {tier.values.map((v) => (
+                <div key={v.label} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                  <dt className="text-[#5B6075]">{v.label}</dt>
+                  <dd className="font-mono font-semibold text-[#14161F]">{v.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Comparison Table */}
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="公网联机档位对比">
+        <table className="w-full min-w-[600px] table-fixed border-collapse text-left">
         <colgroup>
           <col className="w-40" />
           <col />
@@ -351,7 +452,8 @@ function RelayTierCompareTable({ isVip }: { isVip: boolean }) {
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -378,15 +480,128 @@ function PlanCompareTable({
   const visibleComputeRows = COMPARE_ROWS.filter((row) =>
     plans.some((p) => quotaValue(p.quota, row.key) > 0),
   );
-  const relayRows: Array<{ label: string; free: string; vip: string }> = [
-    { label: "公网中继流量", free: "3 GB / 月", vip: "30 GB / 月" },
-    { label: "单路中继限速", free: "512 KB/s", vip: "2 MB/s" },
-    { label: "同时公网房间", free: "1 个", vip: "3 个" },
+  const relayRows: Array<{ label: string; free: string; value: (q: TenantQuota) => string }> = [
+    { label: "公网中继流量", free: "3 GB / 月", value: (q) => formatRelayTrafficQuota(q.relayTraffic) },
+    { label: "单路中继限速", free: "512 KB/s", value: (q) => formatRelayBandwidthQuota(q.relayBandwidth) },
+    { label: "同时公网房间", free: "1 个", value: (q) => formatRelayRoomsQuota(q.relayRooms) },
+    { label: "智能 P2P 联机", free: "不支持", value: (q) => formatP2PRoomsQuota(q.p2pRooms) },
   ];
 
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="套餐对比">
-      <table className="w-full min-w-[640px] table-fixed border-collapse text-left">
+    <>
+      {/* Mobile Stacked Plan Cards */}
+      <div className="space-y-3 p-4 md:hidden">
+        {showFreeTier && (
+          <div
+            className={`rounded-2xl border p-4 ${
+              isFreeCurrent ? "border-[#2B3AE8]/40 bg-[#F6F8FF]" : "border-[#EEF0F7] bg-white"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-semibold text-[#14161F]">免费体验版</span>
+              {isFreeCurrent && (
+                <span className="rounded-full bg-[#EEF1FF] px-2 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
+                  当前
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-[#8A90A6]">注册即享，适合轻度公网联机体验</p>
+            <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="text-lg font-bold text-[#14161F]">免费</span>
+              <span className="text-xs text-[#8A90A6]">/ 每月重置</span>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#EEF0F7] pt-3 text-xs">
+              {relayRows.map((row) => (
+                <div key={row.label} className="min-w-0">
+                  <dt className="text-[11px] text-[#8A90A6]">{row.label}</dt>
+                  <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{row.free}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {plans.map((p) => {
+          const rawPrice = p.prices?.[0];
+          const price = formatPrice(rawPrice);
+          const isCodeOnly = !rawPrice || rawPrice.amountCents === 0;
+          const active = cur(p);
+          return (
+            <div
+              key={p.metadata.name}
+              className={`rounded-2xl border p-4 ${
+                active ? "border-[#2B3AE8]/40 bg-[#F6F8FF]" : "border-[#EEF0F7] bg-white"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[15px] font-semibold text-[#14161F]">{p.displayName}</span>
+                {active && (
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      expired ? "bg-[#FEF3C7] text-[#B54708]" : "bg-[#EEF1FF] text-[#2B3AE8]"
+                    }`}
+                  >
+                    {expired ? "已到期" : "当前"}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 truncate text-xs text-[#8A90A6]" title={p.description}>
+                {p.description || p.metadata.name}
+              </p>
+              {isCodeOnly ? (
+                <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-lg font-bold text-[#14161F]">兑换码激活</span>
+                  {rawPrice?.durationDays ? (
+                    <span className="text-xs text-[#8A90A6]">/ {rawPrice.durationDays} 天</span>
+                  ) : null}
+                </div>
+              ) : price ? (
+                <div className="mt-2.5 flex items-baseline gap-1 tabular-nums">
+                  <span className="text-lg font-bold text-[#14161F]">{price.amount}</span>
+                  <span className="text-xs text-[#8A90A6]">{price.cycle}</span>
+                </div>
+              ) : null}
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#EEF0F7] pt-3 text-xs">
+                {relayRows.map((row) => (
+                  <div key={row.label} className="min-w-0">
+                    <dt className="text-[11px] text-[#8A90A6]">{row.label}</dt>
+                    <dd className="mt-0.5 truncate font-mono font-semibold text-[#14161F]">{row.value(p.quota)}</dd>
+                  </div>
+                ))}
+                <div className="min-w-0">
+                  <dt className="text-[11px] text-[#8A90A6]">云存档空间</dt>
+                  <dd className="mt-0.5 truncate font-medium tabular-nums text-[#14161F]">
+                    {formatQuotaValue(p.quota, "backups")} · {formatQuotaValue(p.quota, "backupStorage")}
+                  </dd>
+                </div>
+                {visibleComputeRows.map((row) => (
+                  <div key={row.key} className="min-w-0">
+                    <dt className="text-[11px] text-[#8A90A6]">{row.label}</dt>
+                    <dd className="mt-0.5 truncate font-medium tabular-nums text-[#14161F]">
+                      {formatQuotaValue(p.quota, row.key)}
+                      {showAddon(p) && <AddonPlus addon={addonQuota} dim={row.key} />}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {onPick && (
+                <Button
+                  size="sm"
+                  variant={active ? "secondary" : "primary"}
+                  className="mt-3.5 w-full"
+                  onClick={() => onPick(p.displayName)}
+                >
+                  {active ? "续期此档" : "兑换此档"}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Plan Comparison Table */}
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="套餐对比">
+        <table className="w-full min-w-[640px] table-fixed border-collapse text-left">
         <colgroup>
           <col className="w-36" />
           {showFreeTier && <col />}
@@ -467,7 +682,7 @@ function PlanCompareTable({
               )}
               {plans.map((p) => (
                 <td key={p.metadata.name} className={`px-5 py-3.5 font-mono text-[13px] font-semibold text-[#14161F] ${tint(p)}`}>
-                  {row.vip}
+                  {row.value(p.quota)}
                 </td>
               ))}
             </tr>
@@ -527,15 +742,29 @@ function PlanCompareTable({
           </tfoot>
         )}
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 
 function AddonList({ plans, onPick }: { plans: ResourcePlanItem[]; onPick?: (name: string) => void }) {
   const spec = (q: TenantQuota) =>
-    (["cpu", "memory", "storage", "instances", "backups", "backupStorage"] as QuotaDimension[])
+    (
+      [
+        "relayTraffic",
+        "relayBandwidth",
+        "relayRooms",
+        "p2pRooms",
+        "cpu",
+        "memory",
+        "storage",
+        "instances",
+        "backups",
+        "backupStorage",
+      ] as QuotaDimension[]
+    )
       .filter((k) => quotaValue(q, k) > 0)
-      .map((k) => `+${formatQuotaValue(q, k)}`)
+      .map((k) => (k === "relayBandwidth" ? `限速 ${formatQuotaValue(q, k)}` : `+${formatQuotaValue(q, k)}`))
       .join(" · ");
   return (
     <div className="border-t border-[#EEF0F7] pb-3">

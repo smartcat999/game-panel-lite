@@ -622,7 +622,7 @@ export function GameVersionsPanel({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:px-6">
         <p className="text-[13px] text-[#5B6075]">
           管理向玩家开放的服务端版本，新建服务器时默认选中推荐版本（共 {displayVersions.length} 个版本）
         </p>
@@ -654,12 +654,117 @@ export function GameVersionsPanel({
           }
         />
       ) : (
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="游戏版本列表"
-          className="overflow-x-auto [scrollbar-gutter:stable]"
-        >
+        <>
+          {/* Mobile Uniform 2-Line Version Cards */}
+          <div className="divide-y divide-[#EEF0F7] md:hidden">
+            {displayVersions.map((ver) => {
+              const isDefault = ver === effectiveDefault;
+              const art = artifactByVersion.get(ver);
+              const isLocalUpload =
+                serverRepo?.spec.mode === "Hosted" ||
+                Boolean(art?.spec.descriptor && !art?.spec.sourceURL);
+              const sizeBytes =
+                art?.status?.descriptor?.sizeBytes ?? art?.spec.descriptor?.sizeBytes;
+              const phase = art?.status?.phase;
+              const syncing = phase === "Pending" || phase === "Syncing";
+              const progress = art?.status?.progress ?? 0;
+              const rowBusy = busyVersion === ver || loading;
+              const badge: { tone: "success" | "accent" | "danger" | "neutral"; label: string } =
+                phase === "Ready"
+                  ? { tone: "success", label: "已就绪" }
+                  : syncing
+                    ? { tone: "accent", label: progress > 0 ? `同步中 ${progress}%` : "同步中" }
+                    : phase === "Failed"
+                      ? { tone: "danger", label: "同步失败" }
+                      : { tone: "neutral", label: "按需拉取" };
+              const overflowItems: MenuItem[] = [];
+              if (hasOfficialSource && !isLocalUpload) {
+                overflowItems.push({
+                  label: art?.status?.phase === "Failed" ? "重新拉取" : "同步版本缓存",
+                  icon: <RefreshCw className="h-4 w-4" aria-hidden="true" />,
+                  disabled: rowBusy || syncing,
+                  onSelect: () => void triggerSyncVersion(ver),
+                });
+              }
+              if (!isDefault) {
+                overflowItems.push({
+                  label: "设为默认版本",
+                  icon: <Star className="h-4 w-4" aria-hidden="true" />,
+                  disabled: rowBusy,
+                  onSelect: () => void handleSetDefault(ver),
+                });
+              }
+              if (art) {
+                overflowItems.push({
+                  label: "查看日志",
+                  icon: <LogIcon className="h-4 w-4" aria-hidden="true" />,
+                  onSelect: () => setLogArtifact(art),
+                });
+              }
+              overflowItems.push({
+                label: "移除版本",
+                icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+                danger: true,
+                disabled: rowBusy || displayVersions.length <= 1,
+                onSelect: () => setRemovingVersion(ver),
+              });
+              return (
+                <div key={ver} className="space-y-1.5 px-4 py-3.5">
+                  <div className="flex h-8 items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Mono className="truncate font-semibold text-[#14161F]">{ver}</Mono>
+                      {isDefault && (
+                        <span className="shrink-0 rounded bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
+                          默认
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Badge tone={badge.tone}>{badge.label}</Badge>
+                      {isLocalUpload && (
+                        <IconButton
+                          label={`重新上传版本包 ${ver}`}
+                          disabled={rowBusy}
+                          onClick={() => openAddVersionModal(ver)}
+                        >
+                          <Upload className="h-3.5 w-3.5" aria-hidden />
+                        </IconButton>
+                      )}
+                      <MoreMenu
+                        label={`更多操作 (${ver})`}
+                        className="h-8 w-8 bg-transparent"
+                        items={overflowItems}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex h-5 items-center justify-between gap-3 text-xs text-[#5B6075]">
+                    <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                      {isLocalUpload && <Box className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" aria-hidden />}
+                      <span className="truncate">
+                        {isLocalUpload ? "本地上传" : "官方发行版"}
+                        {sizeBytes && sizeBytes > 0 ? ` · ${formatBytes(sizeBytes)}` : ""}
+                      </span>
+                    </span>
+                    {syncing && (
+                      progress > 0 ? (
+                        <progress max={100} value={progress} className="gp-progress w-20 shrink-0" />
+                      ) : (
+                        <progress max={100} className="gp-progress w-20 shrink-0" />
+                      )
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop 4-Column Table */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="游戏版本列表"
+            className="hidden overflow-x-auto [scrollbar-gutter:stable] md:block"
+          >
           <table className="w-full min-w-[640px] table-fixed text-left text-sm">
             <colgroup>
               <col className="w-[34%]" />
@@ -790,7 +895,8 @@ export function GameVersionsPanel({
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       <Modal

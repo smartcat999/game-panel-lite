@@ -12,10 +12,10 @@ func TestValidateProxyURL(t *testing.T) {
 	if got, err := ValidateProxyURL("  "); err != nil || got != "" {
 		t.Fatalf("empty proxy should succeed, got %q err=%v", got, err)
 	}
-	if got, err := ValidateProxyURL("http://100.88.0.2:7897"); err != nil || got != "http://100.88.0.2:7897" {
+	if got, err := ValidateProxyURL("http://192.168.1.10:7897"); err != nil || got != "http://192.168.1.10:7897" {
 		t.Fatalf("valid http proxy failed: got %q err=%v", got, err)
 	}
-	if _, err := ValidateProxyURL("ftp://100.88.0.2:21"); err == nil {
+	if _, err := ValidateProxyURL("ftp://192.168.1.10:21"); err == nil {
 		t.Fatal("expected error for unsupported scheme")
 	}
 	if _, err := ValidateProxyURL("http://"); err == nil {
