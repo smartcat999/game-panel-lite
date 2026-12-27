@@ -3,6 +3,7 @@ ARG RUNTIME_BASE=registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/palworld-serve
 FROM golang:1.26-alpine AS build
 
 ARG GOPROXY=https://goproxy.cn,direct
+ARG APP_VERSION=2.3.12
 ENV GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -10,7 +11,7 @@ COPY pkg/cloudbridge/go.mod pkg/cloudbridge/go.sum ./pkg/cloudbridge/
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY pkg/ ./pkg/
-RUN CGO_ENABLED=0 GOOS=linux go build -tags lite -trimpath -ldflags="-s -w" -o /out/gamepanel-lite ./cmd/gamepanel-lite
+RUN CGO_ENABLED=0 GOOS=linux go build -tags lite -trimpath -ldflags="-s -w -X github.com/smartcat999/game-panel-cloud/pkg/config.DefaultAppVersion=${APP_VERSION}" -o /out/gamepanel-lite ./cmd/gamepanel-lite
 
 FROM ${RUNTIME_BASE}
 

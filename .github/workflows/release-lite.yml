@@ -120,6 +120,8 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          build-args: |
+            APP_VERSION=${{ steps.meta.outputs.tag }}
           tags: ${{ steps.tags.outputs.lite }}
           cache-from: type=gha,scope=gamepanel-lite
           cache-to: type=gha,mode=max,scope=gamepanel-lite

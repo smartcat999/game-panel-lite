@@ -220,6 +220,9 @@ func NewServerConfig() *ServerConfig {
 	return c
 }
 
+// DefaultAppVersion is the fallback server version reported by capabilities; override at build time via -ldflags -X.
+var DefaultAppVersion = "2.3.12"
+
 func (c *ServerConfig) Default() {
 	if c.Addr == "" {
 		c.Addr = "0.0.0.0:8080"
@@ -234,7 +237,7 @@ func (c *ServerConfig) Default() {
 		c.ShutdownTimeout = 15 * time.Second
 	}
 	if strings.TrimSpace(c.AppVersion) == "" {
-		c.AppVersion = "2.3.4"
+		c.AppVersion = strings.TrimPrefix(strings.TrimSpace(DefaultAppVersion), "v")
 	}
 	if strings.TrimSpace(c.UpdateManifestURL) == "" {
 		c.UpdateManifestURL = "https://gamepanel.site/api/releases/lite.json"
