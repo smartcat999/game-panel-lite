@@ -53,6 +53,7 @@ import {
   Skeleton,
   StatusPill,
 } from "../../../../../components/console/ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 type PendingEdgeStateOp = {
   state: "Running" | "Stopped" | "Restart";
@@ -64,6 +65,7 @@ const PENDING_OP_TTL_MS = 45_000;
 const RESTART_QUIET_SETTLE_MS = 18_000;
 
 export default function DeviceDetailPage() {
+  const { t, tf } = useWebI18n();
   const params = useParams<{ name: string }>();
   const router = useRouter();
   const deviceName = decodeURIComponent(params?.name || "");
@@ -104,7 +106,7 @@ export default function DeviceDetailPage() {
           setEdge(null);
           return;
         }
-        if (!eRes.ok) throw new Error(await errorMessage(eRes, "加载设备详情失败"));
+        if (!eRes.ok) throw new Error(await errorMessage(eRes, t("加载设备详情失败")));
         setNotFound(false);
         setEdge((await eRes.json()) as EdgeNodeItem);
         if (rRes.ok) {
@@ -112,13 +114,13 @@ export default function DeviceDetailPage() {
           setRelays((data.items || []).filter((r) => r.edgeNodeName === deviceName));
         }
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "加载设备详情失败");
+        toast("error", err instanceof Error ? err.message : t("加载设备详情失败"));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [apiFetch, deviceName, tenant, tenantCoreBase, toast],
+    [apiFetch, deviceName, tenant, tenantCoreBase, toast, t],
   );
 
   const hasActiveTransition = useMemo(() => {
@@ -218,9 +220,9 @@ export default function DeviceDetailPage() {
           body: JSON.stringify(payload),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "远程指令执行失败"));
-      const label = state === "Running" ? "启动" : state === "Stopped" ? "停止" : "重启";
-      toast("success", `已向 ${inst.displayName || inst.name} 发送${label}指令`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("远程指令执行失败")));
+      const label = state === "Running" ? t("启动") : state === "Stopped" ? t("停止") : t("重启");
+      toast("success", tf("已向 {v0} 发送{label}指令", { v0: inst.displayName || inst.name, label }));
       void load(true);
     } catch (err) {
       setPendingOps((prev) => {
@@ -229,7 +231,7 @@ export default function DeviceDetailPage() {
         delete next[inst.name];
         return next;
       });
-      toast("error", err instanceof Error ? err.message : "远程指令执行失败");
+      toast("error", err instanceof Error ? err.message : t("远程指令执行失败"));
     } finally {
       setBusyKey(null);
     }
@@ -251,7 +253,7 @@ export default function DeviceDetailPage() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "远程备份失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("远程备份失败")));
       const created = (await res.json()) as EdgeNodeBackupResult;
       const sizeText = created.sizeBytes ? `（${formatBytes(created.sizeBytes)}）` : "";
       const rawId = (created.backupId || "").trim();
@@ -260,9 +262,9 @@ export default function DeviceDetailPage() {
           ? formatBackupDisplayName(rawId, inst.name)
           : inst.displayName || inst.name;
       setBackupTarget(null);
-      toast("success", `已创建本地备份「${backupLabel}」${sizeText}`);
+      toast("success", tf("已创建本地备份「{backupLabel}」{sizeText}", { backupLabel, sizeText }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "远程备份失败");
+      toast("error", err instanceof Error ? err.message : t("远程备份失败"));
     } finally {
       setBusyKey(null);
     }
@@ -280,7 +282,7 @@ export default function DeviceDetailPage() {
       setLogCopied(true);
       window.setTimeout(() => setLogCopied(false), 1600);
     } catch {
-      toast("error", "复制日志失败");
+      toast("error", t("复制日志失败"));
     }
   }
 
@@ -292,15 +294,15 @@ export default function DeviceDetailPage() {
         const res = await apiFetch(
           `${tenantCoreBase}/edgenodes/${encodeURIComponent(edge.metadata.name)}/log?instance=${encodeURIComponent(inst.name)}&tailLines=200`,
         );
-        if (!res.ok) throw new Error(await errorMessage(res, "获取远程日志失败"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("获取远程日志失败")));
         setLogData((await res.json()) as EdgeNodeLogResult);
       } catch (err) {
-        if (!silent) toast("error", err instanceof Error ? err.message : "获取远程日志失败");
+        if (!silent) toast("error", err instanceof Error ? err.message : t("获取远程日志失败"));
       } finally {
         if (!silent) setLogLoading(false);
       }
     },
-    [apiFetch, edge, tenantCoreBase, toast],
+    [apiFetch, edge, tenantCoreBase, toast, t],
   );
 
   useEffect(() => {
@@ -342,11 +344,11 @@ export default function DeviceDetailPage() {
         `${tenantCoreBase}/edgenodes/${encodeURIComponent(edge.metadata.name)}`,
         { method: "DELETE" },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "解绑设备失败"));
-      toast("success", `已解绑设备 ${edge.spec.displayName || edge.metadata.name}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("解绑设备失败")));
+      toast("success", tf("已解绑设备 {v0}", { v0: edge.spec.displayName || edge.metadata.name }));
       router.push(tenantRoute(tenant, "/devices"));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "解绑设备失败");
+      toast("error", err instanceof Error ? err.message : t("解绑设备失败"));
     } finally {
       setBusyKey(null);
     }
@@ -382,16 +384,16 @@ export default function DeviceDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5B6075] transition-colors hover:text-[#2B3AE8]"
         >
           <ArrowLeft className="h-4 w-4" />
-          返回设备列表
+          {t("返回设备列表")}
         </Link>
         <Card>
           <EmptyState
             image={null}
-            title="未找到该设备"
-            body="该设备可能已被解绑，或不属于当前工作区。"
+            title={t("未找到该设备")}
+            body={t("该设备可能已被解绑，或不属于当前工作区。")}
             action={
               <LinkButton href={tenantRoute(tenant, "/devices")} variant="primary">
-                返回设备列表
+                {t("返回设备列表")}
               </LinkButton>
             }
           />
@@ -418,7 +420,7 @@ export default function DeviceDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5B6075] transition-colors hover:text-[#2B3AE8]"
         >
           <ArrowLeft className="h-4 w-4" />
-          返回
+          {t("返回")}
         </Link>
       </div>
 
@@ -454,7 +456,7 @@ export default function DeviceDetailPage() {
                     }`}
                   />
                 </span>
-                <span>{online ? "在线" : "离线"}</span>
+                <span>{online ? t("在线") : t("离线")}</span>
                 {edge.status?.lastHeartbeatTime && (
                   <span className="font-normal text-[#8A90A6]">
                     · {relativeTime(edge.status.lastHeartbeatTime)}
@@ -473,21 +475,21 @@ export default function DeviceDetailPage() {
                 {showSlug && <Mono className="text-xs text-[#8A90A6]">{edge.metadata.name}</Mono>}
               </span>
               <span className="hidden h-3 w-px bg-[#DDE1EE] sm:inline-block" aria-hidden />
-              <span className="inline-flex items-center gap-3" aria-label="设备权限">
+              <span className="inline-flex items-center gap-3" aria-label={t("设备权限")}>
                 <CapabilityDot
-                  label="大厅"
+                  label={t("大厅")}
                   enabled={caps.allowLobby}
-                  title={caps.allowLobby ? "已开启大厅发布" : "未开启大厅发布"}
+                  title={caps.allowLobby ? t("已开启大厅发布") : t("未开启大厅发布")}
                 />
                 <CapabilityDot
-                  label="中继"
+                  label={t("中继")}
                   enabled={caps.allowRelay}
-                  title={caps.allowRelay ? "已开启公网中继" : "未开启公网中继"}
+                  title={caps.allowRelay ? t("已开启公网中继") : t("未开启公网中继")}
                 />
                 <CapabilityDot
-                  label={caps.allowRemote ? "远程控制" : "只读"}
+                  label={caps.allowRemote ? t("远程控制") : t("只读")}
                   enabled={caps.allowRemote}
-                  title={caps.allowRemote ? "已开启远程控制" : "仅只读查看，可在客户端开启远程控制"}
+                  title={caps.allowRemote ? t("已开启远程控制") : t("仅只读查看，可在客户端开启远程控制")}
                 />
               </span>
             </div>
@@ -499,7 +501,7 @@ export default function DeviceDetailPage() {
             className="h-9 w-9 border border-[#E3E6F2] bg-white"
             items={[
               {
-                label: "解绑设备",
+                label: t("解绑设备"),
                 icon: <Unlink className="h-4 w-4" />,
                 danger: true,
                 onSelect: () => setUnbindOpen(true),
@@ -513,19 +515,19 @@ export default function DeviceDetailPage() {
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-[#14161F]">房间</h2>
+            <h2 className="text-sm font-semibold text-[#14161F]">{t("房间")}</h2>
             <span className="rounded-md bg-[#F1F3FB] px-2 py-0.5 text-xs font-medium tabular-nums text-[#5B6075]">
               {instances.length}
             </span>
           </div>
-          <IconButton label="刷新房间" disabled={refreshing} onClick={() => void load(true)}>
+          <IconButton label={t("刷新房间")} disabled={refreshing} onClick={() => void load(true)}>
             <RefreshIcon className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </IconButton>
         </div>
 
         <ListSurface>
           {instances.length === 0 ? (
-            <EmptyState image={null} title="暂无房间" />
+            <EmptyState image={null} title={t("暂无房间")} />
           ) : (
             <div className="divide-y divide-[#EEF0F7]">
             {instances.map((inst) => {
@@ -560,11 +562,11 @@ export default function DeviceDetailPage() {
                 lease?.publicAddress ||
                 (lease?.relayHost && lease?.publicPort ? `${lease.relayHost}:${lease.publicPort}` : "");
               const disabledReason = !online
-                ? "设备当前离线"
+                ? t("设备当前离线")
                 : !caps.allowRemote
-                  ? "请先在本地客户端开启「允许云端远程控制」"
+                  ? t("请先在本地客户端开启「允许云端远程控制」")
                   : !tunnelConnected
-                    ? "设备控制通道尚未连接"
+                    ? t("设备控制通道尚未连接")
                     : undefined;
 
               return (
@@ -583,7 +585,7 @@ export default function DeviceDetailPage() {
                       <span>{inst.appDisplayName || inst.appName}</span>
                       <span className="text-[#CBD0E0]" aria-hidden>·</span>
                       <span className="tabular-nums">
-                        {inst.playersOnline}/{inst.maxPlayers || 0} 人
+                        {inst.playersOnline}/{inst.maxPlayers || 0} {t("人")}
                       </span>
                       {primaryPort && (
                         <>
@@ -598,7 +600,7 @@ export default function DeviceDetailPage() {
                           <span className="text-[#CBD0E0]" aria-hidden>·</span>
                           <span className="inline-flex max-w-full items-center gap-0.5 text-[#2B3AE8]">
                             <Mono className="break-all">{publicAddr}</Mono>
-                            <CopyButton text={publicAddr} label="复制公网地址" />
+                            <CopyButton text={publicAddr} label={t("复制公网地址")} />
                           </span>
                         </>
                       )}
@@ -617,7 +619,7 @@ export default function DeviceDetailPage() {
                           icon={<RestartIcon className="h-3.5 w-3.5" />}
                           onClick={() => void sendInstanceState(inst, "Restart")}
                         >
-                          {isRestarting ? "重启中" : "重启"}
+                          {isRestarting ? t("重启中") : t("重启")}
                         </Button>
                         <Button
                           size="sm"
@@ -628,7 +630,7 @@ export default function DeviceDetailPage() {
                           icon={<StopIcon className="h-3.5 w-3.5" />}
                           onClick={() => void sendInstanceState(inst, "Stopped")}
                         >
-                          {isStopping ? "停止中" : "停止"}
+                          {isStopping ? t("停止中") : t("停止")}
                         </Button>
                       </>
                     ) : (
@@ -641,7 +643,7 @@ export default function DeviceDetailPage() {
                         icon={<StartIcon className="h-3.5 w-3.5" />}
                         onClick={() => void sendInstanceState(inst, "Running")}
                       >
-                        {isStarting ? "启动中" : "启动"}
+                        {isStarting ? t("启动中") : t("启动")}
                       </Button>
                     )}
                     <Button
@@ -652,7 +654,7 @@ export default function DeviceDetailPage() {
                       icon={<LogIcon className="h-3.5 w-3.5" />}
                       onClick={() => openLogModal(inst, effectivePhase)}
                     >
-                      日志
+                      {t("日志")}
                     </Button>
                     <Button
                       size="sm"
@@ -663,7 +665,7 @@ export default function DeviceDetailPage() {
                       icon={<BackupIcon className="h-3.5 w-3.5" />}
                       onClick={() => setBackupTarget(inst)}
                     >
-                      备份
+                      {t("备份")}
                     </Button>
                   </div>
                 </div>
@@ -681,7 +683,7 @@ export default function DeviceDetailPage() {
           setLogInstance(null);
           setLogCopied(false);
         }}
-        title={logInstance ? `${logInstance.displayName || logInstance.name} · 日志` : "日志"}
+        title={logInstance ? tf("{v0} · 日志", { v0: logInstance.displayName || logInstance.name }) : t("日志")}
         description={edge.spec.displayName || edge.metadata.name}
         width="max-w-3xl"
         footer={
@@ -700,8 +702,8 @@ export default function DeviceDetailPage() {
                       logAutoRefresh ? "bg-[#0F9D6E]" : "bg-[#CBD0E0]"
                     }`}
                   />
-                  <span>自动刷新</span>
-                  <span className="text-[#6E748C]">{logAutoRefresh ? "开" : "关"}</span>
+                  <span>{t("自动刷新")}</span>
+                  <span className="text-[#6E748C]">{logAutoRefresh ? t("开") : t("关")}</span>
                 </button>
                 <Button
                   size="sm"
@@ -710,7 +712,7 @@ export default function DeviceDetailPage() {
                   icon={logCopied ? <Check className="h-3.5 w-3.5 text-[#0F9D6E]" /> : <Copy className="h-3.5 w-3.5" />}
                   onClick={() => void copyLogOutput()}
                 >
-                  {logCopied ? "已复制" : "复制日志"}
+                  {logCopied ? t("已复制") : t("复制日志")}
                 </Button>
               </div>
               <div className="flex items-center gap-2">
@@ -721,7 +723,7 @@ export default function DeviceDetailPage() {
                   icon={<RefreshIcon className="h-3.5 w-3.5" />}
                   onClick={() => void fetchLogs(logInstance)}
                 >
-                  刷新
+                  {t("刷新")}
                 </Button>
                 <Button
                   size="sm"
@@ -731,7 +733,7 @@ export default function DeviceDetailPage() {
                     setLogCopied(false);
                   }}
                 >
-                  关闭
+                  {t("关闭")}
                 </Button>
               </div>
             </div>
@@ -741,7 +743,7 @@ export default function DeviceDetailPage() {
         <div className="relative h-[52vh] min-h-[340px] max-h-[540px] overflow-hidden rounded-xl bg-[#14161F]">
           {logLoading && !logData ? (
             <div className="flex h-full items-center justify-center text-xs text-[#8A90A6]">
-              正在加载日志…
+              {t("正在加载日志…")}
             </div>
           ) : formattedLogText ? (
             <>
@@ -763,13 +765,13 @@ export default function DeviceDetailPage() {
                   className="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#1F2433]/95 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-[#2B3AE8]"
                 >
                   <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-                  回到底部
+                  {t("回到底部")}
                 </button>
               )}
             </>
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-[#8A90A6]">
-              {logAutoRefresh ? "暂无日志，等待输出…" : "暂无日志"}
+              {logAutoRefresh ? t("暂无日志，等待输出…") : t("暂无日志")}
             </div>
           )}
         </div>
@@ -783,17 +785,17 @@ export default function DeviceDetailPage() {
         }}
         title={
           backupTarget
-            ? `确认备份「${backupTarget.displayName || backupTarget.name}」？`
-            : "确认创建备份？"
+            ? tf("确认备份「{v0}」？", { v0: backupTarget.displayName || backupTarget.name })
+            : t("确认创建备份？")
         }
         body={
           backupTarget
             ? backupTarget.phase === "Running" || backupTarget.phase === "Starting"
-              ? `将在设备「${displayName}」创建本地存档备份；若房间设为停服备份，将先短暂停止。`
-              : `将在设备「${displayName}」创建一份本地存档备份。`
+              ? tf("将在设备「{displayName}」创建本地存档备份；若房间设为停服备份，将先短暂停止。", { displayName })
+              : tf("将在设备「{displayName}」创建一份本地存档备份。", { displayName })
             : ""
         }
-        confirmLabel="开始备份"
+        confirmLabel={t("开始备份")}
         loading={Boolean(backupTarget && busyKey === `backup:${backupTarget.name}`)}
         onConfirm={() => {
           if (backupTarget) void triggerInstanceBackup(backupTarget);
@@ -804,9 +806,9 @@ export default function DeviceDetailPage() {
       <ConfirmDialog
         open={unbindOpen}
         onClose={() => setUnbindOpen(false)}
-        title="确认解绑该设备？"
-        body={`解绑后将立即吊销「${edge.spec.displayName || edge.metadata.name}」的设备凭证并断开云端通道，不影响本地继续离线运行游戏。`}
-        confirmLabel="解绑设备"
+        title={t("确认解绑该设备？")}
+        body={tf("解绑后将立即吊销「{v0}」的设备凭证并断开云端通道，不影响本地继续离线运行游戏。", { v0: edge.spec.displayName || edge.metadata.name })}
+        confirmLabel={t("解绑设备")}
         danger
         loading={busyKey === "unbind"}
         onConfirm={() => void confirmUnbind()}

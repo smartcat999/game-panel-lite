@@ -9,6 +9,7 @@ import type {
   AppMetricSpec,
 } from "../../../console/lib/types";
 import { Badge, Button, IconButton, Input, Modal, Mono, MoreMenu, Select, Textarea } from "../ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const SOURCE_META: Record<string, { badge: string; tone: "accent" | "success" | "neutral" }> = {
   stdin_log: { badge: "日志流", tone: "accent" },
@@ -62,6 +63,7 @@ export function AppMetricsEditor({
   onEditingIdChange: (id: string | null) => void;
   onToast: (type: "success" | "error", msg: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const [draft, setDraft] = useState<AppMetricSpec | null>(null);
   const [jsonText, setJsonText] = useState<string>(() => JSON.stringify(metrics, null, 2));
 
@@ -140,7 +142,7 @@ export function AppMetricsEditor({
   const commitInlineEdit = () => {
     if (!activeDraft) return;
     if (!activeDraft.id.trim() || !activeDraft.label.trim()) {
-      onToast("error", "请填写指标名称与指标标识");
+      onToast("error", t("请填写指标名称与指标标识"));
       return;
     }
     const cleanedItemActions = (activeDraft.itemActions || [])
@@ -202,11 +204,11 @@ export function AppMetricsEditor({
       <div className="space-y-3 px-6 py-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-[#5B6075]">
-            直接编辑 <code className="font-mono text-[#2B3AE8]">spec.metrics</code> 声明式采集规则 JSON 数组
+            {t("直接编辑")} <code className="font-mono text-[#2B3AE8]">spec.metrics</code> {t("声明式采集规则 JSON 数组")}
           </span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={onCloseJsonMode}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               size="sm"
@@ -216,17 +218,17 @@ export function AppMetricsEditor({
                   const parsed = JSON.parse(jsonText);
                   const list = Array.isArray(parsed) ? parsed : parsed.metrics;
                   if (!Array.isArray(list)) {
-                    throw new Error("JSON 需为监控指标数组");
+                    throw new Error(t("JSON 需为监控指标数组"));
                   }
                   onChange(list);
                   onCloseJsonMode();
-                  onToast("success", `已应用 ${list.length} 项监控指标配置`);
+                  onToast("success", tf("已应用 {length} 项监控指标配置", { length: list.length }));
                 } catch (err) {
-                  onToast("error", err instanceof Error ? err.message : "JSON 格式有误");
+                  onToast("error", err instanceof Error ? err.message : t("JSON 格式有误"));
                 }
               }}
             >
-              应用 JSON
+              {t("应用 JSON")}
             </Button>
           </div>
         </div>
@@ -246,12 +248,12 @@ export function AppMetricsEditor({
       <div className="divide-y divide-[#EEF0F7] md:hidden">
         {metrics.length === 0 ? (
           <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">
-            当前应用暂未配置自定义监控指标，点击上方「+ 新增指标」添加
+            {t("当前应用暂未配置自定义监控指标，点击上方「+ 新增指标」添加")}
           </div>
         ) : (
           metrics.map((item) => {
             const srcMeta = SOURCE_META[item.source || "stdin_log"] || SOURCE_META.stdin_log;
-            const modeLabel = MODE_LABELS[item.mode || "regex_value"] || "正则提取数值";
+            const modeLabel = t(MODE_LABELS[item.mode || "regex_value"] || "正则提取数值");
             const hasEntityList = Boolean(
               item.itemPattern ||
                 item.incPattern ||
@@ -267,13 +269,13 @@ export function AppMetricsEditor({
 
             const summaryParts: string[] = [modeLabel];
             if (normalizedKey) {
-              summaryParts.push(`上限关联 ${normalizedKey}`);
+              summaryParts.push(tf("上限关联 {normalizedKey}", { normalizedKey }));
             } else if (item.maxValue) {
-              summaryParts.push(`固定上限 ${item.maxValue}${item.unit ? ` ${item.unit}` : ""}`);
+              summaryParts.push(tf("固定上限 {maxValue}{v1}", { maxValue: item.maxValue, v1: item.unit ? ` ${item.unit}` : "" }));
             }
             if (hasEntityList) {
               summaryParts.push(
-                actionCount > 0 ? `含玩家列表 (${actionCount} 项快捷指令)` : "含玩家列表",
+                actionCount > 0 ? tf("含玩家列表 ({actionCount} 项快捷指令)", { actionCount }) : t("含玩家列表"),
               );
             }
             const sourceText =
@@ -281,7 +283,7 @@ export function AppMetricsEditor({
                 ? item.filePath
                 : item.probeCommand
                   ? `$ ${item.probeCommand}`
-                  : "被动监听控制台输出";
+                  : t("被动监听控制台输出");
             const hasExplicitSource = Boolean((item.source === "file" && item.filePath) || item.probeCommand);
             const summaryLine = summaryParts.join(" · ");
 
@@ -295,25 +297,25 @@ export function AppMetricsEditor({
                     {item.unit && <span className="shrink-0 text-xs text-[#8A90A6]">/ {item.unit}</span>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <IconButton label={`编辑指标 ${item.label}`} onClick={() => startInlineEdit(item)}>
+                    <IconButton label={tf("编辑指标 {label}", { label: item.label })} onClick={() => startInlineEdit(item)}>
                       <Pencil className="h-3.5 w-3.5" aria-hidden />
                     </IconButton>
                     <MoreMenu
-                      label={`更多操作 (${item.label})`}
+                      label={tf("更多操作 ({label})", { label: item.label })}
                       className="h-8 w-8"
                       items={[
                         {
-                          label: "上移",
+                          label: t("上移"),
                           icon: <ArrowUp className="h-3.5 w-3.5" aria-hidden />,
                           onSelect: () => moveRow(item.id, -1),
                         },
                         {
-                          label: "下移",
+                          label: t("下移"),
                           icon: <ArrowDown className="h-3.5 w-3.5" aria-hidden />,
                           onSelect: () => moveRow(item.id, 1),
                         },
                         {
-                          label: "删除指标",
+                          label: t("删除指标"),
                           icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
                           danger: true,
                           onSelect: () => deleteRow(item.id),
@@ -325,7 +327,7 @@ export function AppMetricsEditor({
                 <div className="flex h-6 items-center justify-between gap-2">
                   <Mono className="min-w-0 truncate text-xs text-[#8A90A6]">{item.id}</Mono>
                   <Badge tone={srcMeta.tone} className="shrink-0 whitespace-nowrap">
-                    {srcMeta.badge}
+                    {t(srcMeta.badge)}
                   </Badge>
                 </div>
                 <div
@@ -350,27 +352,27 @@ export function AppMetricsEditor({
       </div>
 
       {/* Desktop 4-Column Metrics Table */}
-      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="监控指标列表">
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label={t("监控指标列表")}>
         <table className="w-full min-w-[720px] table-fixed text-left text-sm">
           <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
             <tr>
-              <th className="w-[24%] px-6 py-3 font-medium">指标名称</th>
-              <th className="w-[28%] px-6 py-3 font-medium">采集方式</th>
-              <th className="w-[34%] px-6 py-3 font-medium">解析与列表联动</th>
-              <th className="w-[14%] px-6 py-3 text-right font-medium">操作</th>
+              <th className="w-[24%] px-6 py-3 font-medium">{t("指标名称")}</th>
+              <th className="w-[28%] px-6 py-3 font-medium">{t("采集方式")}</th>
+              <th className="w-[34%] px-6 py-3 font-medium">{t("解析与列表联动")}</th>
+              <th className="w-[14%] px-6 py-3 text-right font-medium">{t("操作")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EEF0F7] text-sm">
             {metrics.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-6 py-14 text-center text-sm text-[#8A90A6]">
-                  当前应用暂未配置自定义监控指标，点击右上角「+ 新增指标」添加
+                  {t("当前应用暂未配置自定义监控指标，点击右上角「+ 新增指标」添加")}
                 </td>
               </tr>
             ) : (
               metrics.map((item) => {
                 const srcMeta = SOURCE_META[item.source || "stdin_log"] || SOURCE_META.stdin_log;
-                const modeLabel = MODE_LABELS[item.mode || "regex_value"] || "正则提取数值";
+                const modeLabel = t(MODE_LABELS[item.mode || "regex_value"] || "正则提取数值");
                 const hasEntityList = Boolean(
                   item.itemPattern ||
                     item.incPattern ||
@@ -387,13 +389,13 @@ export function AppMetricsEditor({
 
                 const summaryParts: string[] = [modeLabel];
                 if (normalizedKey) {
-                  summaryParts.push(`上限关联 ${normalizedKey}`);
+                  summaryParts.push(tf("上限关联 {normalizedKey}", { normalizedKey }));
                 } else if (item.maxValue) {
-                  summaryParts.push(`固定上限 ${item.maxValue}${item.unit ? ` ${item.unit}` : ""}`);
+                  summaryParts.push(tf("固定上限 {maxValue}{v1}", { maxValue: item.maxValue, v1: item.unit ? ` ${item.unit}` : "" }));
                 }
                 if (hasEntityList) {
                   summaryParts.push(
-                    actionCount > 0 ? `含玩家列表 (${actionCount} 项快捷指令)` : "含玩家列表",
+                    actionCount > 0 ? tf("含玩家列表 ({actionCount} 项快捷指令)", { actionCount }) : t("含玩家列表"),
                   );
                 }
 
@@ -411,7 +413,7 @@ export function AppMetricsEditor({
 
                     <td className="px-6 py-4">
                       <div className="flex flex-col items-start gap-1.5">
-                        <Badge tone={srcMeta.tone}>{srcMeta.badge}</Badge>
+                        <Badge tone={srcMeta.tone}>{t(srcMeta.badge)}</Badge>
                         {item.source === "file" && item.filePath ? (
                           <span className="block max-w-full truncate" title={item.filePath}>
                             <Mono className="text-xs text-[#14161F]">{item.filePath}</Mono>
@@ -421,7 +423,7 @@ export function AppMetricsEditor({
                             <Mono className="text-xs text-[#14161F]">$ {item.probeCommand}</Mono>
                           </span>
                         ) : (
-                          <span className="text-xs text-[#8A90A6]">被动监听</span>
+                          <span className="text-xs text-[#8A90A6]">{t("被动监听")}</span>
                         )}
                       </div>
                     </td>
@@ -432,17 +434,17 @@ export function AppMetricsEditor({
 
                     <td className="whitespace-nowrap px-6 py-4 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <IconButton label={`上移指标 ${item.label}`} onClick={() => moveRow(item.id, -1)}>
+                        <IconButton label={tf("上移指标 {label}", { label: item.label })} onClick={() => moveRow(item.id, -1)}>
                           <ArrowUp className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
-                        <IconButton label={`下移指标 ${item.label}`} onClick={() => moveRow(item.id, 1)}>
+                        <IconButton label={tf("下移指标 {label}", { label: item.label })} onClick={() => moveRow(item.id, 1)}>
                           <ArrowDown className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
-                        <IconButton label={`编辑指标 ${item.label}`} onClick={() => startInlineEdit(item)}>
+                        <IconButton label={tf("编辑指标 {label}", { label: item.label })} onClick={() => startInlineEdit(item)}>
                           <Pencil className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
                         <IconButton
-                          label={`删除指标 ${item.label}`}
+                          label={tf("删除指标 {label}", { label: item.label })}
                           onClick={() => deleteRow(item.id)}
                           className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                         >
@@ -464,8 +466,8 @@ export function AppMetricsEditor({
           setDraft(null);
           onEditingIdChange(null);
         }}
-        title={`编辑监控指标 · ${activeDraft?.label || "未命名指标"}`}
-        description={activeDraft?.id ? `指标标识：${activeDraft.id}` : "配置实时监控指标采集方式与解析规则"}
+        title={tf("编辑监控指标 · {v0}", { v0: activeDraft?.label || t("未命名指标") })}
+        description={activeDraft?.id ? tf("指标标识：{id}", { id: activeDraft.id }) : t("配置实时监控指标采集方式与解析规则")}
         width="max-w-3xl"
         footer={
           <>
@@ -476,10 +478,10 @@ export function AppMetricsEditor({
                 onEditingIdChange(null);
               }}
             >
-              取消
+              {t("取消")}
             </Button>
             <Button variant="primary" onClick={commitInlineEdit}>
-              完成
+              {t("完成")}
             </Button>
           </>
         }
@@ -498,19 +500,19 @@ export function AppMetricsEditor({
               <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div className="md:col-span-3">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    指标名称
+                    {t("指标名称")}
                   </label>
                   <Input
                     value={activeDraft.label}
                     onChange={(e) => setDraft({ ...activeDraft, label: e.target.value })}
-                    placeholder="如：在线玩家"
+                    placeholder={t("如：在线玩家")}
                     className="h-9 bg-white text-xs"
                   />
                 </div>
 
                 <div className="md:col-span-3">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    指标标识 (ID)
+                    {t("指标标识 (ID)")}
                   </label>
                   <Input
                     value={activeDraft.id}
@@ -527,19 +529,19 @@ export function AppMetricsEditor({
 
                 <div className="md:col-span-2">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    单位
+                    {t("单位")}
                   </label>
                   <Input
                     value={activeDraft.unit || ""}
                     onChange={(e) => setDraft({ ...activeDraft, unit: e.target.value })}
-                    placeholder="如：人 / TPS"
+                    placeholder={t("如：人 / TPS")}
                     className="h-9 bg-white text-xs"
                   />
                 </div>
 
                 <div className="md:col-span-4">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    上限设置
+                    {t("上限设置")}
                   </label>
                   <div className="flex items-center gap-2">
                     <Select
@@ -574,13 +576,13 @@ export function AppMetricsEditor({
                       }}
                       className="h-9 flex-1 bg-white text-xs"
                     >
-                      <option value="">无上限</option>
+                      <option value="">{t("无上限")}</option>
                       {numericSchemaFields.map((f) => (
                         <option key={f.name} value={`key:${f.name}`}>
-                          关联配置项：{f.label} ({f.name})
+                          {t("关联配置项：")}{f.label} ({f.name})
                         </option>
                       ))}
-                      <option value="__fixed__">固定数值上限</option>
+                      <option value="__fixed__">{t("固定数值上限")}</option>
                     </Select>
                     {!activeDraft.maxConfigKey &&
                       activeDraft.maxValue !== undefined &&
@@ -602,7 +604,7 @@ export function AppMetricsEditor({
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                   <div className="md:col-span-4">
                     <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                      采集方式
+                      {t("采集方式")}
                     </label>
                     <Select
                       value={activeDraft.source || "stdin_log"}
@@ -614,15 +616,15 @@ export function AppMetricsEditor({
                       }
                       className="h-9 bg-white text-xs"
                     >
-                      <option value="stdin_log">控制台与日志流</option>
-                      <option value="exec">后台命令探测</option>
-                      <option value="file">读取工作目录文件</option>
+                      <option value="stdin_log">{t("控制台与日志流")}</option>
+                      <option value="exec">{t("后台命令探测")}</option>
+                      <option value="file">{t("读取工作目录文件")}</option>
                     </Select>
                   </div>
 
                   <div className="md:col-span-4">
                     <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                      解析模式
+                      {t("解析模式")}
                     </label>
                     <Select
                       value={activeDraft.mode || "regex_value"}
@@ -634,9 +636,9 @@ export function AppMetricsEditor({
                       }
                       className="h-9 bg-white text-xs"
                     >
-                      <option value="regex_value">正则提取数值</option>
-                      <option value="regex_count">正则匹配行计数</option>
-                      <option value="log_delta">进出日志加减计数</option>
+                      <option value="regex_value">{t("正则提取数值")}</option>
+                      <option value="regex_count">{t("正则匹配行计数")}</option>
+                      <option value="log_delta">{t("进出日志加减计数")}</option>
                     </Select>
                   </div>
 
@@ -644,28 +646,28 @@ export function AppMetricsEditor({
                     {activeDraft.source === "file" ? (
                       <>
                         <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                          文件相对路径
+                          {t("文件相对路径")}
                         </label>
                         <Input
                           value={activeDraft.filePath || ""}
                           onChange={(e) =>
                             setDraft({ ...activeDraft, filePath: e.target.value })
                           }
-                          placeholder="如：logs/latest.log"
+                          placeholder={t("如：logs/latest.log")}
                           className="h-9 bg-white font-mono text-xs"
                         />
                       </>
                     ) : (
                       <>
                         <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                          定时探测指令 (选填)
+                          {t("定时探测指令 (选填)")}
                         </label>
                         <Input
                           value={activeDraft.probeCommand || ""}
                           onChange={(e) =>
                             setDraft({ ...activeDraft, probeCommand: e.target.value })
                           }
-                          placeholder="如：list / ShowPlayers (留空则仅监听日志)"
+                          placeholder={t("如：list / ShowPlayers (留空则仅监听日志)")}
                           className="h-9 bg-white font-mono text-xs"
                         />
                       </>
@@ -677,40 +679,40 @@ export function AppMetricsEditor({
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div>
                       <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                        加入事件正则 (+1)
+                        {t("加入事件正则 (+1)")}
                       </label>
                       <Input
                         value={activeDraft.incPattern || ""}
                         onChange={(e) =>
                           setDraft({ ...activeDraft, incPattern: e.target.value })
                         }
-                        placeholder="如：(.+) has joined"
+                        placeholder={t("如：(.+) has joined")}
                         className="h-9 bg-white font-mono text-xs"
                       />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                        离开事件正则 (-1)
+                        {t("离开事件正则 (-1)")}
                       </label>
                       <Input
                         value={activeDraft.decPattern || ""}
                         onChange={(e) =>
                           setDraft({ ...activeDraft, decPattern: e.target.value })
                         }
-                        placeholder="如：(.+) has left"
+                        placeholder={t("如：(.+) has left")}
                         className="h-9 bg-white font-mono text-xs"
                       />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                        重置清零正则 (选填)
+                        {t("重置清零正则 (选填)")}
                       </label>
                       <Input
                         value={activeDraft.resetPattern || ""}
                         onChange={(e) =>
                           setDraft({ ...activeDraft, resetPattern: e.target.value })
                         }
-                        placeholder="如：Shutting down"
+                        placeholder={t("如：Shutting down")}
                         className="h-9 bg-white font-mono text-xs"
                       />
                     </div>
@@ -719,27 +721,27 @@ export function AppMetricsEditor({
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                        数值提取正则
+                        {t("数值提取正则")}
                       </label>
                       <Input
                         value={activeDraft.pattern || ""}
                         onChange={(e) =>
                           setDraft({ ...activeDraft, pattern: e.target.value })
                         }
-                        placeholder="如：There are (\d+) of a max of (?:\d+) players online"
+                        placeholder={t("如：There are (\\d+) of a max of (?:\\d+) players online")}
                         className="h-9 bg-white font-mono text-xs"
                       />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                        在线列表提取正则 (选填，填入后开启玩家列表)
+                        {t("在线列表提取正则 (选填，填入后开启玩家列表)")}
                       </label>
                       <Input
                         value={activeDraft.itemPattern || ""}
                         onChange={(e) =>
                           setDraft({ ...activeDraft, itemPattern: e.target.value })
                         }
-                        placeholder="如：players online:\s*(.+)"
+                        placeholder={t("如：players online:\\s*(.+)")}
                         className="h-9 bg-white font-mono text-xs"
                       />
                     </div>
@@ -751,15 +753,15 @@ export function AppMetricsEditor({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-[#14161F]">
-                      在线列表快捷指令与轻量按钮
+                      {t("在线列表快捷指令与轻量按钮")}
                     </span>
                     <span className="text-[11.5px] text-[#8A90A6]">
-                      在玩家列表每行右侧显示一键操作按钮
+                      {t("在玩家列表每行右侧显示一键操作按钮")}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[11.5px] text-[#5B6075]">绑定参数变量:</span>
+                    <span className="text-[11.5px] text-[#5B6075]">{t("绑定参数变量:")}</span>
                     <Input
                       value={activeDraft.bindParam || "player"}
                       onChange={(e) =>
@@ -777,7 +779,7 @@ export function AppMetricsEditor({
                           ...(activeDraft.itemActions || []),
                           {
                             id: `act_${(activeDraft.itemActions?.length || 0) + 1}`,
-                            title: "踢出",
+                            title: t("踢出"),
                             command: "kick {{item}}",
                             danger: true,
                           },
@@ -785,7 +787,7 @@ export function AppMetricsEditor({
                         setDraft({ ...activeDraft, itemActions: nextItems });
                       }}
                     >
-                      添加自定义按钮
+                      {t("添加自定义按钮")}
                     </Button>
                   </div>
                 </div>
@@ -793,7 +795,7 @@ export function AppMetricsEditor({
                 {candidateActions.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="mr-1 text-[11.5px] text-[#5B6075]">
-                      勾选关联「游戏指令」:
+                      {t("勾选关联「游戏指令」:")}
                     </span>
                     {candidateActions.map((act) => {
                       const selected = (activeDraft.quickActionIds || []).includes(act.id);
@@ -837,9 +839,9 @@ export function AppMetricsEditor({
                 {customItemActions.length > 0 && (
                   <div className="space-y-2 pt-1">
                     <div className="grid grid-cols-[140px_1fr_110px_36px] gap-2.5 text-[11px] font-medium text-[#5B6075]">
-                      <span>按钮文字</span>
-                      <span>执行指令模板（使用 {`{{item}}`} 代表当前玩家/实体）</span>
-                      <span>按钮样式</span>
+                      <span>{t("按钮文字")}</span>
+                      <span>{t("执行指令模板（使用")} {`{{item}}`} {t("代表当前玩家/实体）")}</span>
+                      <span>{t("按钮样式")}</span>
                       <span />
                     </div>
                     {customItemActions.map((ia, idx) => (
@@ -854,7 +856,7 @@ export function AppMetricsEditor({
                             copy[idx] = { ...ia, title: e.target.value };
                             setDraft({ ...activeDraft, itemActions: copy });
                           }}
-                          placeholder="如：踢出"
+                          placeholder={t("如：踢出")}
                           className="h-8.5 bg-white text-xs"
                         />
                         <Input
@@ -864,7 +866,7 @@ export function AppMetricsEditor({
                             copy[idx] = { ...ia, command: e.target.value };
                             setDraft({ ...activeDraft, itemActions: copy });
                           }}
-                          placeholder="如：kick {{item}}"
+                          placeholder={t("如：kick {{item}}")}
                           className="h-8.5 bg-white font-mono text-xs"
                         />
                         <Select
@@ -876,11 +878,11 @@ export function AppMetricsEditor({
                           }}
                           className="h-8.5 bg-white text-xs"
                         >
-                          <option value="default">常规按钮</option>
-                          <option value="danger">危险标红</option>
+                          <option value="default">{t("常规按钮")}</option>
+                          <option value="danger">{t("危险标红")}</option>
                         </Select>
                         <IconButton
-                          label="删除此按钮"
+                          label={t("删除此按钮")}
                           onClick={() => {
                             const copy = customItemActions.filter((_, i) => i !== idx);
                             setDraft({ ...activeDraft, itemActions: copy });

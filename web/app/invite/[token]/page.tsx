@@ -15,6 +15,7 @@ import {
   TENANT_STORAGE_KEY,
   USER_STORAGE_KEY,
 } from "../../console/lib/session";
+import { useWebI18n, trWeb } from "@/app/lib/i18n";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2B3AE8] focus-visible:ring-offset-2 focus-visible:ring-offset-white";
@@ -36,12 +37,12 @@ const USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,61}[A-Za-z0-9])?$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateRegistration(username: string, email: string, password: string, confirm: string): string | null {
-  if (!EMAIL_RE.test(email)) return "请输入有效的邮箱地址";
+  if (!EMAIL_RE.test(email)) return trWeb("请输入有效的邮箱地址");
   if (!USERNAME_RE.test(username) || username.includes("..")) {
-    return "用户名只能包含字母、数字和 . _ -，且以字母或数字开头结尾";
+    return trWeb("用户名只能包含字母、数字和 . _ -，且以字母或数字开头结尾");
   }
-  if (password.length < 8) return "密码至少 8 位";
-  if (password !== confirm) return "两次输入的密码不一致";
+  if (password.length < 8) return trWeb("密码至少 8 位");
+  if (password !== confirm) return trWeb("两次输入的密码不一致");
   return null;
 }
 
@@ -68,6 +69,7 @@ function decodeTenantFromToken(rawToken: string): string | null {
 }
 
 export default function InviteAcceptPage() {
+  const { t: tr } = useWebI18n();
   const params = useParams<{ token: string }>();
   const router = useRouter();
   const rawToken = useMemo(() => {
@@ -105,7 +107,7 @@ export default function InviteAcceptPage() {
 
   useEffect(() => {
     if (!rawToken || !tenantName) {
-      setInfoError("邀请链接格式无效或已损坏");
+      setInfoError(tr("邀请链接格式无效或已损坏"));
       setLoadingInfo(false);
       return;
     }
@@ -119,14 +121,14 @@ export default function InviteAcceptPage() {
         );
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(localizeApiError(String(body?.message || ""), res.status, "邀请链接已失效或过期"));
+          throw new Error(localizeApiError(String(body?.message || ""), res.status, tr("邀请链接已失效或过期")));
         }
         if (!cancelled) {
           setInvite(body as InviteInfo);
         }
       } catch (err) {
         if (!cancelled) {
-          setInfoError(err instanceof Error ? err.message : "加载邀请信息失败");
+          setInfoError(err instanceof Error ? err.message : tr("加载邀请信息失败"));
         }
       } finally {
         if (!cancelled) setLoadingInfo(false);
@@ -135,9 +137,9 @@ export default function InviteAcceptPage() {
     return () => {
       cancelled = true;
     };
-  }, [rawToken, tenantName]);
+  }, [rawToken, tenantName, tr]);
 
-  const roleMeta = ROLE_META[invite?.role || "instance-operator"] ?? { label: invite?.role || "成员", desc: "" };
+  const roleMeta = ROLE_META[invite?.role || "instance-operator"] ?? { label: invite?.role || tr("成员"), desc: "" };
   const passwordTooShort = mode === "register" && password.length > 0 && password.length < 8;
   const passwordMismatch = mode === "register" && confirmPassword.length > 0 && password !== confirmPassword;
 
@@ -178,7 +180,7 @@ export default function InviteAcceptPage() {
       );
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(localizeApiError(String(body?.message || ""), res.status, "接受邀请失败"));
+        throw new Error(localizeApiError(String(body?.message || ""), res.status, tr("接受邀请失败")));
       }
       if (body?.sessionToken) {
         saveSession({
@@ -194,7 +196,7 @@ export default function InviteAcceptPage() {
         targetServer ? tenantServerRoute(tenantName, targetServer) : tenantRoute(tenantName),
       );
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "加入工作区失败，请稍后重试");
+      setSubmitError(err instanceof Error ? err.message : tr("加入工作区失败，请稍后重试"));
     } finally {
       setSubmitting(false);
     }
@@ -215,7 +217,7 @@ export default function InviteAcceptPage() {
             href="/login"
             className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-[#3D4258] transition-colors hover:bg-white hover:text-[#14161F] sm:px-5 ${focusRing}`}
           >
-            账号登录
+            {tr("账号登录")}
           </Link>
         </div>
       </header>
@@ -228,27 +230,27 @@ export default function InviteAcceptPage() {
         <div className="mx-auto w-full max-w-[440px]">
           <div className="rounded-[28px] border border-white/80 bg-white/85 p-8 shadow-[0_30px_60px_-30px_rgba(43,58,232,0.45)] backdrop-blur-xl sm:p-10">
             {loadingInfo ? (
-              <div className="py-10 text-center text-sm text-[#5B6075]">正在验证工作区邀请链接…</div>
+              <div className="py-10 text-center text-sm text-[#5B6075]">{tr("正在验证工作区邀请链接…")}</div>
             ) : infoError || !invite ? (
               <div className="space-y-5 text-center">
-                <h1 className="text-2xl font-bold text-[#14161F]">邀请链接不可用</h1>
-                <p className="text-sm text-[#5B6075]">{infoError || "该邀请链接已过期或失效"}</p>
+                <h1 className="text-2xl font-bold text-[#14161F]">{tr("邀请链接不可用")}</h1>
+                <p className="text-sm text-[#5B6075]">{infoError || tr("该邀请链接已过期或失效")}</p>
                 <Link
                   href="/console"
                   className={`inline-flex h-11 items-center justify-center rounded-full bg-[#2B3AE8] px-6 text-sm font-semibold text-white ${focusRing}`}
                 >
-                  前往控制台
+                  {tr("前往控制台")}
                 </Link>
               </div>
             ) : (
               <>
-                <p className="text-[13px] text-[#5B6075]">{invite.inviter || "好友"} 邀请你加入</p>
+                <p className="text-[13px] text-[#5B6075]">{invite.inviter || tr("好友")} {tr("邀请你加入")}</p>
                 <h1 className="mt-1.5 text-[26px] font-bold leading-tight tracking-tight">
                   {invite.tenantDisplayName || invite.metadata.tenant}
                 </h1>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-[#5B6075]">
-                  <Badge tone="accent">{roleMeta.label}</Badge>
-                  <span>{roleMeta.desc}</span>
+                  <Badge tone="accent">{tr(roleMeta.label)}</Badge>
+                  <span>{tr(roleMeta.desc)}</span>
                 </div>
 
                 <div className="my-7 h-px bg-[#EEF0F7]" />
@@ -260,8 +262,8 @@ export default function InviteAcceptPage() {
                         {(existingUser || "U").slice(0, 1)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-[#14161F]">{existingUser || "当前用户"}</div>
-                        <div className="text-xs text-[#8A90A6]">当前登录账号</div>
+                        <div className="truncate text-sm font-semibold text-[#14161F]">{existingUser || tr("当前用户")}</div>
+                        <div className="text-xs text-[#8A90A6]">{tr("当前登录账号")}</div>
                       </div>
                       <button
                         type="button"
@@ -272,7 +274,7 @@ export default function InviteAcceptPage() {
                         }}
                         className={`rounded-full px-3 py-1.5 text-[13px] text-[#5B6075] hover:bg-[#F4F5FA] hover:text-[#14161F] ${focusRing}`}
                       >
-                        切换账号
+                        {tr("切换账号")}
                       </button>
                     </div>
                     {submitError && (
@@ -286,53 +288,53 @@ export default function InviteAcceptPage() {
                       onClick={() => void handleAccept()}
                       className={primaryClass}
                     >
-                      {submitting ? "正在加入…" : "接受邀请"}
+                      {submitting ? tr("正在加入…") : tr("接受邀请")}
                     </button>
                   </div>
                 ) : (
                   <form onSubmit={(e) => void handleAccept(e)} className="space-y-4">
                     <div className="[&>div]:grid [&>div]:w-full [&>div]:grid-cols-2 [&>div>button]:justify-center">
                       <Segmented<"register" | "login">
-                        label="账号方式"
+                        label={tr("账号方式")}
                         value={mode}
                         onChange={(v) => {
                           setMode(v);
                           setSubmitError(null);
                         }}
                         items={[
-                          { value: "register", label: "新用户注册" },
-                          { value: "login", label: "已有账号" },
+                          { value: "register", label: tr("新用户注册") },
+                          { value: "login", label: tr("已有账号") },
                         ]}
                       />
                     </div>
                     {mode === "register" && (
                       <input
                         id="inv-email"
-                        aria-label="邮箱"
+                        aria-label={tr("邮箱")}
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className={inputClass}
-                        placeholder="邮箱"
+                        placeholder={tr("邮箱")}
                         required
                         autoComplete="email"
                       />
                     )}
                     <input
                       id="inv-username"
-                      aria-label={mode === "register" ? "用户名" : "用户名或邮箱"}
+                      aria-label={mode === "register" ? tr("用户名") : tr("用户名或邮箱")}
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className={inputClass}
-                      placeholder={mode === "register" ? "用户名（小写字母、数字，如 steve01）" : "用户名或邮箱"}
+                      placeholder={mode === "register" ? tr("用户名（小写字母、数字，如 steve01）") : tr("用户名或邮箱")}
                       required
                       autoComplete="username"
                     />
                     <div>
                       <input
                         id="inv-password"
-                        aria-label="密码"
+                        aria-label={tr("密码")}
                         aria-invalid={passwordTooShort || undefined}
                         type="password"
                         value={password}
@@ -341,20 +343,20 @@ export default function InviteAcceptPage() {
                           if (submitError) setSubmitError(null);
                         }}
                         className={passwordTooShort ? inputErrorClass : inputClass}
-                        placeholder={mode === "register" ? "设置密码（至少 8 位）" : "密码"}
+                        placeholder={mode === "register" ? tr("设置密码（至少 8 位）") : tr("密码")}
                         required
                         minLength={mode === "register" ? 8 : undefined}
                         autoComplete={mode === "register" ? "new-password" : "current-password"}
                       />
                       {passwordTooShort && (
-                        <p className="mt-1.5 pl-4 text-xs text-[#D92D20]">密码至少 8 位</p>
+                        <p className="mt-1.5 pl-4 text-xs text-[#D92D20]">{tr("密码至少 8 位")}</p>
                       )}
                     </div>
                     {mode === "register" && (
                       <div>
                         <input
                           id="inv-password-confirm"
-                          aria-label="确认密码"
+                          aria-label={tr("确认密码")}
                           aria-invalid={passwordMismatch || undefined}
                           type="password"
                           value={confirmPassword}
@@ -363,13 +365,13 @@ export default function InviteAcceptPage() {
                             if (submitError) setSubmitError(null);
                           }}
                           className={passwordMismatch ? inputErrorClass : inputClass}
-                          placeholder="再次输入密码"
+                          placeholder={tr("再次输入密码")}
                           required
                           autoComplete="new-password"
                         />
                         {passwordMismatch && (
                           <p role="alert" className="mt-1.5 pl-4 text-xs text-[#D92D20]">
-                            两次输入的密码不一致
+                            {tr("两次输入的密码不一致")}
                           </p>
                         )}
                       </div>
@@ -386,7 +388,7 @@ export default function InviteAcceptPage() {
                       disabled={submitting || passwordTooShort || passwordMismatch}
                       className={primaryClass}
                     >
-                      {submitting ? "正在加入…" : mode === "register" ? "注册并加入" : "登录并加入"}
+                      {submitting ? tr("正在加入…") : mode === "register" ? tr("注册并加入") : tr("登录并加入")}
                     </button>
                   </form>
                 )}

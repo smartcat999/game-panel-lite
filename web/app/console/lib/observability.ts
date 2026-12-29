@@ -1,3 +1,4 @@
+import { trWeb, trfWeb } from "@/app/lib/i18n";
 import type { AlertItem, AuditEventItem, PlatformLogEntry } from "./types";
 
 export interface AlertRuleItem {
@@ -352,7 +353,7 @@ export function formatRuleConditionExpr(rule: AlertRuleItem): string {
 
 export function formatRuleScopeLabel(rule: AlertRuleItem): string {
   if (rule.metric === "gateway_offline") {
-    return "平台网络接入";
+    return trWeb("平台网络接入");
   }
   if (
     rule.metric === "node_heartbeat_age" ||
@@ -360,15 +361,15 @@ export function formatRuleScopeLabel(rule: AlertRuleItem): string {
     rule.metric === "node_disk_usage_ratio" ||
     rule.scope === "platform"
   ) {
-    return "平台计算节点";
+    return trWeb("平台计算节点");
   }
   if (rule.metric === "alertmanager_v2_alerts") {
-    return "全局与工作区";
+    return trWeb("全局与工作区");
   }
   if (!rule.scope || rule.scope === "all") {
-    return "全部工作区实例";
+    return trWeb("全部工作区实例");
   }
-  return `工作区 ${rule.scope}`;
+  return trfWeb("工作区 {scope}", { scope: rule.scope });
 }
 
 export function parsePlatformAlertRules(
@@ -381,7 +382,7 @@ export function parsePlatformAlertRules(
       const forSec = Number(r.forSeconds) > 0 ? Number(r.forSeconds) : defaultForSecondsForMetric(metric);
       return {
         id: r.id || `rule-${i + 1}`,
-        title: r.title?.trim() || "自定义监控规则",
+        title: r.title?.trim() || trWeb("自定义监控规则"),
         description: r.description?.trim() || "",
         metric,
         threshold: Number(r.threshold) > 0 ? Number(r.threshold) : 85,
@@ -599,10 +600,10 @@ export function describeChannelType(type?: string, url?: string): string {
   if (resolved === "shoutrrr" && url) {
     const scheme = url.split("://")[0]?.toLowerCase();
     if (scheme === "telegram") return "Telegram";
-    if (scheme === "smtp") return "SMTP 邮件";
-    if (scheme === "bark") return "Bark 推送";
+    if (scheme === "smtp") return trWeb("SMTP 邮件");
+    if (scheme === "bark") return trWeb("Bark 推送");
   }
-  return CHANNEL_TYPE_OPTIONS.find((o) => o.value === resolved)?.shortLabel || "Webhook";
+  return trWeb(CHANNEL_TYPE_OPTIONS.find((o) => o.value === resolved)?.shortLabel || "Webhook");
 }
 
 export function maskChannelUrl(rawUrl: string): string {
@@ -670,8 +671,8 @@ export function buildNotificationRecords(
         channelName: ch.name,
         channelType: ch.type,
         status: "retrying",
-        title: ch.pendingTitle || "告警通知投递重试中",
-        message: ch.pendingMessage || "系统正在按指数退避策略自动重试投递该通知。",
+        title: ch.pendingTitle || trWeb("告警通知投递重试中"),
+        message: ch.pendingMessage || trWeb("系统正在按指数退避策略自动重试投递该通知。"),
         attempts: ch.retryCount || 1,
         error: ch.lastError || undefined,
         nextRetryAt: ch.nextRetryAt || undefined,
@@ -687,7 +688,7 @@ export function buildNotificationRecords(
         channelName: ch.name,
         channelType: ch.type,
         status: "failed",
-        title: ch.pendingTitle || "告警通知投递失败",
+        title: ch.pendingTitle || trWeb("告警通知投递失败"),
         message: ch.pendingMessage || "",
         attempts: ch.retryCount || 3,
         error: ch.lastError,
@@ -731,10 +732,10 @@ export function buildNotificationRecords(
       title:
         attrs.title ||
         (isRetrying
-          ? "告警通知投递重试中"
+          ? trWeb("告警通知投递重试中")
           : isSuccess
-            ? "告警通知投递成功"
-            : "告警通知投递失败 (3 次退避重试耗尽)"),
+            ? trWeb("告警通知投递成功")
+            : trWeb("告警通知投递失败 (3 次退避重试耗尽)")),
       message: attrs.message || "",
       attempts: Math.max(1, Number(attrs.attempts) || (isSuccess || isRetrying ? 1 : 3)),
       error: attrs.error || undefined,
@@ -751,7 +752,7 @@ export function parsePlatformAlertChannels(
   specChannels?: Array<Partial<AlertChannelItem>>,
 ): AlertChannelItem[] {
   if (Array.isArray(specChannels) && specChannels.length > 0) {
-    return normalizeAlertChannels(specChannels, "pch-", "平台默认通知渠道");
+    return normalizeAlertChannels(specChannels, "pch-", trWeb("平台默认通知渠道"));
   }
   if (!annotations) return [];
   const raw = annotations["core.gamepanel.io/platform-alert-channels"]?.trim();
@@ -759,7 +760,7 @@ export function parsePlatformAlertChannels(
   try {
     const parsed = JSON.parse(raw) as Partial<AlertChannelItem>[];
     if (Array.isArray(parsed)) {
-      return normalizeAlertChannels(parsed, "pch-", "平台默认通知渠道");
+      return normalizeAlertChannels(parsed, "pch-", trWeb("平台默认通知渠道"));
     }
   } catch {
     // Ignore malformed JSON
@@ -772,7 +773,7 @@ export function parseTenantAlertChannels(
   specChannels?: Array<Partial<AlertChannelItem>>,
 ): AlertChannelItem[] {
   if (Array.isArray(specChannels) && specChannels.length > 0) {
-    return normalizeAlertChannels(specChannels, "ch-", "默认通知渠道");
+    return normalizeAlertChannels(specChannels, "ch-", trWeb("默认通知渠道"));
   }
   if (!annotations) return [];
   const raw = annotations["core.gamepanel.io/alert-channels"]?.trim();
@@ -780,7 +781,7 @@ export function parseTenantAlertChannels(
     try {
       const parsed = JSON.parse(raw) as Partial<AlertChannelItem>[];
       if (Array.isArray(parsed)) {
-        return normalizeAlertChannels(parsed, "ch-", "默认通知渠道");
+        return normalizeAlertChannels(parsed, "ch-", trWeb("默认通知渠道"));
       }
     } catch {
       // Fall back to legacy single-webhook annotation
@@ -791,7 +792,7 @@ export function parseTenantAlertChannels(
     return [
       {
         id: "default",
-        name: "默认通知渠道",
+        name: trWeb("默认通知渠道"),
         type: detectChannelType(legacy),
         url: legacy,
         severity: "all",
@@ -893,36 +894,36 @@ export function parsePlatformAlertSilences(
 
 export function formatSilenceTargetLabel(s: AlertSilenceItem, isPlatform = false): string {
   if (s.targetKind === "gateways") {
-    return s.targetName === "*" ? "全部网络接入" : `网络接入 ${s.targetName}`;
+    return s.targetName === "*" ? trWeb("全部网络接入") : trfWeb("网络接入 {name}", { name: s.targetName });
   }
   if (s.targetKind === "nodes") {
-    return s.targetName === "*" ? "全部计算节点" : `计算节点 ${s.targetName}`;
+    return s.targetName === "*" ? trWeb("全部计算节点") : trfWeb("计算节点 {name}", { name: s.targetName });
   }
   if (s.targetKind === "instances") {
     const prefix =
       isPlatform && s.scope && s.scope !== "all" && s.scope !== "platform"
-        ? `工作区 ${s.scope} · `
+        ? trfWeb("工作区 {scope} · ", { scope: s.scope })
         : "";
-    return s.targetName === "*" ? `${prefix}全部实例` : `${prefix}实例 ${s.targetName}`;
+    return s.targetName === "*" ? `${prefix}${trWeb("全部实例")}` : `${prefix}${trfWeb("实例 {name}", { name: s.targetName })}`;
   }
   if (isPlatform) {
     if (s.scope && s.scope !== "all" && s.scope !== "platform") {
-      return `工作区 ${s.scope} 全部告警`;
+      return trfWeb("工作区 {scope} 全部告警", { scope: s.scope });
     }
-    return "集群全局维护静默";
+    return trWeb("集群全局维护静默");
   }
-  return "当前工作区全部实例";
+  return trWeb("当前工作区全部实例");
 }
 
 export function formatSilenceRemaining(expiresAt?: string): string {
-  if (!expiresAt) return "免打扰中";
+  if (!expiresAt) return trWeb("免打扰中");
   const diffMs = new Date(expiresAt).getTime() - Date.now();
-  if (!Number.isFinite(diffMs) || diffMs <= 0) return "即将恢复";
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return trWeb("即将恢复");
   const totalMins = Math.max(1, Math.ceil(diffMs / 60000));
-  if (totalMins < 60) return `剩余 ${totalMins} 分钟`;
+  if (totalMins < 60) return trfWeb("剩余 {mins} 分钟", { mins: totalMins });
   const hrs = Math.floor(totalMins / 60);
   const mins = totalMins % 60;
-  return mins > 0 ? `剩余 ${hrs} 小时 ${mins} 分钟` : `剩余 ${hrs} 小时`;
+  return mins > 0 ? trfWeb("剩余 {hrs} 小时 {mins} 分钟", { hrs, mins }) : trfWeb("剩余 {hrs} 小时", { hrs });
 }
 
 export function formatChannelDeliveryStatus(ch: AlertChannelItem): {
@@ -934,45 +935,45 @@ export function formatChannelDeliveryStatus(ch: AlertChannelItem): {
 } {
   if (ch.state === "retrying") {
     const attempt = ch.retryCount || 1;
-    let countdown = "即将重试";
+    let countdown = trWeb("即将重试");
     if (ch.nextRetryAt) {
       const remSec = Math.max(1, Math.round((new Date(ch.nextRetryAt).getTime() - Date.now()) / 1000));
-      countdown = remSec < 60 ? `${remSec} 秒后重试` : `${Math.round(remSec / 60)} 分钟后重试`;
+      countdown = remSec < 60 ? trfWeb("{count} 秒后重试", { count: remSec }) : trfWeb("{count} 分钟后重试", { count: Math.round(remSec / 60) });
     }
     return {
-      badgeLabel: "重试中",
+      badgeLabel: trWeb("重试中"),
       badgeTone: "warning",
       dotColor: "bg-[#B54708]",
-      deliveryLabel: `第 ${attempt}/3 次 · ${countdown}`,
+      deliveryLabel: trfWeb("第 {attempt}/3 次 · {countdown}", { attempt, countdown }),
       deliveryTextColor: "text-[#B54708]",
     };
   }
   if (ch.state === "failed") {
     return {
-      badgeLabel: "投递异常",
+      badgeLabel: trWeb("投递异常"),
       badgeTone: "danger",
       dotColor: "bg-[#B42318]",
-      deliveryLabel: `${ch.retryCount || 3} 次重试失败`,
+      deliveryLabel: trfWeb("{count} 次重试失败", { count: ch.retryCount || 3 }),
       deliveryTextColor: "text-[#B42318]",
     };
   }
-  let deliveryLabel = "就绪 · 等待触发";
+  let deliveryLabel = trWeb("就绪 · 等待触发");
   let deliveryTextColor = "text-[#14161F]";
   if (ch.lastDeliveryAt) {
     const diffMins = Math.max(0, Math.round((Date.now() - new Date(ch.lastDeliveryAt).getTime()) / 60000));
     deliveryTextColor = "text-[#1F7A45]";
     if (diffMins < 1) {
-      deliveryLabel = "刚刚已送达";
+      deliveryLabel = trWeb("刚刚已送达");
     } else if (diffMins < 60) {
-      deliveryLabel = `${diffMins} 分钟前已送达`;
+      deliveryLabel = trfWeb("{count} 分钟前已送达", { count: diffMins });
     } else if (diffMins < 1440) {
-      deliveryLabel = `${Math.round(diffMins / 60)} 小时前已送达`;
+      deliveryLabel = trfWeb("{count} 小时前已送达", { count: Math.round(diffMins / 60) });
     } else {
-      deliveryLabel = `${Math.round(diffMins / 1440)} 天前已送达`;
+      deliveryLabel = trfWeb("{count} 天前已送达", { count: Math.round(diffMins / 1440) });
     }
   }
   return {
-    badgeLabel: "正常",
+    badgeLabel: trWeb("正常"),
     badgeTone: "success",
     dotColor: "bg-[#1F9D55]",
     deliveryLabel,
@@ -1123,20 +1124,20 @@ export function formatLogTime(iso?: string): string {
 }
 
 export function formatAlertDuration(startsAt?: string, state?: string): string {
-  if (!startsAt) return "刚刚";
+  if (!startsAt) return trWeb("刚刚");
   const diffMs = Math.max(0, Date.now() - new Date(startsAt).getTime());
   const mins = Math.max(1, Math.round(diffMs / 60000));
   if (state === "resolved") {
-    if (mins < 60) return `已恢复 (${mins} 分钟前)`;
+    if (mins < 60) return trfWeb("已恢复 ({count} 分钟前)", { count: mins });
     const hrs = Math.round(mins / 60);
-    if (hrs < 24) return `已恢复 (${hrs} 小时前)`;
-    return `已恢复 (${Math.round(hrs / 24)} 天前)`;
+    if (hrs < 24) return trfWeb("已恢复 ({count} 小时前)", { count: hrs });
+    return trfWeb("已恢复 ({count} 天前)", { count: Math.round(hrs / 24) });
   }
-  if (mins < 60) return `已持续 ${mins} 分钟`;
+  if (mins < 60) return trfWeb("已持续 {count} 分钟", { count: mins });
   const hrs = Math.floor(mins / 60);
   const rem = mins % 60;
-  if (hrs < 24) return rem > 0 ? `已持续 ${hrs} 小时 ${rem} 分` : `已持续 ${hrs} 小时`;
-  return `已持续 ${Math.round(hrs / 24)} 天`;
+  if (hrs < 24) return rem > 0 ? trfWeb("已持续 {hrs} 小时 {mins} 分", { hrs, mins: rem }) : trfWeb("已持续 {hrs} 小时", { hrs });
+  return trfWeb("已持续 {count} 天", { count: Math.round(hrs / 24) });
 }
 
 const ROLE_DISPLAY_MAP: Record<string, string> = {
@@ -1148,7 +1149,7 @@ const ROLE_DISPLAY_MAP: Record<string, string> = {
 
 export function formatAuditRole(role?: string): string {
   if (!role) return "";
-  return ROLE_DISPLAY_MAP[role] || role;
+  return trWeb(ROLE_DISPLAY_MAP[role] || role);
 }
 
 function isLegacyInviteTokenOrEventId(val?: string, eventId?: string): boolean {
@@ -1160,7 +1161,7 @@ function isLegacyInviteTokenOrEventId(val?: string, eventId?: string): boolean {
 
 export function formatAuditActor(actor?: string): string {
   const a = (actor || "").trim();
-  if (!a || a === "system:anonymous") return "未登录访客";
+  if (!a || a === "system:anonymous") return trWeb("未登录访客");
   return a;
 }
 
@@ -1171,12 +1172,12 @@ export function redactAuditURI(uri: string): string {
 export function describeAuditAction(ev: AuditEventItem): string {
   const { resource, subresource, verb, action } = ev;
   if (resource === "alerts" && subresource === "webhook") {
-    if (action === "WebhookDelivered") return "告警通知投递成功";
-    if (action === "WebhookDeliveryFailed") return "告警通知投递失败";
+    if (action === "WebhookDelivered") return trWeb("告警通知投递成功");
+    if (action === "WebhookDeliveryFailed") return trWeb("告警通知投递失败");
     if (action === "WebhookPending" || action === "WebhookSending" || action === "WebhookRetrying") {
-      return "告警通知投递重试中";
+      return trWeb("告警通知投递重试中");
     }
-    return "告警通知投递事件";
+    return trWeb("告警通知投递事件");
   }
   if (resource === "invites") {
     const uri = ev.attributes?.requestURI || "";
@@ -1184,68 +1185,68 @@ export function describeAuditAction(ev: AuditEventItem): string {
       action === "accept" ||
       Boolean(ev.resourceName && (ev.resourceName.includes(".") || ev.resourceName.startsWith("eyJ"))) ||
       /\/invites\/[^/]+/.test(uri);
-    return isAccept ? "接受协作邀请加入工作区" : "生成工作区邀请链接";
+    return isAccept ? trWeb("接受协作邀请加入工作区") : trWeb("生成工作区邀请链接");
   }
   if (resource === "instances") {
     if (subresource === "state") {
-      if (action === "Running") return "启动游戏服务器实例";
-      if (action === "Stopped") return "停止游戏服务器实例";
-      return "切换服务器运行状态";
+      if (action === "Running") return trWeb("启动游戏服务器实例");
+      if (action === "Stopped") return trWeb("停止游戏服务器实例");
+      return trWeb("切换服务器运行状态");
     }
     if (subresource === "files") {
-      if (action === "backup") return "创建实例全量备份";
-      if (action === "restore") return "恢复实例备份快照";
-      if (action === "delete_backup") return "删除实例备份快照";
-      if (action === "write") return "修改实例配置文件";
-      if (action === "upload") return "上传实例工作文件";
-      if (action === "download") return "下载实例工作文件";
-      if (action === "mkdir") return "新建实例工作目录";
-      if (action === "delete" || action === "rm") return "删除实例工作文件";
-      return "管理实例文件";
+      if (action === "backup") return trWeb("创建实例全量备份");
+      if (action === "restore") return trWeb("恢复实例备份快照");
+      if (action === "delete_backup") return trWeb("删除实例备份快照");
+      if (action === "write") return trWeb("修改实例配置文件");
+      if (action === "upload") return trWeb("上传实例工作文件");
+      if (action === "download") return trWeb("下载实例工作文件");
+      if (action === "mkdir") return trWeb("新建实例工作目录");
+      if (action === "delete" || action === "rm") return trWeb("删除实例工作文件");
+      return trWeb("管理实例文件");
     }
-    if (subresource === "exec") return "执行实例控制台命令";
-    if (verb === "create") return "新建游戏服务器实例";
-    if (verb === "patch" || verb === "update") return "更新实例资源配置";
-    if (verb === "delete") return "销毁游戏服务器实例";
+    if (subresource === "exec") return trWeb("执行实例控制台命令");
+    if (verb === "create") return trWeb("新建游戏服务器实例");
+    if (verb === "patch" || verb === "update") return trWeb("更新实例资源配置");
+    if (verb === "delete") return trWeb("销毁游戏服务器实例");
   }
   if (resource === "tenants") {
-    if (verb === "create") return "新建工作区";
-    if (verb === "patch" || verb === "update") return "调整工作区配额与设置";
-    if (verb === "delete") return "删除工作区";
+    if (verb === "create") return trWeb("新建工作区");
+    if (verb === "patch" || verb === "update") return trWeb("调整工作区配额与设置");
+    if (verb === "delete") return trWeb("删除工作区");
   }
   if (resource === "nodes") {
-    if (verb === "create") return "注册计算节点";
-    if (verb === "patch" || verb === "update") return "变更计算节点调度状态";
-    if (verb === "delete") return "移除计算节点";
+    if (verb === "create") return trWeb("注册计算节点");
+    if (verb === "patch" || verb === "update") return trWeb("变更计算节点调度状态");
+    if (verb === "delete") return trWeb("移除计算节点");
   }
   if (resource === "gateways") {
-    if (verb === "create") return "添加网络接入";
-    if (verb === "patch" || verb === "update") return "更新网络接入";
-    if (verb === "delete") return "移除网络接入";
+    if (verb === "create") return trWeb("添加网络接入");
+    if (verb === "patch" || verb === "update") return trWeb("更新网络接入");
+    if (verb === "delete") return trWeb("移除网络接入");
   }
   if (resource === "runtimeclasses") {
-    if (verb === "create") return "新建运行环境规格";
-    if (verb === "patch" || verb === "update") return "更新运行环境规格";
-    if (verb === "delete") return "移除运行环境规格";
+    if (verb === "create") return trWeb("新建运行环境规格");
+    if (verb === "patch" || verb === "update") return trWeb("更新运行环境规格");
+    if (verb === "delete") return trWeb("移除运行环境规格");
   }
   if (resource === "apps") {
-    if (verb === "create") return "新建游戏应用模板";
-    if (verb === "patch" || verb === "update") return "更新游戏应用模板";
-    if (verb === "delete") return "移除游戏应用模板";
+    if (verb === "create") return trWeb("新建游戏应用模板");
+    if (verb === "patch" || verb === "update") return trWeb("更新游戏应用模板");
+    if (verb === "delete") return trWeb("移除游戏应用模板");
   }
   if (resource === "users") {
-    if (verb === "create") return "创建平台用户";
-    if (verb === "patch" || verb === "update") return "更新账号状态或密码";
-    if (verb === "delete") return "删除平台用户";
+    if (verb === "create") return trWeb("创建平台用户");
+    if (verb === "patch" || verb === "update") return trWeb("更新账号状态或密码");
+    if (verb === "delete") return trWeb("删除平台用户");
   }
   if (resource === "tenantroles" || resource === "globalroles") {
-    if (verb === "create") return "新建权限角色";
-    if (verb === "patch" || verb === "update") return "更新权限角色";
-    if (verb === "delete") return "删除权限角色";
+    if (verb === "create") return trWeb("新建权限角色");
+    if (verb === "patch" || verb === "update") return trWeb("更新权限角色");
+    if (verb === "delete") return trWeb("删除权限角色");
   }
   if (resource === "tenantrolebindings" || resource === "globalrolebindings") {
-    if (verb === "create") return "授予成员角色权限";
-    if (verb === "delete") return "撤销成员角色权限";
+    if (verb === "create") return trWeb("授予成员角色权限");
+    if (verb === "delete") return trWeb("撤销成员角色权限");
   }
   const verbLabel: Record<string, string> = {
     create: "创建",
@@ -1253,7 +1254,7 @@ export function describeAuditAction(ev: AuditEventItem): string {
     patch: "变更",
     delete: "删除",
   };
-  return `${verbLabel[verb] || verb} ${resource}`;
+  return `${trWeb(verbLabel[verb] || verb)} ${resource}`;
 }
 
 export function describeAuditTargetBase(ev: AuditEventItem): string {
@@ -1310,7 +1311,7 @@ export function describeAuditTarget(ev: AuditEventItem): string {
     rawRole &&
     (ev.resource === "invites" || ev.resource === "tenantrolebindings" || ev.resource === "globalrolebindings")
   ) {
-    return `${base} (${ROLE_DISPLAY_MAP[rawRole] || rawRole})`;
+    return `${base} (${trWeb(ROLE_DISPLAY_MAP[rawRole] || rawRole)})`;
   }
   const name = ev.targetName || ev.resourceName || ev.metadata.name || "";
   const shortPath = formatAuditPathShort(ev.attributes?.path, ev.metadata.tenant, name);

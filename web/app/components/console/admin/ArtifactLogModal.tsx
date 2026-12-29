@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { RegistryArtifact } from "../../../console/lib/types";
 import { TaskLogModal, type TaskStepItem, formatTaskByteValue } from "../shared/TaskLogModal";
 import { formatAddonVersion, humanizeSyncError } from "./RegistryVersionModal";
+import { trWeb, useWebI18n } from "../../../lib/i18n";
 
 const ARTIFACT_STAGE_DEFS = [
   { key: "Queued", label: "领取同步任务" },
@@ -17,31 +18,31 @@ export function formatArtifactStageLabel(artifact: RegistryArtifact | null): str
   const stage = artifact?.status?.stage;
   switch (stage) {
     case "Queued":
-      return "排队等待中";
+      return trWeb("排队等待中");
     case "Resolving":
-      return "解析上游资源";
+      return trWeb("解析上游资源");
     case "Downloading":
-      return "正在下载";
+      return trWeb("正在下载");
     case "Archiving":
-      return "校验打包中";
+      return trWeb("校验打包中");
     case "Uploading":
-      return "上传至镜像存储";
+      return trWeb("上传至镜像存储");
     case "Completed":
-      return "已完成";
+      return trWeb("已完成");
     case "Cancelled":
-      return "已取消";
+      return trWeb("已取消");
     case "Failed":
-      return "同步失败";
+      return trWeb("同步失败");
     default:
       break;
   }
   const phase = artifact?.status?.phase;
-  if (phase === "Ready") return "已完成";
-  if (phase === "Failed") return "同步失败";
-  if (phase === "Cancelled") return "已取消";
-  if (phase === "Pending") return "排队等待中";
-  if (phase === "Syncing") return "同步中";
-  return "等待状态";
+  if (phase === "Ready") return trWeb("已完成");
+  if (phase === "Failed") return trWeb("同步失败");
+  if (phase === "Cancelled") return trWeb("已取消");
+  if (phase === "Pending") return trWeb("排队等待中");
+  if (phase === "Syncing") return trWeb("同步中");
+  return trWeb("等待状态");
 }
 
 function stageTone(
@@ -82,19 +83,20 @@ function inferTerminalStepIndex(artifact: RegistryArtifact | null): number {
 
 function buildArtifactSteps(
   artifact: RegistryArtifact | null,
-  statusMessage?: string,
+  statusMessage: string | undefined,
+  t: (text: string) => string,
 ): TaskStepItem[] {
   const phase = artifact?.status?.phase;
   const stage = artifact?.status?.stage;
 
   if (phase === "Ready" || stage === "Completed") {
-    return ARTIFACT_STAGE_DEFS.map((s) => ({ id: s.key, label: s.label, status: "done" }));
+    return ARTIFACT_STAGE_DEFS.map((s) => ({ id: s.key, label: t(s.label), status: "done" }));
   }
   if (phase === "Failed" || stage === "Failed") {
     const idx = inferTerminalStepIndex(artifact);
     return ARTIFACT_STAGE_DEFS.map((s, i) => ({
       id: s.key,
-      label: s.label,
+      label: t(s.label),
       status: i < idx ? "done" : i === idx ? "failed" : "pending",
       detail: i === idx ? statusMessage : undefined,
     }));
@@ -103,9 +105,9 @@ function buildArtifactSteps(
     const idx = Math.min(ARTIFACT_STAGE_DEFS.length - 1, Math.max(0, inferTerminalStepIndex(artifact)));
     return ARTIFACT_STAGE_DEFS.map((s, i) => ({
       id: s.key,
-      label: s.label,
+      label: t(s.label),
       status: i < idx ? "done" : i === idx ? "cancelled" : "pending",
-      detail: i === idx ? statusMessage || "任务已取消" : undefined,
+      detail: i === idx ? statusMessage || t("任务已取消") : undefined,
     }));
   }
 
@@ -115,7 +117,7 @@ function buildArtifactSteps(
   );
   return ARTIFACT_STAGE_DEFS.map((s, i) => ({
     id: s.key,
-    label: s.label,
+    label: t(s.label),
     status: i < activeIdx ? "done" : i === activeIdx ? "running" : "pending",
     detail: i === activeIdx ? statusMessage : undefined,
   }));
@@ -131,7 +133,7 @@ export function ArtifactLogModal({
   onCancel,
   retrying = false,
   onRetry,
-  backLabel = "关闭",
+  backLabel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -144,6 +146,7 @@ export function ArtifactLogModal({
   onRetry?: (artifact: RegistryArtifact) => void;
   backLabel?: string;
 }) {
+  const { t, tf } = useWebI18n();
   const artifactName = artifact?.metadata.name ?? "";
   const activeTaskID = (artifact?.status?.activeTaskID || "").trim();
   const latestTaskID = (artifact?.status?.latestTaskID || activeTaskID).trim();
@@ -165,8 +168,8 @@ export function ArtifactLogModal({
   const versionLabel = artifact ? formatAddonVersion(artifact.spec.version) : "";
   const description = artifact
     ? artifact.status?.build
-      ? `版本 ${versionLabel} · Build ${artifact.status.build}`
-      : `版本 ${versionLabel}`
+      ? tf("版本 {version} · Build {build}", { version: versionLabel, build: artifact.status.build })
+      : tf("版本 {version}", { version: versionLabel })
     : undefined;
 
   const byteSummary = useMemo(() => {
@@ -175,7 +178,7 @@ export function ArtifactLogModal({
         return `${formatTaskByteValue(processedBytes)} / ${formatTaskByteValue(totalBytes)}`;
       }
       if (processedBytes > 0) {
-        return `已处理 ${formatTaskByteValue(processedBytes)}`;
+        return tf("已处理 {size}", { size: formatTaskByteValue(processedBytes) });
       }
       return "";
     }
@@ -193,6 +196,7 @@ export function ArtifactLogModal({
     totalBytes,
     artifact?.status?.descriptor?.sizeBytes,
     artifact?.spec.descriptor?.sizeBytes,
+    tf,
   ]);
 
   const rawErrorDetail = isFailed
@@ -215,8 +219,8 @@ export function ArtifactLogModal({
   }, [isFailed, isActive, phase, artifact?.status?.message, artifact?.status?.errorDetail]);
 
   const steps = useMemo(
-    () => buildArtifactSteps(artifact, statusMessage),
-    [artifact, statusMessage],
+    () => buildArtifactSteps(artifact, statusMessage, t),
+    [artifact, statusMessage, t],
   );
 
   const wsPath = latestTaskID
@@ -234,7 +238,7 @@ export function ArtifactLogModal({
       onClose={onClose}
       wsPath={wsPath}
       token={token}
-      title={title || "镜像同步"}
+      title={title || t("镜像同步")}
       description={description}
       taskId={latestTaskID || undefined}
       badgeTone={stageTone(artifact)}
@@ -252,9 +256,9 @@ export function ArtifactLogModal({
       onCancel={artifact && onCancel ? () => onCancel(artifact) : undefined}
       canRetry={canRetry}
       retrying={retrying}
-      retryLabel="重新拉取"
+      retryLabel={t("重新拉取")}
       onRetry={artifact && onRetry ? () => onRetry(artifact) : undefined}
-      backLabel={backLabel}
+      backLabel={backLabel ?? t("关闭")}
     />
   );
 }

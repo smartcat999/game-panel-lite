@@ -55,6 +55,7 @@ import {
   validatePort,
   type AdvancedSettings,
 } from "../../../../components/console/wizard/helpers";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const STEPS = ["选游戏", "选配置", "命名与设置", "确认"];
 
@@ -129,6 +130,7 @@ function WizardSkeleton() {
 }
 
 function NewServerWizard() {
+  const { locale, t, tf } = useWebI18n();
   const router = useRouter();
   const params = useSearchParams();
   const {
@@ -247,12 +249,15 @@ function NewServerWizard() {
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
+        t(p.name).toLowerCase().includes(q) ||
         p.summary.toLowerCase().includes(q) ||
+        t(p.summary).toLowerCase().includes(q) ||
         formatAppCategory(cat).toLowerCase().includes(q) ||
-        (p.tagline?.toLowerCase().includes(q) ?? false)
+        (p.tagline?.toLowerCase().includes(q) ?? false) ||
+        (p.tagline ? t(p.tagline).toLowerCase().includes(q) : false)
       );
     });
-  }, [availablePresets, categoryFilter, searchQuery]);
+  }, [availablePresets, categoryFilter, searchQuery, t]);
 
   const selectedApp = useMemo(
     () => resolveRichApp(presetId, apps),
@@ -394,7 +399,7 @@ function NewServerWizard() {
   const targetPortError = adv && isCustomContainer ? validatePort(adv.targetPort, false) : null;
   const publishedPortError =
     adv && adv.publishedPortMode === "fixed" ? validatePort(adv.publishedPort, false) : null;
-  const imageError = adv && isCustomContainer && !adv.image.trim() ? "请填写镜像地址" : null;
+  const imageError = adv && isCustomContainer && !adv.image.trim() ? t("请填写镜像地址") : null;
   const customContainerInvalid = !!(targetPortError || imageError);
   const advancedInvalid = !!publishedPortError;
   const missingRequiredFields = useMemo(
@@ -547,20 +552,20 @@ function NewServerWizard() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(localizeApiError(body?.message || "", res.status, "创建服务器失败"));
+        throw new Error(localizeApiError(body?.message || "", res.status, t("创建服务器失败")));
       }
       toast(
         "success",
         fromSave
-          ? `服务器 ${serverName} 已创建，节点就绪后将自动灌入云存档「${fromSaveName}」`
+          ? tf("服务器 {serverName} 已创建，节点就绪后将自动灌入云存档「{fromSaveName}」", { serverName, fromSaveName })
           : startAfterCreate
-            ? `服务器 ${serverName} 已创建，正在启动`
-            : `服务器 ${serverName} 已创建（暂未启动），可先安装模组或导入存档后再启动`,
+            ? tf("服务器 {serverName} 已创建，正在启动", { serverName })
+            : tf("服务器 {serverName} 已创建（暂未启动），可先安装模组或导入存档后再启动", { serverName }),
       );
       void reloadInstances().catch(() => undefined);
       router.push(tenantServerRoute(tenant, serverName));
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "创建服务器失败，请稍后重试");
+      setSubmitError(err instanceof Error ? err.message : t("创建服务器失败，请稍后重试"));
       setSubmitting(false);
     }
   }
@@ -579,38 +584,38 @@ function NewServerWizard() {
 
       {fromSave && (
         <Notice tone="info" className="mt-6">
-          将基于云存档「{fromSaveName}」创建服务器
+          {t("将基于云存档「")}{fromSaveName}{t("」创建服务器")}
           {saveConfigStatus === "loading"
-            ? "，正在读取存档中的配置参数…"
+            ? t("，正在读取存档中的配置参数…")
             : saveConfigStatus === "applied" && saveConfigCount > 0
-              ? `，已自动载入存档中的 ${saveConfigCount} 项配置参数（可按需调整）`
+              ? tf("，已自动载入存档中的 {saveConfigCount} 项配置参数（可按需调整）", { saveConfigCount })
               : ""}
-          ；节点就绪后将自动灌入存档（默认创建后先保持停止，存档灌入完成即可启动）。
+          {t("；节点就绪后将自动灌入存档（默认创建后先保持停止，存档灌入完成即可启动）。")}
         </Notice>
       )}
 
       {noWorkspace && (
         <Notice tone="warning" className="mt-6">
-          你还没有可用的工作区，暂时无法创建服务器。请联系管理员为你开通工作区。
+          {t("你还没有可用的工作区，暂时无法创建服务器。请联系管理员为你开通工作区。")}
         </Notice>
       )}
       {!noWorkspace && noCreatePerm && (
         <Notice tone="warning" className="mt-6">
-          你在当前工作区「{workspaceLabel}」没有创建服务器的权限。可切换到你自己的工作区，或联系工作区管理员将你设为管理员。
+          {t("你在当前工作区「")}{workspaceLabel}{t("」没有创建服务器的权限。可切换到你自己的工作区，或联系工作区管理员将你设为管理员。")}
         </Notice>
       )}
       {!noWorkspace && !noCreatePerm && instanceQuotaExhausted && (
         <Notice tone="warning" className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              当前工作区已有 {instancesUsed} 台服务器，达到上限 {quota.instances.max} 台。
+              {t("当前工作区已有")} {instancesUsed} {t("台服务器，达到上限")} {quota.instances.max} {t("台。")}
               {isSubscriptionWorkspace
-                ? "请前往兑换或升级工作区套餐，或先删除不再使用的服务器。"
-                : "请先删除不再使用的服务器，或联系管理员提高配额。"}
+                ? t("请前往兑换或升级工作区套餐，或先删除不再使用的服务器。")
+                : t("请先删除不再使用的服务器，或联系管理员提高配额。")}
             </span>
             {isSubscriptionWorkspace && (
               <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
-                前往兑换或升级套餐
+                {t("前往兑换或升级套餐")}
               </LinkButton>
             )}
           </div>
@@ -620,16 +625,16 @@ function NewServerWizard() {
         <Notice tone="warning" className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              当前工作区剩余存储不足或单服配额上限偏低（剩余存储{" "}
-              {trimNum(Math.max(0, quota.storage.max - diskUsed))} GB，工作区上限 CPU {trimNum(quota.cpu.max)} 核 / 内存{" "}
-              {trimNum(quota.memory.max)} GB），无法满足最低创建规格。
+              {t("当前工作区剩余存储不足或单服配额上限偏低（剩余存储")}{" "}
+              {trimNum(Math.max(0, quota.storage.max - diskUsed))} {t("GB，工作区上限 CPU")} {trimNum(quota.cpu.max)} {t("核 / 内存")}{" "}
+              {trimNum(quota.memory.max)} {t("GB），无法满足最低创建规格。")}
               {isSubscriptionWorkspace
-                ? "可前往兑换或升级工作区套餐扩容，或先删除不再使用的服务器释放存储。"
-                : "请先删除不再使用的服务器释放存储，或联系管理员扩容配额。"}
+                ? t("可前往兑换或升级工作区套餐扩容，或先删除不再使用的服务器释放存储。")
+                : t("请先删除不再使用的服务器释放存储，或联系管理员扩容配额。")}
             </span>
             {isSubscriptionWorkspace && (
               <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
-                前往兑换或升级套餐
+                {t("前往兑换或升级套餐")}
               </LinkButton>
             )}
           </div>
@@ -639,7 +644,7 @@ function NewServerWizard() {
       <div className="mt-8">
         {step === 0 && (
           <section aria-labelledby="step-title">
-            <StepTitle title="选择游戏" subtitle="选择游戏服务端模板，系统将自动匹配推荐镜像、端口与默认参数" />
+            <StepTitle title={t("选择游戏")} subtitle={t("选择游戏服务端模板，系统将自动匹配推荐镜像、端口与默认参数")} />
             {appsLoading ? (
               <>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -655,19 +660,19 @@ function NewServerWizard() {
             ) : availablePresets.length === 0 ? (
               <div className="mt-6">
                 <EmptyState
-                  title="暂无可用游戏模板"
-                  body="当前平台尚未上架游戏服务端模板，请联系管理员在应用市场开启上架。"
+                  title={t("暂无可用游戏模板")}
+                  body={t("当前平台尚未上架游戏服务端模板，请联系管理员在应用市场开启上架。")}
                 />
               </div>
             ) : (
               <>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                   <Segmented
-                    label="游戏分类"
+                    label={t("游戏分类")}
                     value={categoryFilter}
                     onChange={changeCategoryFilter}
                     items={[
-                      { value: "all", label: "全部游戏" },
+                      { value: "all", label: t("全部游戏") },
                       ...categories.map((c) => ({ value: c, label: formatAppCategory(c) })),
                     ]}
                   />
@@ -676,17 +681,17 @@ function NewServerWizard() {
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="搜索游戏名称或简介..."
+                      placeholder={t("搜索游戏名称或简介...")}
                       className="pl-9"
-                      aria-label="搜索游戏"
+                      aria-label={t("搜索游戏")}
                     />
                   </div>
                 </div>
                 {filteredPresets.length === 0 ? (
                   <div className="mt-6">
                     <EmptyState
-                      title="没有找到匹配的游戏"
-                      body="换个关键词试试，或切回「全部游戏」查看所有模板。"
+                      title={t("没有找到匹配的游戏")}
+                      body={t("换个关键词试试，或切回「全部游戏」查看所有模板。")}
                       action={
                         <Button
                           size="sm"
@@ -696,7 +701,7 @@ function NewServerWizard() {
                             setSearchQuery("");
                           }}
                         >
-                          重置筛选
+                          {t("重置筛选")}
                         </Button>
                       }
                     />
@@ -731,8 +736,8 @@ function NewServerWizard() {
                             className="aspect-[4/5] w-full rounded-t-[19px] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                           />
                           <div className="px-4 py-3">
-                            <div className="truncate text-[15px] font-semibold text-[#14161F]">{p.name}</div>
-                            <div className="mt-0.5 truncate text-[13px] text-[#5B6075]">{p.tagline || p.summary}</div>
+                            <div className="truncate text-[15px] font-semibold text-[#14161F]">{t(p.name)}</div>
+                            <div className="mt-0.5 truncate text-[13px] text-[#5B6075]">{t(p.tagline || p.summary)}</div>
                           </div>
                           {selected && (
                             <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#2B3AE8] text-white shadow">
@@ -754,7 +759,7 @@ function NewServerWizard() {
             <div className="flex justify-center">
               <GameChip preset={preset} onChange={() => goTo(0)} />
             </div>
-            <StepTitle title="选择配置" subtitle="已按该游戏的推荐配置预选，创建后可随时调整" className="mt-4" />
+            <StepTitle title={t("选择配置")} subtitle={t("已按该游戏的推荐配置预选，创建后可随时调整")} className="mt-4" />
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
               {RESOURCE_PLANS.map((p) => {
                 const issue = planQuotaIssue(p, quota, preset);
@@ -771,11 +776,11 @@ function NewServerWizard() {
                     onClick={() => setPlanChoice(p.id)}
                     title={
                       issue === "存储"
-                        ? "存储超出剩余配额"
+                        ? t("存储超出剩余配额")
                         : issue
-                          ? `${issue}超出工作区上限`
+                          ? tf("{issue}超出工作区上限", { issue: t(issue) })
                           : waitWarn
-                            ? `当前运行中服务器已占满${waitWarn}，创建后需等待或暂不启动`
+                            ? tf("当前运行中服务器已占满{waitWarn}，创建后需等待或暂不启动", { waitWarn: t(waitWarn) })
                             : undefined
                     }
                     className={cx(
@@ -789,19 +794,19 @@ function NewServerWizard() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <span className={cx("text-[16px] font-semibold", disabled ? "text-[#8A90A6]" : "text-[#14161F]")}>
-                        {p.label}
+                        {t(p.label)}
                       </span>
-                      {p.id === recommendedId && !disabled && <Badge tone="accent">推荐</Badge>}
+                      {p.id === recommendedId && !disabled && <Badge tone="accent">{t("推荐")}</Badge>}
                     </div>
                     <div className={cx("mt-1.5 text-[17px] font-medium tabular-nums", disabled ? "text-[#8A90A6]" : "text-[#14161F]")}>
                       {formatCpu(p.cpu)} {formatGB(p.memory)}
                     </div>
                     <div className={cx("mt-1 text-[13px]", disabled ? "text-[#A3A8BA]" : "text-[#5B6075]")}>
-                      {formatGB(effectivePlanStorage(p, preset))} 存储
+                      {formatGB(effectivePlanStorage(p, preset))} {t("存储")}
                     </div>
                     <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2">
                       {disabled ? (
-                        <Badge tone="warning">{issue === "存储" ? "存储余量不足" : "超出工作区上限"}</Badge>
+                        <Badge tone="warning">{issue === "存储" ? t("存储余量不足") : t("超出工作区上限")}</Badge>
                       ) : (
                         <>
                           {selected && (
@@ -810,9 +815,9 @@ function NewServerWizard() {
                             </span>
                           )}
                           {waitWarn ? (
-                            <span className="text-[13px] text-[#B54708]">当前运行{waitWarn}已满，启动将等待</span>
+                            <span className="text-[13px] text-[#B54708]">{t("当前运行")}{t(waitWarn)}{t("已满，启动将等待")}</span>
                           ) : below ? (
-                            <span className="text-[13px] text-[#B54708]">低于推荐配置，可能卡顿</span>
+                            <span className="text-[13px] text-[#B54708]">{t("低于推荐配置，可能卡顿")}</span>
                           ) : null}
                         </>
                       )}
@@ -824,20 +829,20 @@ function NewServerWizard() {
             <Notice tone="info" className="mt-5">
               {quota.cpu.unlimited && quota.memory.unlimited && quota.storage.unlimited && quota.instances.unlimited ? (
                 <>
-                  当前工作区不限配额（已用 CPU {trimNum(cpuUsed)} 核 · 内存 {trimNum(memUsed)} GB · 存储{" "}
-                  {trimNum(diskUsed)} GB · 已有 {instancesUsed} 台服务器，已停止服务器不占用 CPU/内存）
+                  {t("当前工作区不限配额（已用 CPU")} {trimNum(cpuUsed)} {t("核 · 内存")} {trimNum(memUsed)} {t("GB · 存储")}{" "}
+                  {trimNum(diskUsed)} {t("GB · 已有")} {instancesUsed} {t("台服务器，已停止服务器不占用 CPU/内存）")}
                 </>
               ) : (
                 <>
-                  可用运行算力：CPU{" "}
-                  {quota.cpu.unlimited ? "不限" : `${trimNum(Math.max(0, quota.cpu.max - cpuUsed))} / ${trimNum(quota.cpu.max)} 核`}
-                  ，内存{" "}
-                  {quota.memory.unlimited ? "不限" : `${trimNum(Math.max(0, quota.memory.max - memUsed))} / ${trimNum(quota.memory.max)} GB`}
-                  {" "}· 剩余存储{" "}
-                  {quota.storage.unlimited ? "不限" : `${trimNum(Math.max(0, quota.storage.max - diskUsed))} GB`}
-                  {" "}· 还可创建{" "}
-                  {quota.instances.unlimited ? "不限" : `${Math.max(0, instancesLeft)} 台`}
-                  服务器（已停止的服务器仅保留存储与端口，不占用 CPU/内存）
+                  {t("可用运行算力：CPU")}{" "}
+                  {quota.cpu.unlimited ? t("不限") : tf("{v0} / {v1} 核", { v0: trimNum(Math.max(0, quota.cpu.max - cpuUsed)), v1: trimNum(quota.cpu.max) })}
+                  {t("，内存")}{" "}
+                  {quota.memory.unlimited ? t("不限") : `${trimNum(Math.max(0, quota.memory.max - memUsed))} / ${trimNum(quota.memory.max)} GB`}
+                  {" "}{t("· 剩余存储")}{" "}
+                  {quota.storage.unlimited ? t("不限") : `${trimNum(Math.max(0, quota.storage.max - diskUsed))} GB`}
+                  {" "}{t("· 还可创建")}{" "}
+                  {quota.instances.unlimited ? t("不限") : tf("{max} 台", { max: Math.max(0, instancesLeft) })}
+                  {t("服务器（已停止的服务器仅保留存储与端口，不占用 CPU/内存）")}
                 </>
               )}
             </Notice>
@@ -845,14 +850,14 @@ function NewServerWizard() {
               <Notice tone="warning" className="mt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    剩余配额不足以创建任何配置。
+                    {t("剩余配额不足以创建任何配置。")}
                     {isSubscriptionWorkspace
-                      ? "请前往兑换或升级工作区套餐，或先停用/删除部分服务器。"
-                      : "请先停用或删除部分服务器，或联系管理员提高配额。"}
+                      ? t("请前往兑换或升级工作区套餐，或先停用/删除部分服务器。")
+                      : t("请先停用或删除部分服务器，或联系管理员提高配额。")}
                   </span>
                   {isSubscriptionWorkspace && (
                     <LinkButton size="sm" variant="secondary" href={subscriptionHref}>
-                      前往兑换或升级套餐
+                      {t("前往兑换或升级套餐")}
                     </LinkButton>
                   )}
                 </div>
@@ -866,13 +871,13 @@ function NewServerWizard() {
             <div className="flex justify-center">
               <GameChip preset={preset} onChange={() => goTo(0)} />
             </div>
-            <StepTitle title="命名与设置" subtitle="设置服务器名称，并按需调整游戏参数或玩法预设" className="mt-4" />
+            <StepTitle title={t("命名与设置")} subtitle={t("设置服务器名称，并按需调整游戏参数或玩法预设")} className="mt-4" />
             <Card className="mt-8 p-6">
               <Field
-                label="服务器名称"
+                label={t("服务器名称")}
                 htmlFor="server-name"
                 error={nameError}
-                hint="小写字母、数字和 -，3–40 个字符，以字母开头。创建后不能修改。"
+                hint={t("小写字母、数字和 -，3–40 个字符，以字母开头。创建后不能修改。")}
               >
                 <Input
                   id="server-name"
@@ -890,16 +895,16 @@ function NewServerWizard() {
               {showRegionSelect && (
                 <div className="mt-5">
                   <Field
-                    label="部署地域"
+                    label={t("部署地域")}
                     htmlFor="server-region"
-                    hint="选择就近地域以降低玩家联机延迟，具体节点由系统自动调度"
+                    hint={t("选择就近地域以降低玩家联机延迟，具体节点由系统自动调度")}
                   >
                     <Select
                       id="server-region"
                       value={adv.region}
                       onChange={(e) => patchAdv({ region: e.target.value })}
                     >
-                      <option value="">自动（就近推荐）</option>
+                      <option value="">{t("自动（就近推荐）")}</option>
                       {availableRegions.map((r) => (
                         <option key={r} value={r}>
                           {formatRegionLabel(r)}
@@ -922,7 +927,7 @@ function NewServerWizard() {
                   />
                   {missingRequiredFields.length > 0 && (
                     <Notice tone="warning" className="mt-4">
-                      请先填写必填游戏参数：{missingRequiredFields.map((f) => f.label || f.name).join("、")}
+                      {t("请先填写必填游戏参数：")}{missingRequiredFields.map((f) => t(f.label || f.name)).join(locale === "en" ? ", " : "、")}
                     </Notice>
                   )}
                 </div>
@@ -931,7 +936,7 @@ function NewServerWizard() {
               {isCustomContainer && (
                 <div className="mt-6 grid gap-5 border-t border-[#EEF0F7] pt-5 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <Field label="镜像" htmlFor="custom-image" error={imageError}>
+                    <Field label={t("镜像")} htmlFor="custom-image" error={imageError}>
                       <Input
                         id="custom-image"
                         className="font-mono"
@@ -945,11 +950,11 @@ function NewServerWizard() {
                     </Field>
                   </div>
                   <div className="sm:col-span-2">
-                    <Field label="启动命令" htmlFor="custom-command">
+                    <Field label={t("启动命令")} htmlFor="custom-command">
                       <Input
                         id="custom-command"
                         className="font-mono"
-                        placeholder="留空则使用镜像默认启动命令"
+                        placeholder={t("留空则使用镜像默认启动命令")}
                         value={adv.command}
                         autoCorrect="off"
                         autoCapitalize="none"
@@ -958,7 +963,7 @@ function NewServerWizard() {
                       />
                     </Field>
                   </div>
-                  <Field label="协议" htmlFor="custom-proto">
+                  <Field label={t("协议")} htmlFor="custom-proto">
                     <Select
                       id="custom-proto"
                       value={adv.protocol}
@@ -968,7 +973,7 @@ function NewServerWizard() {
                       <option value="UDP">UDP</option>
                     </Select>
                   </Field>
-                  <Field label="服务端口" htmlFor="custom-target" error={targetPortError}>
+                  <Field label={t("服务端口")} htmlFor="custom-target" error={targetPortError}>
                     <Input
                       id="custom-target"
                       type="text"
@@ -998,9 +1003,9 @@ function NewServerWizard() {
                     )}
                   >
                     <span>
-                      高级设置
+                      {t("高级设置")}
                       {advancedInvalid && !showAdvanced && (
-                        <span className="ml-2 text-[13px] font-normal text-[#B42318]">有需要修改的项</span>
+                        <span className="ml-2 text-[13px] font-normal text-[#B42318]">{t("有需要修改的项")}</span>
                       )}
                     </span>
                     <ChevronDown className={cx("h-4 w-4 text-[#5B6075] transition-transform", showAdvanced && "rotate-180")} />
@@ -1009,28 +1014,28 @@ function NewServerWizard() {
                   {showAdvanced && (
                     <div id="advanced-settings" className="mt-4 space-y-5">
                       <div>
-                        <div className="mb-1.5 block text-[13px] font-medium text-[#3D4258]">连接端口</div>
+                        <div className="mb-1.5 block text-[13px] font-medium text-[#3D4258]">{t("连接端口")}</div>
                         <Segmented
                           size="sm"
-                          label="连接端口分配方式"
+                          label={t("连接端口分配方式")}
                           value={adv.publishedPortMode}
                           onChange={(mode) => patchAdv({ publishedPortMode: mode })}
                           items={[
-                            { value: "auto", label: "自动分配" },
-                            { value: "fixed", label: "指定端口" },
+                            { value: "auto", label: t("自动分配") },
+                            { value: "fixed", label: t("指定端口") },
                           ]}
                         />
                         {adv.publishedPortMode === "auto" ? (
                           <p className="mt-2 text-[13px] text-[#8A90A6]">
-                            启动时自动从节点可用端口池分配空闲端口。
+                            {t("启动时自动从节点可用端口池分配空闲端口。")}
                           </p>
                         ) : (
                           <div className="mt-3">
                             <Field
-                              label="指定连接端口"
+                              label={t("指定连接端口")}
                               htmlFor="adv-published"
                               error={publishedPortError}
-                              hint="端口范围 1–65535"
+                              hint={t("端口范围 1–65535")}
                             >
                               <Input
                                 id="adv-published"
@@ -1060,16 +1065,16 @@ function NewServerWizard() {
         {step === 3 && preset && plan && adv && (
           <section>
             <StepTitle
-              title="确认创建"
+              title={t("确认创建")}
               subtitle={
                 startAfterCreate
-                  ? "确认无误后点击创建，服务器会自动启动"
-                  : "创建后保持停止状态，方便先安装模组或上传已有世界存档"
+                  ? t("确认无误后点击创建，服务器会自动启动")
+                  : t("创建后保持停止状态，方便先安装模组或上传已有世界存档")
               }
             />
             <Card className="mt-8">
               <dl className="divide-y divide-[#EEF0F7]">
-                <SummaryRow label="游戏">
+                <SummaryRow label={t("游戏")}>
                   <span className="flex items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -1083,7 +1088,7 @@ function NewServerWizard() {
                       className="h-10 w-8 rounded-lg object-cover"
                     />
                     <span>
-                      <span className="block font-medium text-[#14161F]">{preset.name}</span>
+                      <span className="block font-medium text-[#14161F]">{t(preset.name)}</span>
                       {isCustomContainer && (
                         <Mono className="text-[12px] text-[#5B6075]">{adv.image}</Mono>
                       )}
@@ -1091,38 +1096,38 @@ function NewServerWizard() {
                   </span>
                 </SummaryRow>
                 {appVersion && (
-                  <SummaryRow label="游戏版本">
+                  <SummaryRow label={t("游戏版本")}>
                     <Mono>{appVersion}</Mono>
                   </SummaryRow>
                 )}
-                <SummaryRow label="配置">
-                  <span className="font-medium text-[#14161F]">{plan.label}</span>
+                <SummaryRow label={t("配置")}>
+                  <span className="font-medium text-[#14161F]">{t(plan.label)}</span>
                   <span className="ml-2 text-[#5B6075]">
-                    {formatCpu(plan.cpu)} {formatGB(plan.memory)}，{formatGB(effectivePlanStorage(plan, preset))} 存储
+                    {formatCpu(plan.cpu)} {formatGB(plan.memory)}，{formatGB(effectivePlanStorage(plan, preset))} {t("存储")}
                   </span>
                 </SummaryRow>
-                <SummaryRow label="名称">
+                <SummaryRow label={t("名称")}>
                   <span className="font-medium text-[#14161F]">{name.trim()}</span>
                 </SummaryRow>
-                <SummaryRow label="工作区">{workspaceLabel}</SummaryRow>
+                <SummaryRow label={t("工作区")}>{workspaceLabel}</SummaryRow>
                 {showRegionSelect && (
-                  <SummaryRow label="地域">
-                    {adv.region.trim() ? formatRegionLabel(adv.region.trim()) : "自动（就近推荐）"}
+                  <SummaryRow label={t("地域")}>
+                    {adv.region.trim() ? formatRegionLabel(adv.region.trim()) : t("自动（就近推荐）")}
                   </SummaryRow>
                 )}
                 {isCustomContainer && (
-                  <SummaryRow label="端口">
-                    服务端口 <Mono>{adv.targetPort}/{adv.protocol}</Mono>，
+                  <SummaryRow label={t("端口")}>
+                    {t("服务端口")} <Mono>{adv.targetPort}/{adv.protocol}</Mono>，
                     {adv.publishedPortMode === "auto" ? (
-                      "连接端口自动分配"
+                      t("连接端口自动分配")
                     ) : (
                       <>
-                        连接端口固定为 <Mono>{adv.publishedPort.trim()}</Mono>
+                        {t("连接端口固定为")} <Mono>{adv.publishedPort.trim()}</Mono>
                       </>
                     )}
                   </SummaryRow>
                 )}
-                <SummaryRow label="启动方式">
+                <SummaryRow label={t("启动方式")}>
                   <div className="flex flex-col gap-1.5">
                     <div className="inline-flex flex-wrap items-center gap-2">
                       <button
@@ -1135,7 +1140,7 @@ function NewServerWizard() {
                             : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
                         )}
                       >
-                        创建后立即启动
+                        {t("创建后立即启动")}
                       </button>
                       <button
                         type="button"
@@ -1147,12 +1152,12 @@ function NewServerWizard() {
                             : "bg-[#F4F6FC] text-[#5B6075] hover:bg-[#E9ECF8]",
                         )}
                       >
-                        暂不启动（先装模组/导入存档）
+                        {t("暂不启动（先装模组/导入存档）")}
                       </button>
                     </div>
                     {selectedApp?.capabilities?.includes("mods") && (
                       <span className="text-xs text-[#5B6075]">
-                        若需先安装含新地形的模组（如灾厄/法狗）或上传本地存档，建议选「暂不启动」
+                        {t("若需先安装含新地形的模组（如灾厄/法狗）或上传本地存档，建议选「暂不启动」")}
                       </span>
                     )}
                   </div>
@@ -1166,7 +1171,7 @@ function NewServerWizard() {
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
-                  <div className="font-medium">创建失败</div>
+                  <div className="font-medium">{t("创建失败")}</div>
                   <div className="mt-0.5 break-words">{submitError}</div>
                 </div>
               </div>
@@ -1178,20 +1183,20 @@ function NewServerWizard() {
       <div className="sticky bottom-4 z-10 mt-8 flex items-center justify-between gap-3 rounded-xl border border-[#E3E6F2] bg-white/95 p-2 shadow-[0_16px_40px_-24px_rgba(20,22,31,0.45)] backdrop-blur">
         {step === 0 ? (
           <LinkButton href={tenantRoute(tenant)} variant="ghost">
-            取消
+            {t("取消")}
           </LinkButton>
         ) : (
           <Button variant="ghost" onClick={() => goTo(step - 1)} disabled={submitting}>
-            上一步
+            {t("上一步")}
           </Button>
         )}
         {step < 3 ? (
           <Button variant="primary" disabled={!canProceed} onClick={() => goTo(step + 1)}>
-            下一步
+            {t("下一步")}
           </Button>
         ) : (
           <Button variant="primary" disabled={!canProceed} loading={submitting} onClick={() => void handleCreate()}>
-            创建服务器
+            {t("创建服务器")}
           </Button>
         )}
       </div>
@@ -1212,6 +1217,7 @@ function StepTitle({ title, subtitle, className }: { title: string; subtitle: st
 }
 
 function GameChip({ preset, onChange }: { preset: GamePreset; onChange: () => void }) {
+  const { t } = useWebI18n();
   return (
     <div className="inline-flex items-center gap-2.5 rounded-lg border border-[#E3E6F2] bg-white py-1 pl-1.5 pr-2 shadow-xs">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1225,13 +1231,13 @@ function GameChip({ preset, onChange }: { preset: GamePreset; onChange: () => vo
         alt=""
         className="h-7 w-7 rounded-md object-cover"
       />
-      <span className="text-sm font-semibold text-[#14161F]">{preset.name}</span>
+      <span className="text-sm font-semibold text-[#14161F]">{t(preset.name)}</span>
       <button
         type="button"
         onClick={onChange}
         className={cx("rounded-md px-2 py-0.5 text-[13px] font-medium text-[#2B3AE8] hover:bg-[#EEF1FF]", focusRing)}
       >
-        更换
+        {t("更换")}
       </button>
     </div>
   );
@@ -1281,31 +1287,32 @@ function EnvEditor({
   rows: AdvancedSettings["env"];
   onChange: (rows: AdvancedSettings["env"]) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const update = (id: number, patch: Partial<{ name: string; value: string }>) =>
     onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium text-[#3D4258]">环境变量</span>
+        <span className="text-[13px] font-medium text-[#3D4258]">{t("环境变量")}</span>
         <Button
           size="sm"
           variant="ghost"
           icon={<Plus className="h-3.5 w-3.5" />}
           onClick={() => onChange([...rows, { id: nextEnvId(), name: "", value: "" }])}
         >
-          添加变量
+          {t("添加变量")}
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-2 text-[13px] text-[#8A90A6]">没有环境变量。需要时点击“添加变量”。</p>
+        <p className="mt-2 text-[13px] text-[#8A90A6]">{t("没有环境变量。需要时点击“添加变量”。")}</p>
       ) : (
         <div className="mt-2 space-y-2">
           {rows.map((r, idx) => (
             <div key={r.id} className="flex flex-col gap-2 rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] p-2.5 sm:flex-row sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
               <div className="w-full min-w-0 sm:w-[40%]">
                 <Input
-                  aria-label={`第 ${idx + 1} 个变量名`}
-                  placeholder="名称"
+                  aria-label={tf("第 {v0} 个变量名", { v0: idx + 1 })}
+                  placeholder={t("名称")}
                   className="font-mono"
                   value={r.name}
                   autoCorrect="off"
@@ -1317,8 +1324,8 @@ function EnvEditor({
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <Input
-                    aria-label={`第 ${idx + 1} 个变量值`}
-                    placeholder="值"
+                    aria-label={tf("第 {v0} 个变量值", { v0: idx + 1 })}
+                    placeholder={t("值")}
                     className="font-mono"
                     value={r.value}
                     autoCorrect="off"
@@ -1327,7 +1334,7 @@ function EnvEditor({
                     onChange={(e) => update(r.id, { value: e.target.value })}
                   />
                 </div>
-                <IconButton label={`删除变量 ${r.name || idx + 1}`} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>
+                <IconButton label={tf("删除变量 {v0}", { v0: r.name || idx + 1 })} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>
                   <Trash2 className="h-4 w-4" />
                 </IconButton>
               </div>

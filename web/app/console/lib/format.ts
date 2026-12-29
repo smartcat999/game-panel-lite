@@ -1,3 +1,4 @@
+import { getWebLocale, trWeb, trfWeb } from "../../lib/i18n";
 import type { AppItem, ExposureItem, InstanceItem, InstancePort, NodeItem } from "./types";
 
 export function parseNumericQuantity(val?: string): number {
@@ -30,7 +31,7 @@ export function isSameDisplayIdentifier(a?: string, b?: string): boolean {
 
 /** "4" -> "4 核", "500m" -> "0.5 核" */
 export function formatCpu(val?: string): string {
-  return `${trimNum(parseNumericQuantity(val || "0"))} 核`;
+  return trfWeb("{count} 核", { count: trimNum(parseNumericQuantity(val || "0")) });
 }
 
 /** "8Gi" -> "8 GB", "512Mi" -> "0.5 GB" (users think in GB, not GiB). */
@@ -152,7 +153,7 @@ export const PHASE_LABEL: Record<string, string> = {
 };
 
 export function phaseLabel(phase: string) {
-  return PHASE_LABEL[phase] ?? phase;
+  return trWeb(PHASE_LABEL[phase] ?? phase);
 }
 
 export function exposureFor(inst: InstanceItem, exposures?: ExposureItem[]): ExposureItem | undefined {
@@ -274,14 +275,14 @@ export function endpointPendingHint(
   exposures?: ExposureItem[],
 ): string {
   if (inst.spec.state === "Stopped" || phaseOf(inst) === "Stopped") {
-    return "启动后分配连接地址";
+    return trWeb("启动后分配连接地址");
   }
   const exp = exposureFor(inst, exposures);
   const node = inst.spec.nodeName ? nodes.find((n) => n.metadata.name === inst.spec.nodeName) : undefined;
   if ((exp && exp.status?.phase !== "Programmed") || node?.spec?.gatewayName) {
-    return "入口配置中";
+    return trWeb("入口配置中");
   }
-  return "地址分配中";
+  return trWeb("地址分配中");
 }
 
 export function resourceOf(inst: InstanceItem, key: "cpu" | "memory" | "storage") {
@@ -292,18 +293,18 @@ export function relativeTime(iso?: string): string {
   if (!iso) return "";
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.round(diff / 60000);
-  if (m < 1) return "刚刚";
-  if (m < 60) return `${m} 分钟前`;
+  if (m < 1) return trWeb("刚刚");
+  if (m < 60) return trfWeb("{count} 分钟前", { count: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} 小时前`;
-  return `${Math.round(h / 24)} 天前`;
+  if (h < 24) return trfWeb("{count} 小时前", { count: h });
+  return trfWeb("{count} 天前", { count: Math.round(h / 24) });
 }
 
 export function formatDateTime(iso?: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("zh-CN", {
+  return d.toLocaleString(getWebLocale() === "en" ? "en-US" : "zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

@@ -16,7 +16,7 @@ import {
 import { Avatar } from "../../components/console/TopBar";
 import { ChangeEmailModal } from "../../components/console/ChangeEmailModal";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Mono, PageHeader, PageTabs, Segmented, Skeleton } from "../../components/console/ui";
-import { useWebI18n } from "../../lib/i18n";
+import { trWeb, useWebI18n } from "../../lib/i18n";
 
 interface PwErrors {
   current?: string;
@@ -37,9 +37,9 @@ interface SessionItem {
 
 function describeUserAgent(ua?: string): { label: string; isMobile: boolean } {
   const raw = (ua || "").trim();
-  if (!raw) return { label: "Web 控制台会话", isMobile: false };
+  if (!raw) return { label: trWeb("Web 控制台会话"), isMobile: false };
   const isMobile = /Mobile|Android|iPhone|iPad/i.test(raw);
-  let browser = "浏览器";
+  let browser = trWeb("浏览器");
   if (/Edg\//i.test(raw)) browser = "Edge";
   else if (/Chrome\//i.test(raw) && !/Chromium/i.test(raw)) browser = "Chrome";
   else if (/Firefox\//i.test(raw)) browser = "Firefox";
@@ -62,7 +62,7 @@ function describeUserAgent(ua?: string): { label: string; isMobile: boolean } {
 export default function SettingsPage() {
   const router = useRouter();
   const { me, userName, loading, capabilities, apiFetch, toast, reload, logout } = useConsole();
-  const { locale, setLocale, t } = useWebI18n();
+  const { locale, setLocale, t, tf } = useWebI18n();
   const {
     skin,
     setSkin,
@@ -159,11 +159,11 @@ export default function SettingsPage() {
           },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "保存个人资料失败"));
-      toast("success", "个人资料已保存");
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存个人资料失败")));
+      toast("success", t("个人资料已保存"));
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存个人资料失败");
+      toast("error", err instanceof Error ? err.message : t("保存个人资料失败"));
     } finally {
       setSavingProfile(false);
     }
@@ -171,12 +171,12 @@ export default function SettingsPage() {
 
   function validate(): PwErrors {
     const e: PwErrors = {};
-    if (!current) e.current = "请输入当前密码";
-    if (!next) e.next = "请输入新密码";
-    else if (next.length < 8) e.next = "新密码至少 8 位";
-    else if (current && next === current) e.next = "新密码不能与当前密码相同";
-    if (!confirm) e.confirm = "请再次输入新密码";
-    else if (next && confirm !== next) e.confirm = "两次输入的新密码不一致";
+    if (!current) e.current = t("请输入当前密码");
+    if (!next) e.next = t("请输入新密码");
+    else if (next.length < 8) e.next = t("新密码至少 8 位");
+    else if (current && next === current) e.next = t("新密码不能与当前密码相同");
+    if (!confirm) e.confirm = t("请再次输入新密码");
+    else if (next && confirm !== next) e.confirm = t("两次输入的新密码不一致");
     return e;
   }
 
@@ -194,20 +194,20 @@ export default function SettingsPage() {
         body: JSON.stringify({ spec: { currentPassword: current, password: next } }),
       });
       if (res.ok) {
-        toast("success", "密码已更新，请重新登录");
+        toast("success", t("密码已更新，请重新登录"));
         clearSession();
         router.replace("/login");
         return;
       }
       if (res.status === 403) {
-        setErrors({ current: "当前密码不正确" });
+        setErrors({ current: t("当前密码不正确") });
         setSaving(false);
         return;
       }
-      setFormError(await errorMessage(res, `修改密码失败（${res.status}），请稍后重试`));
+      setFormError(await errorMessage(res, tf("修改密码失败（{status}），请稍后重试", { status: res.status })));
       setSaving(false);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "修改密码失败，请稍后重试");
+      setFormError(err instanceof Error ? err.message : t("修改密码失败，请稍后重试"));
       setSaving(false);
     }
   }
@@ -223,11 +223,11 @@ export default function SettingsPage() {
       const res = await apiFetch(`/apis/iam.gamepanel.io/v1/sessions/${encodeURIComponent(sid)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "下线会话失败"));
-      toast("success", "已将该设备下线");
+      if (!res.ok) throw new Error(await errorMessage(res, t("下线会话失败")));
+      toast("success", t("已将该设备下线"));
       await loadSessions();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "下线会话失败");
+      toast("error", err instanceof Error ? err.message : t("下线会话失败"));
     } finally {
       setRevokingId(null);
     }
@@ -242,19 +242,19 @@ export default function SettingsPage() {
         const res = await apiFetch(`/apis/iam.gamepanel.io/v1/sessions?fieldSelector=${encodeURIComponent(selector)}`, {
           method: "DELETE",
         });
-        if (!res.ok) throw new Error(await errorMessage(res, "下线其他设备失败"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("下线其他设备失败")));
       } else {
         for (const s of sessions) {
           const res = await apiFetch(`/apis/iam.gamepanel.io/v1/sessions/${encodeURIComponent(s.metadata.name)}`, {
             method: "DELETE",
           });
-          if (!res.ok) throw new Error(await errorMessage(res, "下线其他设备失败"));
+          if (!res.ok) throw new Error(await errorMessage(res, t("下线其他设备失败")));
         }
       }
-      toast("success", "已下线其他登录设备");
+      toast("success", t("已下线其他登录设备"));
       await loadSessions();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "下线其他设备失败");
+      toast("error", err instanceof Error ? err.message : t("下线其他设备失败"));
     } finally {
       setRevokingId(null);
     }
@@ -363,9 +363,9 @@ export default function SettingsPage() {
                   if (!file) return;
                   setUploadingWallpaper(true);
                   void uploadCustomWallpaper(file)
-                    .then(() => toast("success", "已更新自定义壁纸"))
+                    .then(() => toast("success", t("已更新自定义壁纸")))
                     .catch((err) =>
-                      toast("error", err instanceof Error ? err.message : "上传壁纸失败"),
+                      toast("error", err instanceof Error ? err.message : t("上传壁纸失败")),
                     )
                     .finally(() => setUploadingWallpaper(false));
                 }}
@@ -390,17 +390,17 @@ export default function SettingsPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={item.url}
-                            alt={item.label}
+                            alt={t(item.label)}
                             className="h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-xs text-[#8A90A6]">
-                            纯色画布
+                            {t("纯色画布")}
                           </div>
                         )}
                       </div>
                       <div className="flex items-center justify-between bg-white px-2.5 py-1.5 text-xs font-medium text-[#3D4258]">
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{t(item.label)}</span>
                         {active && (
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gp-accent)]" />
                         )}
@@ -433,19 +433,19 @@ export default function SettingsPage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={customWallpaperUrl}
-                          alt="自定义壁纸"
+                          alt={t("自定义壁纸")}
                           className="h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-xs text-[#697089]">
                           <ImagePlus className="h-4 w-4" />
-                          <span>{uploadingWallpaper ? "处理中..." : "上传人物图"}</span>
+                          <span>{uploadingWallpaper ? t("处理中...") : t("上传人物图")}</span>
                         </div>
                       )}
                     </div>
                     <div className="flex items-center justify-between bg-white px-2.5 py-1.5 text-xs font-medium text-[#3D4258]">
                       <span className="truncate">
-                        {customWallpaperUrl ? "自定义壁纸" : "本地上传"}
+                        {customWallpaperUrl ? t("自定义壁纸") : t("本地上传")}
                       </span>
                       {customWallpaperUrl && (
                         <span
@@ -464,7 +464,7 @@ export default function SettingsPage() {
                           }}
                           className="text-[11px] font-normal text-[var(--gp-accent)] hover:underline"
                         >
-                          更换
+                          {t("更换")}
                         </span>
                       )}
                     </div>
@@ -472,7 +472,7 @@ export default function SettingsPage() {
                   {customWallpaperUrl && (
                     <button
                       type="button"
-                      aria-label="清除自定义壁纸"
+                      aria-label={t("清除自定义壁纸")}
                       onClick={() => void clearCustomWallpaper()}
                       className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white opacity-100 transition-opacity hover:bg-black/75 sm:opacity-0 sm:group-hover:opacity-100"
                     >
@@ -511,46 +511,46 @@ export default function SettingsPage() {
                 <div className="flex min-w-0 items-center gap-3.5">
                   {username && <Avatar name={username} size={42} round />}
                   <div className="min-w-0">
-                    <div className="text-xs text-[#8A90A6]">登录账号</div>
+                    <div className="text-xs text-[#8A90A6]">{t("登录账号")}</div>
                     <div className="mt-0.5 flex items-center gap-2">
                       <Mono className="truncate text-sm font-semibold text-[#14161F]">{username || "—"}</Mono>
-                      <span className="shrink-0 whitespace-nowrap text-xs text-[#8A90A6]">不可修改</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs text-[#8A90A6]">{t("不可修改")}</span>
                     </div>
                   </div>
                 </div>
               </div>
               <div className="space-y-5 px-4 py-5 sm:px-6">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="显示名称" htmlFor="prof-display">
+                  <Field label={t("显示名称")} htmlFor="prof-display">
                     <Input
                       id="prof-display"
                       value={displayName}
-                      placeholder={username || "输入显示名称"}
+                      placeholder={username || t("输入显示名称")}
                       onChange={(e) => setDisplayName(e.target.value)}
                     />
                   </Field>
-                  <Field label="联系邮箱">
+                  <Field label={t("联系邮箱")}>
                     <div className="flex h-9 items-center justify-between gap-3 px-0.5">
                       <span
                         className={`min-w-0 truncate font-mono text-[13.5px] ${
                           currentEmail ? "text-[#14161F]" : "text-[#8A90A6]"
                         }`}
                       >
-                        {currentEmail || "未绑定邮箱"}
+                        {currentEmail || t("未绑定邮箱")}
                       </span>
                       <button
                         type="button"
                         onClick={() => setChangeEmailOpen(true)}
                         className="shrink-0 cursor-pointer text-xs font-medium text-[var(--gp-accent)] transition-opacity hover:underline"
                       >
-                        {currentEmail ? "更换" : "绑定"}
+                        {currentEmail ? t("更换") : t("绑定")}
                       </button>
                     </div>
                   </Field>
                 </div>
                 <div className="flex justify-end">
                   <Button type="submit" variant="primary" loading={savingProfile} disabled={!profileDirty || savingProfile}>
-                    保存资料
+                    {t("保存资料")}
                   </Button>
                 </div>
               </div>
@@ -561,7 +561,7 @@ export default function SettingsPage() {
         <Card>
           <form onSubmit={handleChangePassword} noValidate className="space-y-5 px-4 py-5 sm:px-6">
             <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
-            <Field label="当前密码" htmlFor="pw-current" error={errors.current}>
+            <Field label={t("当前密码")} htmlFor="pw-current" error={errors.current}>
               <Input
                 id="pw-current"
                 type="password"
@@ -572,7 +572,7 @@ export default function SettingsPage() {
               />
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="新密码" htmlFor="pw-new" error={errors.next} hint="至少 8 位；修改后需重新登录">
+              <Field label={t("新密码")} htmlFor="pw-new" error={errors.next} hint={t("至少 8 位；修改后需重新登录")}>
                 <Input
                   id="pw-new"
                   type="password"
@@ -582,7 +582,7 @@ export default function SettingsPage() {
                   onChange={(e) => setNext(e.target.value)}
                 />
               </Field>
-              <Field label="确认新密码" htmlFor="pw-confirm" error={errors.confirm}>
+              <Field label={t("确认新密码")} htmlFor="pw-confirm" error={errors.confirm}>
                 <Input
                   id="pw-confirm"
                   type="password"
@@ -605,7 +605,7 @@ export default function SettingsPage() {
                 loading={saving}
                 disabled={!current.trim() || !next.trim() || !confirm.trim() || saving}
               >
-                更新密码
+                {t("更新密码")}
               </Button>
             </div>
           </form>
@@ -613,7 +613,7 @@ export default function SettingsPage() {
       ) : (
         <Card>
           <CardHeader
-            title="已登录设备与活跃会话"
+            title={t("已登录设备与活跃会话")}
             actions={
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -623,7 +623,7 @@ export default function SettingsPage() {
                   loading={loadingSessions}
                   onClick={() => void loadSessions()}
                 >
-                  刷新
+                  {t("刷新")}
                 </Button>
                 {otherSessionCount > 0 && (
                   <Button
@@ -634,7 +634,7 @@ export default function SettingsPage() {
                     disabled={revokingId !== null}
                     onClick={() => void handleRevokeOtherSessions()}
                   >
-                    下线其他设备
+                    {t("下线其他设备")}
                   </Button>
                 )}
               </div>
@@ -646,7 +646,7 @@ export default function SettingsPage() {
               <Skeleton className="h-14" />
             </div>
           ) : sessions.length === 0 ? (
-            <EmptyState image={null} size="sm" title="暂无活跃会话" body="当前没有查询到已记录的登录会话。" />
+            <EmptyState image={null} size="sm" title={t("暂无活跃会话")} body={t("当前没有查询到已记录的登录会话。")} />
           ) : (
             <ul className="divide-y divide-[#EEF0F7]">
               {sessions.map((s) => {
@@ -664,16 +664,18 @@ export default function SettingsPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="truncate text-sm font-semibold text-[#14161F]">{uaInfo.label}</span>
                           {isCurrent ? (
-                            <Badge tone="accent">当前设备</Badge>
+                            <Badge tone="accent">{t("当前设备")}</Badge>
                           ) : (
-                            <Badge tone="success">在线</Badge>
+                            <Badge tone="success">{t("在线")}</Badge>
                           )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#5B6075]">
                           {clientIP ? <span className="font-mono">IP: {clientIP}</span> : null}
-                          <span className="font-mono text-[#8A90A6]">会话 #{shortID}</span>
-                          <span>登录于 {relativeTime(s.metadata.creationTimestamp)}</span>
-                          {s.expiresAt ? <span className="text-[#8A90A6]">有效期至 {formatDateTime(s.expiresAt)}</span> : null}
+                          <span className="font-mono text-[#8A90A6]">{tf("会话 #{id}", { id: shortID })}</span>
+                          <span>{tf("登录于 {time}", { time: relativeTime(s.metadata.creationTimestamp) })}</span>
+                          {s.expiresAt ? (
+                            <span className="text-[#8A90A6]">{tf("有效期至 {time}", { time: formatDateTime(s.expiresAt) })}</span>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -686,7 +688,7 @@ export default function SettingsPage() {
                           disabled={loggingOut || revokingId !== null}
                           onClick={() => void handleLogout()}
                         >
-                          退出当前设备
+                          {t("退出当前设备")}
                         </Button>
                       ) : (
                         <Button
@@ -696,7 +698,7 @@ export default function SettingsPage() {
                           disabled={revokingId !== null}
                           onClick={() => void handleRevokeSession(s.metadata.name)}
                         >
-                          下线
+                          {t("下线")}
                         </Button>
                       )}
                     </div>
@@ -716,7 +718,7 @@ export default function SettingsPage() {
         apiFetch={apiFetch}
         onClose={() => setChangeEmailOpen(false)}
         onChanged={async (nextEmail) => {
-          toast("success", `绑定邮箱已更新为 ${nextEmail}`);
+          toast("success", tf("绑定邮箱已更新为 {email}", { email: nextEmail }));
           await reload();
         }}
       />

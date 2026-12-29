@@ -35,10 +35,12 @@ import {
   parseTenantAlertChannels,
   resolveBrowserConsoleOrigin,
 } from "../../../lib/observability";
+import { useWebI18n } from "@/app/lib/i18n";
 
 type WorkspaceTab = "alerts" | "channels" | "deliveries";
 
 export default function WorkspaceEventsPage() {
+  const { t: tr, tf } = useWebI18n();
   const { apiFetch, tenant, tenantObj, canManageTenant, reload, toast } =
     useConsole();
 
@@ -249,14 +251,15 @@ export default function WorkspaceEventsPage() {
     if (!tenant) return;
     const trimmedUrl = channelUrl.trim();
     if (!trimmedUrl) {
-      toast("error", "请填写通知接收地址");
+      toast("error", tr("请填写通知接收地址"));
       return;
     }
     setSaving(true);
     try {
       const id = editingId || `ch-${Date.now().toString(36)}`;
-      const fallbackName =
-        CHANNEL_TYPE_OPTIONS.find((o) => o.value === channelType)?.shortLabel || "通知渠道";
+      const fallbackName = tr(
+        CHANNEL_TYPE_OPTIONS.find((o) => o.value === channelType)?.shortLabel || "通知渠道",
+      );
       const consoleURL = resolveBrowserConsoleOrigin();
       const idx = workspaceChannels.findIndex((c) => c.id === id);
       const entry: AlertChannelItem = {
@@ -294,18 +297,18 @@ export default function WorkspaceEventsPage() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "保存通知渠道失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("保存通知渠道失败")));
       await reload();
       await load();
       if (andTest) {
         setEditingId(id);
-        toast("success", `已保存并向渠道「${entry.name}」发送测试通知`);
+        toast("success", tf("已保存并向渠道「{name}」发送测试通知", { name: entry.name }));
       } else {
         setModalOpen(false);
-        toast("success", `已保存通知渠道「${entry.name}」`);
+        toast("success", tf("已保存通知渠道「{name}」", { name: entry.name }));
       }
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "保存失败");
+      toast("error", e instanceof Error ? e.message : tr("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -331,12 +334,12 @@ export default function WorkspaceEventsPage() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "移除通知渠道失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("移除通知渠道失败")));
       if (channelFilter === ch.id) setChannelFilter("all");
       await reload();
-      toast("success", `已移除通知渠道「${ch.name}」`);
+      toast("success", tf("已移除通知渠道「{name}」", { name: ch.name }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "删除失败");
+      toast("error", e instanceof Error ? e.message : tr("删除失败"));
     }
   };
 
@@ -366,12 +369,12 @@ export default function WorkspaceEventsPage() {
           ),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "发送测试通知失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("发送测试通知失败")));
       await reload();
       await load();
-      toast("success", `已向渠道「${ch.name}」发送测试通知`);
+      toast("success", tf("已向渠道「{name}」发送测试通知", { name: ch.name }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "发送测试失败");
+      toast("error", e instanceof Error ? e.message : tr("发送测试失败"));
     } finally {
       setTestingId(null);
     }
@@ -383,16 +386,16 @@ export default function WorkspaceEventsPage() {
 
   const searchPlaceholder =
     tab === "channels"
-      ? "搜索渠道名称或接收地址..."
+      ? tr("搜索渠道名称或接收地址...")
       : tab === "deliveries"
-        ? "搜索通知标题、内容或错误信息..."
-        : "搜索实例、规则或条件...";
+        ? tr("搜索通知标题、内容或错误信息...")
+        : tr("搜索实例、规则或条件...");
 
   return (
     <div>
       {/* Locked PageHeader: exact same position and height across all 3 tabs */}
       <PageHeader
-        title="审计告警"
+        title={tr("审计告警")}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
             <span className="inline-flex items-center gap-1.5">
@@ -411,22 +414,22 @@ export default function WorkspaceEventsPage() {
                   <strong className="font-semibold text-[#B42318]">
                     {alertSummary.firing}
                   </strong>{" "}
-                  项触发中
+                  {tr("项触发中")}
                 </span>
               ) : (
-                <span>当前运行健康</span>
+                <span>{tr("当前运行健康")}</span>
               )}
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              已恢复{" "}
+              {tr("已恢复")}{" "}
               <strong className="font-semibold text-[#14161F]">
                 {alertSummary.resolved}
               </strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              通知渠道{" "}
+              {tr("通知渠道")}{" "}
               <strong className="font-semibold text-[#14161F]">
                 {workspaceChannels.length}
               </strong>
@@ -437,12 +440,12 @@ export default function WorkspaceEventsPage() {
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={() => void load()}>
               <RefreshCw className="h-4 w-4" />
-              刷新
+              {tr("刷新")}
             </Button>
             {canManageTenant && (
               <Button variant="primary" onClick={() => openAddModal()}>
                 <Plus className="h-4 w-4" />
-                添加渠道
+                {tr("添加渠道")}
               </Button>
             )}
           </div>
@@ -451,28 +454,28 @@ export default function WorkspaceEventsPage() {
 
       <PageTabs<WorkspaceTab>
         className="mb-5"
-        label="工作区告警视图"
+        label={tr("工作区告警视图")}
         value={tab}
         onChange={switchTab}
         items={[
-          { value: "alerts", label: "实时告警" },
-          { value: "channels", label: "通知渠道" },
-          { value: "deliveries", label: "通知记录" },
+          { value: "alerts", label: tr("实时告警") },
+          { value: "channels", label: tr("通知渠道") },
+          { value: "deliveries", label: tr("通知记录") },
         ]}
       />
 
-      <search aria-label="告警筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <search aria-label={tr("告警筛选")} className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="order-2 flex max-w-full flex-wrap items-center gap-2.5 sm:order-1">
           {tab === "alerts" && (
             <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <Segmented
-                label="告警状态筛选"
+                label={tr("告警状态筛选")}
                 value={alertStatusFilter}
                 onChange={(v) => setAlertStatusFilter(v as "all" | "firing" | "resolved")}
                 items={[
-                  { value: "all", label: "全部" },
-                  { value: "firing", label: "触发中" },
-                  { value: "resolved", label: "已恢复" },
+                  { value: "all", label: tr("全部") },
+                  { value: "firing", label: tr("触发中") },
+                  { value: "resolved", label: tr("已恢复") },
                 ]}
               />
             </div>
@@ -482,7 +485,7 @@ export default function WorkspaceEventsPage() {
             <>
               <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Segmented
-                  label="通知送达状态筛选"
+                  label={tr("通知送达状态筛选")}
                   value={deliveryStatusFilter}
                   onChange={(v) => {
                     const next = v as "all" | "delivered" | "retrying" | "failed";
@@ -490,10 +493,10 @@ export default function WorkspaceEventsPage() {
                     patchUrlParams({ status: next === "all" ? null : next });
                   }}
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "delivered", label: "已送达" },
-                    { value: "retrying", label: "重试中" },
-                    { value: "failed", label: "发送失败" },
+                    { value: "all", label: tr("全部") },
+                    { value: "delivered", label: tr("已送达") },
+                    { value: "retrying", label: tr("重试中") },
+                    { value: "failed", label: tr("发送失败") },
                   ]}
                 />
               </div>
@@ -506,7 +509,7 @@ export default function WorkspaceEventsPage() {
                   }}
                   className="inline-flex h-9 items-center gap-1 rounded-lg bg-[var(--gp-accent-soft)] px-2.5 text-xs font-medium text-[var(--gp-accent)] transition-opacity hover:opacity-85"
                 >
-                  <span>渠道：{activeChannelObj.name}</span>
+                  <span>{tr("渠道：")}{activeChannelObj.name}</span>
                   <span>×</span>
                 </button>
               )}
@@ -534,11 +537,11 @@ export default function WorkspaceEventsPage() {
             allAlerts={alerts}
             filteredAlerts={filteredAlerts}
             loading={loading}
-            emptyTitle={alerts.length === 0 ? "当前工作区运行健康" : "未检索到匹配的告警"}
+            emptyTitle={alerts.length === 0 ? tr("当前工作区运行健康") : tr("未检索到匹配的告警")}
             emptyBody={
               alerts.length === 0
-                ? "所有游戏服务器均未触发资源占用或异常退出告警。"
-                : "请尝试切换状态筛选、清除时段选择或更换关键词。"
+                ? tr("所有游戏服务器均未触发资源占用或异常退出告警。")
+                : tr("请尝试切换状态筛选、清除时段选择或更换关键词。")
             }
             onSelectAlert={setSelectedAlert}
             onResetFilters={() => {
@@ -552,8 +555,8 @@ export default function WorkspaceEventsPage() {
             loading={loading}
             canManage={canManageTenant}
             testingId={testingId}
-            emptyTitle="当前工作区暂未配置通知渠道"
-            emptyBody="支持添加多个飞书、钉钉、企业微信、Slack、Telegram 或自定义 Webhook 渠道，异常时并发推送。"
+            emptyTitle={tr("当前工作区暂未配置通知渠道")}
+            emptyBody={tr("支持添加多个飞书、钉钉、企业微信、Slack、Telegram 或自定义 Webhook 渠道，异常时并发推送。")}
             onAdd={openAddModal}
             onOpenDeliveries={drillToChannelDeliveries}
             onTest={(ch) => void handleTestChannel(ch)}
@@ -573,7 +576,7 @@ export default function WorkspaceEventsPage() {
                   disabled={testingId === activeChannelObj.id}
                   onClick={() => void handleTestChannel(activeChannelObj)}
                 >
-                  {testingId === activeChannelObj.id ? "发送中..." : "发送测试"}
+                  {testingId === activeChannelObj.id ? tr("发送中...") : tr("发送测试")}
                 </Button>
               ) : undefined
             }
@@ -597,7 +600,7 @@ export default function WorkspaceEventsPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? "编辑通知渠道" : "添加通知渠道"}
+        title={editingId ? tr("编辑通知渠道") : tr("添加通知渠道")}
         width="max-w-lg"
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -606,18 +609,18 @@ export default function WorkspaceEventsPage() {
               onClick={() => void handleSaveChannel(true)}
               disabled={saving}
             >
-              发送测试
+              {tr("发送测试")}
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="ghost" onClick={() => setModalOpen(false)}>
-                取消
+                {tr("取消")}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => void handleSaveChannel(false)}
                 disabled={saving || !channelDirty || !channelUrl.trim()}
               >
-                {saving ? "保存中..." : "保存渠道"}
+                {saving ? tr("保存中...") : tr("保存渠道")}
               </Button>
             </div>
           </div>
@@ -625,21 +628,21 @@ export default function WorkspaceEventsPage() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="渠道名称">
+            <Field label={tr("渠道名称")}>
               <Input
                 value={channelName}
                 onChange={(e) => setChannelName(e.target.value)}
-                placeholder="例如：工作区服主飞书群"
+                placeholder={tr("例如：工作区服主飞书群")}
               />
             </Field>
-            <Field label="渠道类型">
+            <Field label={tr("渠道类型")}>
               <Select
                 value={channelType}
                 onChange={(e) => setChannelType(e.target.value as AlertChannelItem["type"])}
               >
                 {CHANNEL_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {tr(opt.label)}
                   </option>
                 ))}
               </Select>
@@ -647,25 +650,25 @@ export default function WorkspaceEventsPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="订阅告警级别">
+            <Field label={tr("订阅告警级别")}>
               <Select
                 value={channelSeverity}
                 onChange={(e) => setChannelSeverity(e.target.value as "all" | "critical")}
               >
-                <option value="all">全部告警（警告 + 严重）</option>
-                <option value="critical">仅严重告警</option>
+                <option value="all">{tr("全部告警（警告 + 严重）")}</option>
+                <option value="critical">{tr("仅严重告警")}</option>
               </Select>
             </Field>
-            <Field label="签名密钥（选填）">
+            <Field label={tr("签名密钥（选填）")}>
               <Input
                 value={channelSecret}
                 onChange={(e) => setChannelSecret(e.target.value)}
-                placeholder="选填，自动附加 HMAC-SHA256 签名"
+                placeholder={tr("选填，自动附加 HMAC-SHA256 签名")}
               />
             </Field>
           </div>
 
-          <Field label="接收地址">
+          <Field label={tr("接收地址")}>
             <Input
               value={channelUrl}
               onChange={(e) => setChannelUrl(e.target.value)}

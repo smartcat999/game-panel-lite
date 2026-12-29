@@ -14,6 +14,7 @@ import {
   resolveDefaultRestoreTargetPath,
   setCachedBackupInspect,
 } from "./backupUtils";
+import { useWebI18n } from "@/app/lib/i18n";
 
 export function BackupRestoreModal({
   open,
@@ -36,6 +37,7 @@ export function BackupRestoreModal({
   onInspectDetail: (backup: InstanceBackupRecord) => void;
   onConfirmRestore: (path: string, opts?: RestoreArchiveOptions) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const instanceName = inst.metadata.name;
   const { inspectBackup } = useServerFiles(instanceName);
 
@@ -121,7 +123,7 @@ export function BackupRestoreModal({
         if (reqSeqRef.current !== seq) return;
         if (res.phase === "Pending") {
           if (attempt >= 40) {
-            setInspectError("备份解析超时，请稍后重试");
+            setInspectError(t("备份解析超时，请稍后重试"));
             setInspectLoading(false);
             return;
           }
@@ -144,7 +146,7 @@ export function BackupRestoreModal({
         setInspectLoading(false);
       } catch (err) {
         if (reqSeqRef.current !== seq) return;
-        setInspectError(err instanceof Error ? err.message : "识别备份目录结构失败");
+        setInspectError(err instanceof Error ? err.message : t("识别备份目录结构失败"));
         setInspectLoading(false);
       }
     };
@@ -155,7 +157,7 @@ export function BackupRestoreModal({
       mapSeqRef.current += 1;
       clearTimer();
     };
-  }, [open, instanceName, backupPath, isImported, revisionKey, fallbackTarget, reloadNonce, inspectBackup]);
+  }, [open, instanceName, backupPath, isImported, revisionKey, fallbackTarget, reloadNonce, inspectBackup, t]);
 
   const parsedDest = useMemo(() => parseRestoreTargetInput(restoreDest), [restoreDest]);
 
@@ -234,7 +236,7 @@ export function BackupRestoreModal({
   const completedRel = relativeTime(backup?.completedAt);
   const sourceMetaLine = [
     sizeBytes > 0 ? formatBytes(sizeBytes) : "",
-    fileCount > 0 ? `${fileCount} 个文件` : "",
+    fileCount > 0 ? tf("{fileCount} 个文件", { fileCount }) : "",
     completedRel,
   ]
     .filter(Boolean)
@@ -275,7 +277,7 @@ export function BackupRestoreModal({
           onInspectDetail(backup);
         }}
       >
-        查看详情
+        {t("查看详情")}
       </Button>
     </div>
   ) : undefined;
@@ -306,17 +308,17 @@ export function BackupRestoreModal({
       onClose={() => {
         if (!busy) onClose();
       }}
-      title="恢复备份"
+      title={t("恢复备份")}
       width="max-w-[440px]"
       subheader={subheaderNode}
       footer={
         backup ? (
           <>
             <Button variant="ghost" disabled={busy} onClick={onClose}>
-              取消
+              {t("取消")}
             </Button>
             <Button variant="danger-solid" loading={busy} disabled={confirmDisabled} onClick={handleConfirm}>
-              确认恢复
+              {t("确认恢复")}
             </Button>
           </>
         ) : undefined
@@ -327,13 +329,13 @@ export function BackupRestoreModal({
           {isImported && inspectLoading ? (
             <div className="flex items-center justify-center gap-2.5 py-6 text-xs text-[#5B6075]">
               <Loader2 className="h-4 w-4 animate-spin text-[#2B3AE8]" aria-hidden />
-              <span>正在读取备份目录结构...</span>
+              <span>{t("正在读取备份目录结构...")}</span>
             </div>
           ) : isImported && inspectError ? (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-xs text-[#B42318]">
               <span className="min-w-0 break-words">{inspectError}</span>
               <Button size="sm" variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
-                重试
+                {t("重试")}
               </Button>
             </div>
           ) : (
@@ -343,26 +345,26 @@ export function BackupRestoreModal({
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B76E00]" aria-hidden />
                   <span>
                     {(inspectData?.candidateSources?.length || 0) > 1
-                      ? "检测到多个候选目录 · 请确认备份源目录"
-                      : "未匹配特征目录 · 请手动选择备份源目录"}
+                      ? t("检测到多个候选目录 · 请确认备份源目录")
+                      : t("未匹配特征目录 · 请手动选择备份源目录")}
                   </span>
                 </div>
               )}
 
               {isImported && (
-                <Field label="备份源目录" htmlFor="restore-source-path">
+                <Field label={t("备份源目录")} htmlFor="restore-source-path">
                   <Select
                     id="restore-source-path"
                     className="h-10 text-[13px]"
                     value={restoreSource}
                     onChange={(e) => setRestoreSource(e.target.value)}
                   >
-                    {!restoreSource && <option value="">请选择备份源目录...</option>}
+                    {!restoreSource && <option value="">{t("请选择备份源目录...")}</option>}
                     {restoreSourceOptions.map((dir) => {
                       const isRec = Boolean(inspectData?.recommendedSource && dir === inspectData.recommendedSource);
                       const isCand = Boolean(inspectData?.candidateSources?.includes(dir));
-                      const suffix = isRec ? "（推荐）" : isCand ? "（候选）" : "";
-                      const label = dir === "." ? `根目录 (.)${suffix}` : `${dir}${suffix}`;
+                      const suffix = isRec ? t("（推荐）") : isCand ? t("（候选）") : "";
+                      const label = dir === "." ? tf("根目录 (.){suffix}", { suffix }) : `${dir}${suffix}`;
                       return (
                         <option key={dir} value={dir}>
                           {label}
@@ -376,7 +378,7 @@ export function BackupRestoreModal({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="restore-target-path" className="text-[13px] font-medium text-[#3D4258]">
-                    实例目标路径
+                    {t("实例目标路径")}
                   </label>
                   {isCustomTarget ? (
                     <button
@@ -384,11 +386,11 @@ export function BackupRestoreModal({
                       onClick={() => setRestoreDest(defaultRestoreTarget)}
                       className={`rounded-md px-1 text-xs font-medium text-[#2B3AE8] hover:underline ${focusRing}`}
                     >
-                      恢复默认
+                      {t("恢复默认")}
                     </button>
                   ) : (
                     <span id="restore-target-hint" className="text-xs text-[#8A90A6]">
-                      清空可手动输入
+                      {t("清空可手动输入")}
                     </span>
                   )}
                 </div>
@@ -400,7 +402,7 @@ export function BackupRestoreModal({
                     name="targetPath"
                     value={restoreDest}
                     onChange={(e) => setRestoreDest(e.target.value)}
-                    placeholder={defaultRestoreTarget === "." ? "." : `例如 ${defaultRestoreTarget}（根目录填 .）`}
+                    placeholder={defaultRestoreTarget === "." ? "." : tf("例如 {defaultRestoreTarget}（根目录填 .）", { defaultRestoreTarget })}
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
@@ -416,8 +418,8 @@ export function BackupRestoreModal({
                   {restoreDest.length > 0 && (
                     <button
                       type="button"
-                      aria-label="清空实例目标路径"
-                      title="清空路径"
+                      aria-label={t("清空实例目标路径")}
+                      title={t("清空路径")}
                       onClick={() => {
                         setRestoreDest("");
                         destInputRef.current?.focus();
@@ -437,9 +439,9 @@ export function BackupRestoreModal({
               </div>
 
               <div className="border-t border-[#EEF0F7] pt-3 text-xs leading-relaxed text-[#5B6075]">
-                将覆盖该路径下未备份进度 ·{" "}
-                {isRunning ? "实例运行中将自动停服还原并重启" : "实例已停止直接还原"}
-                {hasManagedConfig ? "，面板设置保持不变" : ""}
+                {t("将覆盖该路径下未备份进度 ·")}{" "}
+                {isRunning ? t("实例运行中将自动停服还原并重启") : t("实例已停止直接还原")}
+                {hasManagedConfig ? t("，面板设置保持不变") : ""}
               </div>
             </div>
           )}

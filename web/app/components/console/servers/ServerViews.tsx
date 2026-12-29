@@ -11,6 +11,7 @@ import type { InstanceItem, NodeItem } from "../../../console/lib/types";
 import type { ServerBusy } from "./api";
 import { formatBytesCompact } from "./InfoTabs";
 import { gameOf, IconLink, MoreMenu } from "./shared";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -25,6 +26,7 @@ export interface ServerRowProps {
 export const serverHref = (tenant: string, name: string) => tenantServerRoute(tenant, name);
 
 function Address({ inst, nodes }: { inst: InstanceItem; nodes: NodeItem[] }) {
+  const { t } = useWebI18n();
   const { apps, exposures } = useConsole();
   const ep = endpointOf(inst, nodes, apps, exposures);
   if (!ep) {
@@ -33,12 +35,13 @@ function Address({ inst, nodes }: { inst: InstanceItem; nodes: NodeItem[] }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-0.5">
       <Mono className="truncate text-[#14161F]">{ep}</Mono>
-      <CopyButton text={ep} label="复制连接地址" />
+      <CopyButton text={ep} label={t("复制连接地址")} />
     </span>
   );
 }
 
 function LiveSpecMeters({ inst }: { inst: InstanceItem }) {
+  const { t } = useWebI18n();
   const running = phaseOf(inst) === "Running";
   const usage = inst.status?.usage;
 
@@ -86,7 +89,7 @@ function LiveSpecMeters({ inst }: { inst: InstanceItem }) {
       {items.map((it) => (
         <Meter
           key={it.key}
-          label={it.key === "cpu" ? "CPU 使用率" : "内存使用率"}
+          label={it.key === "cpu" ? t("CPU 使用率") : t("内存使用率")}
           used={it.pct}
           max={100}
           className="min-w-0"
@@ -113,11 +116,12 @@ function ToggleButton({
   busy?: ServerBusy;
   onToggle: (inst: InstanceItem) => void;
 }) {
+  const { t } = useWebI18n();
   const stopped = inst.spec.state === "Stopped";
   const working = !!busy;
   return (
     <IconButton
-      label={stopped ? "启动" : "停止"}
+      label={stopped ? t("启动") : t("停止")}
       disabled={working}
       onClick={() => onToggle(inst)}
       className={stopped ? "bg-[#EEF1FF] text-[#2B3AE8]" : undefined}
@@ -134,6 +138,7 @@ function ToggleButton({
 }
 
 export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowProps) {
+  const { t } = useWebI18n();
   const { apps, tenant } = useConsole();
   const game = gameOf(inst, apps);
   const name = inst.metadata.name;
@@ -173,7 +178,7 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
         <LiveSpecMeters inst={inst} />
         <div className="mt-auto flex items-center gap-2 pt-2">
           {onToggle && <ToggleButton inst={inst} busy={busy} onToggle={onToggle} />}
-          <IconLink href={`${href}?tab=console`} label="打开控制台">
+          <IconLink href={`${href}?tab=console`} label={t("打开控制台")}>
             <SquareTerminal className="h-4 w-4" />
           </IconLink>
           {onDelete && (
@@ -181,7 +186,7 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
               <MoreMenu
                 items={[
                   {
-                    label: "删除服务器",
+                    label: t("删除服务器"),
                     danger: true,
                     icon: <Trash2 className="h-4 w-4" />,
                     onSelect: () => onDelete(inst),
@@ -197,6 +202,7 @@ export function ServerCard({ inst, nodes, busy, onToggle, onDelete }: ServerRowP
 }
 
 export function NewServerCard() {
+  const { t } = useWebI18n();
   const { tenant } = useConsole();
   return (
     <Link
@@ -209,7 +215,7 @@ export function NewServerCard() {
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF1FF] text-[#2B3AE8]">
         <Plus className="h-5 w-5" />
       </span>
-      <span className="text-[15px] font-medium">新建服务器</span>
+      <span className="text-[15px] font-medium">{t("新建服务器")}</span>
     </Link>
   );
 }
@@ -244,6 +250,7 @@ export function ServerTable({
   onToggle?: (inst: InstanceItem) => void;
   onDelete?: (inst: InstanceItem) => void;
 }) {
+  const { t } = useWebI18n();
   const { apps, tenant } = useConsole();
   return (
     <Card className="overflow-visible">
@@ -267,14 +274,14 @@ export function ServerTable({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   {onToggle && <ToggleButton inst={inst} busy={busy[name]} onToggle={onToggle} />}
-                  <IconLink href={`${href}?tab=console`} label="打开控制台">
+                  <IconLink href={`${href}?tab=console`} label={t("打开控制台")}>
                     <SquareTerminal className="h-4 w-4" />
                   </IconLink>
                   {onDelete && (
                     <MoreMenu
                       items={[
                         {
-                          label: "删除服务器",
+                          label: t("删除服务器"),
                           danger: true,
                           icon: <Trash2 className="h-4 w-4" />,
                           onSelect: () => onDelete(inst),
@@ -301,11 +308,11 @@ export function ServerTable({
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead>
             <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-              <th className="px-6 py-3.5 font-medium">服务器</th>
-              <th className="whitespace-nowrap px-4 py-3.5 font-medium">状态</th>
-              <th className="px-4 py-3.5 font-medium">连接地址</th>
-              <th className="w-72 min-w-[260px] px-4 py-3.5 font-medium">配置</th>
-              <th className="px-6 py-3.5 text-right font-medium">操作</th>
+              <th className="px-6 py-3.5 font-medium">{t("服务器")}</th>
+              <th className="whitespace-nowrap px-4 py-3.5 font-medium">{t("状态")}</th>
+              <th className="px-4 py-3.5 font-medium">{t("连接地址")}</th>
+              <th className="w-72 min-w-[260px] px-4 py-3.5 font-medium">{t("配置")}</th>
+              <th className="px-6 py-3.5 text-right font-medium">{t("操作")}</th>
             </tr>
           </thead>
           <tbody>
@@ -339,14 +346,14 @@ export function ServerTable({
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-end gap-2">
                       {onToggle && <ToggleButton inst={inst} busy={busy[name]} onToggle={onToggle} />}
-                      <IconLink href={`${href}?tab=console`} label="打开控制台">
+                      <IconLink href={`${href}?tab=console`} label={t("打开控制台")}>
                         <SquareTerminal className="h-4 w-4" />
                       </IconLink>
                       {onDelete && (
                         <MoreMenu
                           items={[
                             {
-                              label: "删除服务器",
+                              label: t("删除服务器"),
                               danger: true,
                               icon: <Trash2 className="h-4 w-4" />,
                               onSelect: () => onDelete(inst),

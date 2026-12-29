@@ -20,13 +20,14 @@ import {
   shortOrderId,
   type QuotaDimension,
 } from "./subscription-format";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const MAX_DIFF_DIMS = 3;
 
 function dimText(snap: QuotaPolicySnapshot | undefined, key: QuotaDimension): string {
-  if (snap?.unlimitedQuota?.includes(key)) return "不限";
+  if (snap?.unlimitedQuota?.includes(key)) return trWeb("不限");
   return formatQuotaValue(snap?.quota, key);
 }
 
@@ -55,25 +56,25 @@ function triggerOrders(c: QuotaPolicyChangeItem, orders: Map<string, QuotaOrderI
 
 function subscriptionReason(c: QuotaPolicyChangeItem, trigger?: QuotaOrderItem): { label: string; tone: Tone } {
   const { up, down } = compareDims(c);
-  if (!trigger) return down && !up ? { label: "配额回落", tone: "neutral" } : { label: "配额同步", tone: "neutral" };
-  if (trigger.source === "Trial") return { label: "试用开通", tone: "accent" };
-  if (trigger.orderKind === "AddonPack") return { label: "扩容叠加", tone: "accent" };
-  if (isZero(c.old)) return { label: "套餐激活", tone: "success" };
-  if (up && !down) return { label: "升级", tone: "success" };
-  if (down && !up) return { label: "降级", tone: "neutral" };
-  if (!up && !down) return { label: "续期", tone: "success" };
-  return { label: "套餐变更", tone: "accent" };
+  if (!trigger) return down && !up ? { label: trWeb("配额回落"), tone: "neutral" } : { label: trWeb("配额同步"), tone: "neutral" };
+  if (trigger.source === "Trial") return { label: trWeb("试用开通"), tone: "accent" };
+  if (trigger.orderKind === "AddonPack") return { label: trWeb("扩容叠加"), tone: "accent" };
+  if (isZero(c.old)) return { label: trWeb("套餐激活"), tone: "success" };
+  if (up && !down) return { label: trWeb("升级"), tone: "success" };
+  if (down && !up) return { label: trWeb("降级"), tone: "neutral" };
+  if (!up && !down) return { label: trWeb("续期"), tone: "success" };
+  return { label: trWeb("套餐变更"), tone: "accent" };
 }
 
 function changeReason(c: QuotaPolicyChangeItem, triggers: QuotaOrderItem[]): { label: string; tone: Tone } {
   switch (c.changeKind) {
     case "Bootstrap":
-      if (triggers.some((o) => o.source === "Trial")) return { label: "试用开通", tone: "accent" };
-      return isZero(c.target) ? { label: "工作区开通", tone: "neutral" } : { label: "初始配额", tone: "neutral" };
+      if (triggers.some((o) => o.source === "Trial")) return { label: trWeb("试用开通"), tone: "accent" };
+      return isZero(c.target) ? { label: trWeb("工作区开通"), tone: "neutral" } : { label: trWeb("初始配额"), tone: "neutral" };
     case "Expiry":
-      return { label: "到期回收", tone: "warning" };
+      return { label: trWeb("到期回收"), tone: "warning" };
     case "AdminAdjust":
-      return { label: "管理员调整", tone: "accent" };
+      return { label: trWeb("管理员调整"), tone: "accent" };
     default:
       return subscriptionReason(c, triggers[0]);
   }
@@ -82,21 +83,21 @@ function changeReason(c: QuotaPolicyChangeItem, triggers: QuotaOrderItem[]): { l
 function changeSummary(c: QuotaPolicyChangeItem): string {
   if (c.fromVersion === 0) {
     const dims = QUOTA_DIMENSIONS.filter((d) => quotaValue(c.target?.quota, d.key) > 0 || c.target?.unlimitedQuota?.includes(d.key));
-    if (dims.length === 0) return "初始配额为 0";
-    return dims.slice(0, MAX_DIFF_DIMS).map((d) => `${d.label} ${dimText(c.target, d.key)}`).join(" · ");
+    if (dims.length === 0) return trWeb("初始配额为 0");
+    return dims.slice(0, MAX_DIFF_DIMS).map((d) => `${trWeb(d.label)} ${dimText(c.target, d.key)}`).join(" · ");
   }
-  if (c.changeKind === "Expiry" && isZero(c.target)) return "宽限期结束，配额回收为 0";
+  if (c.changeKind === "Expiry" && isZero(c.target)) return trWeb("宽限期结束，配额回收为 0");
   const changed = QUOTA_DIMENSIONS.filter((d) => dimText(c.old, d.key) !== dimText(c.target, d.key));
   if (changed.length === 0) {
     const from = c.old?.expiresAt;
     const to = c.target?.expiresAt;
-    return from !== to && to ? `配额不变 · 到期 ${formatDateTime(from)} → ${formatDateTime(to)}` : "配额不变";
+    return from !== to && to ? trfWeb("配额不变 · 到期 {v0} → {v1}", { v0: formatDateTime(from), v1: formatDateTime(to) }) : trWeb("配额不变");
   }
   const head = changed
     .slice(0, MAX_DIFF_DIMS)
-    .map((d) => `${d.label} ${dimText(c.old, d.key)} → ${dimText(c.target, d.key)}`)
+    .map((d) => `${trWeb(d.label)} ${dimText(c.old, d.key)} → ${dimText(c.target, d.key)}`)
     .join(" · ");
-  return changed.length > MAX_DIFF_DIMS ? `${head} 等 ${changed.length} 项` : head;
+  return changed.length > MAX_DIFF_DIMS ? trfWeb("{head} 等 {length} 项", { head, length: changed.length }) : head;
 }
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -161,6 +162,7 @@ export function QuotaChangesSection({
   pageSize: number;
   onPageChange: (next: number) => void;
 }) {
+  const { t } = useWebI18n();
   const { orders, planNames } = useLinkedResources(tenant, changes);
   const [expanded, setExpanded] = useState("");
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -172,7 +174,7 @@ export function QuotaChangesSection({
       {total > 0 && (
         <div className="flex items-center border-b border-[#EEF0F7] px-6 py-3.5 text-[13px] tabular-nums text-[#8A90A6]">
           <span>
-            共 <strong className="font-semibold text-[#14161F]">{total}</strong> 条记录
+            {t("共")} <strong className="font-semibold text-[#14161F]">{total}</strong> {t("条记录")}
           </span>
         </div>
       )}
@@ -185,8 +187,8 @@ export function QuotaChangesSection({
       ) : changes.length === 0 ? (
         <EmptyState
           image="/landing/features/console.jpg"
-          title="暂无变更记录"
-          body="开通、兑换、续期或到期后，工作区配额的每次变化都会记录在这里。"
+          title={t("暂无变更记录")}
+          body={t("开通、兑换、续期或到期后，工作区配额的每次变化都会记录在这里。")}
         />
       ) : (
         <>
@@ -205,15 +207,15 @@ export function QuotaChangesSection({
           </div>
 
           {/* Desktop 5-Column Quota Change Table */}
-          <div tabIndex={0} role="region" aria-label="变更记录" className="hidden overflow-x-auto md:block">
+          <div tabIndex={0} role="region" aria-label={t("变更记录")} className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#5B6075]">
-                  <th scope="col" className="px-6 py-3 font-medium">时间</th>
-                  <th scope="col" className="px-4 py-3 font-medium">原因</th>
-                  <th scope="col" className="px-4 py-3 font-medium">配额变化</th>
-                  <th scope="col" className="px-4 py-3 font-medium">来源</th>
-                  <th scope="col" className="px-6 py-3 font-medium">有效期</th>
+                  <th scope="col" className="px-6 py-3 font-medium">{t("时间")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("原因")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("配额变化")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("来源")}</th>
+                  <th scope="col" className="px-6 py-3 font-medium">{t("有效期")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -233,7 +235,7 @@ export function QuotaChangesSection({
           {totalPages > 1 && (
             <div className="flex flex-col items-center justify-between gap-2 border-t border-[#EEF0F7] px-4 py-3 text-[13px] text-[#5B6075] sm:flex-row sm:px-6">
               <span className="tabular-nums">
-                第 {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, total)} 条，共 {total} 条
+                {t("第")} {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, total)} {t("条，共")} {total} {t("条")}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -243,7 +245,7 @@ export function QuotaChangesSection({
                   icon={<ChevronLeft className="h-4 w-4" />}
                   onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                 >
-                  上一页
+                  {t("上一页")}
                 </Button>
                 <span className="px-2 font-medium tabular-nums text-[#14161F]">
                   {currentPage} / {totalPages}
@@ -254,7 +256,7 @@ export function QuotaChangesSection({
                   disabled={currentPage >= totalPages || loading}
                   onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
                 >
-                  下一页
+                  {t("下一页")}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -279,15 +281,16 @@ function ChangeCard({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const triggers = useMemo(() => triggerOrders(c, orders), [c, orders]);
   const reason = changeReason(c, triggers);
   const linked = (c.orderIDs || []).map((id) => orders.get(id)).filter((o): o is QuotaOrderItem => !!o);
   const expiredBase = c.changeKind === "Expiry" ? linked.find((o) => o.orderKind === "BasePlan") : undefined;
   const sourceOrder = triggers[0] || expiredBase;
   const sourceLabel = sourceOrder
-    ? `${expiredBase && !triggers[0] ? "到期：" : ""}${orderSourceText(sourceOrder, planLabel(sourceOrder.planName))}`
+    ? `${expiredBase && !triggers[0] ? t("到期：") : ""}${orderSourceText(sourceOrder, planLabel(sourceOrder.planName))}`
     : "";
-  const expiryLabel = c.target?.expiresAt ? `至 ${formatDateTime(c.target.expiresAt)}` : "";
+  const expiryLabel = c.target?.expiresAt ? tf("至 {v0}", { v0: formatDateTime(c.target.expiresAt) }) : "";
   const summaryItems = changeSummary(c)
     .split(" · ")
     .map((s) => s.trim())
@@ -361,6 +364,7 @@ function ChangeRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const triggers = useMemo(() => triggerOrders(c, orders), [c, orders]);
   const reason = changeReason(c, triggers);
   const linked = (c.orderIDs || []).map((id) => orders.get(id)).filter((o): o is QuotaOrderItem => !!o);
@@ -395,17 +399,17 @@ function ChangeRow({
           {sourceOrder ? (
             <>
               <div>
-                {expiredBase && !triggers[0] ? "到期：" : ""}
+                {expiredBase && !triggers[0] ? t("到期：") : ""}
                 {orderSourceText(sourceOrder, planLabel(sourceOrder.planName))}
               </div>
-              {triggers.length > 1 && <div className="mt-1 text-[12px] text-[#8A90A6]">另含 {triggers.length - 1} 笔订单</div>}
+              {triggers.length > 1 && <div className="mt-1 text-[12px] text-[#8A90A6]">{t("另含")} {triggers.length - 1} {t("笔订单")}</div>}
             </>
           ) : (
             <span className="text-[#8A90A6]">—</span>
           )}
         </td>
         <td className="whitespace-nowrap px-6 py-4 text-[13px] tabular-nums text-[#5B6075]">
-          {c.target?.expiresAt ? `至 ${formatDateTime(c.target.expiresAt)}` : "—"}
+          {c.target?.expiresAt ? tf("至 {v0}", { v0: formatDateTime(c.target.expiresAt) }) : "—"}
         </td>
       </tr>
       {open && (
@@ -428,31 +432,32 @@ function ChangeDetail({
   linked: QuotaOrderItem[];
   planLabel: (name: string) => string;
 }) {
+  const { t } = useWebI18n();
   return (
     <dl className="grid gap-x-8 gap-y-3 text-[13px] sm:grid-cols-[96px_1fr]">
-      <dt className="text-[#8A90A6]">变更后配额</dt>
+      <dt className="text-[#8A90A6]">{t("变更后配额")}</dt>
       <dd className="tabular-nums text-[#14161F]">
-        {QUOTA_DIMENSIONS.map((d) => `${d.label} ${dimText(c.target, d.key)}`).join(" · ")}
+        {QUOTA_DIMENSIONS.map((d) => `${t(d.label)} ${dimText(c.target, d.key)}`).join(" · ")}
       </dd>
-      <dt className="text-[#8A90A6]">账本版本</dt>
+      <dt className="text-[#8A90A6]">{t("账本版本")}</dt>
       <dd>
         <Mono>
           v{c.fromVersion} → v{c.toVersion}
         </Mono>
       </dd>
-      <dt className="text-[#8A90A6]">关联订单</dt>
+      <dt className="text-[#8A90A6]">{t("关联订单")}</dt>
       <dd className="space-y-2">
         {linked.length === 0 ? (
-          <span className="text-[#8A90A6]">无</span>
+          <span className="text-[#8A90A6]">{t("无")}</span>
         ) : (
           linked.map((o) => (
             <div key={o.id} className="flex flex-wrap items-center gap-2">
               <span className="text-[#14161F]">
-                {planLabel(o.planName)} · {ORDER_SOURCE_LABEL[o.source] || o.source} · {o.durationDays} 天
-                {o.policyVersion === c.toVersion ? "（本次生效）" : ""}
+                {planLabel(o.planName)} · {ORDER_SOURCE_LABEL[o.source] || o.source} · {o.durationDays} {t("天")}
+                {o.policyVersion === c.toVersion ? t("（本次生效）") : ""}
               </span>
               <Mono>{shortOrderId(o.id)}</Mono>
-              <CopyButton text={o.id} label="复制订单号" />
+              <CopyButton text={o.id} label={t("复制订单号")} />
             </div>
           ))
         )}

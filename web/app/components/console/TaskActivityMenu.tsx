@@ -11,6 +11,7 @@ import type { CoreTask, KubeList, RegistryTask } from "../../console/lib/types";
 import { subscribeResourceWatch } from "../../console/lib/ws";
 import { TaskLogModal, type TaskStepItem } from "./shared/TaskLogModal";
 import { Badge, IconButton, MoreMenu, Segmented, focusRing } from "./ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 type TaskSource = "core" | "registry";
 type FilterMode = "all" | "active" | "failed";
@@ -62,20 +63,20 @@ function coreKindLabel(kind?: string): string {
   switch (kind) {
     case "Backup":
     case "BackupCreate":
-      return "创建备份";
+      return trWeb("创建备份");
     case "Restore":
     case "BackupRestore":
-      return "恢复备份";
+      return trWeb("恢复备份");
     case "BackupDelete":
-      return "删除备份";
+      return trWeb("删除备份");
     case "Schedule":
     case "ScheduleRun":
-      return "定时任务";
+      return trWeb("定时任务");
     case "Prewarm":
     case "NodePrewarm":
-      return "节点预热";
+      return trWeb("节点预热");
     default:
-      return kind || "后台任务";
+      return kind || trWeb("后台任务");
   }
 }
 
@@ -124,7 +125,7 @@ function toUnifiedRegistryTask(t: RegistryTask): UnifiedTaskItem {
     key: `registry::${id}`,
     source: "registry",
     id,
-    kindLabel: "镜像同步",
+    kindLabel: trWeb("镜像同步"),
     title: target,
     phase: normalizePhase(t.status?.phase, t.spec.state),
     progress: t.status?.progress ?? 0,
@@ -143,17 +144,17 @@ function phaseBadge(phase: UnifiedTaskItem["phase"]): {
 } {
   switch (phase) {
     case "Succeeded":
-      return { tone: "success", label: "已完成" };
+      return { tone: "success", label: trWeb("已完成") };
     case "Failed":
-      return { tone: "danger", label: "失败" };
+      return { tone: "danger", label: trWeb("失败") };
     case "Cancelled":
-      return { tone: "neutral", label: "已取消" };
+      return { tone: "neutral", label: trWeb("已取消") };
     case "Cancelling":
-      return { tone: "warning", label: "取消中" };
+      return { tone: "warning", label: trWeb("取消中") };
     case "Running":
-      return { tone: "accent", label: "进行中" };
+      return { tone: "accent", label: trWeb("进行中") };
     default:
-      return { tone: "neutral", label: "排队中" };
+      return { tone: "neutral", label: trWeb("排队中") };
   }
 }
 
@@ -161,16 +162,16 @@ function buildStepsForUnifiedTask(item: UnifiedTaskItem): TaskStepItem[] {
   const defs =
     item.source === "registry"
       ? [
-          { id: "Queued", label: "领取同步任务" },
-          { id: "Resolving", label: "解析上游发布地址" },
-          { id: "Downloading", label: "下载上游文件" },
-          { id: "Archiving", label: "校验与归档打包" },
-          { id: "Uploading", label: "上传至镜像存储" },
+          { id: "Queued", label: trWeb("领取同步任务") },
+          { id: "Resolving", label: trWeb("解析上游发布地址") },
+          { id: "Downloading", label: trWeb("下载上游文件") },
+          { id: "Archiving", label: trWeb("校验与归档打包") },
+          { id: "Uploading", label: trWeb("上传至镜像存储") },
         ]
       : [
-          { id: "queued", label: "创建并调度任务" },
-          { id: "running", label: `执行${item.kindLabel}` },
-          { id: "done", label: "状态校验与收尾" },
+          { id: "queued", label: trWeb("创建并调度任务") },
+          { id: "running", label: trfWeb("执行{kindLabel}", { kindLabel: item.kindLabel }) },
+          { id: "done", label: trWeb("状态校验与收尾") },
         ];
 
   if (item.phase === "Succeeded") {
@@ -180,7 +181,7 @@ function buildStepsForUnifiedTask(item: UnifiedTaskItem): TaskStepItem[] {
     return defs.map((s, i) => ({
       ...s,
       status: i === 0 ? "running" : "pending",
-      detail: i === 0 ? item.message || "等待执行器认领" : undefined,
+      detail: i === 0 ? item.message || trWeb("等待执行器认领") : undefined,
     }));
   }
   if (item.phase === "Running" || item.phase === "Cancelling") {
@@ -204,6 +205,7 @@ function buildStepsForUnifiedTask(item: UnifiedTaskItem): TaskStepItem[] {
 }
 
 export function TaskActivityMenu() {
+  const { t: tr, tf } = useWebI18n();
   const { isAdmin, tenant, token, apiFetch, toast } = useConsole();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<FilterMode>("all");
@@ -393,18 +395,18 @@ export function TaskActivityMenu() {
       try {
         const res = await apiFetch(item.cancelPath, {
           method: "PUT",
-          body: JSON.stringify({ state: "Cancelled", cancelReason: "用户主动取消任务" }),
+          body: JSON.stringify({ state: "Cancelled", cancelReason: tr("用户主动取消任务") }),
         });
-        if (!res.ok) throw new Error(await errorMessage(res, "取消任务失败"));
-        toast("success", "已发送取消指令");
+        if (!res.ok) throw new Error(await errorMessage(res, tr("取消任务失败")));
+        toast("success", tr("已发送取消指令"));
         await loadTasks();
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "取消任务失败");
+        toast("error", err instanceof Error ? err.message : tr("取消任务失败"));
       } finally {
         setCancellingKey(null);
       }
     },
-    [apiFetch, loadTasks, toast],
+    [apiFetch, loadTasks, toast, tr],
   );
 
   return (
@@ -415,8 +417,8 @@ export function TaskActivityMenu() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-label={activeCount > 0 ? `后台任务（${activeCount} 项进行中）` : "后台任务"}
-          title={activeCount > 0 ? `后台任务（${activeCount} 项进行中）` : "后台任务"}
+          aria-label={activeCount > 0 ? tf("后台任务（{activeCount} 项进行中）", { activeCount }) : tr("后台任务")}
+          title={activeCount > 0 ? tf("后台任务（{activeCount} 项进行中）", { activeCount }) : tr("后台任务")}
           className={`relative inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg text-[#5B6075] transition-[background-color,color,transform] active:scale-[0.96] hover:bg-[#F1F3FB] hover:text-[#14161F] ${
             open ? "bg-[#F1F3FB] text-[#14161F]" : ""
           } ${focusRing}`}
@@ -450,7 +452,7 @@ export function TaskActivityMenu() {
               <div
                 ref={panelRef}
                 role="dialog"
-                aria-label="后台任务中心"
+                aria-label={tr("后台任务中心")}
                 style={
                   {
                     "--gp-task-top": `${anchorPos.top}px`,
@@ -461,14 +463,14 @@ export function TaskActivityMenu() {
               >
                 <div className="flex shrink-0 items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-[#14161F]">后台任务</span>
+                    <span className="text-sm font-semibold text-[#14161F]">{tr("后台任务")}</span>
                     {activeCount > 0 && (
-                      <Badge tone="accent">{activeCount} 项进行中</Badge>
+                      <Badge tone="accent">{activeCount} {tr("项进行中")}</Badge>
                     )}
                   </div>
                   <div className="flex items-center gap-1">
                     <IconButton
-                      label="刷新任务列表"
+                      label={tr("刷新任务列表")}
                       className="h-7 w-7 bg-transparent"
                       onClick={() => void loadTasks()}
                       disabled={loading}
@@ -476,7 +478,7 @@ export function TaskActivityMenu() {
                       <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden />
                     </IconButton>
                     <IconButton
-                      label="关闭任务列表"
+                      label={tr("关闭任务列表")}
                       className="h-7 w-7 bg-transparent sm:hidden"
                       onClick={() => setOpen(false)}
                     >
@@ -488,13 +490,13 @@ export function TaskActivityMenu() {
                 <div className="shrink-0 border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2">
                   <Segmented<FilterMode>
                     size="sm"
-                    label="任务状态筛选"
+                    label={tr("任务状态筛选")}
                     value={filter}
                     onChange={setFilter}
                     items={[
-                      { value: "all", label: "全部" },
-                      { value: "active", label: "进行中" },
-                      { value: "failed", label: "异常" },
+                      { value: "all", label: tr("全部") },
+                      { value: "active", label: tr("进行中") },
+                      { value: "failed", label: tr("异常") },
                     ]}
                   />
                 </div>
@@ -503,10 +505,10 @@ export function TaskActivityMenu() {
                   {visibleTasks.length === 0 ? (
                     <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
                       {filter === "active"
-                        ? "当前没有正在执行的后台任务"
+                        ? tr("当前没有正在执行的后台任务")
                         : filter === "failed"
-                          ? "最近没有异常任务"
-                          : "暂无后台任务记录"}
+                          ? tr("最近没有异常任务")
+                          : tr("暂无后台任务记录")}
                     </div>
                   ) : (
                     visibleTasks.map((item) => {
@@ -520,10 +522,10 @@ export function TaskActivityMenu() {
 
                       const summaryText =
                         item.phase === "Failed"
-                          ? item.message || item.errorDetail || "任务执行失败"
+                          ? item.message || item.errorDetail || tr("任务执行失败")
                           : item.phase === "Cancelled"
-                            ? item.message || "任务已取消"
-                            : item.message || "任务已完成";
+                            ? item.message || tr("任务已取消")
+                            : item.message || tr("任务已完成");
 
                       return (
                         <div
@@ -560,7 +562,7 @@ export function TaskActivityMenu() {
                                     </span>
                                   ) : (
                                     <span className="truncate text-[#5B6075]">
-                                      {item.message || "执行中"}
+                                      {item.message || tr("执行中")}
                                     </span>
                                   )}
                                 </>
@@ -585,7 +587,7 @@ export function TaskActivityMenu() {
                           <div className="flex shrink-0 items-center gap-1">
                             <Badge tone={badge.tone}>{badge.label}</Badge>
                             <IconButton
-                              label="查看任务日志"
+                              label={tr("查看任务日志")}
                               className="hidden h-7 w-7 bg-transparent sm:inline-flex"
                               onClick={() => {
                                 setSelectedKey(item.key);
@@ -596,11 +598,11 @@ export function TaskActivityMenu() {
                             </IconButton>
                             {canCancel && (
                               <MoreMenu
-                                label={`任务 ${item.id} 更多操作`}
+                                label={tf("任务 {id} 更多操作", { id: item.id })}
                                 disabled={rowBusy}
                                 items={[
                                   {
-                                    label: "取消任务",
+                                    label: tr("取消任务"),
                                     icon: <XCircle className="h-3.5 w-3.5" aria-hidden />,
                                     danger: true,
                                     disabled: rowBusy,
@@ -649,7 +651,7 @@ export function TaskActivityMenu() {
           canCancel={selectedTask.phase === "Pending" || selectedTask.phase === "Running"}
           cancelling={cancellingKey === selectedTask.key}
           onCancel={() => void handleCancel(selectedTask)}
-          backLabel="关闭"
+          backLabel={tr("关闭")}
         />
       )}
     </>

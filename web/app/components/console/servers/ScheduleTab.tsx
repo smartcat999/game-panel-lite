@@ -27,6 +27,7 @@ import { relativeTime } from "../../../console/lib/format";
 import { resolveRichApp } from "../../../console/lib/presets";
 import type { InstanceItem, InstanceSchedule, InstanceScheduleStatus } from "../../../console/lib/types";
 import { useServerActions } from "./api";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 const INTERVAL_OPTIONS: Array<{ value: number; label: string }> = [
   { value: 15, label: "每 15 分钟" },
@@ -40,42 +41,42 @@ const INTERVAL_OPTIONS: Array<{ value: number; label: string }> = [
 
 function formatScheduleTrigger(s: InstanceSchedule): string {
   if (s.dailyAt?.trim()) {
-    return `每日 ${s.dailyAt.trim()}`;
+    return trfWeb("每日 {trim}", { trim: s.dailyAt.trim() });
   }
   const mins = s.intervalMinutes || 60;
   const match = INTERVAL_OPTIONS.find((o) => o.value === mins);
-  if (match) return match.label;
-  if (mins >= 60 && mins % 60 === 0) return `每 ${mins / 60} 小时`;
-  return `每 ${mins} 分钟`;
+  if (match) return trWeb(match.label);
+  if (mins >= 60 && mins % 60 === 0) return trfWeb("每 {v0} 小时", { v0: mins / 60 });
+  return trfWeb("每 {mins} 分钟", { mins });
 }
 
 function formatActionLabel(s: InstanceSchedule): string {
   switch (s.action) {
     case "restart":
-      return "例行重启实例";
+      return trWeb("例行重启实例");
     case "backup":
-      return s.retainCount && s.retainCount > 0 ? `创建存档备份 · 保留最近 ${s.retainCount} 份` : "创建存档备份";
+      return s.retainCount && s.retainCount > 0 ? trfWeb("创建存档备份 · 保留最近 {retainCount} 份", { retainCount: s.retainCount }) : trWeb("创建存档备份");
     default:
-      return "游戏控制台指令";
+      return trWeb("游戏控制台指令");
   }
 }
 
 function formatScheduleStageLabel(stage?: string): string {
   switch (stage) {
     case "Queued":
-      return "排队等待执行";
+      return trWeb("排队等待执行");
     case "ExecutingCommand":
-      return "正在发送控制台指令";
+      return trWeb("正在发送控制台指令");
     case "ArchivingBackup":
-      return "正在归档并上传备份";
+      return trWeb("正在归档并上传备份");
     case "RestartingInstance":
-      return "正在重启服务器";
+      return trWeb("正在重启服务器");
     case "Completed":
       return "";
     case "Cancelled":
-      return "任务已取消";
+      return trWeb("任务已取消");
     case "Failed":
-      return "执行失败";
+      return trWeb("执行失败");
     default:
       if (!stage || /^[\x00-\x7F]+$/.test(stage)) return "";
       return stage;
@@ -99,9 +100,9 @@ function formatExpectedNextRun(
     const ranToday = actualRun ? new Date(actualRun).getTime() >= target.getTime() : false;
     if (now.getTime() >= target.getTime() || ranToday) {
       target.setDate(target.getDate() + 1);
-      return `预计明日 ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+      return trfWeb("预计明日 {padStart}:{padStart2}", { padStart: String(h).padStart(2, "0"), padStart2: String(min).padStart(2, "0") });
     }
-    return `预计今日 ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    return trfWeb("预计今日 {padStart}:{padStart2}", { padStart: String(h).padStart(2, "0"), padStart2: String(min).padStart(2, "0") });
   }
   const mins = sched.intervalMinutes || 0;
   if (mins <= 0) return null;
@@ -125,10 +126,11 @@ function formatExpectedNextRun(
   const hh = String(nextDate.getHours()).padStart(2, "0");
   const mm = String(nextDate.getMinutes()).padStart(2, "0");
   const isTomorrow = nextDate.getDate() !== now.getDate();
-  return isTomorrow ? `预计明日 ${hh}:${mm}` : `预计 ${hh}:${mm}`;
+  return isTomorrow ? trfWeb("预计明日 {hh}:{mm}", { hh, mm }) : trfWeb("预计 {hh}:{mm}", { hh, mm });
 }
 
 export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: boolean }) {
+  const { t, tf } = useWebI18n();
   const name = inst.metadata.name;
   const { apiFetch, apps, toast, reloadInstances, token, tenant } = useConsole();
   const { updateSpec } = useServerActions();
@@ -170,14 +172,14 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         a.title.includes("公告"),
     );
     const defaultBroadcast = broadcastAct
-      ? broadcastAct.command.replace(/\{\{[^}]+\}\}/g, "服务器例行维护与存档保存中")
-      : `say 服务器例行维护与存档保存中`;
+      ? broadcastAct.command.replace(/\{\{[^}]+\}\}/g, t("服务器例行维护与存档保存中"))
+      : t("say 服务器例行维护与存档保存中");
 
     return [
       {
         key: "auto-save",
-        label: "自动保存世界 (每30分)",
-        name: "定时保存世界存档",
+        label: t("自动保存世界 (每30分)"),
+        name: t("定时保存世界存档"),
         action: "command" as const,
         triggerMode: "interval" as const,
         interval: "30",
@@ -186,8 +188,8 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       },
       {
         key: "hourly-broadcast",
-        label: "整点全服公告 (每1小时)",
-        name: "整点全服公告提醒",
+        label: t("整点全服公告 (每1小时)"),
+        name: t("整点全服公告提醒"),
         action: "command" as const,
         triggerMode: "interval" as const,
         interval: "60",
@@ -196,8 +198,8 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       },
       {
         key: "daily-restart",
-        label: "凌晨例行重启 (04:00)",
-        name: "每日凌晨例行维护重启",
+        label: t("凌晨例行重启 (04:00)"),
+        name: t("每日凌晨例行维护重启"),
         action: "restart" as const,
         triggerMode: "daily" as const,
         interval: "1440",
@@ -206,8 +208,8 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       },
       {
         key: "auto-backup",
-        label: "定时云端备份 (每6小时)",
-        name: "每 6 小时自动创建备份",
+        label: t("定时云端备份 (每6小时)"),
+        name: t("每 6 小时自动创建备份"),
         action: "backup" as const,
         triggerMode: "interval" as const,
         interval: "360",
@@ -215,11 +217,11 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         command: saveCmd,
       },
     ];
-  }, [consoleActions, saveCmd]);
+  }, [consoleActions, saveCmd, t]);
 
   function openCreateModal() {
     setEditingId(null);
-    setFormName("定时保存世界存档");
+    setFormName(t("定时保存世界存档"));
     setFormAction("command");
     setTriggerMode("interval");
     setFormInterval("30");
@@ -273,7 +275,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
     e.preventDefault();
     if (!formName.trim()) return;
     if (formAction === "command" && !formCommand.trim()) {
-      toast("error", "请填写要执行的游戏控制台指令");
+      toast("error", t("请填写要执行的游戏控制台指令"));
       return;
     }
     const id = editingId || `sched-${Date.now().toString(36)}`;
@@ -295,7 +297,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
 
     setBusyId("save");
     try {
-      const ok = await updateSpec(inst, { schedules: nextList }, editingId ? "定时任务已更新" : "定时任务已创建");
+      const ok = await updateSpec(inst, { schedules: nextList }, editingId ? t("定时任务已更新") : t("定时任务已创建"));
       if (ok) setModalOpen(false);
     } finally {
       setBusyId(null);
@@ -309,7 +311,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       await updateSpec(
         inst,
         { schedules: nextList },
-        !sched.enabled ? `已启用「${sched.name}」` : `已暂停「${sched.name}」`,
+        !sched.enabled ? tf("已启用「{name}」", { name: sched.name }) : tf("已暂停「{name}」", { name: sched.name }),
       );
     } finally {
       setBusyId(null);
@@ -322,7 +324,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
     setBusyId(target.id);
     try {
       const nextList = schedules.filter((s) => s.id !== target.id);
-      const ok = await updateSpec(inst, { schedules: nextList }, `已删除定时任务「${target.name}」`);
+      const ok = await updateSpec(inst, { schedules: nextList }, tf("已删除定时任务「{name}」", { name: target.name }));
       if (ok) setConfirmDelete(null);
     } finally {
       setBusyId(null);
@@ -331,7 +333,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
 
   async function handleRunNow(sched: InstanceSchedule) {
     if (!running) {
-      toast("error", "服务器当前未运行，请先启动服务器后再执行");
+      toast("error", t("服务器当前未运行，请先启动服务器后再执行"));
       return;
     }
     setBusyId(`run-${sched.id}`);
@@ -342,7 +344,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       await updateSpec(
         inst,
         { schedules: nextList },
-        "已提交立即执行请求，正在后台运行",
+        t("已提交立即执行请求，正在后台运行"),
       );
     } finally {
       setBusyId(null);
@@ -357,17 +359,17 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/tasks/${encodeURIComponent(taskId)}/state`,
         {
           method: "PUT",
-          body: JSON.stringify({ state: "Cancelled", reason: "用户手动取消" }),
+          body: JSON.stringify({ state: "Cancelled", reason: t("用户手动取消") }),
         },
       );
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(text || "取消任务失败");
+        throw new Error(text || t("取消任务失败"));
       }
-      toast("success", "已发送取消请求");
+      toast("success", t("已发送取消请求"));
       await reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "取消任务失败");
+      toast("error", err instanceof Error ? err.message : t("取消任务失败"));
     } finally {
       setBusyId(null);
     }
@@ -385,12 +387,12 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
   const logSteps = useMemo<TaskStepItem[] | undefined>(() => {
     if (!logSchedule) return undefined;
     const defs = [
-      { id: "Queued", label: "领取定时计划" },
-      { id: "ExecutingCommand", label: "执行前置指令" },
+      { id: "Queued", label: t("领取定时计划") },
+      { id: "ExecutingCommand", label: t("执行前置指令") },
       ...(logSchedule.action === "backup"
-        ? [{ id: "ArchivingBackup", label: "归档并上传备份" }]
+        ? [{ id: "ArchivingBackup", label: t("归档并上传备份") }]
         : logSchedule.action === "restart"
-          ? [{ id: "RestartingInstance", label: "平滑重启服务器" }]
+          ? [{ id: "RestartingInstance", label: t("平滑重启服务器") }]
           : []),
     ];
     if (!logIsRunning && !logIsFailed && !logIsCancelled && !logIsUnknown) {
@@ -415,7 +417,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
             : "pending",
       detail: i === activeIdx ? logStatus?.lastOutput : undefined,
     }));
-  }, [logSchedule, logStatus, logIsRunning, logIsFailed, logIsCancelled, logIsUnknown]);
+  }, [logSchedule, logStatus, logIsRunning, logIsFailed, logIsCancelled, logIsUnknown, t]);
 
   return (
     <>
@@ -423,7 +425,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         <CardHeader
           title={
             <span className="inline-flex items-baseline gap-2">
-              <span>定时任务</span>
+              <span>{t("定时任务")}</span>
               {schedules.length > 0 && (
                 <span className="text-xs font-medium tabular-nums text-[#8A90A6]">
                   {schedules.length}
@@ -438,7 +440,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
               icon={<Plus className="h-3.5 w-3.5" />}
               onClick={openCreateModal}
             >
-              新建任务
+              {t("新建任务")}
             </Button>
           }
         />
@@ -446,8 +448,8 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         <ListSurface>
           {schedules.length === 0 ? (
             <EmptyState
-              title="暂无定时任务"
-              body="点击右上角「新建任务」配置自动保存、游戏内广播或定时重启。"
+              title={t("暂无定时任务")}
+              body={t("点击右上角「新建任务」配置自动保存、游戏内广播或定时重启。")}
             />
           ) : (
             <>
@@ -469,26 +471,26 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                             : "neutral";
                   const badgeText =
                     st?.lastResult === "Running"
-                      ? "执行中"
+                      ? t("执行中")
                       : st?.lastResult === "Failed"
-                        ? "执行失败"
+                        ? t("执行失败")
                         : st?.lastResult === "Cancelled"
-                          ? "已取消"
+                          ? t("已取消")
                           : st?.lastResult === "Unknown"
-                            ? "结果未知"
+                            ? t("结果未知")
                             : st?.lastResult === "Warning"
                               ? sched.action === "backup"
-                                ? "已归档，存档未确认"
-                                : "执行有警告"
+                                ? t("已归档，存档未确认")
+                                : t("执行有警告")
                               : st?.lastResult === "Succeeded"
-                                ? "上次成功"
+                                ? t("上次成功")
                                 : sched.enabled
-                                  ? "等待执行"
-                                  : "已停用";
+                                  ? t("等待执行")
+                                  : t("已停用");
                   const pct = typeof st?.progress === "number" && st.progress > 0 ? Math.min(100, st.progress) : null;
                   const overflowItems: MenuItem[] = [
                     {
-                      label: "立即执行一次",
+                      label: t("立即执行一次"),
                       icon: <Play className="h-4 w-4" />,
                       disabled: !running || isBusy || isRunningTask,
                       onSelect: () => void handleRunNow(sched),
@@ -496,20 +498,20 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                   ];
                   if (st?.runID) {
                     overflowItems.push({
-                      label: "查看日志",
+                      label: t("查看日志"),
                       icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogScheduleId(sched.id),
                     });
                   }
                   overflowItems.push(
                     {
-                      label: "编辑任务",
+                      label: t("编辑任务"),
                       icon: <Pencil className="h-4 w-4" />,
                       disabled: isBusy,
                       onSelect: () => openEditModal(sched),
                     },
                     {
-                      label: "删除任务",
+                      label: t("删除任务"),
                       icon: <Trash2 className="h-4 w-4" />,
                       danger: true,
                       disabled: isBusy,
@@ -519,17 +521,17 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                   const commandLine = sched.command
                     ? sched.command.replace(/\n/g, " ; ")
                     : sched.action === "restart"
-                      ? "直接重启服务器"
-                      : "直接执行归档备份";
+                      ? t("直接重启服务器")
+                      : t("直接执行归档备份");
                   const actualRunAt = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
                   const nextRunHint = !isRunningTask ? formatExpectedNextRun(sched, st, inst) : null;
                   const statusNote = isRunningTask
-                    ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || "正在执行"
+                    ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || t("正在执行")
                     : st?.lastOutput && (st?.lastResult === "Failed" || st?.lastResult === "Warning")
                       ? st.lastOutput
                       : actualRunAt
                         ? [relativeTime(actualRunAt), nextRunHint].filter(Boolean).join(" · ")
-                        : nextRunHint || "等待首次触发";
+                        : nextRunHint || t("等待首次触发");
                   return (
                     <div key={sched.id} className="space-y-2 px-4 py-3.5">
                       <div className="flex h-8 items-center justify-between gap-2">
@@ -540,11 +542,11 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                           <Switch
                             checked={sched.enabled}
                             onChange={() => void handleToggleSchedule(sched)}
-                            label={sched.enabled ? `停用 ${sched.name}` : `启用 ${sched.name}`}
+                            label={sched.enabled ? tf("停用 {name}", { name: sched.name }) : tf("启用 {name}", { name: sched.name })}
                             disabled={isBusy}
                           />
                           <MoreMenu
-                            label={`更多操作 (${sched.name})`}
+                            label={tf("更多操作 ({name})", { name: sched.name })}
                             className="h-8 w-8 bg-transparent"
                             items={overflowItems}
                           />
@@ -605,11 +607,11 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
               <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                  <th className="px-6 py-3.5 font-medium">任务名称</th>
-                  <th className="px-4 py-3.5 font-medium">触发周期</th>
-                  <th className="px-4 py-3.5 font-medium">执行动作与指令</th>
-                  <th className="px-4 py-3.5 font-medium">运行状态</th>
-                  <th className="px-6 py-3.5 text-right font-medium">操作</th>
+                  <th className="px-6 py-3.5 font-medium">{t("任务名称")}</th>
+                  <th className="px-4 py-3.5 font-medium">{t("触发周期")}</th>
+                  <th className="px-4 py-3.5 font-medium">{t("执行动作与指令")}</th>
+                  <th className="px-4 py-3.5 font-medium">{t("运行状态")}</th>
+                  <th className="px-6 py-3.5 text-right font-medium">{t("操作")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -629,26 +631,26 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                             : "neutral";
                   const badgeText =
                     st?.lastResult === "Running"
-                      ? "执行中"
+                      ? t("执行中")
                       : st?.lastResult === "Failed"
-                        ? "执行失败"
+                        ? t("执行失败")
                         : st?.lastResult === "Cancelled"
-                          ? "已取消"
+                          ? t("已取消")
                           : st?.lastResult === "Unknown"
-                            ? "结果未知"
+                            ? t("结果未知")
                             : st?.lastResult === "Warning"
                               ? sched.action === "backup"
-                                ? "已归档，存档未确认"
-                                : "执行有警告"
+                                ? t("已归档，存档未确认")
+                                : t("执行有警告")
                               : st?.lastResult === "Succeeded"
-                                ? "上次成功"
+                                ? t("上次成功")
                                 : sched.enabled
-                                  ? "等待执行"
-                                  : "已停用";
+                                  ? t("等待执行")
+                                  : t("已停用");
                   const pct = typeof st?.progress === "number" && st.progress > 0 ? Math.min(100, st.progress) : null;
                   const overflowItems: MenuItem[] = [
                     {
-                      label: "立即执行一次",
+                      label: t("立即执行一次"),
                       icon: <Play className="h-4 w-4" />,
                       disabled: !running || isBusy || isRunningTask,
                       onSelect: () => void handleRunNow(sched),
@@ -656,20 +658,20 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                   ];
                   if (st?.runID) {
                     overflowItems.push({
-                      label: "查看日志",
+                      label: t("查看日志"),
                       icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogScheduleId(sched.id),
                     });
                   }
                   overflowItems.push(
                     {
-                      label: "编辑任务",
+                      label: t("编辑任务"),
                       icon: <Pencil className="h-4 w-4" />,
                       disabled: isBusy,
                       onSelect: () => openEditModal(sched),
                     },
                     {
-                      label: "删除任务",
+                      label: t("删除任务"),
                       icon: <Trash2 className="h-4 w-4" />,
                       danger: true,
                       disabled: isBusy,
@@ -694,7 +696,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                           </Mono>
                         ) : (
                           <span className="text-xs text-[#8A90A6]">
-                            {sched.action === "restart" ? "直接重启服务器" : "直接执行归档备份"}
+                            {sched.action === "restart" ? t("直接重启服务器") : t("直接执行归档备份")}
                           </span>
                         )}
                       </td>
@@ -704,13 +706,13 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                             <Badge tone={badgeTone}>{badgeText}</Badge>
                             <span className="text-xs text-[#8A90A6]">
                               {isRunningTask
-                                ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || "正在执行"
+                                ? formatScheduleStageLabel(st?.stage) || st?.lastOutput || t("正在执行")
                                 : (() => {
                                     const actualAt = st?.finishedAt || st?.startedAt || st?.claimedAt || st?.lastRunAt;
                                     const nextHint = formatExpectedNextRun(sched, st, inst);
                                     return actualAt
                                       ? [relativeTime(actualAt), nextHint].filter(Boolean).join(" · ")
-                                      : nextHint || "等待首次触发";
+                                      : nextHint || t("等待首次触发");
                                   })()}
                             </span>
                           </div>
@@ -743,11 +745,11 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                           <Switch
                             checked={sched.enabled}
                             onChange={() => void handleToggleSchedule(sched)}
-                            label={sched.enabled ? `停用 ${sched.name}` : `启用 ${sched.name}`}
+                            label={sched.enabled ? tf("停用 {name}", { name: sched.name }) : tf("启用 {name}", { name: sched.name })}
                             disabled={isBusy}
                           />
                           <MoreMenu
-                            label={`更多操作 (${sched.name})`}
+                            label={tf("更多操作 ({name})", { name: sched.name })}
                             className="h-8 w-8 bg-transparent"
                             items={overflowItems}
                           />
@@ -767,12 +769,12 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? "编辑定时任务" : "新建定时任务"}
+        title={editingId ? t("编辑定时任务") : t("新建定时任务")}
         width="max-w-lg"
         footer={
           <>
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -781,7 +783,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
               loading={busyId === "save"}
               disabled={busyId !== null || !isFormDirty || !formName.trim()}
             >
-              {editingId ? "保存修改" : "创建任务"}
+              {editingId ? t("保存修改") : t("创建任务")}
             </Button>
           </>
         }
@@ -789,7 +791,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         <form id="schedule-form" onSubmit={(e) => void handleSaveSchedule(e)} className="space-y-4">
           {!editingId && (
             <div>
-              <div className="mb-1.5 text-xs font-medium text-[#5B6075]">一键套用常用运维模板</div>
+              <div className="mb-1.5 text-xs font-medium text-[#5B6075]">{t("一键套用常用运维模板")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {presetTemplates.map((tpl) => (
                   <button
@@ -813,50 +815,50 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
           )}
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="任务名称">
+            <Field label={t("任务名称")}>
               <Input
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="例如：每 30 分钟保存世界"
+                placeholder={t("例如：每 30 分钟保存世界")}
                 required
               />
             </Field>
-            <Field label="执行动作类型">
+            <Field label={t("执行动作类型")}>
               <Select
                 value={formAction}
                 onChange={(e) => setFormAction(e.target.value as InstanceSchedule["action"])}
               >
-                <option value="command">发送游戏控制台指令</option>
-                <option value="restart">例行重启服务器实例</option>
-                <option value="backup">创建云端存档备份</option>
+                <option value="command">{t("发送游戏控制台指令")}</option>
+                <option value="restart">{t("例行重启服务器实例")}</option>
+                <option value="backup">{t("创建云端存档备份")}</option>
               </Select>
             </Field>
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="触发方式">
+            <Field label={t("触发方式")}>
               <Segmented
-                label="触发方式"
+                label={t("触发方式")}
                 value={triggerMode}
                 onChange={setTriggerMode}
                 items={[
-                  { value: "interval", label: "固定间隔" },
-                  { value: "daily", label: "每日定点" },
+                  { value: "interval", label: t("固定间隔") },
+                  { value: "daily", label: t("每日定点") },
                 ]}
               />
             </Field>
             {triggerMode === "interval" ? (
-              <Field label="执行间隔">
+              <Field label={t("执行间隔")}>
                 <Select value={formInterval} onChange={(e) => setFormInterval(e.target.value)}>
                   {INTERVAL_OPTIONS.map((opt) => (
                     <option key={opt.value} value={String(opt.value)}>
-                      {opt.label}
+                      {t(opt.label)}
                     </option>
                   ))}
                 </Select>
               </Field>
             ) : (
-              <Field label="每日执行时刻 (北京时间)">
+              <Field label={t("每日执行时刻 (北京时间)")}>
                 <Input
                   type="time"
                   value={formDailyAt}
@@ -872,15 +874,15 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
             <Field
               label={
                 formAction === "command"
-                  ? "游戏控制台指令（支持多行顺序下发）"
+                  ? t("游戏控制台指令（支持多行顺序下发）")
                   : formAction === "restart"
-                    ? "重启前预备指令（选填，如全服公告与保存世界）"
-                    : "备份前预备指令（选填，如刷盘保存存档）"
+                    ? t("重启前预备指令（选填，如全服公告与保存世界）")
+                    : t("备份前预备指令（选填，如刷盘保存存档）")
               }
               hint={
                 consoleActions.length > 0 ? (
                   <span className="inline-flex flex-wrap items-center gap-1 pt-1">
-                    <span className="text-[11px] text-[#8A90A6]">点击插入当前游戏快捷指令：</span>
+                    <span className="text-[11px] text-[#8A90A6]">{t("点击插入当前游戏快捷指令：")}</span>
                     {consoleActions.slice(0, 5).map((act) => (
                       <button
                         key={act.id}
@@ -895,7 +897,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                         }}
                         className="rounded border border-[#E3E6F2] bg-[#F7F8FC] px-1.5 py-0.5 font-mono text-[11px] text-[#2B3AE8] hover:bg-[#EEF1FF]"
                       >
-                        + {act.title}
+                        + {t(act.title)}
                       </button>
                     ))}
                   </span>
@@ -909,33 +911,33 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
                 className="font-mono text-xs"
                 placeholder={
                   formAction === "command"
-                    ? `例如：\n${saveCmd}`
-                    : `例如：\nsay 服务器即将维护重启\n${saveCmd}`
+                    ? tf("例如：\n{saveCmd}", { saveCmd })
+                    : tf("例如：\nsay 服务器即将维护重启\n{saveCmd}", { saveCmd })
                 }
               />
             </Field>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <Field label="任务状态">
+              <Field label={t("任务状态")}>
                 <Select
                   value={formEnabled ? "enabled" : "disabled"}
                   onChange={(e) => setFormEnabled(e.target.value === "enabled")}
                 >
-                  <option value="enabled">启用（服务器运行期间自动按计划触发）</option>
-                  <option value="disabled">停用（保留配置但不自动触发）</option>
+                  <option value="enabled">{t("启用（服务器运行期间自动按计划触发）")}</option>
+                  <option value="disabled">{t("停用（保留配置但不自动触发）")}</option>
                 </Select>
               </Field>
               <div
                 className={formAction === "backup" ? "" : "hidden sm:block sm:invisible sm:pointer-events-none"}
                 aria-hidden={formAction !== "backup"}
               >
-                <Field label="自动清理旧备份（保留份数）">
+                <Field label={t("自动清理旧备份（保留份数）")}>
                   <Select value={formRetainCount} onChange={(e) => setFormRetainCount(e.target.value)}>
-                    <option value="3">保留最近 3 份</option>
-                    <option value="5">保留最近 5 份（推荐）</option>
-                    <option value="10">保留最近 10 份</option>
-                    <option value="15">保留最近 15 份</option>
-                    <option value="0">不单独限制（遵循备份页策略）</option>
+                    <option value="3">{t("保留最近 3 份")}</option>
+                    <option value="5">{t("保留最近 5 份（推荐）")}</option>
+                    <option value="10">{t("保留最近 10 份")}</option>
+                    <option value="15">{t("保留最近 15 份")}</option>
+                    <option value="0">{t("不单独限制（遵循备份页策略）")}</option>
                   </Select>
                 </Field>
               </div>
@@ -946,9 +948,9 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
 
       <ConfirmDialog
         open={!!confirmDelete}
-        title={`删除定时任务「${confirmDelete?.name ?? ""}」？`}
-        body="删除后该计划将不再自动执行，已创建的存档与备份不受影响。"
-        confirmLabel="删除任务"
+        title={tf("删除定时任务「{v0}」？", { v0: confirmDelete?.name ?? "" })}
+        body={t("删除后该计划将不再自动执行，已创建的存档与备份不受影响。")}
+        confirmLabel={t("删除任务")}
         danger
         loading={busyId === confirmDelete?.id}
         onConfirm={() => void handleDeleteSchedule()}
@@ -964,7 +966,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
             : ""
         }
         token={token}
-        title={logSchedule?.name || "定时任务"}
+        title={logSchedule?.name || t("定时任务")}
         description={
           logSchedule ? `${formatActionLabel(logSchedule)} · ${formatScheduleTrigger(logSchedule)}` : undefined
         }
@@ -982,14 +984,14 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
         }
         badgeLabel={
           logIsRunning
-            ? "执行中"
+            ? t("执行中")
             : logIsFailed
-              ? "执行失败"
+              ? t("执行失败")
               : logIsCancelled
-                ? "已取消"
+                ? t("已取消")
                 : logIsUnknown
-                  ? "结果未知"
-                  : "执行成功"
+                  ? t("结果未知")
+                  : t("执行成功")
         }
         message={
           logIsRunning
@@ -997,7 +999,7 @@ export function ScheduleTab({ inst, running }: { inst: InstanceItem; running?: b
             : logIsFailed || logIsCancelled
               ? logStatus?.lastOutput
               : logStatus?.lastRunAt
-                ? `完成于 ${relativeTime(logStatus.lastRunAt)}`
+                ? tf("完成于 {v0}", { v0: relativeTime(logStatus.lastRunAt) })
                 : undefined
         }
         errorDetail={logIsFailed ? logStatus?.lastOutput : undefined}

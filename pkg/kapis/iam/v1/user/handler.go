@@ -207,7 +207,7 @@ func (h *handler) verifySelfEmailChange(ctx context.Context, targetName string, 
 		return "", nil
 	}
 	if newEmail == "" || !strings.Contains(newEmail, "@") {
-		return "", fmt.Errorf("%w: 请输入有效的邮箱地址", models.ErrBadRequest)
+		return "", fmt.Errorf("%w: email must be a valid email address", models.ErrBadRequest)
 	}
 	if h.authCode == nil {
 		return "", fmt.Errorf("%w: verification service is unavailable", models.ErrBadGateway)

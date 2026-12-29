@@ -5,6 +5,7 @@ import { useConsole } from "../../../console/ConsoleProvider";
 import { errorMessage } from "../../../console/lib/session";
 import type { KubeList, RegistryUpstream, Tenant } from "../../../console/lib/types";
 import { Button, Field, Input, Modal, Switch } from "../ui";
+import { useWebI18n } from "../../../lib/i18n";
 
 const AUTO_PREWARM_ANNOTATION = "core.gamepanel.io/auto-prewarm-defaults";
 
@@ -36,6 +37,7 @@ export function DownloadProxyModal({
   onSaved?: () => void;
 }) {
   const { apiFetch, toast, reload, capabilities } = useConsole();
+  const { locale, t, tf } = useWebI18n();
   const hasPrewarm = Boolean(capabilities.features.prewarm);
   const [upstreams, setUpstreams] = useState<RegistryUpstream[]>([]);
   const [proxyURL, setProxyURL] = useState("");
@@ -60,7 +62,7 @@ export function DownloadProxyModal({
           apiFetch("/apis/registry.gamepanel.io/v1/upstreams?limit=200"),
           apiFetch("/apis/core.gamepanel.io/v1/tenants/admin"),
         ]);
-        if (!upRes.ok) throw new Error(await errorMessage(upRes, "加载代理设置失败"));
+        if (!upRes.ok) throw new Error(await errorMessage(upRes, t("加载代理设置失败")));
         const data = (await upRes.json()) as KubeList<RegistryUpstream>;
         let nextAuto = false;
         if (adminRes.ok) {
@@ -76,7 +78,7 @@ export function DownloadProxyModal({
         setProxyURL(existingProxy);
         setAutoPrewarm(nextAuto);
       } catch (e) {
-        if (!cancelled) toast("error", e instanceof Error ? e.message : "加载镜像设置失败");
+        if (!cancelled) toast("error", e instanceof Error ? e.message : t("加载镜像设置失败"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -84,12 +86,12 @@ export function DownloadProxyModal({
     return () => {
       cancelled = true;
     };
-  }, [open, apiFetch, toast]);
+  }, [open, apiFetch, toast, t]);
 
   async function handleProbeProxy() {
     const trimmedProxy = proxyURL.trim();
     if (trimmedProxy && !/^(https?|socks5h?):\/\//i.test(trimmedProxy)) {
-      toast("error", "代理地址需以 http://、https:// 或 socks5:// 开头");
+      toast("error", t("代理地址需以 http://、https:// 或 socks5:// 开头"));
       return;
     }
     setProbing(true);
@@ -104,24 +106,24 @@ export function DownloadProxyModal({
         },
       );
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "代理连通性测试失败"));
+        throw new Error(await errorMessage(res, t("代理连通性测试失败")));
       }
       const data = (await res.json()) as UpstreamProbeResult;
       if (data.ok) {
         const latencyPart = data.latencyMs ? ` · ${data.latencyMs}ms` : "";
-        toast("success", `${data.message || "连接正常"}${latencyPart}`);
+        toast("success", `${data.message || t("连接正常")}${latencyPart}`);
       } else {
         const failedNames = (data.targets || [])
-          .filter((t) => !t.ok)
-          .map((t) => t.name)
-          .join("、");
+          .filter((item) => !item.ok)
+          .map((item) => item.name)
+          .join(locale === "en" ? ", " : "、");
         const base = failedNames
-          ? `${data.message || "连接异常"}（${failedNames} 不可达）`
-          : data.message || "代理连通性测试失败";
-        toast("error", data.hint ? `${base}：${data.hint}` : base);
+          ? tf("{message}（{targets} 不可达）", { message: data.message || t("连接异常"), targets: failedNames })
+          : data.message || t("代理连通性测试失败");
+        toast("error", data.hint ? `${base}: ${data.hint}` : base);
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "代理连通性测试失败");
+      toast("error", err instanceof Error ? err.message : t("代理连通性测试失败"));
     } finally {
       setProbing(false);
     }
@@ -131,7 +133,7 @@ export function DownloadProxyModal({
     e.preventDefault();
     const trimmedProxy = proxyURL.trim();
     if (trimmedProxy && !/^(https?|socks5h?):\/\//i.test(trimmedProxy)) {
-      toast("error", "代理地址需以 http://、https:// 或 socks5:// 开头");
+      toast("error", t("代理地址需以 http://、https:// 或 socks5:// 开头"));
       return;
     }
     setSaving(true);
@@ -157,7 +159,7 @@ export function DownloadProxyModal({
               body: JSON.stringify(patch),
             },
           );
-          if (!res.ok) throw new Error(await errorMessage(res, "保存代理设置失败"));
+          if (!res.ok) throw new Error(await errorMessage(res, t("保存代理设置失败")));
         }),
       );
       const tenantRes = await apiFetch("/apis/core.gamepanel.io/v1/tenants/admin", {
@@ -172,14 +174,14 @@ export function DownloadProxyModal({
         }),
       });
       if (!tenantRes.ok) {
-        throw new Error(await errorMessage(tenantRes, "保存自动预热开关失败"));
+        throw new Error(await errorMessage(tenantRes, t("保存自动预热开关失败")));
       }
       await reload();
       onSaved?.();
-      toast("success", "设置已保存");
+      toast("success", t("设置已保存"));
       onClose();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存设置失败");
+      toast("error", err instanceof Error ? err.message : t("保存设置失败"));
     } finally {
       setSaving(false);
     }
@@ -189,25 +191,25 @@ export function DownloadProxyModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="镜像设置"
+      title={t("镜像设置")}
       description={
         hasPrewarm
-          ? "配置上游网络代理、Steam 密钥与节点自动预热"
-          : "配置上游网络代理与游戏模组源密钥"
+          ? t("配置上游网络代理、Steam 密钥与节点自动预热")
+          : t("配置上游网络代理与游戏模组源密钥")
       }
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose}>
-            取消
+            {t("取消")}
           </Button>
           <Button type="submit" form="download-proxy-form" loading={saving} disabled={loading}>
-            保存
+            {t("保存")}
           </Button>
         </>
       }
     >
       <form id="download-proxy-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <Field label="网络代理（选填）" htmlFor="dl-proxy-url">
+        <Field label={t("网络代理（选填）")} htmlFor="dl-proxy-url">
           <div className="flex items-center gap-2">
             <Input
               id="dl-proxy-url"
@@ -215,7 +217,7 @@ export function DownloadProxyModal({
               value={proxyURL}
               onChange={(e) => setProxyURL(e.target.value)}
               disabled={loading || probing}
-              placeholder="http://host:port 或 socks5://host:port"
+              placeholder={t("http://host:port 或 socks5://host:port")}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="none"
@@ -230,11 +232,11 @@ export function DownloadProxyModal({
               onClick={() => void handleProbeProxy()}
               className="shrink-0"
             >
-              测试连接
+              {t("测试连接")}
             </Button>
           </div>
         </Field>
-        <Field label="Steam API 密钥（选填）" htmlFor="dl-steam-key">
+        <Field label={t("Steam API 密钥（选填）")} htmlFor="dl-steam-key">
           <Input
             id="dl-steam-key"
             name="apiKey"
@@ -242,14 +244,14 @@ export function DownloadProxyModal({
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             disabled={loading}
-            placeholder="留空保持当前配置不变"
+            placeholder={t("留空保持当前配置不变")}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
           />
         </Field>
-        <Field label="mod.io API 密钥（选填）" htmlFor="dl-modio-key">
+        <Field label={t("mod.io API 密钥（选填）")} htmlFor="dl-modio-key">
           <Input
             id="dl-modio-key"
             name="modioApiKey"
@@ -257,14 +259,14 @@ export function DownloadProxyModal({
             value={modioApiKey}
             onChange={(e) => setModioApiKey(e.target.value)}
             disabled={loading}
-            placeholder="用于护核纪元等 mod.io 官方模组源，留空保持不变"
+            placeholder={t("用于护核纪元等 mod.io 官方模组源，留空保持不变")}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
           />
         </Field>
-        <Field label="Factorio Mod 门户凭据（选填）" htmlFor="dl-factorio-auth">
+        <Field label={t("Factorio Mod 门户凭据（选填）")} htmlFor="dl-factorio-auth">
           <Input
             id="dl-factorio-auth"
             name="factorioAuth"
@@ -272,7 +274,7 @@ export function DownloadProxyModal({
             value={factorioAuth}
             onChange={(e) => setFactorioAuth(e.target.value)}
             disabled={loading}
-            placeholder="格式：username:token，用于下载异星工厂官方 Mod，留空保持不变"
+            placeholder={t("格式：username:token，用于下载异星工厂官方 Mod，留空保持不变")}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="none"
@@ -283,17 +285,17 @@ export function DownloadProxyModal({
           <div className="flex items-center justify-between gap-4 border-t border-[#EEF0F7] pt-4">
             <div className="min-w-0">
               <div className="text-[14px] font-medium text-[#14161F]">
-                节点自动预热
+                {t("节点自动预热")}
               </div>
               <p className="mt-0.5 text-xs text-[#5B6075]">
-                新节点接入或默认版本更新时，自动向节点同步默认游戏包与运行环境
+                {t("新节点接入或默认版本更新时，自动向节点同步默认游戏包与运行环境")}
               </p>
             </div>
             <Switch
               checked={autoPrewarm}
               onChange={setAutoPrewarm}
               disabled={loading}
-              label="节点自动预热"
+              label={t("节点自动预热")}
             />
           </div>
         )}

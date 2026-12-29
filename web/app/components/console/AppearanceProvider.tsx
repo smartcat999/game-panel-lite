@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { trWeb } from "@/app/lib/i18n";
 
 export type WebSkin = "indigo" | "emerald" | "amber" | "rose" | "slate";
 export type WebAmbientEffect = "auto" | "snow" | "sakura" | "summer" | "autumn" | "off";
@@ -147,7 +148,7 @@ export async function compressWallpaperFile(file: File): Promise<string> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("图片读取失败，请选择有效的 PNG / JPG / WebP 文件"));
+      el.onerror = () => reject(new Error(trWeb("图片读取失败，请选择有效的 PNG / JPG / WebP 文件")));
       el.src = objectUrl;
     });
     const maxDim = 1920;
@@ -158,7 +159,7 @@ export async function compressWallpaperFile(file: File): Promise<string> {
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("浏览器不支持图片处理");
+    if (!ctx) throw new Error(trWeb("浏览器不支持图片处理"));
     ctx.drawImage(img, 0, 0, w, h);
     return canvas.toDataURL("image/jpeg", 0.86);
   } finally {

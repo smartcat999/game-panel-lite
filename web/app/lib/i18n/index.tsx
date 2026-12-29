@@ -6,16 +6,33 @@ import { WEB_EN } from "./en";
 export type WebLocale = "zh" | "en";
 
 const STORAGE_KEY = "gp.web.locale";
+let activeWebLocale: WebLocale = "zh";
 
 function readInitialWebLocale(): WebLocale {
   if (typeof window === "undefined") return "zh";
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "en" || saved === "zh") return saved;
+    if (saved === "en" || saved === "zh") {
+      activeWebLocale = saved;
+      return saved;
+    }
   } catch {
     /* ignore */
   }
+  activeWebLocale = "zh";
   return "zh";
+}
+
+export function getWebLocale(): WebLocale {
+  return activeWebLocale;
+}
+
+export function trWeb(text: string): string {
+  return translateWeb(text, activeWebLocale);
+}
+
+export function trfWeb(template: string, params: Record<string, string | number>): string {
+  return formatWeb(template, params, activeWebLocale);
 }
 
 export function translateWeb(text: string, locale: WebLocale): string {
@@ -58,6 +75,7 @@ export function WebI18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    activeWebLocale = locale;
     document.documentElement.lang = locale === "en" ? "en" : "zh-CN";
     try {
       window.localStorage.setItem(STORAGE_KEY, locale);
@@ -67,11 +85,16 @@ export function WebI18nProvider({ children }: { children: ReactNode }) {
   }, [locale]);
 
   const setLocale = useCallback((next: WebLocale) => {
+    activeWebLocale = next;
     setLocaleState(next);
   }, []);
 
   const toggleLocale = useCallback(() => {
-    setLocaleState((prev) => (prev === "zh" ? "en" : "zh"));
+    setLocaleState((prev) => {
+      const next = prev === "zh" ? "en" : "zh";
+      activeWebLocale = next;
+      return next;
+    });
   }, []);
 
   const t = useCallback((text: string) => translateWeb(text, locale), [locale]);

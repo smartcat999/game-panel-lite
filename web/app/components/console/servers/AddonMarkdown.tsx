@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, ReactNode, useEffect, useMemo, useState } from "react";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const KNOWN_HTML_TAGS = new Set([
   "a",
@@ -580,6 +581,7 @@ function domNodeToReact(node: ChildNode, key: string, inLink = false): ReactNode
 }
 
 export function AddonRichDescription({ content }: { content: string }) {
+  const { t } = useWebI18n();
   const rendered = useMemo(() => {
     const trimmed = content.trim();
     if (!trimmed) return null;
@@ -594,7 +596,7 @@ export function AddonRichDescription({ content }: { content: string }) {
   }, [content]);
 
   if (!rendered) {
-    return <p className="text-xs text-[#8A90A6]">暂无详细介绍。</p>;
+    return <p className="text-xs text-[#8A90A6]">{t("暂无详细介绍。")}</p>;
   }
 
   return (

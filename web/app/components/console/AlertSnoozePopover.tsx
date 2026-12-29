@@ -6,6 +6,7 @@ import { Bell, BellOff } from "lucide-react";
 import { focusRing } from "./ui";
 import type { AlertItem } from "../../console/lib/types";
 import { formatSilenceRemaining } from "../../console/lib/observability";
+import { useWebI18n, trWeb } from "@/app/lib/i18n";
 
 interface PopoverCoords {
   top?: number;
@@ -76,7 +77,7 @@ function escapeRegExp(s: string): string {
 }
 
 function formatPopoverHeadline(primary?: AlertItem): string {
-  if (!primary) return "当前资源存在异常告警";
+  if (!primary) return trWeb("当前资源存在异常告警");
   let title = primary.title.trim();
   const target = primary.targetName?.trim();
   if (target) {
@@ -87,8 +88,8 @@ function formatPopoverHeadline(primary?: AlertItem): string {
       .trim();
   }
   const rawVal = primary.value?.trim() || "";
-  const cleanVal = VALUE_LABELS[rawVal] || rawVal;
-  if (!cleanVal) return title || "当前资源存在异常告警";
+  const cleanVal = VALUE_LABELS[rawVal] ? trWeb(VALUE_LABELS[rawVal]) : rawVal;
+  if (!cleanVal) return title || trWeb("当前资源存在异常告警");
   if (!title) return cleanVal;
   if (title.includes(cleanVal)) return title;
   if (cleanVal.includes(title)) return cleanVal;
@@ -114,6 +115,7 @@ export function ResourceAlertBellButton({
   onSnooze: (hours: 1 | 4 | 24) => void;
   onResume: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const { open, setOpen, coords, triggerRef, panelRef, updatePosition } =
     useAnchoredPopover(112);
 
@@ -144,7 +146,7 @@ export function ResourceAlertBellButton({
       <button
         type="button"
         disabled={disabled}
-        aria-label={muted ? "告警免打扰设置" : "暂停告警通知"}
+        aria-label={muted ? t("告警免打扰设置") : t("暂停告警通知")}
         aria-expanded={open}
         onClick={() => {
           if (!open) updatePosition();
@@ -178,10 +180,10 @@ export function ResourceAlertBellButton({
             {muted ? (
               <div className="flex items-center justify-between gap-4 px-4 py-3 text-xs">
                 <span className="font-medium text-[#14161F]">
-                  {silencedUntil ? `免打扰${formatSilenceRemaining(silencedUntil)}` : "免打扰中"}
+                  {silencedUntil ? tf("免打扰{v0}", { v0: formatSilenceRemaining(silencedUntil) }) : t("免打扰中")}
                 </span>
                 {readOnly ? (
-                  <span className="text-[#5B6075]">平台全局</span>
+                  <span className="text-[#5B6075]">{t("平台全局")}</span>
                 ) : (
                   <button
                     type="button"
@@ -192,7 +194,7 @@ export function ResourceAlertBellButton({
                     }}
                     className={`rounded-lg px-2 py-1 font-semibold text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF] ${focusRing}`}
                   >
-                    恢复
+                    {t("恢复")}
                   </button>
                 )}
               </div>
@@ -209,7 +211,7 @@ export function ResourceAlertBellButton({
                   )}
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                  <span className="text-xs text-[#5B6075]">暂停通知</span>
+                  <span className="text-xs text-[#5B6075]">{t("暂停通知")}</span>
                   <div className="flex items-center gap-1.5">
                     {([1, 4, 24] as const).map((hrs) => (
                       <button

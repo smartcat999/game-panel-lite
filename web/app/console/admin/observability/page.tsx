@@ -30,6 +30,7 @@ import {
 import type { AlertItem, AuditEventItem } from "../../lib/types";
 import { tenantServerRoute } from "../../lib/routes";
 import { errorMessage } from "../../lib/session";
+import { useWebI18n } from "../../../lib/i18n";
 import {
   ALERT_METRIC_OPTIONS,
   type AlertChannelItem,
@@ -72,6 +73,7 @@ function AdminObservabilityInner() {
   const searchParams = useSearchParams();
   const searchParamsKey = searchParams.toString();
   const { apiFetch, tenants, reload, toast, setTenant } = useConsole();
+  const { t, tf } = useWebI18n();
 
   const [tab, setTab] = useState<ObservabilityTab>(() =>
     resolveObservabilityTab(
@@ -216,7 +218,7 @@ function AdminObservabilityInner() {
 
   // ==================== Derivations ====================
   const platformCarrier = useMemo(() => {
-    return tenants.find((t) => t.metadata.name === "admin") || tenants[0] || null;
+    return tenants.find((tenant) => tenant.metadata.name === "admin") || tenants[0] || null;
   }, [tenants]);
 
   const platformChannels = useMemo<AlertChannelItem[]>(() => {
@@ -274,8 +276,8 @@ function AdminObservabilityInner() {
         const metaOpt = ALERT_METRIC_OPTIONS.find((m) => m.value === metric);
         const fallbackRule: AlertRuleItem = defaultTemplate || {
           id: `rule-${metric}`,
-          title: metaOpt?.defaultTitle || "监控告警规则",
-          description: metaOpt?.defaultDesc || "",
+          title: metaOpt?.defaultTitle ? t(metaOpt.defaultTitle) : t("监控告警规则"),
+          description: metaOpt?.defaultDesc ? t(metaOpt.defaultDesc) : "",
           metric,
           threshold: metaOpt?.defaultThreshold ?? 85,
           forSeconds: metaOpt?.defaultForSeconds ?? 0,
@@ -305,7 +307,7 @@ function AdminObservabilityInner() {
       if (a.rule.enabled !== b.rule.enabled) return a.rule.enabled ? -1 : 1;
       return 0;
     });
-  }, [platformRules, alerts]);
+  }, [platformRules, alerts, t]);
 
   const activeRuleEntry = useMemo(() => {
     if (ruleFilter === "all") return null;
@@ -346,11 +348,15 @@ function AdminObservabilityInner() {
       if (ruleStatusFilter === "firing" && firingCount === 0) return false;
       if (ruleStatusFilter === "critical" && r.severity !== "critical") return false;
       if (!s) return true;
+      const scopeLabel = formatRuleScopeLabel(r);
       const ruleHit =
         r.title.toLowerCase().includes(s) ||
+        t(r.title).toLowerCase().includes(s) ||
         r.description.toLowerCase().includes(s) ||
+        t(r.description).toLowerCase().includes(s) ||
         r.metric.toLowerCase().includes(s) ||
-        formatRuleScopeLabel(r).toLowerCase().includes(s);
+        scopeLabel.toLowerCase().includes(s) ||
+        t(scopeLabel).toLowerCase().includes(s);
       const alertHit = matched.some(
         (a) =>
           a.title.toLowerCase().includes(s) ||
@@ -358,12 +364,12 @@ function AdminObservabilityInner() {
       );
       return ruleHit || alertHit;
     });
-  }, [rulesWithAlerts, q, ruleStatusFilter]);
+  }, [rulesWithAlerts, q, ruleStatusFilter, t]);
 
   const allClusterChannels = useMemo<AlertChannelItem[]>(() => {
     const list: AlertChannelItem[] = [...platformChannels];
-    for (const t of tenants) {
-      for (const ch of parseTenantAlertChannels(t.metadata.annotations, t.spec.alertChannels)) {
+    for (const tenant of tenants) {
+      for (const ch of parseTenantAlertChannels(tenant.metadata.annotations, tenant.spec.alertChannels)) {
         if (!list.some((item) => item.id === ch.id)) list.push(ch);
       }
     }
@@ -378,12 +384,17 @@ function AdminObservabilityInner() {
     const s = q.trim().toLowerCase();
     if (!s) return platformChannels;
     return platformChannels.filter(
-      (ch) =>
-        ch.name.toLowerCase().includes(s) ||
-        ch.url.toLowerCase().includes(s) ||
-        describeChannelType(ch.type, ch.url).toLowerCase().includes(s),
+      (ch) => {
+        const typeDesc = describeChannelType(ch.type, ch.url);
+        return (
+          ch.name.toLowerCase().includes(s) ||
+          ch.url.toLowerCase().includes(s) ||
+          typeDesc.toLowerCase().includes(s) ||
+          t(typeDesc).toLowerCase().includes(s)
+        );
+      },
     );
-  }, [platformChannels, q]);
+  }, [platformChannels, q, t]);
 
   const activeChannelObj = useMemo(() => {
     if (channelFilter === "all") return null;
@@ -445,12 +456,12 @@ function AdminObservabilityInner() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "保存监控规则失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存监控规则失败")));
       await reload();
       await loadCore();
       toast("success", successMessage);
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "保存监控规则失败");
+      toast("error", e instanceof Error ? e.message : t("保存监控规则失败"));
     } finally {
       setSavingRule(false);
     }
@@ -460,13 +471,13 @@ function AdminObservabilityInner() {
     const defMetric = ALERT_METRIC_OPTIONS[0];
     setEditingRuleId(null);
     setRuleMetric(defMetric.value);
-    setRuleTitle(defMetric.defaultTitle);
+    setRuleTitle(t(defMetric.defaultTitle));
     setRuleThreshold(defMetric.defaultThreshold);
     setRuleForSeconds(defMetric.defaultForSeconds);
     setRuleSeverity("warning");
     setRuleScope(defMetric.defaultScope);
     setRuleEnabled(true);
-    setRuleDesc(defMetric.defaultDesc);
+    setRuleDesc(t(defMetric.defaultDesc));
     setRuleModalOpen(true);
   };
 
@@ -488,7 +499,7 @@ function AdminObservabilityInner() {
     const meta = ALERT_METRIC_OPTIONS.find((m) => m.value === nextMetric);
     if (meta) setRuleForSeconds(meta.defaultForSeconds);
     if (meta && !editingRuleId) {
-      setRuleTitle(meta.defaultTitle);
+      setRuleTitle(t(meta.defaultTitle));
       setRuleThreshold(meta.defaultThreshold);
       setRuleSeverity(
         nextMetric === "container_oom_events" ||
@@ -498,12 +509,12 @@ function AdminObservabilityInner() {
           : "warning",
       );
       setRuleScope(meta.defaultScope);
-      setRuleDesc(meta.defaultDesc);
+      setRuleDesc(t(meta.defaultDesc));
     }
   };
 
   const handleSaveRule = async () => {
-    const title = ruleTitle.trim() || selectedMetricOption.defaultTitle;
+    const title = ruleTitle.trim() || t(selectedMetricOption.defaultTitle);
     const hasNumericThreshold = selectedMetricOption.unit !== "event";
     const threshold = hasNumericThreshold
       ? Math.max(1, Number(ruleThreshold) || selectedMetricOption.defaultThreshold)
@@ -517,7 +528,7 @@ function AdminObservabilityInner() {
     const entry: AlertRuleItem = {
       id,
       title,
-      description: ruleDesc.trim() || selectedMetricOption.defaultDesc,
+      description: ruleDesc.trim() || t(selectedMetricOption.defaultDesc),
       metric: ruleMetric,
       threshold,
       forSeconds,
@@ -530,7 +541,7 @@ function AdminObservabilityInner() {
       idx >= 0
         ? platformRules.map((r, i) => (i === idx ? entry : r))
         : [...platformRules, entry];
-    await persistRules(next, `已保存监控规则「${entry.title}」`);
+    await persistRules(next, tf("已保存监控规则「{title}」", { title: t(entry.title) }));
     setRuleModalOpen(false);
   };
 
@@ -541,17 +552,22 @@ function AdminObservabilityInner() {
           item.id === r.id ? { ...item, enabled: !item.enabled } : item,
         )
       : [...platformRules, { ...r, enabled: !r.enabled }];
-    await persistRules(next, `${!r.enabled ? "已启用" : "已停用"}监控规则「${r.title}」`);
+    await persistRules(
+      next,
+      !r.enabled
+        ? tf("已启用监控规则「{title}」", { title: t(r.title) })
+        : tf("已停用监控规则「{title}」", { title: t(r.title) }),
+    );
   };
 
   const handleDeleteRule = async (r: AlertRuleItem) => {
     const next = platformRules.filter((item) => item.id !== r.id);
     if (ruleFilter === r.id) setRuleFilter("all");
-    await persistRules(next, `已删除监控规则「${r.title}」`);
+    await persistRules(next, tf("已删除监控规则「{title}」", { title: t(r.title) }));
   };
 
   const handleResetDefaultRules = async () => {
-    await persistRules(DEFAULT_ALERT_RULES, "已恢复系统内置默认监控规则");
+    await persistRules(DEFAULT_ALERT_RULES, t("已恢复系统内置默认监控规则"));
     setRuleModalOpen(false);
   };
 
@@ -568,7 +584,7 @@ function AdminObservabilityInner() {
             ...platformRules.slice(anchorIdx + 1),
           ]
         : [...platformRules, ...missingBuiltinRules];
-    await persistRules(merged, "已同步系统新增内置监控规则");
+    await persistRules(merged, t("已同步系统新增内置监控规则"));
   };
 
   const editingRuleOrig = editingRuleId ? platformRules.find((r) => r.id === editingRuleId) : null;
@@ -617,14 +633,14 @@ function AdminObservabilityInner() {
     if (!platformCarrier) return;
     const trimmedUrl = channelUrl.trim();
     if (!trimmedUrl) {
-      toast("error", "请填写通知接收地址");
+      toast("error", t("请填写通知接收地址"));
       return;
     }
     setSaving(true);
     try {
       const id = editingId || `pch-${Date.now().toString(36)}`;
-      const fallbackName =
-        CHANNEL_TYPE_OPTIONS.find((o) => o.value === channelType)?.shortLabel || "平台通知渠道";
+      const channelShortLabel = CHANNEL_TYPE_OPTIONS.find((o) => o.value === channelType)?.shortLabel;
+      const fallbackName = channelShortLabel ? t(channelShortLabel) : t("平台通知渠道");
       const consoleURL = resolveBrowserConsoleOrigin();
       const idx = platformChannels.findIndex((c) => c.id === id);
       const entry: AlertChannelItem = {
@@ -661,18 +677,18 @@ function AdminObservabilityInner() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "保存平台通知渠道失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存平台通知渠道失败")));
       await reload();
       await loadCore();
       if (andTest) {
         setEditingId(id);
-        toast("success", `已保存并向平台渠道「${entry.name}」发送测试通知`);
+        toast("success", tf("已保存并向平台渠道「{name}」发送测试通知", { name: entry.name }));
       } else {
         setModalOpen(false);
-        toast("success", `已保存平台通知渠道「${entry.name}」`);
+        toast("success", tf("已保存平台通知渠道「{name}」", { name: entry.name }));
       }
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "保存失败");
+      toast("error", e instanceof Error ? e.message : t("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -696,12 +712,12 @@ function AdminObservabilityInner() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "移除平台通知渠道失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("移除平台通知渠道失败")));
       if (channelFilter === ch.id) setChannelFilter("all");
       await reload();
-      toast("success", `已移除平台通知渠道「${ch.name}」`);
+      toast("success", tf("已移除平台通知渠道「{name}」", { name: ch.name }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "删除失败");
+      toast("error", e instanceof Error ? e.message : t("删除失败"));
     }
   };
 
@@ -731,12 +747,12 @@ function AdminObservabilityInner() {
           ),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "发送测试通知失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("发送测试通知失败")));
       await reload();
       await loadCore();
-      toast("success", `已向平台渠道「${ch.name}」发送测试通知`);
+      toast("success", tf("已向平台渠道「{name}」发送测试通知", { name: ch.name }));
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "发送测试失败");
+      toast("error", e instanceof Error ? e.message : t("发送测试失败"));
     } finally {
       setTestingId(null);
     }
@@ -748,18 +764,18 @@ function AdminObservabilityInner() {
 
   const searchPlaceholder =
     tab === "rules"
-      ? "搜索规则名称、指标或作用范围..."
+      ? t("搜索规则名称、指标或作用范围...")
       : tab === "channels"
-        ? "搜索渠道名称或接收地址..."
+        ? t("搜索渠道名称或接收地址...")
         : tab === "deliveries"
-          ? "搜索通知标题、内容或错误信息..."
-          : "搜索节点、工作区、实例或条件...";
+          ? t("搜索通知标题、内容或错误信息...")
+          : t("搜索节点、工作区、实例或条件...");
 
   return (
     <div>
       {/* Locked PageHeader: exact same structure & height across all 4 tabs */}
       <PageHeader
-        title="观测中心"
+        title={t("观测中心")}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
             <span className="inline-flex items-center gap-1.5">
@@ -778,29 +794,29 @@ function AdminObservabilityInner() {
                   <strong className="font-semibold text-[#B42318]">
                     {alertSummary.firing}
                   </strong>{" "}
-                  项触发中
+                  {t("项触发中")}
                 </span>
               ) : (
-                <span>当前运行健康</span>
+                <span>{t("当前运行健康")}</span>
               )}
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              已恢复{" "}
+              {t("已恢复")}{" "}
               <strong className="font-semibold text-[#14161F]">
                 {alertSummary.resolved}
               </strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              告警规则{" "}
+              {t("告警规则")}{" "}
               <strong className="font-semibold text-[#14161F]">
                 {rulesWithAlerts.length}
               </strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              通知渠道{" "}
+              {t("通知渠道")}{" "}
               <strong className="font-semibold text-[#14161F]">
                 {platformChannels.length}
               </strong>
@@ -809,9 +825,9 @@ function AdminObservabilityInner() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" aria-label="刷新" onClick={() => void loadCore()}>
+            <Button variant="secondary" aria-label={t("刷新")} onClick={() => void loadCore()}>
               <RefreshCw className="h-4 w-4" />
-              <span className="hidden sm:inline">刷新</span>
+              <span className="hidden sm:inline">{t("刷新")}</span>
             </Button>
             {tab === "rules" && missingBuiltinRules.length > 0 && (
               <Button
@@ -819,18 +835,18 @@ function AdminObservabilityInner() {
                 disabled={savingRule}
                 onClick={() => void handleSyncMissingBuiltinRules()}
               >
-                同步内置规则
+                {t("同步内置规则")}
               </Button>
             )}
             {tab === "channels" || tab === "deliveries" ? (
               <Button variant="primary" onClick={() => openAddModal()}>
                 <Plus className="h-4 w-4" />
-                添加渠道
+                {t("添加渠道")}
               </Button>
             ) : (
               <Button variant="primary" onClick={() => openAddRuleModal()}>
                 <Plus className="h-4 w-4" />
-                添加规则
+                {t("添加规则")}
               </Button>
             )}
           </div>
@@ -839,30 +855,30 @@ function AdminObservabilityInner() {
 
       <PageTabs<ObservabilityTab>
         className="mb-5"
-        label="观测中心视图"
+        label={t("观测中心视图")}
         value={tab}
         onChange={switchTab}
         items={[
-          { value: "alerts", label: "实时告警" },
-          { value: "rules", label: "告警规则" },
-          { value: "channels", label: "通知渠道" },
-          { value: "deliveries", label: "通知记录" },
+          { value: "alerts", label: t("实时告警") },
+          { value: "rules", label: t("告警规则") },
+          { value: "channels", label: t("通知渠道") },
+          { value: "deliveries", label: t("通知记录") },
         ]}
       />
 
-      <search aria-label="观测中心筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <search aria-label={t("观测中心筛选")} className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="order-2 flex max-w-full flex-wrap items-center gap-2.5 sm:order-1">
           {tab === "alerts" && (
             <>
               <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Segmented
-                  label="告警状态筛选"
+                  label={t("告警状态筛选")}
                   value={alertStateFilter}
                   onChange={(v) => setAlertStateFilter(v as "all" | "firing" | "resolved")}
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "firing", label: "触发中" },
-                    { value: "resolved", label: "已恢复" },
+                    { value: "all", label: t("全部") },
+                    { value: "firing", label: t("触发中") },
+                    { value: "resolved", label: t("已恢复") },
                   ]}
                 />
               </div>
@@ -875,7 +891,7 @@ function AdminObservabilityInner() {
                   }}
                   className="inline-flex h-9 items-center gap-1 rounded-lg bg-[var(--gp-accent-soft)] px-2.5 text-xs font-medium text-[var(--gp-accent)] transition-opacity hover:opacity-85"
                 >
-                  <span>规则：{activeRuleEntry.rule.title}</span>
+                  <span>{tf("规则：{title}", { title: t(activeRuleEntry.rule.title) })}</span>
                   <span>×</span>
                 </button>
               )}
@@ -885,13 +901,13 @@ function AdminObservabilityInner() {
           {tab === "rules" && (
             <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <Segmented
-                label="规则状态筛选"
+                label={t("规则状态筛选")}
                 value={ruleStatusFilter}
                 onChange={(v) => setRuleStatusFilter(v as "all" | "firing" | "critical")}
                 items={[
-                  { value: "all", label: "全部规则" },
-                  { value: "firing", label: "触发中" },
-                  { value: "critical", label: "严重级别" },
+                  { value: "all", label: t("全部规则") },
+                  { value: "firing", label: t("触发中") },
+                  { value: "critical", label: t("严重级别") },
                 ]}
               />
             </div>
@@ -901,7 +917,7 @@ function AdminObservabilityInner() {
             <>
               <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <Segmented
-                  label="通知送达状态筛选"
+                  label={t("通知送达状态筛选")}
                   value={deliveryStatusFilter}
                   onChange={(v) => {
                     const next = v as "all" | "delivered" | "retrying" | "failed";
@@ -909,10 +925,10 @@ function AdminObservabilityInner() {
                     replaceObservabilityUrl({ status: next === "all" ? null : next });
                   }}
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "delivered", label: "已送达" },
-                    { value: "retrying", label: "重试中" },
-                    { value: "failed", label: "发送失败" },
+                    { value: "all", label: t("全部") },
+                    { value: "delivered", label: t("已送达") },
+                    { value: "retrying", label: t("重试中") },
+                    { value: "failed", label: t("发送失败") },
                   ]}
                 />
               </div>
@@ -925,7 +941,7 @@ function AdminObservabilityInner() {
                   }}
                   className="inline-flex h-9 items-center gap-1 rounded-lg bg-[var(--gp-accent-soft)] px-2.5 text-xs font-medium text-[var(--gp-accent)] transition-opacity hover:opacity-85"
                 >
-                  <span>渠道：{activeChannelObj.name}</span>
+                  <span>{tf("渠道：{name}", { name: activeChannelObj.name })}</span>
                   <span>×</span>
                 </button>
               )}
@@ -957,15 +973,15 @@ function AdminObservabilityInner() {
             sanitize
             emptyTitle={
               activeRuleEntry
-                ? `规则「${activeRuleEntry.rule.title}」暂无告警记录`
+                ? tf("规则「{title}」暂无告警记录", { title: t(activeRuleEntry.rule.title) })
                 : alerts.length === 0
-                  ? "集群当前运行健康"
-                  : "未检索到匹配的告警"
+                  ? t("集群当前运行健康")
+                  : t("未检索到匹配的告警")
             }
             emptyBody={
               activeRuleEntry
-                ? "当前受检节点与运行实例均符合该规则阈值。"
-                : "请尝试切换状态筛选、清除规则标签或更换关键词。"
+                ? t("当前受检节点与运行实例均符合该规则阈值。")
+                : t("请尝试切换状态筛选、清除规则标签或更换关键词。")
             }
             onSelectAlert={setSelectedAlert}
             onResetFilters={() => {
@@ -987,10 +1003,10 @@ function AdminObservabilityInner() {
               <EmptyState
                 title={
                   ruleStatusFilter === "firing"
-                    ? "当前无触发中的告警规则"
-                    : "暂无匹配的告警规则"
+                    ? t("当前无触发中的告警规则")
+                    : t("暂无匹配的告警规则")
                 }
-                body="您可以添加自定义监控规则，或恢复系统内置默认监控规则。"
+                body={t("您可以添加自定义监控规则，或恢复系统内置默认监控规则。")}
                 action={
                   ruleStatusFilter !== "all" ? (
                     <Button
@@ -998,7 +1014,7 @@ function AdminObservabilityInner() {
                       size="sm"
                       onClick={() => setRuleStatusFilter("all")}
                     >
-                      查看全部规则
+                      {t("查看全部规则")}
                     </Button>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -1007,10 +1023,10 @@ function AdminObservabilityInner() {
                         size="sm"
                         onClick={() => void handleResetDefaultRules()}
                       >
-                        恢复默认规则
+                        {t("恢复默认规则")}
                       </Button>
                       <Button variant="primary" size="sm" onClick={() => openAddRuleModal()}>
-                        添加规则
+                        {t("添加规则")}
                       </Button>
                     </div>
                   )
@@ -1020,11 +1036,11 @@ function AdminObservabilityInner() {
           ) : (
             <div className="gp-content-in flex-1">
               <div className="hidden grid-cols-[minmax(0,1.7fr)_168px_84px_132px_124px] items-center gap-4 border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] lg:grid">
-                <span>告警规则</span>
-                <span>触发条件</span>
-                <span>级别</span>
-                <span>告警记录</span>
-                <span className="text-right">操作</span>
+                <span>{t("告警规则")}</span>
+                <span>{t("触发条件")}</span>
+                <span>{t("级别")}</span>
+                <span>{t("告警记录")}</span>
+                <span className="text-right">{t("操作")}</span>
               </div>
               <div className="divide-y divide-[#EEF0F7]">
                 {filteredRulesWithAlerts.map(({ rule: r, matched, firingCount, silencedCount }) => {
@@ -1051,19 +1067,19 @@ function AdminObservabilityInner() {
                         ? "success"
                         : "neutral";
                   const badgeLabel = isFiring
-                    ? "触发中"
+                    ? t("触发中")
                     : hasMutedOnly
-                      ? "免打扰中"
+                      ? t("免打扰中")
                       : enabled
-                        ? "正常"
-                        : "已停用";
+                        ? t("正常")
+                        : t("已停用");
                   const recordSummary = isFiring
-                    ? `${firingCount} 条触发中`
+                    ? tf("{count} 条触发中", { count: firingCount })
                     : hasMutedOnly
-                      ? `${silencedCount} 条免打扰中`
+                      ? tf("{count} 条免打扰中", { count: silencedCount })
                       : matched.length > 0
-                        ? `已恢复 · ${matched.length} 条`
-                        : "无告警记录";
+                        ? tf("已恢复 · {count} 条", { count: matched.length })
+                        : t("无告警记录");
                   const condExpr = formatRuleConditionExpr(r);
 
                   return (
@@ -1081,14 +1097,14 @@ function AdminObservabilityInner() {
                                 enabled || isFiring ? "text-[#14161F]" : "text-[#5B6075]"
                               }`}
                             >
-                              {r.title}
+                              {t(r.title)}
                             </span>
                             <Badge tone={badgeTone} className="shrink-0">
                               {badgeLabel}
                             </Badge>
                           </div>
                           <div className="mt-0.5 truncate text-xs text-[#697089]">
-                            {r.description}
+                            {t(r.description)}
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] lg:hidden">
                             <span
@@ -1096,7 +1112,7 @@ function AdminObservabilityInner() {
                                 isCritical ? "bg-[#FEF3F2] text-[#B42318]" : "bg-[#FFFAEB] text-[#B54708]"
                               }`}
                             >
-                              {isCritical ? "严重" : "预警"}
+                              {isCritical ? t("严重") : t("预警")}
                             </span>
                             <span className="truncate rounded bg-[#F2F4FA] px-1.5 py-0.5 font-mono text-[#3D4258]">
                               {condExpr}
@@ -1120,7 +1136,7 @@ function AdminObservabilityInner() {
                           isCritical ? "text-[#B42318]" : "text-[#B54708]"
                         }`}
                       >
-                        {isCritical ? "严重" : "预警"}
+                        {isCritical ? t("严重") : t("预警")}
                       </div>
 
                       <div
@@ -1144,25 +1160,25 @@ function AdminObservabilityInner() {
                           size="sm"
                           onClick={() => drillToRuleAlerts(r.id)}
                         >
-                          告警记录
+                          {t("告警记录")}
                         </Button>
                         <MoreMenu
-                          label={`更多操作 (${r.title})`}
+                          label={tf("更多操作 ({title})", { title: t(r.title) })}
                           className="h-8 w-8 bg-transparent"
                           items={[
                             {
-                              label: "编辑规则",
+                              label: t("编辑规则"),
                               icon: <Pencil className="h-4 w-4" />,
                               onSelect: () => openEditRuleModal(r),
                             },
                             {
-                              label: enabled ? "停用规则" : "启用规则",
+                              label: enabled ? t("停用规则") : t("启用规则"),
                               icon: <Power className="h-4 w-4" />,
                               disabled: savingRule,
                               onSelect: () => void handleToggleRule(r),
                             },
                             {
-                              label: "删除规则",
+                              label: t("删除规则"),
                               icon: <Trash2 className="h-4 w-4" />,
                               danger: true,
                               disabled: savingRule,
@@ -1183,8 +1199,8 @@ function AdminObservabilityInner() {
             loading={coreLoading}
             canManage
             testingId={testingId}
-            emptyTitle="暂未配置平台级告警通知渠道"
-            emptyBody="平台级通知渠道独立于各租户工作区，用于接收计算节点失联及集群全局基础设施告警。"
+            emptyTitle={t("暂未配置平台级告警通知渠道")}
+            emptyBody={t("平台级通知渠道独立于各租户工作区，用于接收计算节点失联及集群全局基础设施告警。")}
             onAdd={openAddModal}
             onOpenDeliveries={drillToChannelDeliveries}
             onTest={(ch) => void handleTestChannel(ch)}
@@ -1206,7 +1222,7 @@ function AdminObservabilityInner() {
                   disabled={testingId === activeChannelObj.id}
                   onClick={() => void handleTestChannel(activeChannelObj)}
                 >
-                  {testingId === activeChannelObj.id ? "发送中..." : "发送测试"}
+                  {testingId === activeChannelObj.id ? t("发送中...") : t("发送测试")}
                 </Button>
               ) : undefined
             }
@@ -1234,7 +1250,7 @@ function AdminObservabilityInner() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? "编辑平台通知渠道" : "添加平台通知渠道"}
+        title={editingId ? t("编辑平台通知渠道") : t("添加平台通知渠道")}
         width="max-w-lg"
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -1243,18 +1259,18 @@ function AdminObservabilityInner() {
               onClick={() => void handleSaveChannel(true)}
               disabled={saving}
             >
-              发送测试
+              {t("发送测试")}
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="ghost" onClick={() => setModalOpen(false)}>
-                取消
+                {t("取消")}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => void handleSaveChannel(false)}
                 disabled={saving || !channelDirty || !channelUrl.trim()}
               >
-                {saving ? "保存中..." : "保存渠道"}
+                {saving ? t("保存中...") : t("保存渠道")}
               </Button>
             </div>
           </div>
@@ -1262,21 +1278,21 @@ function AdminObservabilityInner() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="渠道名称">
+            <Field label={t("渠道名称")}>
               <Input
                 value={channelName}
                 onChange={(e) => setChannelName(e.target.value)}
-                placeholder="例如：集群基础设施运维群"
+                placeholder={t("例如：集群基础设施运维群")}
               />
             </Field>
-            <Field label="渠道类型">
+            <Field label={t("渠道类型")}>
               <Select
                 value={channelType}
                 onChange={(e) => setChannelType(e.target.value as AlertChannelItem["type"])}
               >
                 {CHANNEL_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {t(opt.label)}
                   </option>
                 ))}
               </Select>
@@ -1284,25 +1300,25 @@ function AdminObservabilityInner() {
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="订阅告警级别">
+            <Field label={t("订阅告警级别")}>
               <Select
                 value={channelSeverity}
                 onChange={(e) => setChannelSeverity(e.target.value as "all" | "critical")}
               >
-                <option value="all">全部告警（警告 + 严重）</option>
-                <option value="critical">仅严重告警</option>
+                <option value="all">{t("全部告警（警告 + 严重）")}</option>
+                <option value="critical">{t("仅严重告警")}</option>
               </Select>
             </Field>
-            <Field label="签名密钥（选填）">
+            <Field label={t("签名密钥（选填）")}>
               <Input
                 value={channelSecret}
                 onChange={(e) => setChannelSecret(e.target.value)}
-                placeholder="选填，自动附加 HMAC-SHA256 签名"
+                placeholder={t("选填，自动附加 HMAC-SHA256 签名")}
               />
             </Field>
           </div>
 
-          <Field label="接收地址">
+          <Field label={t("接收地址")}>
             <Input
               value={channelUrl}
               onChange={(e) => setChannelUrl(e.target.value)}
@@ -1316,7 +1332,7 @@ function AdminObservabilityInner() {
       <Modal
         open={ruleModalOpen}
         onClose={() => setRuleModalOpen(false)}
-        title={editingRuleId ? "编辑监控规则" : "添加监控规则"}
+        title={editingRuleId ? t("编辑监控规则") : t("添加监控规则")}
         width="max-w-lg"
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -1325,18 +1341,18 @@ function AdminObservabilityInner() {
               onClick={() => void handleResetDefaultRules()}
               disabled={savingRule}
             >
-              恢复默认规则
+              {t("恢复默认规则")}
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="ghost" onClick={() => setRuleModalOpen(false)}>
-                取消
+                {t("取消")}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => void handleSaveRule()}
                 disabled={savingRule || !ruleDirty}
               >
-                {savingRule ? "保存中..." : "保存规则"}
+                {savingRule ? t("保存中...") : t("保存规则")}
               </Button>
             </div>
           </div>
@@ -1344,21 +1360,21 @@ function AdminObservabilityInner() {
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="规则名称">
+            <Field label={t("规则名称")}>
               <Input
                 value={ruleTitle}
                 onChange={(e) => setRuleTitle(e.target.value)}
-                placeholder="例如：服务器内存占用告警"
+                placeholder={t("例如：服务器内存占用告警")}
               />
             </Field>
-            <Field label="评估指标类型">
+            <Field label={t("评估指标类型")}>
               <Select
                 value={ruleMetric}
                 onChange={(e) => handleMetricChange(e.target.value as AlertRuleItem["metric"])}
               >
                 {ALERT_METRIC_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {t(opt.label)}
                   </option>
                 ))}
               </Select>
@@ -1369,8 +1385,8 @@ function AdminObservabilityInner() {
             <Field
               label={
                 selectedMetricOption.unit !== "event"
-                  ? `触发阈值 (${selectedMetricOption.unit})`
-                  : "触发条件（状态事件）"
+                  ? tf("触发阈值 ({unit})", { unit: selectedMetricOption.unit })
+                  : t("触发条件（状态事件）")
               }
             >
               {selectedMetricOption.unit !== "event" ? (
@@ -1406,65 +1422,68 @@ function AdminObservabilityInner() {
                 />
               )}
             </Field>
-            <Field label="持续时间 (防抖)">
+            <Field label={t("持续时间 (防抖)")}>
               {selectedMetricOption.unit !== "event" && ruleMetric !== "node_heartbeat_age" ? (
                 <Select
                   value={String(ruleForSeconds || selectedMetricOption.defaultForSeconds)}
                   onChange={(e) => setRuleForSeconds(Number(e.target.value))}
                 >
-                  <option value="15">15 秒（单次采样）</option>
-                  <option value="60">持续 1 分钟</option>
-                  <option value="120">持续 2 分钟</option>
-                  <option value="180">持续 3 分钟</option>
-                  <option value="300">持续 5 分钟</option>
+                  <option value="15">{t("15 秒（单次采样）")}</option>
+                  <option value="60">{t("持续 1 分钟")}</option>
+                  <option value="120">{t("持续 2 分钟")}</option>
+                  <option value="180">{t("持续 3 分钟")}</option>
+                  <option value="300">{t("持续 5 分钟")}</option>
                 </Select>
               ) : (
                 <Input
-                  value="状态变更立即触发"
+                  value={t("状态变更立即触发")}
                   disabled
                   className="bg-[#F7F8FC] text-xs text-[#5B6075]"
                 />
               )}
             </Field>
-            <Field label="告警级别">
+            <Field label={t("告警级别")}>
               <Select
                 value={ruleSeverity}
                 onChange={(e) => setRuleSeverity(e.target.value as "warning" | "critical")}
               >
-                <option value="warning">警告</option>
-                <option value="critical">严重</option>
+                <option value="warning">{t("警告")}</option>
+                <option value="critical">{t("严重")}</option>
               </Select>
             </Field>
           </div>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <Field label="作用范围">
+            <Field label={t("作用范围")}>
               <Select value={ruleScope} onChange={(e) => setRuleScope(e.target.value)}>
-                <option value="all">全部工作区实例</option>
-                <option value="platform">平台计算节点</option>
-                {tenants.map((t) => (
-                  <option key={t.metadata.name} value={t.metadata.name}>
-                    指定工作区：{t.spec.displayName || t.metadata.name} ({t.metadata.name})
+                <option value="all">{t("全部工作区实例")}</option>
+                <option value="platform">{t("平台计算节点")}</option>
+                {tenants.map((tenant) => (
+                  <option key={tenant.metadata.name} value={tenant.metadata.name}>
+                    {tf("指定工作区：{displayName} ({name})", {
+                      displayName: tenant.spec.displayName || tenant.metadata.name,
+                      name: tenant.metadata.name,
+                    })}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="启用状态">
+            <Field label={t("启用状态")}>
               <Select
                 value={ruleEnabled ? "enabled" : "disabled"}
                 onChange={(e) => setRuleEnabled(e.target.value === "enabled")}
               >
-                <option value="enabled">已启用（实时评估与通知）</option>
-                <option value="disabled">已停用（静默不触发）</option>
+                <option value="enabled">{t("已启用（实时评估与通知）")}</option>
+                <option value="disabled">{t("已停用（静默不触发）")}</option>
               </Select>
             </Field>
           </div>
 
-          <Field label="规则说明">
+          <Field label={t("规则说明")}>
             <Input
               value={ruleDesc}
               onChange={(e) => setRuleDesc(e.target.value)}
-              placeholder="描述该规则触发时的运维处置建议..."
+              placeholder={t("描述该规则触发时的运维处置建议...")}
             />
           </Field>
         </div>

@@ -9,6 +9,7 @@ import { subscribeResourceWatch } from "../../../console/lib/ws";
 import type { AppConfigField, AppConfigOption, AppItem, InstanceAddon, RegistryArtifact } from "../../../console/lib/types";
 import { defaultAppConfigValues, resolveRichApp } from "../../../console/lib/presets";
 import { CONFIG_OPTIONS_SOURCE_ADDON_MAPS, mergeDynamicFieldOptions, useAddonMapOptions } from "./shared";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -69,6 +70,7 @@ export function GameConfigEditor({
   disabled?: boolean;
   syncUrlParams?: boolean;
 }) {
+  const { t, tf } = useWebI18n();
   const { apiFetch, token } = useConsole();
   const versionSelectId = useId();
   const app = useMemo(() => resolveRichApp(rawApp.metadata.name, [rawApp]) || rawApp, [rawApp]);
@@ -296,11 +298,11 @@ export function GameConfigEditor({
       if (filter === "modified" && !isModified(f)) return false;
       const { category } = parseGroupParts(f.group);
       if (!normalizedQuery) return category === activeCategory;
-      const hay = `${f.label} ${f.name} ${f.help || ""} ${f.envKey || ""} ${category}`.toLowerCase();
+      const hay = `${f.label} ${t(f.label)} ${f.labelEn || ""} ${f.name} ${f.help || ""} ${f.help ? t(f.help) : ""} ${f.helpEn || ""} ${f.envKey || ""} ${category} ${t(category)}`.toLowerCase();
       return hay.includes(normalizedQuery);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeFields, filter, normalizedQuery, activeCategory, values, defaults]);
+  }, [scopeFields, filter, normalizedQuery, activeCategory, values, defaults, t]);
 
   const visibleCategories = useMemo(() => {
     if (normalizedQuery || filter === "modified") {
@@ -397,11 +399,11 @@ export function GameConfigEditor({
   const restoreButtonTitle =
     activeView === "basic"
       ? basicModifiedCount > 0
-        ? `恢复基础设置为默认值（当前已改 ${basicModifiedCount} 项）`
-        : "当前基础设置均为默认值"
+        ? tf("恢复基础设置为默认值（当前已改 {basicModifiedCount} 项）", { basicModifiedCount })
+        : t("当前基础设置均为默认值")
       : currentScopeModifiedCount > 0
-        ? `恢复${advancedScopes.length > 1 ? activeScope : "高级设置"}为默认值（当前已改 ${currentScopeModifiedCount} 项）`
-        : "当前范围均为默认值";
+        ? tf("恢复{v0}为默认值（当前已改 {v1} 项）", { v0: advancedScopes.length > 1 ? t(activeScope) : t("高级设置"), v1: currentScopeModifiedCount })
+        : t("当前范围均为默认值");
   const showSingleWorldGenBadge =
     visibleCategories.length === 1 &&
     (visibleCategories[0].startsWith("生成 ·") || visibleCategories[0].includes("世界生成"));
@@ -417,7 +419,7 @@ export function GameConfigEditor({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075]">
                 <Sparkles className="h-3.5 w-3.5 text-[#2B3AE8]" />
-                预设
+                {t("预设")}
               </span>
               {presets.map((p) => {
                 const active = activePresetId === p.id;
@@ -427,7 +429,7 @@ export function GameConfigEditor({
                     key={p.id}
                     type="button"
                     disabled={disabled}
-                    title={p.description ? `${p.name} — ${p.description}` : p.name}
+                    title={p.description ? `${t(p.name)} — ${t(p.description)}` : t(p.name)}
                     onClick={() => applyPreset(p.id)}
                     className={cx(
                       "h-7 rounded-md border px-2.5 text-xs font-medium transition",
@@ -437,7 +439,7 @@ export function GameConfigEditor({
                       focusRing,
                     )}
                   >
-                    {shortName}
+                    {t(shortName)}
                   </button>
                 );
               })}
@@ -451,13 +453,13 @@ export function GameConfigEditor({
               {versions.length >= 1 && onVersionChange ? (
                 <div className="relative inline-flex items-center gap-2">
                   <label htmlFor={versionSelectId} className="text-xs font-medium text-[#5B6075]">
-                    游戏版本
+                    {t("游戏版本")}
                   </label>
                   <Select
                     id={versionSelectId}
                     name="gameVersion"
                     disabled={disabled}
-                    title={upgradeAvailable ? `有新版本 ${newestVersion}，选择后保存即可升级` : undefined}
+                    title={upgradeAvailable ? tf("有新版本 {newestVersion}，选择后保存即可升级", { newestVersion }) : undefined}
                     value={version && versions.includes(version) ? version : defaultVersion}
                     onChange={(e) => onVersionChange(e.target.value)}
                     className="h-7 w-auto rounded-lg border-[#D5DAEE] pl-2.5 font-mono text-xs font-semibold"
@@ -468,14 +470,14 @@ export function GameConfigEditor({
                       return (
                         <option key={ver} value={ver}>
                           {ver}
-                          {isNewest ? " · 最新" : isPinnedDefault ? " · 默认" : ""}
+                          {isNewest ? t(" · 最新") : isPinnedDefault ? t(" · 默认") : ""}
                         </option>
                       );
                     })}
                   </Select>
                   {upgradeAvailable && (
                     <span
-                      aria-label="有新版本可升级"
+                      aria-label={t("有新版本可升级")}
                       className="pointer-events-none absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#2B3AE8] ring-2 ring-white"
                     />
                   )}
@@ -483,7 +485,7 @@ export function GameConfigEditor({
               ) : (
                 <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-white px-2.5 text-xs font-medium text-[#5B6075] ring-1 ring-[#E3E6F2]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" />
-                  <span>游戏版本</span>
+                  <span>{t("游戏版本")}</span>
                   <Mono className="font-semibold text-[#14161F]">
                     {version || defaultVersion || versions[0]}
                   </Mono>
@@ -500,7 +502,7 @@ export function GameConfigEditor({
           {advancedFields.length > 0 ? (
             <Segmented
               size="sm"
-              label="配置模式切换"
+              label={t("配置模式切换")}
               value={activeView}
               onChange={(v) => {
                 const next = v as "basic" | "advanced";
@@ -511,8 +513,8 @@ export function GameConfigEditor({
                 });
               }}
               items={[
-                { value: "basic", label: "基础设置" },
-                { value: "advanced", label: "高级设置" },
+                { value: "basic", label: t("基础设置") },
+                { value: "advanced", label: t("高级设置") },
               ]}
             />
           ) : (
@@ -530,10 +532,10 @@ export function GameConfigEditor({
                 )}
               >
                 <Sparkles className="h-3.5 w-3.5 text-[var(--gp-accent)]" />
-                <span>{presets.length > 0 && versions.length > 0 && onVersionChange ? "预设 · 版本" : presets.length > 0 ? "预设" : "版本"}</span>
+                <span>{presets.length > 0 && versions.length > 0 && onVersionChange ? t("预设 · 版本") : presets.length > 0 ? t("预设") : t("版本")}</span>
                 {upgradeAvailable && (
                   <span
-                    aria-label="有新版本可升级"
+                    aria-label={t("有新版本可升级")}
                     className="h-1.5 w-1.5 rounded-full bg-[#2B3AE8]"
                   />
                 )}
@@ -544,7 +546,7 @@ export function GameConfigEditor({
                 type="button"
                 disabled={activeModifiedCount === 0}
                 title={restoreButtonTitle}
-                aria-label="恢复默认"
+                aria-label={t("恢复默认")}
                 onClick={restoreActiveDefaults}
                 className={cx(
                   "inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6075] transition-colors hover:bg-[#F4F6FB] hover:text-[#14161F] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-[#5B6075]",
@@ -564,7 +566,7 @@ export function GameConfigEditor({
           <div className="flex flex-wrap items-center gap-2.5">
             <Segmented
               size="sm"
-              label="配置模式切换"
+              label={t("配置模式切换")}
               value={activeView}
               onChange={(v) => {
                 const next = v as "basic" | "advanced";
@@ -575,8 +577,8 @@ export function GameConfigEditor({
                 });
               }}
               items={[
-                { value: "basic", label: "基础设置" },
-                { value: "advanced", label: "高级设置" },
+                { value: "basic", label: t("基础设置") },
+                { value: "advanced", label: t("高级设置") },
               ]}
             />
 
@@ -585,7 +587,7 @@ export function GameConfigEditor({
                 <span className="h-4 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
                 <Segmented
                   size="sm"
-                  label="世界或规则维度切换"
+                  label={t("世界或规则维度切换")}
                   value={activeScope}
                   onChange={(scope) => {
                     setActiveScope(scope);
@@ -596,9 +598,9 @@ export function GameConfigEditor({
                     const scopeDisabled = isDst && scope === "洞穴世界" && !cavesEnabled;
                     return {
                       value: scope,
-                      label: scope,
+                      label: t(scope),
                       disabled: scopeDisabled,
-                      title: scopeDisabled ? "请先在「基础设置」中开启「启用洞穴世界」" : undefined,
+                      title: scopeDisabled ? t("请先在「基础设置」中开启「启用洞穴世界」") : undefined,
                     };
                   })}
                 />
@@ -617,7 +619,7 @@ export function GameConfigEditor({
               className="disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[#3D4258]"
               onClick={restoreActiveDefaults}
             >
-              恢复默认
+              {t("恢复默认")}
             </Button>
           )}
         </div>
@@ -644,7 +646,7 @@ export function GameConfigEditor({
 
           {basicBooleans.length > 0 && (
             <div className={cx("space-y-2.5", basicNonBoolean.length > 0 && "border-t border-[#EEF0F7] pt-4")}>
-              <div className="text-xs font-medium text-[#5B6075]">特性开关</div>
+              <div className="text-xs font-medium text-[#5B6075]">{t("特性开关")}</div>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {basicBooleans.map((f) => {
                   const switchId = `game-cfg-${f.name}`;
@@ -654,7 +656,7 @@ export function GameConfigEditor({
                   return (
                     <div
                       key={f.name}
-                      title={f.help ? `${f.label} — ${f.help}` : f.label}
+                      title={f.help ? `${t(f.label)} — ${t(f.help)}` : t(f.label)}
                       className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F8FC] px-4 py-3"
                     >
                       <div className="flex min-w-0 items-center gap-2">
@@ -662,12 +664,12 @@ export function GameConfigEditor({
                           htmlFor={switchId}
                           className="cursor-pointer truncate text-[13px] font-medium text-[#14161F] select-none"
                         >
-                          {f.label}
+                          {t(f.label)}
                         </label>
                         {modified && (
                           <span
-                            aria-label="已修改"
-                            title="已修改"
+                            aria-label={t("已修改")}
+                            title={t("已修改")}
                             className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#2B3AE8]"
                           />
                         )}
@@ -693,7 +695,7 @@ export function GameConfigEditor({
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
               <Input
-                placeholder="搜索参数名称或说明..."
+                placeholder={t("搜索参数名称或说明...")}
                 value={query}
                 onChange={(e) => handleQueryChange(e.target.value)}
                 className="h-9 bg-[#F7F8FC] pl-8.5 pr-8 text-xs focus:bg-white"
@@ -701,7 +703,7 @@ export function GameConfigEditor({
               {query && (
                 <button
                   type="button"
-                  aria-label="清空搜索"
+                  aria-label={t("清空搜索")}
                   onClick={() => handleQueryChange("")}
                   className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-[#8A90A6] hover:bg-[#E8ECF5] hover:text-[#14161F]"
                 >
@@ -722,7 +724,7 @@ export function GameConfigEditor({
                         focusRing,
                       )}
                     >
-                      <span>{activeScope}</span>
+                      <span>{t(activeScope)}</span>
                       <ChevronDown className="h-3.5 w-3.5 text-[#8A90A6]" />
                     </button>
                     <span className="h-3 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
@@ -740,7 +742,7 @@ export function GameConfigEditor({
                         focusRing,
                       )}
                     >
-                      <span className="truncate">{compactCategoryLabel}</span>
+                      <span className="truncate">{t(compactCategoryLabel)}</span>
                       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" />
                     </button>
                     <span className="h-3 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
@@ -758,7 +760,7 @@ export function GameConfigEditor({
                     focusRing,
                   )}
                 >
-                  <span>仅看已改</span>
+                  <span>{t("仅看已改")}</span>
                   {currentScopeModifiedCount > 0 && (
                     <span
                       className={cx(
@@ -775,13 +777,13 @@ export function GameConfigEditor({
               </div>
 
               <span className="shrink-0 pl-1 text-[11px] tabular-nums text-[#8A90A6]">
-                {matchedAdvancedFields.length} 项
+                {matchedAdvancedFields.length} {t("项")}
               </span>
             </div>
 
             {showSingleWorldGenBadge && (
               <div className="flex items-center gap-2">
-                <Badge tone="warning">仅新世界生效</Badge>
+                <Badge tone="warning">{t("仅新世界生效")}</Badge>
               </div>
             )}
           </div>
@@ -793,17 +795,17 @@ export function GameConfigEditor({
                 (categories.length <= 4 ? (
                   <Segmented
                     size="sm"
-                    label="参数分类"
+                    label={t("参数分类")}
                     value={normalizedQuery ? "" : activeCategory}
                     onChange={(cat) => {
                       handleQueryChange("");
                       setActiveCategory(cat);
                     }}
-                    items={categories.map((cat) => ({ value: cat, label: cat }))}
+                    items={categories.map((cat) => ({ value: cat, label: t(cat) }))}
                   />
                 ) : (
                   <Select
-                    aria-label="参数分类"
+                    aria-label={t("参数分类")}
                     value={activeCategory}
                     onChange={(e) => {
                       handleQueryChange("");
@@ -813,7 +815,7 @@ export function GameConfigEditor({
                   >
                     {categories.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {t(cat)}
                       </option>
                     ))}
                   </Select>
@@ -824,7 +826,7 @@ export function GameConfigEditor({
               <div className="relative w-44 flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                 <Input
-                  placeholder="搜索参数..."
+                  placeholder={t("搜索参数...")}
                   value={query}
                   onChange={(e) => handleQueryChange(e.target.value)}
                   className="h-8 bg-white pl-8 text-xs"
@@ -833,17 +835,17 @@ export function GameConfigEditor({
 
               <Segmented
                 size="sm"
-                label="全部或已修改过滤"
+                label={t("全部或已修改过滤")}
                 value={filter}
                 onChange={(v) => setFilter(v as "all" | "modified")}
                 items={[
-                  { value: "all", label: "全部" },
+                  { value: "all", label: t("全部") },
                   {
                     value: "modified",
-                    title: currentScopeModifiedCount > 0 ? `已修改 ${currentScopeModifiedCount} 项` : "暂无已修改参数",
+                    title: currentScopeModifiedCount > 0 ? tf("已修改 {v0} 项", { v0: currentScopeModifiedCount }) : t("暂无已修改参数"),
                     label: (
                       <span className="relative inline-flex items-center">
-                        已改
+                        {t("已改")}
                         {currentScopeModifiedCount > 0 && (
                           <span
                             aria-hidden
@@ -860,10 +862,10 @@ export function GameConfigEditor({
 
           <div className="space-y-3">
             <div className="hidden min-h-6 flex-wrap items-center gap-2 text-xs text-[#8A90A6] sm:flex">
-              {showSingleWorldGenBadge && <Badge tone="warning">仅新世界生效</Badge>}
+              {showSingleWorldGenBadge && <Badge tone="warning">{t("仅新世界生效")}</Badge>}
               <span className="tabular-nums">
-                共 {matchedAdvancedFields.length} 项
-                {currentScopeModifiedCount > 0 ? ` · 已改 ${currentScopeModifiedCount} 项` : ""}
+                {t("共")} {matchedAdvancedFields.length} {t("项")}
+                {currentScopeModifiedCount > 0 ? tf(" · 已改 {v0} 项", { v0: currentScopeModifiedCount }) : ""}
               </span>
             </div>
 
@@ -888,8 +890,8 @@ export function GameConfigEditor({
                   >
                     {visibleCategories.length > 1 && (
                       <div className="mb-3 flex items-center gap-2">
-                        <h4 className="text-xs font-semibold text-[#5B6075]">{cat}</h4>
-                        {isWorldGen && <Badge tone="warning">仅新世界生效</Badge>}
+                        <h4 className="text-xs font-semibold text-[#5B6075]">{t(cat)}</h4>
+                        {isWorldGen && <Badge tone="warning">{t("仅新世界生效")}</Badge>}
                       </div>
                     )}
 
@@ -912,14 +914,14 @@ export function GameConfigEditor({
 
               {matchedAdvancedFields.length === 0 && (
                 <div className="flex min-h-[clamp(240px,38dvh,360px)] flex-col items-center justify-center gap-2 text-center text-sm text-[#8A90A6] sm:min-h-[320px]">
-                  <span>{filter === "modified" && !normalizedQuery ? "当前范围暂无已修改的参数" : "未找到匹配参数"}</span>
+                  <span>{filter === "modified" && !normalizedQuery ? t("当前范围暂无已修改的参数") : t("未找到匹配参数")}</span>
                   {filter === "modified" && !normalizedQuery && (
                     <button
                       type="button"
                       onClick={() => setFilter("all")}
                       className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
                     >
-                      查看全部参数
+                      {t("查看全部参数")}
                     </button>
                   )}
                 </div>
@@ -932,7 +934,7 @@ export function GameConfigEditor({
       {/* Mobile Dedicated Bottom Sheet 1: Scope & Category Picker (Airy, single-purpose) */}
       <MobileConfigSheet
         open={mobileSheet === "filter"}
-        title="切换范围与分类"
+        title={t("切换范围与分类")}
         onClose={() => setMobileSheet(null)}
         footer={
           <div className="flex items-center justify-between gap-3">
@@ -948,13 +950,13 @@ export function GameConfigEditor({
                   setMobileSheet(null);
                 }}
               >
-                恢复默认
+                {t("恢复默认")}
               </Button>
             ) : (
               <div />
             )}
             <Button type="button" size="sm" variant="primary" onClick={() => setMobileSheet(null)}>
-              完成
+              {t("完成")}
             </Button>
           </div>
         }
@@ -962,7 +964,7 @@ export function GameConfigEditor({
         <div className="space-y-5">
           {advancedScopes.length > 1 && (
             <div className="space-y-2.5">
-              <div className="text-xs font-semibold text-[#5B6075]">世界维度</div>
+              <div className="text-xs font-semibold text-[#5B6075]">{t("世界维度")}</div>
               <div className="grid grid-cols-2 gap-2.5">
                 {advancedScopes.map((scope) => {
                   const scopeDisabled = isDst && scope === "洞穴世界" && !cavesEnabled;
@@ -972,7 +974,7 @@ export function GameConfigEditor({
                       key={scope}
                       type="button"
                       disabled={scopeDisabled}
-                      title={scopeDisabled ? "请先在「基础设置」中开启「启用洞穴世界」" : undefined}
+                      title={scopeDisabled ? t("请先在「基础设置」中开启「启用洞穴世界」") : undefined}
                       onClick={() => {
                         setActiveScope(scope);
                         setQuery("");
@@ -986,7 +988,7 @@ export function GameConfigEditor({
                         focusRing,
                       )}
                     >
-                      <span>{scope}</span>
+                      <span>{t(scope)}</span>
                     </button>
                   );
                 })}
@@ -997,8 +999,8 @@ export function GameConfigEditor({
           {categories.length > 1 && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#5B6075]">参数分类</span>
-                <span className="text-[11px] text-[#8A90A6]">共 {categories.length} 个分类</span>
+                <span className="text-xs font-semibold text-[#5B6075]">{t("参数分类")}</span>
+                <span className="text-[11px] text-[#8A90A6]">{t("共")} {categories.length} {t("个分类")}</span>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 {categories.map((cat) => {
@@ -1023,9 +1025,9 @@ export function GameConfigEditor({
                         focusRing,
                       )}
                     >
-                      <span className="line-clamp-1 text-[13px] font-semibold leading-snug">{shortCat}</span>
+                      <span className="line-clamp-1 text-[13px] font-semibold leading-snug">{t(shortCat)}</span>
                       <span className={cx("text-[11px] tabular-nums", active ? "text-[var(--gp-accent)]/80" : "text-[#8A90A6]")}>
-                        {count} 项{isWorldGen ? " · 仅新世界" : ""}
+                        {count} {t("项")}{isWorldGen ? t(" · 仅新世界") : ""}
                       </span>
                     </button>
                   );
@@ -1039,12 +1041,12 @@ export function GameConfigEditor({
       {/* Mobile Dedicated Bottom Sheet 2: Presets & Game Version (Airy, spacious cards) */}
       <MobileConfigSheet
         open={mobileSheet === "presets"}
-        title={presets.length > 0 && versions.length > 0 && onVersionChange ? "玩法预设与版本" : presets.length > 0 ? "玩法预设" : "游戏版本"}
+        title={presets.length > 0 && versions.length > 0 && onVersionChange ? t("玩法预设与版本") : presets.length > 0 ? t("玩法预设") : t("游戏版本")}
         onClose={() => setMobileSheet(null)}
         footer={
           <div className="flex justify-end">
             <Button type="button" size="sm" variant="primary" onClick={() => setMobileSheet(null)}>
-              完成
+              {t("完成")}
             </Button>
           </div>
         }
@@ -1054,11 +1056,11 @@ export function GameConfigEditor({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label htmlFor={`${versionSelectId}-mobile`} className="text-xs font-semibold text-[#5B6075]">
-                  游戏版本
+                  {t("游戏版本")}
                 </label>
                 {upgradeAvailable && (
                   <span className="rounded-full bg-[#EEF1FF] px-2 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
-                    可升级至 {newestVersion}
+                    {t("可升级至")} {newestVersion}
                   </span>
                 )}
               </div>
@@ -1077,7 +1079,7 @@ export function GameConfigEditor({
                     return (
                       <option key={ver} value={ver}>
                         {ver}
-                        {isNewest ? " · 最新" : isPinnedDefault ? " · 默认" : ""}
+                        {isNewest ? t(" · 最新") : isPinnedDefault ? t(" · 默认") : ""}
                       </option>
                     );
                   })}
@@ -1092,7 +1094,7 @@ export function GameConfigEditor({
 
           {presets.length > 0 && (
             <div className="space-y-2.5">
-              <div className="text-xs font-semibold text-[#5B6075]">一键套用玩法预设</div>
+              <div className="text-xs font-semibold text-[#5B6075]">{t("一键套用玩法预设")}</div>
               <div className="space-y-2">
                 {presets.map((p) => {
                   const active = activePresetId === p.id;
@@ -1116,10 +1118,10 @@ export function GameConfigEditor({
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className={cx("text-sm font-semibold", active ? "text-[var(--gp-accent)]" : "text-[#14161F]")}>
-                          {shortName}
+                          {t(shortName)}
                         </div>
                         {p.description && (
-                          <div className="text-xs leading-relaxed text-[#5B6075]">{p.description}</div>
+                          <div className="text-xs leading-relaxed text-[#5B6075]">{t(p.description)}</div>
                         )}
                       </div>
                       {active && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gp-accent)]" />}
@@ -1148,6 +1150,7 @@ function MobileConfigSheet({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useWebI18n();
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:hidden">
@@ -1168,7 +1171,7 @@ function MobileConfigSheet({
             <h3 className="text-[15px] font-semibold text-[#14161F]">{title}</h3>
             <button
               type="button"
-              aria-label="关闭"
+              aria-label={t("关闭")}
               onClick={onClose}
               className={cx(
                 "flex h-8 w-8 items-center justify-center rounded-full bg-[#F4F6FB] text-[#5B6075] transition-colors hover:bg-[#E8ECF5] hover:text-[#14161F]",
@@ -1208,6 +1211,9 @@ function ConfigFieldControl({
   disabled?: boolean;
   onUpdate: (val: string) => void;
 }) {
+  const { locale, t } = useWebI18n();
+  const displayLabel = locale === "en" && f.labelEn ? f.labelEn : t(f.label);
+  const displayHelp = f.help ? (locale === "en" && f.helpEn ? f.helpEn : t(f.help)) : "";
   const selectOptions = useMemo(() => {
     if (f.type !== "select") return f.options || [];
     if (f.optionsSource === CONFIG_OPTIONS_SOURCE_ADDON_MAPS) {
@@ -1231,13 +1237,13 @@ function ConfigFieldControl({
         <div className="flex min-w-0 items-center gap-1.5">
           <label
             htmlFor={id}
-            title={f.help ? `${f.label} (${f.name}) — ${f.help}` : `${f.label} (${f.name})`}
+            title={displayHelp ? `${displayLabel} (${f.name}) — ${displayHelp}` : `${displayLabel} (${f.name})`}
             className="truncate text-[13px] font-medium text-[#3D4258]"
           >
-            {f.label}
+            {displayLabel}
             {f.required && <span className="ml-1 text-[#D92D20]">*</span>}
           </label>
-          {modified && <span className="shrink-0 text-[11px] font-medium text-[var(--gp-accent)]">已改</span>}
+          {modified && <span className="shrink-0 text-[11px] font-medium text-[var(--gp-accent)]">{t("已改")}</span>}
         </div>
 
         {isKleiToken ? (
@@ -1247,7 +1253,7 @@ function ConfigFieldControl({
             rel="noreferrer"
             className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--gp-accent)] hover:underline"
           >
-            获取 Klei 令牌
+            {t("获取 Klei 令牌")}
             <ExternalLink className="h-3 w-3" />
           </a>
         ) : isSlider ? (
@@ -1257,7 +1263,7 @@ function ConfigFieldControl({
 
       {f.type === "boolean" ? (
         <div className="flex h-10 items-center justify-between rounded-xl bg-[#F7F8FC] px-3.5 text-[13px] text-[#5B6075]">
-          <span>{checked ? "已开启" : "已关闭"}</span>
+          <span>{checked ? t("已开启") : t("已关闭")}</span>
           <Switch
             id={id}
             checked={checked}
@@ -1275,7 +1281,7 @@ function ConfigFieldControl({
         >
           {selectOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {locale === "en" && opt.labelEn ? opt.labelEn : t(opt.label)}
             </option>
           ))}
         </Select>

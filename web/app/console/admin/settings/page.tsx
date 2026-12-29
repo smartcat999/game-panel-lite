@@ -30,6 +30,7 @@ import type {
   StorageSettingSpec,
 } from "../../lib/types";
 import { errorMessage } from "../../lib/session";
+import { trWeb, useWebI18n } from "../../../lib/i18n";
 import { RegistrySettingsPanel } from "../../../components/console/admin/RegistrySettingsPanel";
 import { MailSettingsPanel } from "../../../components/console/admin/MailSettingsPanel";
 import { AboutReleasePanel } from "../../../components/console/admin/AboutReleasePanel";
@@ -132,17 +133,17 @@ function inferVendorPreset(endpoint?: string): S3VendorPreset {
   return "custom";
 }
 
-function formatDateTime(iso?: string): string {
+function formatDateTime(iso?: string, locale: "zh" | "en" = "zh"): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("zh-CN", { hour12: false });
+  return d.toLocaleString(locale === "en" ? "en-US" : "zh-CN", { hour12: false });
 }
 
 function formatCountdown(iso?: string, nowMs = Date.now()): string {
   if (!iso) return "";
   const diff = Math.floor((new Date(iso).getTime() - nowMs) / 1000);
-  if (diff <= 0) return "已过期";
+  if (diff <= 0) return trWeb("已过期");
   const min = Math.floor(diff / 60);
   const sec = diff % 60;
   return `${min}:${String(sec).padStart(2, "0")}`;
@@ -150,6 +151,7 @@ function formatCountdown(iso?: string, nowMs = Date.now()): string {
 
 export default function AdminSettingsPage() {
   const { apiFetch, toast, capabilities, isLite, releaseInfo, refreshReleaseInfo } = useConsole();
+  const { locale, t, tf } = useWebI18n();
   const hasCloudBinding = Boolean(capabilities.features.cloudBinding);
   const hasReleaseCheck = Boolean(capabilities.features.releaseCheck);
   const hasFullObsStack = Boolean(capabilities.features.observabilityStack || capabilities.features.alerts);
@@ -337,7 +339,7 @@ export default function AdminSettingsPage() {
             }));
           }
         } else if (!silent) {
-          toast("error", await errorMessage(setResp, "加载系统设置失败"));
+          toast("error", await errorMessage(setResp, t("加载系统设置失败")));
         }
 
         if (bindResp && bindResp.ok) {
@@ -358,7 +360,7 @@ export default function AdminSettingsPage() {
         setRefreshing(false);
       }
     },
-    [apiFetch, hasCloudBinding, toast],
+    [apiFetch, hasCloudBinding, toast, t],
   );
 
   useEffect(() => {
@@ -405,12 +407,16 @@ export default function AdminSettingsPage() {
         body: JSON.stringify(buildPayload(target)),
       });
       if (!resp.ok) {
-        toast("error", await errorMessage(resp, "连通性测试失败"));
+        toast("error", await errorMessage(resp, t("连通性测试失败")));
         return;
       }
       const res = (await resp.json()) as PlatformSettingTestResult;
-      const ms = typeof res.latencyMs === "number" ? `（${res.latencyMs}ms）` : "";
-      toast(res.ok ? "success" : "error", `${res.message || (res.ok ? "连通性校验通过" : "连接失败")}${ms}`);
+      const baseMsg = res.message || (res.ok ? t("连通性校验通过") : t("连接失败"));
+      const msg =
+        typeof res.latencyMs === "number"
+          ? tf("{message}（{ms}ms）", { message: baseMsg, ms: res.latencyMs })
+          : baseMsg;
+      toast(res.ok ? "success" : "error", msg);
     } finally {
       setTesting(false);
     }
@@ -424,10 +430,10 @@ export default function AdminSettingsPage() {
         body: JSON.stringify(buildPayload(target)),
       });
       if (!resp.ok) {
-        toast("error", await errorMessage(resp, "保存配置失败"));
+        toast("error", await errorMessage(resp, t("保存配置失败")));
         return;
       }
-      toast("success", "配置已保存并热生效");
+      toast("success", t("配置已保存并热生效"));
       await loadSettings(true);
     } finally {
       setSaving(false);
@@ -442,10 +448,10 @@ export default function AdminSettingsPage() {
         method: "DELETE",
       });
       if (!resp.ok) {
-        toast("error", await errorMessage(resp, "恢复默认失败"));
+        toast("error", await errorMessage(resp, t("恢复默认失败")));
         return;
       }
-      toast("success", "已恢复默认配置并热生效");
+      toast("success", t("已恢复默认配置并热生效"));
       setResetTarget(null);
       await loadSettings(true);
     } finally {
@@ -462,7 +468,7 @@ export default function AdminSettingsPage() {
           method: "DELETE",
         });
         if (!delRes.ok && delRes.status !== 404) {
-          throw new Error(await errorMessage(delRes, "清理旧连接失败"));
+          throw new Error(await errorMessage(delRes, t("清理旧连接失败")));
         }
       }
       const res = await apiFetch(BINDINGS_API, {
@@ -478,14 +484,14 @@ export default function AdminSettingsPage() {
         }),
       });
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "发起云端授权失败"));
+        throw new Error(await errorMessage(res, t("发起云端授权失败")));
       }
       const created = (await res.json()) as CloudBinding;
       setBinding(created);
-      toast("success", "已发起设备授权，正在获取确认码");
+      toast("success", t("已发起设备授权，正在获取确认码"));
       window.setTimeout(() => void loadSettings(true), 800);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "发起云端授权失败");
+      toast("error", err instanceof Error ? err.message : t("发起云端授权失败"));
     } finally {
       setConnectingCloud(false);
     }
@@ -503,16 +509,16 @@ export default function AdminSettingsPage() {
         body: JSON.stringify({ spec: { ...binding.spec, [field]: nextVal } }),
       });
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "更新授权能力失败"));
+        throw new Error(await errorMessage(res, t("更新授权能力失败")));
       }
       const updated = (await res.json()) as CloudBinding;
       setBinding(updated);
       setAllowLobby(Boolean(updated.spec.allowLobby));
       setAllowRelay(Boolean(updated.spec.allowRelay));
       setAllowRemoteControl(Boolean(updated.spec.allowRemoteControl));
-      toast("success", "授权能力已更新");
+      toast("success", t("授权能力已更新"));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "更新授权能力失败");
+      toast("error", err instanceof Error ? err.message : t("更新授权能力失败"));
     } finally {
       setPatchingField(null);
     }
@@ -526,13 +532,13 @@ export default function AdminSettingsPage() {
         method: "DELETE",
       });
       if (!res.ok && res.status !== 404) {
-        throw new Error(await errorMessage(res, "断开连接失败"));
+        throw new Error(await errorMessage(res, t("断开连接失败")));
       }
       setBinding(null);
       setDisconnectOpen(false);
-      toast("success", "已断开与 GamePanel Cloud 的连接");
+      toast("success", t("已断开与 GamePanel Cloud 的连接"));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "断开连接失败");
+      toast("error", err instanceof Error ? err.message : t("断开连接失败"));
     } finally {
       setDisconnecting(false);
     }
@@ -559,37 +565,42 @@ export default function AdminSettingsPage() {
 
   // PageHeader summaries ALWAYS reflect persisted server state, never unsaved draft edits.
   const persistedStorage = storageItem?.storage;
+  const persistedVendorLabel = persistedStorage
+    ? VENDOR_PRESETS[inferVendorPreset(persistedStorage.endpoint)]?.label
+    : undefined;
   const storageSummaryLabel = !persistedStorage
     ? "—"
     : persistedStorage.mode === "embedded"
-      ? "内置本地"
+      ? t("内置本地")
       : persistedStorage.mode === "disabled"
-        ? "已禁用"
-        : VENDOR_PRESETS[inferVendorPreset(persistedStorage.endpoint)]?.label || "外部 S3";
+        ? t("已禁用")
+        : persistedVendorLabel
+          ? t(persistedVendorLabel)
+          : t("外部 S3");
   const persistedObs = obsItem?.observability;
   const obsSummaryLabel = persistedObs?.prometheusURL?.trim()
-    ? "外部接入"
+    ? t("外部接入")
     : isLite
-      ? "内置 7 天"
-      : "未接入";
+      ? t("内置 7 天")
+      : t("未接入");
   const persistedReg = registryItem?.registry;
   const registrySummaryLabel = !persistedReg
     ? "—"
     : persistedReg.mode === "external"
       ? persistedReg.authMode === "cloudBinding"
-        ? "外部（云端）"
-        : "外部镜像站"
+        ? t("外部（云端）")
+        : t("外部镜像站")
       : persistedReg.anonymousAccess && persistedReg.anonymousAccess !== "disabled"
-        ? "内置（已开放）"
-        : "内置本地";
+        ? t("内置（已开放）")
+        : t("内置本地");
   const persistedMail = mailItem?.mail;
   const mailSummaryLabel =
     !persistedMail || !persistedMail.provider || persistedMail.provider === "disabled"
-      ? "未启用"
+      ? t("未启用")
       : persistedMail.provider === "resend"
         ? "Resend"
         : "SMTP";
-  const cloudSummaryLabel = phase ? PHASE_META[phase].label : "未连接";
+  const cloudSummaryLabel = phase ? t(PHASE_META[phase].label) : t("未连接");
 
   const storageDirty = useMemo(() => {
     const base = storageItem?.storage;
@@ -661,12 +672,12 @@ export default function AdminSettingsPage() {
   }, [mailForm, mailItem]);
 
   const tabItems: Array<{ value: SettingTab; label: string }> = [
-    { value: "storage", label: "对象存储" },
-    { value: "registry", label: "镜像站" },
-    { value: "observability", label: hasFullObsStack ? "监控与日志" : "监控时序" },
-    { value: "mail", label: "邮件服务" },
-    ...(hasCloudBinding ? [{ value: "cloud" as const, label: "云端连接" }] : []),
-    ...(hasReleaseCheck ? [{ value: "about" as const, label: "关于" }] : []),
+    { value: "storage", label: t("对象存储") },
+    { value: "registry", label: t("镜像站") },
+    { value: "observability", label: hasFullObsStack ? t("监控与日志") : t("监控时序") },
+    { value: "mail", label: t("邮件服务") },
+    ...(hasCloudBinding ? [{ value: "cloud" as const, label: t("云端连接") }] : []),
+    ...(hasReleaseCheck ? [{ value: "about" as const, label: t("关于") }] : []),
   ];
 
   const handleVendorChange = (nextVendor: S3VendorPreset) => {
@@ -692,29 +703,29 @@ export default function AdminSettingsPage() {
   return (
     <div>
       <PageHeader
-        title="系统设置"
+        title={t("系统设置")}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
-              对象存储 <strong className="font-semibold text-[#14161F]">{storageSummaryLabel}</strong>
+              {t("对象存储")} <strong className="font-semibold text-[#14161F]">{storageSummaryLabel}</strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              镜像站 <strong className="font-semibold text-[#14161F]">{registrySummaryLabel}</strong>
+              {t("镜像站")} <strong className="font-semibold text-[#14161F]">{registrySummaryLabel}</strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              监控时序 <strong className="font-semibold text-[#14161F]">{obsSummaryLabel}</strong>
+              {t("监控时序")} <strong className="font-semibold text-[#14161F]">{obsSummaryLabel}</strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              邮件服务 <strong className="font-semibold text-[#14161F]">{mailSummaryLabel}</strong>
+              {t("邮件服务")} <strong className="font-semibold text-[#14161F]">{mailSummaryLabel}</strong>
             </span>
             {hasCloudBinding && (
               <>
                 <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
                 <span>
-                  云端连接 <strong className="font-semibold text-[#14161F]">{cloudSummaryLabel}</strong>
+                  {t("云端连接")} <strong className="font-semibold text-[#14161F]">{cloudSummaryLabel}</strong>
                 </span>
               </>
             )}
@@ -722,7 +733,7 @@ export default function AdminSettingsPage() {
               <>
                 <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
                 <span>
-                  版本{" "}
+                  {t("版本")}{" "}
                   <strong className="font-mono font-semibold text-[#14161F]">
                     v{releaseInfo.currentVersion}
                   </strong>
@@ -743,18 +754,18 @@ export default function AdminSettingsPage() {
             icon={<RefreshCw className="h-4 w-4" />}
             onClick={() => void loadSettings(false)}
           >
-            刷新
+            {t("刷新")}
           </Button>
         }
       />
 
       <PageTabs<SettingTab>
         className="mb-6"
-        label="系统设置模块"
+        label={t("系统设置模块")}
         value={tab}
         onChange={changeTab}
         items={tabItems}
-        actions={locked ? <Badge tone="warning">只读锁定</Badge> : undefined}
+        actions={locked ? <Badge tone="warning">{t("只读锁定")}</Badge> : undefined}
       />
 
       <Card className="flex flex-col overflow-hidden sm:min-h-[520px]">
@@ -768,11 +779,11 @@ export default function AdminSettingsPage() {
         ) : tab === "storage" ? (
           <>
             <div className="flex min-h-[60px] flex-col gap-2.5 border-b border-[#EEF0F7] px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6">
-              <span className="shrink-0 text-sm font-medium text-[#14161F]">存储服务商</span>
+              <span className="shrink-0 text-sm font-medium text-[#14161F]">{t("存储服务商")}</span>
               <div
                 className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible sm:pb-0"
                 role="radiogroup"
-                aria-label="存储服务商"
+                aria-label={t("存储服务商")}
               >
                 {embeddedAvailable && (
                   <button
@@ -794,7 +805,7 @@ export default function AdminSettingsPage() {
                         : "text-[#5B6075] hover:bg-[#F3F5FB] hover:text-[#14161F]"
                     }`}
                   >
-                    内置本地
+                    {t("内置本地")}
                   </button>
                 )}
                 {VENDOR_ORDER.map((vendorKey) => {
@@ -813,7 +824,7 @@ export default function AdminSettingsPage() {
                           : "text-[#5B6075] hover:bg-[#F3F5FB] hover:text-[#14161F]"
                       }`}
                     >
-                      {VENDOR_PRESETS[vendorKey].label}
+                      {t(VENDOR_PRESETS[vendorKey].label)}
                     </button>
                   );
                 })}
@@ -822,22 +833,22 @@ export default function AdminSettingsPage() {
 
             {isStorageEmbedded ? (
               <dl className="divide-y divide-[#EEF0F7]">
-                <SettingInfoRow label="存储引擎" value="内置本地存储（VersityGW）" />
+                <SettingInfoRow label={t("存储引擎")} value={t("内置本地存储（VersityGW）")} />
                 <SettingInfoRow
-                  label="浏览器访问入口"
+                  label={t("浏览器访问入口")}
                   value={
                     <span className="inline-flex items-center gap-2">
                       <Mono>{storageForm.publicEndpoint || "/_s3"}</Mono>
-                      <span className="text-xs text-[#8A90A6]">经面板流式代理</span>
+                      <span className="text-xs text-[#8A90A6]">{t("经面板流式代理")}</span>
                     </span>
                   }
                 />
-                <SettingInfoRow label="默认存储桶" value={<Mono>{storageForm.bucket || "gamepanel-backups"}</Mono>} />
+                <SettingInfoRow label={t("默认存储桶")} value={<Mono>{storageForm.bucket || "gamepanel-backups"}</Mono>} />
               </dl>
             ) : (
               <div className="space-y-4 p-4 sm:p-6">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="服务地址" htmlFor="s3-endpoint">
+                  <Field label={t("服务地址")} htmlFor="s3-endpoint">
                     <Input
                       id="s3-endpoint"
                       value={storageForm.endpoint || ""}
@@ -847,7 +858,7 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setStorageForm((prev) => ({ ...prev, endpoint: e.target.value }))}
                     />
                   </Field>
-                  <Field label="存储桶" htmlFor="s3-bucket">
+                  <Field label={t("存储桶")} htmlFor="s3-bucket">
                     <Input
                       id="s3-bucket"
                       value={storageForm.bucket || ""}
@@ -857,7 +868,7 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setStorageForm((prev) => ({ ...prev, bucket: e.target.value }))}
                     />
                   </Field>
-                  <Field label="访问密钥 ID" htmlFor="s3-ak">
+                  <Field label={t("访问密钥 ID")} htmlFor="s3-ak">
                     <Input
                       id="s3-ak"
                       value={storageForm.accessKey || ""}
@@ -867,7 +878,7 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setStorageForm((prev) => ({ ...prev, accessKey: e.target.value }))}
                     />
                   </Field>
-                  <Field label="访问密钥" htmlFor="s3-sk">
+                  <Field label={t("访问密钥")} htmlFor="s3-sk">
                     <Input
                       id="s3-sk"
                       type="password"
@@ -875,13 +886,15 @@ export default function AdminSettingsPage() {
                       disabled={locked}
                       placeholder={
                         storageForm.secretKeyConfigured
-                          ? `已保存（${storageForm.secretKeyHint || "****"}），留空保持不变`
-                          : "输入访问密钥"
+                          ? tf("已保存（{hint}），留空保持不变", {
+                              hint: storageForm.secretKeyHint || "****",
+                            })
+                          : t("输入访问密钥")
                       }
                       onChange={(e) => setStorageForm((prev) => ({ ...prev, secretKey: e.target.value }))}
                     />
                   </Field>
-                  <Field label="所属区域" htmlFor="s3-region">
+                  <Field label={t("所属区域")} htmlFor="s3-region">
                     <Input
                       id="s3-region"
                       value={storageForm.region || ""}
@@ -891,18 +904,18 @@ export default function AdminSettingsPage() {
                       onChange={(e) => setStorageForm((prev) => ({ ...prev, region: e.target.value }))}
                     />
                   </Field>
-                  <Field label="浏览器访问方式" htmlFor="s3-public-endpoint">
+                  <Field label={t("浏览器访问方式")} htmlFor="s3-public-endpoint">
                     {/* Mobile: clean decoupled toggle + fixed-height input/hint slot (zero vertical jump) */}
                     <div className="space-y-2 rounded-xl bg-[#F7F8FC] p-3 sm:hidden">
                       <div
                         role="radiogroup"
-                        aria-label="浏览器访问方式"
+                        aria-label={t("浏览器访问方式")}
                         className="grid grid-cols-2 rounded-lg bg-[#E9ECF5] p-0.5 text-xs"
                       >
                         {(
                           [
-                            { value: "proxy", label: "面板代理" },
-                            { value: "direct", label: "直连域名" },
+                            { value: "proxy", label: t("面板代理") },
+                            { value: "direct", label: t("直连域名") },
                           ] as const
                         ).map((item) => {
                           const active = (isStorageProxyAccess ? "proxy" : "direct") === item.value;
@@ -939,7 +952,7 @@ export default function AdminSettingsPage() {
                       </div>
                       {isStorageProxyAccess ? (
                         <div className="flex h-9 items-center gap-1.5 px-1 text-xs text-[#5B6075]">
-                          <span>经面板流式代理</span>
+                          <span>{t("经面板流式代理")}</span>
                           <Mono className="rounded bg-white px-1.5 py-0.5 text-[11px] text-[#14161F]">/_s3</Mono>
                         </div>
                       ) : (
@@ -958,13 +971,13 @@ export default function AdminSettingsPage() {
                     <div className="hidden h-9 w-full flex-row overflow-hidden rounded-lg border border-[#D5DAEE] bg-white transition-[border-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[var(--gp-accent)] focus-within:ring-4 focus-within:ring-[var(--gp-accent-soft)] sm:flex">
                       <div
                         role="radiogroup"
-                        aria-label="浏览器访问方式"
+                        aria-label={t("浏览器访问方式")}
                         className="inline-flex h-full shrink-0 items-center border-r border-[#E3E6F2] bg-[#F5F7FD] p-0.5 text-[12px]"
                       >
                         {(
                           [
-                            { value: "proxy", label: "面板代理" },
-                            { value: "direct", label: "直连域名" },
+                            { value: "proxy", label: t("面板代理") },
+                            { value: "direct", label: t("直连域名") },
                           ] as const
                         ).map((item) => {
                           const active = (isStorageProxyAccess ? "proxy" : "direct") === item.value;
@@ -1017,9 +1030,9 @@ export default function AdminSettingsPage() {
                   </Field>
                 </div>
                 <div className="flex items-center justify-between gap-4 border-t border-[#EEF0F7] pt-4">
-                  <span className="text-[13px] font-medium text-[#14161F]">路径风格访问</span>
+                  <span className="text-[13px] font-medium text-[#14161F]">{t("路径风格访问")}</span>
                   <Switch
-                    label="路径风格访问"
+                    label={t("路径风格访问")}
                     checked={Boolean(storageForm.usePathStyle)}
                     disabled={locked}
                     onChange={(next) => setStorageForm((prev) => ({ ...prev, usePathStyle: next }))}
@@ -1032,16 +1045,16 @@ export default function AdminSettingsPage() {
               <div className="flex items-center gap-3">
                 {storageItem?.source === "database" && !locked && (
                   <Button variant="ghost" size="sm" onClick={() => setResetTarget("storage")}>
-                    恢复默认
+                    {t("恢复默认")}
                   </Button>
                 )}
                 {storageDirty && !locked && (
-                  <span className="text-xs text-[#B54708]">有未保存的更改</span>
+                  <span className="text-xs text-[#B54708]">{t("有未保存的更改")}</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" loading={testing} onClick={() => void handleTest("storage")}>
-                  测试连接
+                  {t("测试连接")}
                 </Button>
                 {!locked && (
                   <Button
@@ -1050,7 +1063,7 @@ export default function AdminSettingsPage() {
                     disabled={!storageDirty || saving}
                     onClick={() => void handleSave("storage")}
                   >
-                    保存配置
+                    {t("保存配置")}
                   </Button>
                 )}
               </div>
@@ -1079,12 +1092,16 @@ export default function AdminSettingsPage() {
             <div className="p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className={!hasFullObsStack ? "sm:col-span-2 max-w-xl" : undefined}>
-                  <Field label="Prometheus 地址" htmlFor="obs-prom">
+                  <Field label={t("Prometheus 地址")} htmlFor="obs-prom">
                     <Input
                       id="obs-prom"
                       value={obsForm.prometheusURL || ""}
                       disabled={locked}
-                      placeholder={isLite ? "留空使用内置 7 天时序，如 http://prometheus:9090" : "http://prometheus:9090"}
+                      placeholder={
+                        isLite
+                          ? t("留空使用内置 7 天时序，如 http://prometheus:9090")
+                          : "http://prometheus:9090"
+                      }
                       className="font-mono"
                       onChange={(e) => setObsForm((prev) => ({ ...prev, prometheusURL: e.target.value }))}
                     />
@@ -1092,7 +1109,7 @@ export default function AdminSettingsPage() {
                 </div>
                 {hasFullObsStack && (
                   <>
-                    <Field label="VictoriaLogs 地址" htmlFor="obs-vlogs">
+                    <Field label={t("VictoriaLogs 地址")} htmlFor="obs-vlogs">
                       <Input
                         id="obs-vlogs"
                         value={obsForm.victoriaLogsURL || ""}
@@ -1102,7 +1119,7 @@ export default function AdminSettingsPage() {
                         onChange={(e) => setObsForm((prev) => ({ ...prev, victoriaLogsURL: e.target.value }))}
                       />
                     </Field>
-                    <Field label="Alertmanager 地址" htmlFor="obs-am">
+                    <Field label={t("Alertmanager 地址")} htmlFor="obs-am">
                       <Input
                         id="obs-am"
                         value={obsForm.alertmanagerURL || ""}
@@ -1112,7 +1129,7 @@ export default function AdminSettingsPage() {
                         onChange={(e) => setObsForm((prev) => ({ ...prev, alertmanagerURL: e.target.value }))}
                       />
                     </Field>
-                    <Field label="API 审计级别" htmlFor="obs-audit">
+                    <Field label={t("API 审计级别")} htmlFor="obs-audit">
                       <Select
                         id="obs-audit"
                         value={obsForm.auditLevel || "RequestResponse"}
@@ -1135,13 +1152,13 @@ export default function AdminSettingsPage() {
               <div>
                 {obsItem?.source === "database" && !locked && (
                   <Button variant="ghost" size="sm" onClick={() => setResetTarget("observability")}>
-                    恢复默认
+                    {t("恢复默认")}
                   </Button>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="secondary" loading={testing} onClick={() => void handleTest("observability")}>
-                  测试连接
+                  {t("测试连接")}
                 </Button>
                 {!locked && (
                   <Button
@@ -1150,7 +1167,7 @@ export default function AdminSettingsPage() {
                     disabled={!obsDirty || saving}
                     onClick={() => void handleSave("observability")}
                   >
-                    保存配置
+                    {t("保存配置")}
                   </Button>
                 )}
               </div>
@@ -1176,11 +1193,11 @@ export default function AdminSettingsPage() {
             onCheckUpdate={async () => {
               const latest = await refreshReleaseInfo(true);
               if (!latest) {
-                toast("error", "检查更新失败，请稍后重试");
+                toast("error", t("检查更新失败，请稍后重试"));
               } else if (latest.hasUpdate) {
-                toast("info", `发现新版本 v${latest.latestVersion}`);
+                toast("info", tf("发现新版本 v{version}", { version: latest.latestVersion }));
               } else {
-                toast("success", `当前 v${latest.currentVersion} 已是最新版本`);
+                toast("success", tf("当前 v{version} 已是最新版本", { version: latest.currentVersion }));
               }
             }}
           />
@@ -1188,21 +1205,25 @@ export default function AdminSettingsPage() {
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
             {binding.status?.expiresAt && (
               <div className="mb-3">
-                <Badge tone="warning">剩余 {formatCountdown(binding.status.expiresAt, nowMs)}</Badge>
+                <Badge tone="warning">
+                  {tf("剩余 {countdown}", {
+                    countdown: formatCountdown(binding.status.expiresAt, nowMs),
+                  })}
+                </Badge>
               </div>
             )}
-            <div className="text-xs text-[#8A90A6]">一次性设备确认码</div>
+            <div className="text-xs text-[#8A90A6]">{t("一次性设备确认码")}</div>
             {binding.status?.userCode ? (
               <div className="mt-3 flex items-center justify-center gap-3">
                 <span className="font-mono text-3xl font-semibold tracking-[0.22em] text-[#14161F] sm:text-4xl">
                   {binding.status.userCode}
                 </span>
-                <CopyButton text={binding.status.userCode} label="复制设备码" />
+                <CopyButton text={binding.status.userCode} label={t("复制设备码")} />
               </div>
             ) : (
               <div className="mt-3 inline-flex items-center gap-2 text-sm text-[#5B6075]">
                 <Loader2 className="h-4 w-4 animate-spin text-[var(--gp-accent)]" />
-                正在获取设备授权码…
+                {t("正在获取设备授权码…")}
               </div>
             )}
             <Mono className="mt-2 text-xs text-[#8A90A6]">{binding.spec.cloudUrl}</Mono>
@@ -1217,12 +1238,12 @@ export default function AdminSettingsPage() {
                   rel="noreferrer"
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--gp-accent)] px-4 text-sm font-medium text-white shadow-[0_10px_24px_-12px_rgba(20,22,31,0.35)] transition hover:bg-[var(--gp-accent-hover)]"
                 >
-                  前往 Cloud 确认
+                  {t("前往 Cloud 确认")}
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
               )}
               <Button variant="secondary" onClick={() => setDisconnectOpen(true)}>
-                取消授权
+                {t("取消授权")}
               </Button>
             </div>
           </div>
@@ -1235,30 +1256,30 @@ export default function AdminSettingsPage() {
               </div>
             )}
             <dl className="grid grid-cols-2 gap-4 border-b border-[#EEF0F7] px-6 py-4 sm:grid-cols-4">
-              <DetailCell label="边缘节点" value={<Mono>{binding.status?.edgeNodeName || binding.spec.deviceName || "—"}</Mono>} />
-              <DetailCell label="绑定账号" value={binding.status?.username || "—"} />
-              <DetailCell label="所属工作区" value={<Mono>{binding.status?.tenant || "—"}</Mono>} />
-              <DetailCell label="最近心跳" value={formatDateTime(binding.status?.lastHeartbeatAt)} />
+              <DetailCell label={t("边缘节点")} value={<Mono>{binding.status?.edgeNodeName || binding.spec.deviceName || "—"}</Mono>} />
+              <DetailCell label={t("绑定账号")} value={binding.status?.username || "—"} />
+              <DetailCell label={t("所属工作区")} value={<Mono>{binding.status?.tenant || "—"}</Mono>} />
+              <DetailCell label={t("最近心跳")} value={formatDateTime(binding.status?.lastHeartbeatAt, locale)} />
             </dl>
 
             <div className="divide-y divide-[#EEF0F7]">
               <CapabilityRow
-                title="联机大厅发布"
-                description="展示本机房间至 Cloud 联机大厅"
+                title={t("联机大厅发布")}
+                description={t("展示本机房间至 Cloud 联机大厅")}
                 checked={Boolean(binding.spec.allowLobby)}
                 disabled={patchingField !== null}
                 onChange={(next) => void handleToggleCloudCap("allowLobby", next)}
               />
               <CapabilityRow
-                title="公网穿透中继"
-                description="免路由器端口映射分配公网地址"
+                title={t("公网穿透中继")}
+                description={t("免路由器端口映射分配公网地址")}
                 checked={Boolean(binding.spec.allowRelay)}
                 disabled={patchingField !== null}
                 onChange={(next) => void handleToggleCloudCap("allowRelay", next)}
               />
               <CapabilityRow
-                title="云端远程托管"
-                description="允许云端远程启停与备份"
+                title={t("云端远程托管")}
+                description={t("允许云端远程启停与备份")}
                 checked={Boolean(binding.spec.allowRemoteControl)}
                 disabled={patchingField !== null}
                 onChange={(next) => void handleToggleCloudCap("allowRemoteControl", next)}
@@ -1267,11 +1288,11 @@ export default function AdminSettingsPage() {
 
             <div className="mt-auto flex flex-wrap items-center justify-between gap-4 border-t border-[#EEF0F7] px-6 py-4">
               <div>
-                <div className="text-sm font-medium text-[#B42318]">断开云端连接</div>
-                <div className="mt-0.5 text-xs text-[#8A90A6]">断开后停止心跳与反向隧道，本地服务照常运行。</div>
+                <div className="text-sm font-medium text-[#B42318]">{t("断开云端连接")}</div>
+                <div className="mt-0.5 text-xs text-[#8A90A6]">{t("断开后停止心跳与反向隧道，本地服务照常运行。")}</div>
               </div>
               <Button variant="danger" onClick={() => setDisconnectOpen(true)}>
-                断开连接
+                {t("断开连接")}
               </Button>
             </div>
           </>
@@ -1286,9 +1307,9 @@ export default function AdminSettingsPage() {
             <div className="border-b border-[#EEF0F7] p-6">
               <div className="max-w-md">
                 <Field
-                  label="边缘设备名称"
+                  label={t("边缘设备名称")}
                   htmlFor="cloud-device"
-                  hint="用于标识这台服务器在 GamePanel Cloud 中显示的名称"
+                  hint={t("用于标识这台服务器在 GamePanel Cloud 中显示的名称")}
                 >
                   <Input
                     id="cloud-device"
@@ -1302,20 +1323,20 @@ export default function AdminSettingsPage() {
 
             <div className="divide-y divide-[#EEF0F7]">
               <CapabilityRow
-                title="联机大厅发布"
-                description="展示本机房间至 Cloud 联机大厅"
+                title={t("联机大厅发布")}
+                description={t("展示本机房间至 Cloud 联机大厅")}
                 checked={allowLobby}
                 onChange={setAllowLobby}
               />
               <CapabilityRow
-                title="公网穿透中继"
-                description="免路由器端口映射分配公网地址"
+                title={t("公网穿透中继")}
+                description={t("免路由器端口映射分配公网地址")}
                 checked={allowRelay}
                 onChange={setAllowRelay}
               />
               <CapabilityRow
-                title="云端远程托管"
-                description="允许云端远程启停与备份"
+                title={t("云端远程托管")}
+                description={t("允许云端远程启停与备份")}
                 checked={allowRemoteControl}
                 onChange={setAllowRemoteControl}
               />
@@ -1323,7 +1344,7 @@ export default function AdminSettingsPage() {
 
             <div className="mt-auto flex items-center justify-end border-t border-[#EEF0F7] px-6 py-4">
               <Button type="submit" variant="primary" loading={connectingCloud}>
-                连接云端
+                {t("连接云端")}
               </Button>
             </div>
           </form>
@@ -1332,9 +1353,9 @@ export default function AdminSettingsPage() {
 
       <ConfirmDialog
         open={resetTarget !== null}
-        title="恢复默认配置"
-        body="确认删除当前界面保存的覆盖配置？删除后将立即切回环境变量或默认配置。"
-        confirmLabel="确认恢复"
+        title={t("恢复默认配置")}
+        body={t("确认删除当前界面保存的覆盖配置？删除后将立即切回环境变量或默认配置。")}
+        confirmLabel={t("确认恢复")}
         danger
         loading={saving}
         onClose={() => setResetTarget(null)}
@@ -1343,13 +1364,13 @@ export default function AdminSettingsPage() {
 
       <ConfirmDialog
         open={disconnectOpen}
-        title={isAuthorizingFlow ? "取消当前设备授权？" : "断开与 GamePanel Cloud 的连接？"}
+        title={isAuthorizingFlow ? t("取消当前设备授权？") : t("断开与 GamePanel Cloud 的连接？")}
         body={
           isAuthorizingFlow
-            ? "将作废本次待确认的设备码，不会影响本地服务器。"
-            : "断开后立即停止向 Cloud 上报心跳并关闭反向隧道，本机账号与服务器不受影响。"
+            ? t("将作废本次待确认的设备码，不会影响本地服务器。")
+            : t("断开后立即停止向 Cloud 上报心跳并关闭反向隧道，本机账号与服务器不受影响。")
         }
-        confirmLabel={isAuthorizingFlow ? "取消授权" : "确认断开"}
+        confirmLabel={isAuthorizingFlow ? t("取消授权") : t("确认断开")}
         danger
         loading={disconnecting}
         onConfirm={() => void handleDisconnectCloud()}

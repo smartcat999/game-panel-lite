@@ -18,6 +18,7 @@ import {
 } from "../../console/lib/observability";
 import { openFloatingToolbox } from "./FloatingToolbox";
 import { Badge, Button, EmptyState, LinkButton, MoreMenu, Skeleton } from "./ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 export type AlertRangeKey = "24h" | "7d" | "30d";
 
@@ -53,9 +54,9 @@ function resolveAlertTimeGroup(iso: string, nowMs: number): "today" | "week" | "
 }
 
 function alertScopeTag(a: AlertItem): string {
-  if (a.resource === "nodes") return "平台计算节点";
-  if (a.resource === "gateways") return "平台网络接入";
-  return a.metadata.tenant ? `工作区 · ${a.metadata.tenant}` : "工作区";
+  if (a.resource === "nodes") return trWeb("平台计算节点");
+  if (a.resource === "gateways") return trWeb("平台网络接入");
+  return a.metadata.tenant ? trfWeb("工作区 · {tenant}", { tenant: a.metadata.tenant }) : trWeb("工作区");
 }
 
 // =========================================================================
@@ -82,6 +83,7 @@ export function AlertsTimelinePanel({
   onSelectAlert: (alert: AlertItem) => void;
   onResetFilters?: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const [range, setRange] = useState<AlertRangeKey>("24h");
   const [rangeTouched, setRangeTouched] = useState(false);
   const [selectedBucket, setSelectedBucket] = useState<number | null>(null);
@@ -176,13 +178,13 @@ export function AlertsTimelinePanel({
         <div className="border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-medium text-[#3D4258]">告警趋势</span>
+              <span className="font-medium text-[#3D4258]">{t("告警趋势")}</span>
               <div className="inline-flex rounded-md bg-[#EEF0F7]/90 p-0.5 text-[11px]">
                 {(
                   [
-                    { key: "24h", label: "近 24 小时" },
-                    { key: "7d", label: "近 7 天" },
-                    { key: "30d", label: "近 30 天" },
+                    { key: "24h", label: t("近 24 小时") },
+                    { key: "7d", label: t("近 7 天") },
+                    { key: "30d", label: t("近 30 天") },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -211,25 +213,25 @@ export function AlertsTimelinePanel({
                   onClick={() => setSelectedBucket(null)}
                   className="font-medium text-[var(--gp-accent)] hover:underline"
                 >
-                  时段 {formatBucketEdge(histogramModel.buckets[selectedBucket].startMs, range)} -{" "}
-                  {formatBucketEdge(histogramModel.buckets[selectedBucket].endMs, range)} · 清除筛选 ×
+                  {t("时段")} {formatBucketEdge(histogramModel.buckets[selectedBucket].startMs, range)} -{" "}
+                  {formatBucketEdge(histogramModel.buckets[selectedBucket].endMs, range)} {t("· 清除筛选 ×")}
                 </button>
               ) : (
                 <>
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-xs bg-[#D92D20]/80" />
-                    严重
+                    {t("严重")}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-xs bg-[#F59E0B]/75" />
-                    预警 / 已恢复
+                    {t("预警 / 已恢复")}
                   </span>
                 </>
               )}
             </div>
           </div>
 
-          <div className="flex h-8 items-end gap-1" role="group" aria-label="告警趋势">
+          <div className="flex h-8 items-end gap-1" role="group" aria-label={t("告警趋势")}>
             {histogramModel.buckets.map((b) => {
               const isSel = selectedBucket === b.idx;
               const dim = selectedBucket !== null && !isSel;
@@ -238,7 +240,7 @@ export function AlertsTimelinePanel({
                 return (
                   <div
                     key={b.idx}
-                    title={`${edgeLabel}：0 条`}
+                    title={tf("{edgeLabel}：0 条", { edgeLabel })}
                     className="flex h-full flex-1 flex-col justify-end"
                   >
                     <div className="h-[2px] w-full rounded-full bg-[#E5E8F2]" />
@@ -255,7 +257,7 @@ export function AlertsTimelinePanel({
                   key={b.idx}
                   type="button"
                   onClick={() => setSelectedBucket(isSel ? null : b.idx)}
-                  title={`${edgeLabel}：${b.total} 条告警（点击筛选）`}
+                  title={tf("{edgeLabel}：{total} 条告警（点击筛选）", { edgeLabel, total: b.total })}
                   aria-pressed={isSel}
                   className={`flex h-full flex-1 flex-col justify-end transition-opacity ${
                     dim ? "opacity-25 hover:opacity-75" : "opacity-100"
@@ -273,7 +275,7 @@ export function AlertsTimelinePanel({
           </div>
           <div className="mt-1 flex justify-between font-mono text-[10.5px] tabular-nums text-[#8A90A6]">
             <span>{formatBucketEdge(histogramModel.startMs, range)}</span>
-            <span>现在</span>
+            <span>{t("现在")}</span>
           </div>
         </div>
       )}
@@ -283,13 +285,13 @@ export function AlertsTimelinePanel({
           <EmptyState
             title={
               emptyTitle ||
-              (allAlerts.length === 0 ? "当前运行健康" : "未检索到匹配的告警")
+              (allAlerts.length === 0 ? t("当前运行健康") : t("未检索到匹配的告警"))
             }
             body={
               emptyBody ||
               (allAlerts.length === 0
-                ? "所有运行实例与节点均处于安全阈值内。"
-                : "请尝试切换状态筛选、清除时段选择或更换关键词。")
+                ? t("所有运行实例与节点均处于安全阈值内。")
+                : t("请尝试切换状态筛选、清除时段选择或更换关键词。"))
             }
             action={
               (selectedBucket !== null || onResetFilters) && allAlerts.length > 0 ? (
@@ -301,7 +303,7 @@ export function AlertsTimelinePanel({
                     onResetFilters?.();
                   }}
                 >
-                  重置筛选
+                  {t("重置筛选")}
                 </Button>
               ) : undefined
             }
@@ -312,7 +314,7 @@ export function AlertsTimelinePanel({
           {sections.firing.length > 0 && (
             <div className="bg-[#FEF3F2]/30 px-5 py-4">
               <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-[#B42318]">
-                <span>正在触发</span>
+                <span>{t("正在触发")}</span>
                 <span className="font-mono tabular-nums">{sections.firing.length}</span>
               </div>
               <ol className="relative space-y-1 border-l border-[#FECDCA] pl-5">
@@ -356,7 +358,7 @@ export function AlertsTimelinePanel({
                           )}
                           {muted && (
                             <span className="rounded bg-[#EEF0F7] px-1.5 py-0.5 text-[11px] font-medium text-[#5B6075]">
-                              免打扰
+                              {t("免打扰")}
                             </span>
                           )}
                         </div>
@@ -366,7 +368,7 @@ export function AlertsTimelinePanel({
                               critical ? "text-[#B42318]" : "text-[#B54708]"
                             }`}
                           >
-                            {fmt(a.value) || "超阈值"}
+                            {fmt(a.value) || t("超阈值")}
                           </span>
                           <span className="text-[#8A90A6] group-hover:hidden">
                             {muted
@@ -374,7 +376,7 @@ export function AlertsTimelinePanel({
                               : formatAlertDuration(a.startsAt, a.state)}
                           </span>
                           <span className="hidden font-medium text-[var(--gp-accent)] group-hover:inline">
-                            诊断 →
+                            {t("诊断 →")}
                           </span>
                         </div>
                       </div>
@@ -390,9 +392,9 @@ export function AlertsTimelinePanel({
 
           {(
             [
-              { key: "today", label: "今天", items: sections.today },
-              { key: "week", label: "近 7 天", items: sections.week },
-              { key: "earlier", label: "更早", items: sections.earlier },
+              { key: "today", label: t("今天"), items: sections.today },
+              { key: "week", label: t("近 7 天"), items: sections.week },
+              { key: "earlier", label: t("更早"), items: sections.earlier },
             ] as const
           )
             .filter((g) => g.items.length > 0)
@@ -424,13 +426,13 @@ export function AlertsTimelinePanel({
                         </div>
                         <div className="flex shrink-0 items-center gap-2.5 text-xs tabular-nums">
                           <span className="font-medium text-[#067647]">
-                            {fmt(a.value) || "已恢复正常"}
+                            {fmt(a.value) || t("已恢复正常")}
                           </span>
                           <span className="text-[#8A90A6] group-hover:hidden">
                             {formatAlertDuration(a.startsAt, a.state)}
                           </span>
                           <span className="hidden font-medium text-[var(--gp-accent)] group-hover:inline">
-                            详情 →
+                            {t("详情 →")}
                           </span>
                         </div>
                       </div>
@@ -468,6 +470,7 @@ export function AlertDetailDrawer({
   onInspectDelivery: (rec: NotificationDeliveryRecord) => void;
   onNavigateServer?: (alertTenant: string, serverName: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   useEffect(() => {
     if (!alert) return;
     const onKey = (e: KeyboardEvent) => {
@@ -515,7 +518,7 @@ export function AlertDetailDrawer({
           </div>
           <button
             type="button"
-            aria-label="关闭详情"
+            aria-label={t("关闭详情")}
             onClick={onClose}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]"
           >
@@ -533,7 +536,7 @@ export function AlertDetailDrawer({
                   size="sm"
                   className="flex-1"
                 >
-                  查看节点
+                  {t("查看节点")}
                 </LinkButton>
               ) : alert.resource === "gateways" ? (
                 <LinkButton
@@ -542,7 +545,7 @@ export function AlertDetailDrawer({
                   size="sm"
                   className="flex-1"
                 >
-                  查看网络接入
+                  {t("查看网络接入")}
                 </LinkButton>
               ) : onNavigateServer ? (
                 <Button
@@ -554,7 +557,7 @@ export function AlertDetailDrawer({
                     onNavigateServer(targetTenant, alert.targetName);
                   }}
                 >
-                  查看服务器
+                  {t("查看服务器")}
                 </Button>
               ) : targetTenant ? (
                 <LinkButton
@@ -563,7 +566,7 @@ export function AlertDetailDrawer({
                   size="sm"
                   className="flex-1"
                 >
-                  查看服务器
+                  {t("查看服务器")}
                 </LinkButton>
               ) : null)}
 
@@ -582,20 +585,20 @@ export function AlertDetailDrawer({
                   }
                 }}
               >
-                追踪实时日志
+                {t("追踪实时日志")}
               </Button>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#EEF0F7] bg-white p-4 tabular-nums">
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">关联对象</div>
+              <div className="text-[#8A90A6]">{t("关联对象")}</div>
               <div className="mt-0.5 truncate font-mono font-semibold text-[#14161F]">
                 {alert.targetName || "-"}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">当前状态</div>
+              <div className="text-[#8A90A6]">{t("当前状态")}</div>
               <div
                 className={`mt-0.5 truncate font-medium ${
                   resolved
@@ -608,20 +611,20 @@ export function AlertDetailDrawer({
                 }`}
               >
                 {resolved
-                  ? fmt(alert.value) || "已恢复正常"
+                  ? fmt(alert.value) || t("已恢复正常")
                   : muted
-                    ? `免打扰中 · ${formatSilenceRemaining(alert.silencedUntil)}`
-                    : `触发中 · ${fmt(alert.value) || "超阈值"}`}
+                    ? tf("免打扰中 · {v0}", { v0: formatSilenceRemaining(alert.silencedUntil) })
+                    : tf("触发中 · {v0}", { v0: fmt(alert.value) || t("超阈值") })}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">评估条件</div>
+              <div className="text-[#8A90A6]">{t("评估条件")}</div>
               <div className="mt-0.5 truncate font-mono text-[#3D4258]">
                 {alert.condition || "health_check"}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">{muted ? "免打扰剩余" : "持续与恢复"}</div>
+              <div className="text-[#8A90A6]">{muted ? t("免打扰剩余") : t("持续与恢复")}</div>
               <div className="mt-0.5 truncate text-[#3D4258]">
                 {muted
                   ? formatSilenceRemaining(alert.silencedUntil)
@@ -629,7 +632,7 @@ export function AlertDetailDrawer({
               </div>
             </div>
             <div className="col-span-2 border-t border-[#F1F3F9] pt-2.5">
-              <div className="text-[#8A90A6]">首次触发时间</div>
+              <div className="text-[#8A90A6]">{t("首次触发时间")}</div>
               <div className="mt-0.5 font-mono text-[#3D4258]">
                 {formatDateTime(alert.startsAt)}
               </div>
@@ -637,19 +640,19 @@ export function AlertDetailDrawer({
           </div>
 
           <div className="rounded-xl border border-[#EEF0F7] bg-white p-4">
-            <div className="mb-1.5 font-medium text-[#3D4258]">告警详情摘要</div>
+            <div className="mb-1.5 font-medium text-[#3D4258]">{t("告警详情摘要")}</div>
             <p className="break-words leading-relaxed text-[#4B556B]">
-              {fmt(alert.summary) || "暂无附加摘要信息。"}
+              {fmt(alert.summary) || t("暂无附加摘要信息。")}
             </p>
           </div>
 
           <div className="rounded-xl border border-[#EEF0F7] bg-white p-4">
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-medium text-[#3D4258]">关联通知推送</span>
-              <span className="tabular-nums text-[#8A90A6]">{deliveries.length} 条</span>
+              <span className="font-medium text-[#3D4258]">{t("关联通知推送")}</span>
+              <span className="tabular-nums text-[#8A90A6]">{deliveries.length} {t("条")}</span>
             </div>
             {deliveries.length === 0 ? (
-              <div className="text-[#8A90A6]">未匹配到该告警的外部渠道推送记录</div>
+              <div className="text-[#8A90A6]">{t("未匹配到该告警的外部渠道推送记录")}</div>
             ) : (
               <div className="divide-y divide-[#F1F3F9]">
                 {deliveries.map((rec) => {
@@ -673,10 +676,10 @@ export function AlertDetailDrawer({
                         </span>
                         <span className="shrink-0 text-[#697089]">
                           {rec.status === "delivered"
-                            ? "已送达"
+                            ? t("已送达")
                             : rec.status === "retrying"
-                              ? "重试中"
-                              : "失败"}
+                              ? t("重试中")
+                              : t("失败")}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono tabular-nums text-[#8A90A6]">
@@ -723,6 +726,7 @@ export function ChannelsGridPanel({
   onEdit: (ch: AlertChannelItem) => void;
   onDelete: (ch: AlertChannelItem) => void;
 }) {
+  const { t, tf } = useWebI18n();
   if (loading) {
     return (
       <div className="space-y-3 p-6">
@@ -741,7 +745,7 @@ export function ChannelsGridPanel({
           action={
             canManage && onAdd ? (
               <Button variant="primary" onClick={onAdd}>
-                添加渠道
+                {t("添加渠道")}
               </Button>
             ) : undefined
           }
@@ -753,17 +757,17 @@ export function ChannelsGridPanel({
   return (
     <div className="gp-content-in flex-1">
       <div className="hidden grid-cols-[minmax(0,1.7fr)_120px_104px_144px_124px] items-center gap-4 border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] lg:grid">
-        <span>通知渠道</span>
-        <span>渠道类型</span>
-        <span>订阅级别</span>
-        <span>最近通知</span>
-        <span className="text-right">操作</span>
+        <span>{t("通知渠道")}</span>
+        <span>{t("渠道类型")}</span>
+        <span>{t("订阅级别")}</span>
+        <span>{t("最近通知")}</span>
+        <span className="text-right">{t("操作")}</span>
       </div>
       <div className="divide-y divide-[#EEF0F7]">
         {channels.map((ch) => {
           const st = formatChannelDeliveryStatus(ch);
           const typeText = describeChannelType(ch.type, ch.url);
-          const sevText = ch.severity === "critical" ? "仅严重告警" : "全部告警";
+          const sevText = ch.severity === "critical" ? t("仅严重告警") : t("全部告警");
           return (
             <div
               key={ch.id}
@@ -824,26 +828,26 @@ export function ChannelsGridPanel({
                   size="sm"
                   onClick={() => onOpenDeliveries(ch.id)}
                 >
-                  通知记录
+                  {t("通知记录")}
                 </Button>
                 {canManage && (
                   <MoreMenu
-                    label={`更多操作 (${ch.name})`}
+                    label={tf("更多操作 ({name})", { name: ch.name })}
                     className="h-8 w-8 bg-transparent"
                     items={[
                       {
-                        label: testingId === ch.id ? "发送中..." : "发送测试",
+                        label: testingId === ch.id ? t("发送中...") : t("发送测试"),
                         icon: <Send className="h-4 w-4" />,
                         disabled: testingId === ch.id,
                         onSelect: () => onTest(ch),
                       },
                       {
-                        label: "编辑渠道",
+                        label: t("编辑渠道"),
                         icon: <Pencil className="h-4 w-4" />,
                         onSelect: () => onEdit(ch),
                       },
                       {
-                        label: "删除渠道",
+                        label: t("删除渠道"),
                         icon: <Trash2 className="h-4 w-4" />,
                         danger: true,
                         onSelect: () => onDelete(ch),
@@ -878,6 +882,7 @@ export function DeliveriesGridPanel({
   onSelectDelivery: (rec: NotificationDeliveryRecord) => void;
   emptyAction?: React.ReactNode;
 }) {
+  const { t, tf } = useWebI18n();
   if (loading) {
     return (
       <div className="space-y-3 p-6">
@@ -891,8 +896,8 @@ export function DeliveriesGridPanel({
     return (
       <div className="flex flex-1 min-h-[380px] items-center justify-center">
         <EmptyState
-          title="暂无通知记录"
-          body="当触发告警推送或发送测试通知时，投递状态与响应详情都会记录在此。"
+          title={t("暂无通知记录")}
+          body={t("当触发告警推送或发送测试通知时，投递状态与响应详情都会记录在此。")}
           action={emptyAction}
         />
       </div>
@@ -904,11 +909,11 @@ export function DeliveriesGridPanel({
   return (
     <div className="gp-content-in flex-1">
       <div className="hidden grid-cols-[152px_156px_minmax(0,1fr)_92px_64px] items-center gap-4 border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] lg:grid">
-        <span>发送时间</span>
-        <span>通知渠道</span>
-        <span>推送内容</span>
-        <span>状态</span>
-        <span className="text-right">操作</span>
+        <span>{t("发送时间")}</span>
+        <span>{t("通知渠道")}</span>
+        <span>{t("推送内容")}</span>
+        <span>{t("状态")}</span>
+        <span className="text-right">{t("操作")}</span>
       </div>
       <div className="divide-y divide-[#EEF0F7]">
         {deliveries.map((rec) => {
@@ -920,10 +925,10 @@ export function DeliveriesGridPanel({
                 : "danger";
           const badgeLabel =
             rec.status === "delivered"
-              ? "已送达"
+              ? t("已送达")
               : rec.status === "retrying"
-                ? "重试中"
-                : "发送失败";
+                ? t("重试中")
+                : t("发送失败");
           return (
             <div
               key={rec.id}
@@ -945,7 +950,7 @@ export function DeliveriesGridPanel({
                 </div>
                 <div className="truncate text-xs text-[#8A90A6]">
                   {showScope
-                    ? `${rec.scope === "platform" ? "平台全局" : rec.tenant || "admin"} · ${describeChannelType(rec.channelType)}`
+                    ? `${rec.scope === "platform" ? t("平台全局") : rec.tenant || "admin"} · ${describeChannelType(rec.channelType)}`
                     : describeChannelType(rec.channelType)}
                 </div>
               </div>
@@ -959,7 +964,7 @@ export function DeliveriesGridPanel({
                     rec.error ? "text-[#B42318]" : "text-[#697089]"
                   }`}
                 >
-                  {rec.error ? `异常：${fmt(rec.error)}` : fmt(rec.message) || "-"}
+                  {rec.error ? tf("异常：{v0}", { v0: fmt(rec.error) }) : fmt(rec.message) || "-"}
                 </div>
               </div>
 
@@ -968,7 +973,7 @@ export function DeliveriesGridPanel({
               </div>
 
               <div className="text-right text-xs font-medium text-[#697089] transition-colors group-hover:text-[var(--gp-accent)]">
-                详情 →
+                {t("详情 →")}
               </div>
             </div>
           );

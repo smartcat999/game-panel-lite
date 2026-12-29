@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { FileText as LogIcon, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { trWeb, useWebI18n } from "../../../lib/i18n";
 import { relativeTime } from "../../../console/lib/format";
 import type {
   AppItem,
@@ -33,27 +34,27 @@ export interface NodePrewarmRow {
 function humanizePrewarmMessage(raw?: string): string {
   const s = (raw || "").trim();
   const low = s.toLowerCase();
-  if (!low) return "节点预热缓存失败，请检查镜像站配置与节点网络";
+  if (!low) return trWeb("节点预热缓存失败，请检查镜像站配置与节点网络");
   if (low.includes("已取消") || low.includes("cancelled") || low.includes("canceled")) {
-    return "任务已取消";
+    return trWeb("任务已取消");
   }
   if (low.includes("blocked loopback resolution")) {
-    return "上游域名解析被拦截（DNS 污染），请在「镜像设置 → 网络代理」配置可用代理后重试";
+    return trWeb("上游域名解析被拦截（DNS 污染），请在「镜像设置 → 网络代理」配置可用代理后重试");
   }
   if (low.includes("timeout") || low.includes("deadline")) {
-    return "节点下载超时，请检查节点网络或镜像站代理后重试";
+    return trWeb("节点下载超时，请检查节点网络或镜像站代理后重试");
   }
   if (low.includes("404") || low.includes("not found")) {
-    return "镜像站中尚未缓存该资源，请先在镜像站完成同步";
+    return trWeb("镜像站中尚未缓存该资源，请先在镜像站完成同步");
   }
   if (low.includes("pull image") || low.includes("docker")) {
-    return "基础运行环境镜像拉取失败，请检查节点容器引擎与网络连通性";
+    return trWeb("基础运行环境镜像拉取失败，请检查节点容器引擎与网络连通性");
   }
   if (low.includes("steamcmd")) {
-    return "游戏安装包或模组拉取失败，请检查镜像站代理设置";
+    return trWeb("游戏安装包或模组拉取失败，请检查镜像站代理设置");
   }
   if (low.includes("proxy") || low.includes("connection refused")) {
-    return "节点暂时无法连接镜像站，请检查节点网络状态";
+    return trWeb("节点暂时无法连接镜像站，请检查节点网络状态");
   }
   return s.length > 72 ? `${s.slice(0, 72)}...` : s;
 }
@@ -61,18 +62,18 @@ function humanizePrewarmMessage(raw?: string): string {
 function resolveCachedRepoInfo(
   apps: AppItem[],
   repo: string,
-): { appName: string; kindLabel: "游戏" | "模组" } | null {
+): { appName: string; kindLabel: string } | null {
   const cleanRepo = repo.trim();
   if (!cleanRepo) return null;
   for (const app of apps) {
     if (app.serverBinding?.repository === cleanRepo) {
-      return { appName: app.displayName || app.metadata.name, kindLabel: "游戏" };
+      return { appName: app.displayName ? trWeb(app.displayName) : app.metadata.name, kindLabel: trWeb("游戏") };
     }
     if (
       app.addonBinding?.repository === cleanRepo ||
       (app.addonBinding?.additional || []).some((sub) => sub.repository === cleanRepo)
     ) {
-      return { appName: app.displayName || app.metadata.name, kindLabel: "模组" };
+      return { appName: app.displayName ? trWeb(app.displayName) : app.metadata.name, kindLabel: trWeb("模组") };
     }
   }
   return null;
@@ -93,9 +94,9 @@ function resolvePrewarmTargetSummary(job: PrewarmJobItem, apps: AppItem[]): stri
 function resolvePrewarmKindLabel(job: PrewarmJobItem): string {
   const hasArt = (job.spec.artifacts?.length ?? 0) > 0;
   const hasImg = (job.spec.images?.length ?? 0) > 0;
-  if (hasArt && hasImg) return "游戏与环境";
-  if (hasArt) return "游戏制品";
-  return "运行环境";
+  if (hasArt && hasImg) return trWeb("游戏与环境");
+  if (hasArt) return trWeb("游戏制品");
+  return trWeb("运行环境");
 }
 
 function effectivePhaseOf(row: NodePrewarmRow): "Pending" | "Running" | "Cancelling" | "Cancelled" | "Succeeded" | "Failed" {
@@ -122,17 +123,17 @@ function phaseBadgeMeta(phase: ReturnType<typeof effectivePhaseOf>): {
 } {
   switch (phase) {
     case "Succeeded":
-      return { tone: "success", label: "已就绪" };
+      return { tone: "success", label: trWeb("已就绪") };
     case "Failed":
-      return { tone: "danger", label: "预热失败" };
+      return { tone: "danger", label: trWeb("预热失败") };
     case "Cancelled":
-      return { tone: "neutral", label: "已取消" };
+      return { tone: "neutral", label: trWeb("已取消") };
     case "Cancelling":
-      return { tone: "warning", label: "取消中" };
+      return { tone: "warning", label: trWeb("取消中") };
     case "Running":
-      return { tone: "accent", label: "预热中" };
+      return { tone: "accent", label: trWeb("预热中") };
     default:
-      return { tone: "neutral", label: "等待执行" };
+      return { tone: "neutral", label: trWeb("等待执行") };
   }
 }
 
@@ -145,15 +146,15 @@ function buildPrewarmSteps(
   const hasArt = (row.job.spec.artifacts?.length ?? 0) > 0;
   const defs = hasArt
     ? [
-        { id: "dispatch", label: "下发预热任务" },
-        { id: "registry", label: "检查并同步镜像站制品" },
-        { id: "node-pull", label: "节点拉取并校验缓存" },
-        { id: "done", label: "写入本地缓存索引" },
+        { id: "dispatch", label: trWeb("下发预热任务") },
+        { id: "registry", label: trWeb("检查并同步镜像站制品") },
+        { id: "node-pull", label: trWeb("节点拉取并校验缓存") },
+        { id: "done", label: trWeb("写入本地缓存索引") },
       ]
     : [
-        { id: "dispatch", label: "下发预热任务" },
-        { id: "pull-image", label: "节点拉取运行环境镜像" },
-        { id: "done", label: "完成本地镜像就绪校验" },
+        { id: "dispatch", label: trWeb("下发预热任务") },
+        { id: "pull-image", label: trWeb("节点拉取运行环境镜像") },
+        { id: "done", label: trWeb("完成本地镜像就绪校验") },
       ];
 
   const errDetail = humanizePrewarmMessage(row.task?.status?.errorDetail || row.entry.message);
@@ -167,8 +168,8 @@ function buildPrewarmSteps(
       detail:
         i === 0
           ? nodeOnline
-            ? "等待节点认领执行"
-            : "节点当前离线，上线后自动开始执行"
+            ? trWeb("等待节点认领执行")
+            : trWeb("节点当前离线，上线后自动开始执行")
           : undefined,
     }));
   }
@@ -184,10 +185,10 @@ function buildPrewarmSteps(
     const activeIdx = hasArt ? (regSyncing ? 1 : 2) : 1;
     const liveMsg =
       phase === "Cancelling"
-        ? "正在通知节点中断预热任务..."
+        ? trWeb("正在通知节点中断预热任务...")
         : regSyncing
-          ? matchedArt?.status?.message || "镜像站同步中..."
-          : row.task?.status?.message || row.entry.message || "正在拉取资源...";
+          ? matchedArt?.status?.message || trWeb("镜像站同步中...")
+          : row.task?.status?.message || row.entry.message || trWeb("正在拉取资源...");
     return defs.map((s, i) => ({
       ...s,
       status: i < activeIdx ? "done" : i === activeIdx ? "running" : "pending",
@@ -206,7 +207,7 @@ function buildPrewarmSteps(
   return defs.map((s, i) => ({
     ...s,
     status: i < failIdx ? "done" : i === failIdx ? termStatus : "pending",
-    detail: i === failIdx ? (phase === "Cancelled" ? "任务已取消" : errDetail) : undefined,
+    detail: i === failIdx ? (phase === "Cancelled" ? trWeb("任务已取消") : errDetail) : undefined,
   }));
 }
 
@@ -221,7 +222,7 @@ function splitImageRef(img: string): { repo: string; tag: string; registry: stri
   const firstPart = firstSlash > 0 ? withoutTag.slice(0, firstSlash) : "";
   const isRegistry = firstPart.includes(".") || firstPart.includes(":") || firstPart === "localhost";
   return {
-    registry: isRegistry ? firstPart : "本地 / 默认仓库",
+    registry: isRegistry ? firstPart : trWeb("本地 / 默认仓库"),
     repo: isRegistry ? withoutTag.slice(firstSlash + 1) : withoutTag,
     tag,
   };
@@ -271,6 +272,7 @@ export function NodePrewarmSection({
   onPullImage: (img: string) => Promise<void>;
   onOpenArtifactLog: (coord: string, title: string, repo: string, pkg: string, ver: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const [logJobName, setLogJobName] = useState<string | null>(null);
 
   const activeLogRow = useMemo(
@@ -308,12 +310,12 @@ export function NodePrewarmSection({
     const summaryMsg =
       phase === "Pending"
         ? nodeOnline
-          ? "等待节点认领执行"
-          : "节点当前离线，上线后自动开始执行（可点击下方「取消任务」终止排队）"
+          ? t("等待节点认领执行")
+          : t("节点当前离线，上线后自动开始执行（可点击下方「取消任务」终止排队）")
         : phase === "Failed"
           ? humanizePrewarmMessage(rawErr)
           : phase === "Cancelled"
-            ? "预热任务已取消"
+            ? t("预热任务已取消")
             : task?.status?.message || entry.message || undefined;
 
     const regSyncing = Boolean(
@@ -331,7 +333,7 @@ export function NodePrewarmSection({
 
     return {
       title: resolvePrewarmTargetSummary(job, apps),
-      description: `${resolvePrewarmKindLabel(job)} · 节点 ${nodeName}`,
+      description: tf("{kind} · 节点 {node}", { kind: resolvePrewarmKindLabel(job), node: nodeName }),
       taskId: task?.metadata.name || job.metadata.name,
       wsPath,
       badgeTone: meta.tone,
@@ -346,14 +348,14 @@ export function NodePrewarmSection({
       canRetry: phase === "Failed" || phase === "Cancelled",
       fallbackTaskId: taskId,
     };
-  }, [activeLogRow, apps, artifactMap, nodeName, nodeOnline]);
+  }, [activeLogRow, apps, artifactMap, nodeName, nodeOnline, t, tf]);
 
   if (!hasAny) {
     return (
       <EmptyState
         image={null}
-        title="暂无预热资源"
-        body="点击右上角「节点预热」可提前同步常用游戏或运行环境。"
+        title={t("暂无预热资源")}
+        body={t("点击右上角「节点预热」可提前同步常用游戏或运行环境。")}
       />
     );
   }
@@ -364,8 +366,8 @@ export function NodePrewarmSection({
         prewarmRows.length === 0 ? (
           <EmptyState
             image={null}
-            title="暂无预热任务"
-            body="点击右上角「节点预热」下发任务后，可在此查看执行进度、日志与取消任务。"
+            title={t("暂无预热任务")}
+            body={t("点击右上角「节点预热」下发任务后，可在此查看执行进度、日志与取消任务。")}
           />
         ) : (
           <>
@@ -413,7 +415,7 @@ export function NodePrewarmSection({
                 const menuItems: MenuItem[] = [];
                 if (phase === "Pending" || phase === "Running") {
                   menuItems.push({
-                    label: "取消任务",
+                    label: t("取消任务"),
                     icon: <XCircle className="h-3.5 w-3.5" aria-hidden />,
                     danger: true,
                     disabled: rowBusy,
@@ -421,13 +423,13 @@ export function NodePrewarmSection({
                   });
                 } else {
                   menuItems.push({
-                    label: "重新预热",
+                    label: t("重新预热"),
                     icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden />,
                     disabled: rowBusy,
                     onSelect: () => void onRetryJob(row),
                   });
                   menuItems.push({
-                    label: "删除记录",
+                    label: t("删除记录"),
                     icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
                     danger: true,
                     disabled: rowBusy,
@@ -438,20 +440,20 @@ export function NodePrewarmSection({
                   phase === "Running" || phase === "Cancelling"
                     ? `${
                         phase === "Cancelling"
-                          ? "正在取消..."
+                          ? t("正在取消...")
                           : regSyncing
-                            ? matchedArt?.status?.message || "镜像站同步中..."
-                            : task?.status?.message || entry.message || "节点拉取中..."
+                            ? matchedArt?.status?.message || t("镜像站同步中...")
+                            : task?.status?.message || entry.message || t("节点拉取中...")
                       }${syncProgress > 0 ? ` · ${syncProgress}%` : ""}`
                     : phase === "Pending"
                       ? nodeOnline
-                        ? "等待节点认领"
-                        : "节点离线，等待上线执行"
+                        ? t("等待节点认领")
+                        : t("节点离线，等待上线执行")
                       : phase === "Failed"
                         ? humanizePrewarmMessage(task?.status?.errorDetail || entry.message)
                         : phase === "Cancelled"
-                          ? "任务已取消"
-                          : entry.message || "预热完成";
+                          ? t("任务已取消")
+                          : entry.message || t("预热完成");
                 return (
                   <div key={`${job.metadata.name}-m`} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
@@ -474,14 +476,14 @@ export function NodePrewarmSection({
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <IconButton
-                          label="查看任务日志"
+                          label={t("查看任务日志")}
                           className="h-7 w-7 bg-transparent"
                           onClick={() => setLogJobName(job.metadata.name)}
                         >
                           <LogIcon className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
                         <MoreMenu
-                          label={`预热任务 ${displayTaskId} 更多操作`}
+                          label={tf("预热任务 {id} 更多操作", { id: displayTaskId })}
                           items={menuItems}
                           disabled={rowBusy || (isActive && phase === "Cancelling")}
                         />
@@ -496,7 +498,7 @@ export function NodePrewarmSection({
                     )}
                     <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                       <div className="flex items-center justify-between gap-3 py-2">
-                        <dt className="shrink-0 text-[#8A90A6]">进度说明</dt>
+                        <dt className="shrink-0 text-[#8A90A6]">{t("进度说明")}</dt>
                         <dd
                           className={`min-w-0 truncate text-right ${
                             phase === "Failed"
@@ -510,7 +512,7 @@ export function NodePrewarmSection({
                         </dd>
                       </div>
                       <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                        <dt className="shrink-0 text-[#8A90A6]">更新时间</dt>
+                        <dt className="shrink-0 text-[#8A90A6]">{t("更新时间")}</dt>
                         <dd className="tabular-nums text-[#8A90A6]">
                           {updatedAt ? relativeTime(updatedAt) : "—"}
                         </dd>
@@ -525,11 +527,11 @@ export function NodePrewarmSection({
               <table className="w-full min-w-[720px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                  <th scope="col" className="px-6 py-3 font-medium">预热目标</th>
-                  <th scope="col" className="px-4 py-3 font-medium">进度 / 说明</th>
-                  <th scope="col" className="px-4 py-3 font-medium">更新时间</th>
-                  <th scope="col" className="px-4 py-3 font-medium">状态</th>
-                  <th scope="col" className="px-6 py-3 text-right font-medium">操作</th>
+                  <th scope="col" className="px-6 py-3 font-medium">{t("预热目标")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("进度 / 说明")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("更新时间")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("状态")}</th>
+                  <th scope="col" className="px-6 py-3 text-right font-medium">{t("操作")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -567,7 +569,7 @@ export function NodePrewarmSection({
                   const menuItems: MenuItem[] = [];
                   if (phase === "Pending" || phase === "Running") {
                     menuItems.push({
-                      label: "取消任务",
+                      label: t("取消任务"),
                       icon: <XCircle className="h-3.5 w-3.5" aria-hidden />,
                       danger: true,
                       disabled: rowBusy,
@@ -575,13 +577,13 @@ export function NodePrewarmSection({
                     });
                   } else {
                     menuItems.push({
-                      label: "重新预热",
+                      label: t("重新预热"),
                       icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden />,
                       disabled: rowBusy,
                       onSelect: () => void onRetryJob(row),
                     });
                     menuItems.push({
-                      label: "删除记录",
+                      label: t("删除记录"),
                       icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
                       danger: true,
                       disabled: rowBusy,
@@ -619,16 +621,16 @@ export function NodePrewarmSection({
                             />
                             <div className="truncate">
                               {phase === "Cancelling"
-                                ? "正在取消..."
+                                ? t("正在取消...")
                                 : regSyncing
-                                  ? matchedArt?.status?.message || "镜像站同步中..."
-                                  : task?.status?.message || entry.message || "节点拉取中..."}
+                                  ? matchedArt?.status?.message || t("镜像站同步中...")
+                                  : task?.status?.message || entry.message || t("节点拉取中...")}
                               {syncProgress > 0 ? ` · ${syncProgress}%` : ""}
                             </div>
                           </div>
                         ) : phase === "Pending" ? (
                           <span className={nodeOnline ? "text-[#5B6075]" : "text-[#B54708]"}>
-                            {nodeOnline ? "等待节点认领" : "节点离线，等待上线执行"}
+                            {nodeOnline ? t("等待节点认领") : t("节点离线，等待上线执行")}
                           </span>
                         ) : phase === "Failed" ? (
                           <span
@@ -638,9 +640,9 @@ export function NodePrewarmSection({
                             {humanizePrewarmMessage(task?.status?.errorDetail || entry.message)}
                           </span>
                         ) : phase === "Cancelled" ? (
-                          <span className="text-[#8A90A6]">任务已取消</span>
+                          <span className="text-[#8A90A6]">{t("任务已取消")}</span>
                         ) : (
-                          <span className="text-[#5B6075]">{entry.message || "预热完成"}</span>
+                          <span className="text-[#5B6075]">{entry.message || t("预热完成")}</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-[#8A90A6]">
@@ -652,14 +654,14 @@ export function NodePrewarmSection({
                       <td className="whitespace-nowrap px-6 py-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
                           <IconButton
-                            label="查看任务日志"
+                            label={t("查看任务日志")}
                             className="h-7 w-7 bg-transparent"
                             onClick={() => setLogJobName(job.metadata.name)}
                           >
                             <LogIcon className="h-3.5 w-3.5" aria-hidden />
                           </IconButton>
                           <MoreMenu
-                            label={`预热任务 ${displayTaskId} 更多操作`}
+                            label={tf("预热任务 {id} 更多操作", { id: displayTaskId })}
                             items={menuItems}
                             disabled={rowBusy || (isActive && phase === "Cancelling")}
                           />
@@ -677,8 +679,8 @@ export function NodePrewarmSection({
         cachedList.length === 0 ? (
           <EmptyState
             image={null}
-            title="暂无已缓存游戏与模组"
-            body="节点拉取游戏或模组后，已缓存的内容会显示在此。"
+            title={t("暂无已缓存游戏与模组")}
+            body={t("节点拉取游戏或模组后，已缓存的内容会显示在此。")}
           />
         ) : (
           <>
@@ -702,7 +704,7 @@ export function NodePrewarmSection({
                           </span>
                           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#067647]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
-                            已缓存
+                            {t("已缓存")}
                           </span>
                         </div>
                         <Mono className="mt-0.5 block truncate text-[11px] text-[#8A90A6]">{item}</Mono>
@@ -710,7 +712,7 @@ export function NodePrewarmSection({
                       <div className="flex shrink-0 items-center gap-1">
                         {(art || pkg) && (
                           <IconButton
-                            label="查看同步日志"
+                            label={t("查看同步日志")}
                             className="h-7 w-7 bg-transparent"
                             onClick={() =>
                               onOpenArtifactLog(
@@ -725,16 +727,16 @@ export function NodePrewarmSection({
                             <LogIcon className="h-3.5 w-3.5" aria-hidden />
                           </IconButton>
                         )}
-                        <CopyButton text={item} label="复制缓存标识" />
+                        <CopyButton text={item} label={t("复制缓存标识")} />
                       </div>
                     </div>
                     <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                       <div className="flex items-center justify-between gap-3 py-2">
-                        <dt className="shrink-0 text-[#8A90A6]">资源类型</dt>
-                        <dd className="text-[#5B6075]">{resolved?.kindLabel || "制品"}</dd>
+                        <dt className="shrink-0 text-[#8A90A6]">{t("资源类型")}</dt>
+                        <dd className="text-[#5B6075]">{resolved?.kindLabel || t("制品")}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                        <dt className="shrink-0 text-[#8A90A6]">缓存版本</dt>
+                        <dt className="shrink-0 text-[#8A90A6]">{t("缓存版本")}</dt>
                         <dd className="min-w-0 truncate font-mono text-[#14161F]">
                           <Mono>{ver}</Mono>
                         </dd>
@@ -749,11 +751,11 @@ export function NodePrewarmSection({
               <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                  <th scope="col" className="px-6 py-3 font-medium">资源名称</th>
-                  <th scope="col" className="px-4 py-3 font-medium">类型</th>
-                  <th scope="col" className="px-4 py-3 font-medium">版本</th>
-                  <th scope="col" className="px-4 py-3 font-medium">状态</th>
-                  <th scope="col" className="px-6 py-3 text-right font-medium">操作</th>
+                  <th scope="col" className="px-6 py-3 font-medium">{t("资源名称")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("类型")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("版本")}</th>
+                  <th scope="col" className="px-4 py-3 font-medium">{t("状态")}</th>
+                  <th scope="col" className="px-6 py-3 text-right font-medium">{t("操作")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -774,19 +776,19 @@ export function NodePrewarmSection({
                         <Mono className="mt-0.5 block truncate text-xs text-[#8A90A6]">{item}</Mono>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5B6075]">
-                        {resolved?.kindLabel || "制品"}
+                        {resolved?.kindLabel || t("制品")}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5B6075]">
                         <Mono>{ver}</Mono>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <Badge tone="success">已缓存</Badge>
+                        <Badge tone="success">{t("已缓存")}</Badge>
                       </td>
                       <td className="whitespace-nowrap px-6 py-3.5 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
                           {(art || pkg) && (
                             <IconButton
-                              label="查看同步日志"
+                              label={t("查看同步日志")}
                               className="h-7 w-7 bg-transparent"
                               onClick={() =>
                                 onOpenArtifactLog(
@@ -801,7 +803,7 @@ export function NodePrewarmSection({
                               <LogIcon className="h-3.5 w-3.5" aria-hidden />
                             </IconButton>
                           )}
-                          <CopyButton text={item} label="复制缓存标识" />
+                          <CopyButton text={item} label={t("复制缓存标识")} />
                         </div>
                       </td>
                     </tr>
@@ -815,8 +817,8 @@ export function NodePrewarmSection({
       ) : warmImages.length === 0 ? (
         <EmptyState
           image={null}
-          title="暂无已预热运行环境"
-          body="点击右上角「节点预热」同步运行环境镜像后，镜像信息将显示在此。"
+          title={t("暂无已预热运行环境")}
+          body={t("点击右上角「节点预热」同步运行环境镜像后，镜像信息将显示在此。")}
         />
       ) : (
         <>
@@ -827,18 +829,27 @@ export function NodePrewarmSection({
               const matchedApps = matchAppsByImage(apps, img);
               const imageMenu: MenuItem[] = [
                 {
-                  label: "重新拉取镜像",
+                  label: t("重新拉取镜像"),
                   icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden />,
                   onSelect: () => void onPullImage(img),
                 },
               ];
+              const appJoiner = t("、");
               const appsText =
                 matchedApps.length > 0
-                  ? `${matchedApps
-                      .slice(0, 2)
-                      .map((a) => a.displayName || a.metadata.name)
-                      .join("、")}${matchedApps.length > 2 ? ` 等 ${matchedApps.length} 款游戏` : ""}`
-                  : "通用游戏运行环境";
+                  ? matchedApps.length > 2
+                    ? tf("{names} 等 {count} 款游戏", {
+                        names: matchedApps
+                          .slice(0, 2)
+                          .map((a) => (a.displayName ? t(a.displayName) : a.metadata.name))
+                          .join(appJoiner),
+                        count: matchedApps.length,
+                      })
+                    : matchedApps
+                        .slice(0, 2)
+                        .map((a) => (a.displayName ? t(a.displayName) : a.metadata.name))
+                        .join(appJoiner)
+                  : t("通用游戏运行环境");
               return (
                 <div key={`${img}-m`} className="space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -846,27 +857,29 @@ export function NodePrewarmSection({
                       <div title={img} className="truncate font-mono text-[13px] font-semibold text-[#14161F]">
                         {img}
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-[#8A90A6]">仓库：{parsed.registry}</div>
+                      <div className="mt-0.5 truncate text-[11px] text-[#8A90A6]">
+                        {tf("仓库：{registry}", { registry: parsed.registry })}
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <CopyButton text={img} label="复制运行环境地址" />
-                      <MoreMenu label={`运行环境 ${img} 更多操作`} items={imageMenu} />
+                      <CopyButton text={img} label={t("复制运行环境地址")} />
+                      <MoreMenu label={tf("运行环境 {image} 更多操作", { image: img })} items={imageMenu} />
                     </div>
                   </div>
                   <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                     <div className="flex items-center justify-between gap-3 py-2">
-                      <dt className="shrink-0 text-[#8A90A6]">版本标签</dt>
+                      <dt className="shrink-0 text-[#8A90A6]">{t("版本标签")}</dt>
                       <dd className="min-w-0 truncate font-mono text-[#14161F]">{parsed.tag}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 py-2">
-                      <dt className="shrink-0 text-[#8A90A6]">适用游戏</dt>
+                      <dt className="shrink-0 text-[#8A90A6]">{t("适用游戏")}</dt>
                       <dd className="min-w-0 truncate text-right text-[#5B6075]">{appsText}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                      <dt className="shrink-0 text-[#8A90A6]">状态</dt>
+                      <dt className="shrink-0 text-[#8A90A6]">{t("状态")}</dt>
                       <dd className="inline-flex items-center gap-1.5 font-medium text-[#067647]">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
-                        已就绪
+                        {t("已就绪")}
                       </dd>
                     </div>
                   </dl>
@@ -879,20 +892,21 @@ export function NodePrewarmSection({
             <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                <th scope="col" className="px-6 py-3 font-medium">运行环境镜像</th>
-                <th scope="col" className="px-4 py-3 font-medium">版本标签</th>
-                <th scope="col" className="px-4 py-3 font-medium">适用游戏</th>
-                <th scope="col" className="px-4 py-3 font-medium">状态</th>
-                <th scope="col" className="px-6 py-3 text-right font-medium">操作</th>
+                <th scope="col" className="px-6 py-3 font-medium">{t("运行环境镜像")}</th>
+                <th scope="col" className="px-4 py-3 font-medium">{t("版本标签")}</th>
+                <th scope="col" className="px-4 py-3 font-medium">{t("适用游戏")}</th>
+                <th scope="col" className="px-4 py-3 font-medium">{t("状态")}</th>
+                <th scope="col" className="px-6 py-3 text-right font-medium">{t("操作")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF0F7]">
               {warmImages.map((img) => {
                 const parsed = splitImageRef(img);
                 const matchedApps = matchAppsByImage(apps, img);
+                const appJoiner = t("、");
                 const imageMenu: MenuItem[] = [
                   {
-                    label: "重新拉取镜像",
+                    label: t("重新拉取镜像"),
                     icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden />,
                     onSelect: () => void onPullImage(img),
                   },
@@ -903,7 +917,9 @@ export function NodePrewarmSection({
                       <div title={img} className="truncate">
                         <Mono className="text-sm font-medium text-[#14161F]">{img}</Mono>
                       </div>
-                      <div className="mt-0.5 text-xs text-[#8A90A6]">仓库：{parsed.registry}</div>
+                      <div className="mt-0.5 text-xs text-[#8A90A6]">
+                        {tf("仓库：{registry}", { registry: parsed.registry })}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
                       <Mono className="rounded bg-[#F2F4FB] px-2 py-0.5 text-xs text-[#3D4258]">
@@ -914,25 +930,32 @@ export function NodePrewarmSection({
                       {matchedApps.length > 0 ? (
                         <span
                           className="block truncate"
-                          title={matchedApps.map((a) => a.displayName || a.metadata.name).join("、")}
+                          title={matchedApps.map((a) => (a.displayName ? t(a.displayName) : a.metadata.name)).join(appJoiner)}
                         >
-                          {matchedApps
-                            .slice(0, 2)
-                            .map((a) => a.displayName || a.metadata.name)
-                            .join("、")}
-                          {matchedApps.length > 2 ? ` 等 ${matchedApps.length} 款游戏` : ""}
+                          {matchedApps.length > 2
+                            ? tf("{names} 等 {count} 款游戏", {
+                                names: matchedApps
+                                  .slice(0, 2)
+                                  .map((a) => (a.displayName ? t(a.displayName) : a.metadata.name))
+                                  .join(appJoiner),
+                                count: matchedApps.length,
+                              })
+                            : matchedApps
+                                .slice(0, 2)
+                                .map((a) => (a.displayName ? t(a.displayName) : a.metadata.name))
+                                .join(appJoiner)}
                         </span>
                       ) : (
-                        <span className="text-[#8A90A6]">通用游戏运行环境</span>
+                        <span className="text-[#8A90A6]">{t("通用游戏运行环境")}</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <Badge tone="success">已就绪</Badge>
+                      <Badge tone="success">{t("已就绪")}</Badge>
                     </td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right">
                       <div className="inline-flex items-center justify-end gap-1">
-                        <CopyButton text={img} label="复制运行环境地址" />
-                        <MoreMenu label={`运行环境 ${img} 更多操作`} items={imageMenu} />
+                        <CopyButton text={img} label={t("复制运行环境地址")} />
+                        <MoreMenu label={tf("运行环境 {image} 更多操作", { image: img })} items={imageMenu} />
                       </div>
                     </td>
                   </tr>
@@ -966,9 +989,9 @@ export function NodePrewarmSection({
           onCancel={() => void onCancelJob(activeLogRow)}
           canRetry={logModalProps.canRetry}
           retrying={busyJobName === activeLogRow.job.metadata.name}
-          retryLabel="重新预热"
+          retryLabel={t("重新预热")}
           onRetry={() => void onRetryJob(activeLogRow)}
-          backLabel="关闭"
+          backLabel={t("关闭")}
         />
       )}
     </>

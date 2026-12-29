@@ -13,6 +13,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
+import { useWebI18n, trfWeb } from "../../../lib/i18n";
 import { useConsole } from "../../ConsoleProvider";
 import { errorMessage } from "../../lib/session";
 import {
@@ -68,7 +69,7 @@ function parseParams(text: string): { params: Record<string, string>; error: str
     .filter(Boolean);
   for (const line of lines) {
     const idx = line.indexOf("=");
-    if (idx <= 0) return { params, error: `“${line}” 格式不正确，每行应为 键=值` };
+    if (idx <= 0) return { params, error: trfWeb("“{line}” 格式不正确，每行应为 键=值", { line }) };
     params[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
   }
   return { params, error: "" };
@@ -90,6 +91,7 @@ function isValidAppTab(v: string | null): v is AppModalTab {
 }
 
 function AdminRuntimesInner() {
+  const { t, tf } = useWebI18n();
   const { apps, loading, apiFetch, toast, reload } = useConsole();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -197,10 +199,10 @@ function AdminRuntimesInner() {
     return enrichedApps.filter((a) => {
       if (appCat !== "all" && (a.category || "survival") !== appCat) return false;
       if (!q) return true;
-      const hay = `${a.metadata.name} ${a.displayName} ${a.tagline || ""} ${a.summary || ""} ${a.image}`.toLowerCase();
+      const hay = `${a.metadata.name} ${a.displayName} ${t(a.displayName)} ${a.tagline || ""} ${a.tagline ? t(a.tagline) : ""} ${a.summary || ""} ${a.summary ? t(a.summary) : ""} ${a.image}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [enrichedApps, appCat, appQuery]);
+  }, [enrichedApps, appCat, appQuery, t]);
 
   function splitSchemaGroup(rawGroup?: string): { scope: string; category: string; full: string } {
     const g = (rawGroup || "").trim() || "基础设置";
@@ -549,11 +551,11 @@ function AdminRuntimesInner() {
     const id = presetId.trim();
     const name = presetName.trim();
     if (!id || !name) {
-      toast("error", "请填写预设标识与预设名称");
+      toast("error", t("请填写预设标识与预设名称"));
       return;
     }
     if (editingPresetIdx === null && appPresets.some((p) => p.id === id)) {
-      toast("error", `预设标识 ${id} 已存在`);
+      toast("error", tf("预设标识 {id} 已存在", { id }));
       return;
     }
     const { params: values, error } = parseParams(presetValuesText);
@@ -585,7 +587,7 @@ function AdminRuntimesInner() {
       metadata: {
         name: appName || editingApp?.metadata.name || "custom-app",
       },
-      displayName: appDisplayName || editingApp?.displayName || "新游戏应用",
+      displayName: appDisplayName || editingApp?.displayName || t("新游戏应用"),
       tagline: appTagline,
       summary: appSummary,
       category: appCategory,
@@ -621,6 +623,7 @@ function AdminRuntimesInner() {
     appPresets,
     appTemplates,
     appPublished,
+    t,
   ]);
 
   const draftDefaultValues = useMemo(() => {
@@ -645,11 +648,11 @@ function AdminRuntimesInner() {
     const key = newField.name.trim();
     const label = newField.label.trim() || key;
     if (!key) {
-      toast("error", "请填写参数字段标识 (Key)");
+      toast("error", t("请填写参数字段标识 (Key)"));
       return;
     }
     if (appSchema.some((f) => f.name === key)) {
-      toast("error", `参数字段 ${key} 已存在`);
+      toast("error", tf("参数字段 {key} 已存在", { key }));
       return;
     }
     setAppSchema((prev) => [
@@ -680,13 +683,13 @@ function AdminRuntimesInner() {
       const parsed = JSON.parse(jsonEditorText);
       const list = Array.isArray(parsed) ? parsed : parsed.configSchema;
       if (!Array.isArray(list)) {
-        throw new Error("JSON 需为配置字段数组或包含 configSchema 数组");
+        throw new Error(t("JSON 需为配置字段数组或包含 configSchema 数组"));
       }
       setAppSchema(list);
       setJsonEditorOpen(false);
-      toast("success", `已导入 ${list.length} 项字段定义`);
+      toast("success", tf("已导入 {count} 项字段定义", { count: list.length }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "JSON 格式解析失败");
+      toast("error", err instanceof Error ? err.message : t("JSON 格式解析失败"));
     }
   }
 
@@ -694,7 +697,7 @@ function AdminRuntimesInner() {
     e?.preventDefault();
     const targetName = (editingApp ? editingApp.metadata.name : appName).trim();
     if (!editingApp) {
-      const err = validateName(targetName, "应用标识");
+      const err = validateName(targetName, t("应用标识"));
       if (err) {
         toast("error", err);
         setModalTab("basic");
@@ -702,7 +705,7 @@ function AdminRuntimesInner() {
       }
     }
     if (!appDisplayName.trim()) {
-      toast("error", "请填写应用名称");
+      toast("error", t("请填写应用名称"));
       setModalTab("basic");
       return;
     }
@@ -796,8 +799,13 @@ function AdminRuntimesInner() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "保存游戏应用失败"));
-      toast("success", `游戏应用「${appDisplayName.trim()}」已${editingApp ? "更新" : "上架"}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存游戏应用失败")));
+      toast(
+        "success",
+        editingApp
+          ? tf("游戏应用「{name}」已更新", { name: appDisplayName.trim() })
+          : tf("游戏应用「{name}」已上架", { name: appDisplayName.trim() }),
+      );
       setAppBusy(false);
       if (editingApp) {
         setInitialAppSnapshot(currentAppSnapshot);
@@ -806,7 +814,7 @@ function AdminRuntimesInner() {
       }
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存游戏应用失败");
+      toast("error", err instanceof Error ? err.message : t("保存游戏应用失败"));
       setAppBusy(false);
     }
   }
@@ -819,12 +827,12 @@ function AdminRuntimesInner() {
         `/apis/core.gamepanel.io/v1/apps/${encodeURIComponent(deleteAppTarget.metadata.name)}`,
         { method: "DELETE" },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "删除应用失败"));
-      toast("success", `应用 ${deleteAppTarget.displayName} 已删除`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("删除应用失败")));
+      toast("success", tf("应用 {name} 已删除", { name: deleteAppTarget.displayName }));
       setDeleteAppTarget(null);
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除应用失败");
+      toast("error", err instanceof Error ? err.message : t("删除应用失败"));
     } finally {
       setDeletingApp(false);
     }
@@ -936,7 +944,7 @@ function AdminRuntimesInner() {
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      throw new Error(await errorMessage(res, "保存游戏版本失败"));
+      throw new Error(await errorMessage(res, t("保存游戏版本失败")));
     }
     const updated = (await res.json()) as AppItem;
     const savedVersions = updated.versions?.length ? updated.versions : versionsList;
@@ -970,8 +978,12 @@ function AdminRuntimesInner() {
     <div>
       {appModalOpen ? (
         <PageHeader
-          title={editingApp ? appDisplayName || editingApp.displayName : "上架应用"}
-          description={appTagline || appSummary || editingApp?.tagline || undefined}
+          title={editingApp ? t(appDisplayName || editingApp.displayName) : t("上架应用")}
+          description={
+            (appTagline || appSummary || editingApp?.tagline)
+              ? t(appTagline || appSummary || editingApp?.tagline || "")
+              : undefined
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
@@ -980,7 +992,7 @@ function AdminRuntimesInner() {
                 disabled={appBusy}
                 onClick={closeAppDetail}
               >
-                返回
+                {t("返回")}
               </Button>
               <Button
                 variant="primary"
@@ -988,22 +1000,25 @@ function AdminRuntimesInner() {
                 disabled={appBusy || !appDirty}
                 onClick={() => void submitApp()}
               >
-                {editingApp ? "保存" : "确认上架"}
+                {editingApp ? t("保存") : t("确认上架")}
               </Button>
             </div>
           }
         />
       ) : (
         <PageHeader
-          title="应用市场"
+          title={t("应用市场")}
           description={
             apps.length > 0
-              ? `已上架 ${apps.filter((a) => a.published !== false).length} 款 · 共 ${apps.length} 款应用`
+              ? tf("已上架 {published} 款 · 共 {total} 款应用", {
+                  published: apps.filter((a) => a.published !== false).length,
+                  total: apps.length,
+                })
               : undefined
           }
           actions={
             <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateApp}>
-              上架应用
+              {t("上架应用")}
             </Button>
           }
         />
@@ -1014,7 +1029,7 @@ function AdminRuntimesInner() {
           {/* Single-row Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Segmented
-              label="应用分类筛选"
+              label={t("应用分类筛选")}
               value={appCat}
               onChange={(v) => {
                 const next = v as "all" | "sandbox" | "survival" | "fps" | "simulation" | "custom";
@@ -1022,18 +1037,18 @@ function AdminRuntimesInner() {
                 syncUrlParams({ category: next === "all" ? null : next });
               }}
               items={[
-                { value: "all", label: "全部" },
-                { value: "sandbox", label: "沙盒建造" },
-                { value: "survival", label: "生存合作" },
-                { value: "fps", label: "动作射击" },
-                { value: "simulation", label: "模拟经营" },
-                { value: "custom", label: "自定义" },
+                { value: "all", label: t("全部") },
+                { value: "sandbox", label: t("沙盒建造") },
+                { value: "survival", label: t("生存合作") },
+                { value: "fps", label: t("动作射击") },
+                { value: "simulation", label: t("模拟经营") },
+                { value: "custom", label: t("自定义") },
               ]}
             />
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
               <Input
-                placeholder="搜索游戏名称或标识..."
+                placeholder={t("搜索游戏名称或标识...")}
                 value={appQuery}
                 onChange={(e) => setAppQuery(e.target.value)}
                 className="pl-9"
@@ -1075,19 +1090,19 @@ function AdminRuntimesInner() {
                     <div className="absolute inset-0 bg-gradient-to-t from-[#14161F]/65 via-transparent to-transparent" />
                     <div className="absolute left-4 top-3.5">
                       <span className="rounded-md bg-black/50 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
-                        {formatAppCategory(app.category)}
+                        {t(formatAppCategory(app.category))}
                       </span>
                     </div>
                     <div className="absolute right-4 top-3.5">
                       <Badge tone={app.published !== false ? "success" : "warning"}>
-                        {app.published !== false ? "已上架" : "已下架"}
+                        {app.published !== false ? t("已上架") : t("已下架")}
                       </Badge>
                     </div>
                     <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="truncate text-base font-bold text-white">{app.displayName}</div>
+                        <div className="truncate text-base font-bold text-white">{t(app.displayName)}</div>
                         <div className="truncate text-xs text-white/80">
-                          {app.tagline || app.metadata.name}
+                          {app.tagline ? t(app.tagline) : app.metadata.name}
                         </div>
                       </div>
                     </div>
@@ -1096,7 +1111,11 @@ function AdminRuntimesInner() {
                   <div className="flex flex-1 flex-col justify-between p-5">
                     <div>
                       <p className="line-clamp-2 text-[13px] leading-relaxed text-[#5B6075]">
-                        {app.summary || app.tagline || "提供标准化的运行参数与配置模板。"}
+                        {app.summary
+                          ? t(app.summary)
+                          : app.tagline
+                            ? t(app.tagline)
+                            : t("提供标准化的运行参数与配置模板。")}
                       </p>
 
                       <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5B6075]">
@@ -1105,7 +1124,10 @@ function AdminRuntimesInner() {
                         </Mono>
                         <span className="text-[#CBD0E0]">·</span>
                         <span>
-                          推荐 {res.cpu || "2"} 核 {String(res.memory || "4Gi").replace("Gi", " GB")}
+                          {tf("推荐 {cpu} 核 {memory}", {
+                            cpu: res.cpu || "2",
+                            memory: String(res.memory || "4Gi").replace("Gi", " GB"),
+                          })}
                         </span>
                         {firstPort && (
                           <>
@@ -1119,7 +1141,7 @@ function AdminRuntimesInner() {
                         {schemaCount > 0 && (
                           <>
                             <span className="text-[#CBD0E0]">·</span>
-                            <span>{schemaCount} 项参数</span>
+                            <span>{tf("{count} 项参数", { count: schemaCount })}</span>
                           </>
                         )}
                       </div>
@@ -1127,19 +1149,19 @@ function AdminRuntimesInner() {
 
                     <div className="mt-4 flex items-center justify-between border-t border-[#EEF0F7] pt-3.5">
                       <span className="text-xs text-[#8A90A6]">
-                        {app.builtIn ? "内置模板" : "自定义"}
-                        {app.addonBinding ? " · 支持模组" : ""}
+                        {app.builtIn ? t("内置模板") : t("自定义")}
+                        {app.addonBinding ? ` · ${t("支持模组")}` : ""}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
                         <IconButton
-                          label={`编辑应用 ${app.displayName}`}
+                          label={tf("编辑应用 {name}", { name: t(app.displayName) })}
                           onClick={() => openEditApp(app, schemaCount > 0 ? "config" : "basic")}
                         >
                           <Pencil className="h-4 w-4" />
                         </IconButton>
                         {!app.builtIn && (
                           <IconButton
-                            label={`删除应用 ${app.displayName}`}
+                            label={tf("删除应用 {name}", { name: t(app.displayName) })}
                             onClick={() => setDeleteAppTarget(app)}
                             className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                           >
@@ -1162,7 +1184,7 @@ function AdminRuntimesInner() {
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
                 <Plus className="h-5 w-5" />
               </span>
-              <span className="mt-3 text-sm font-semibold text-[#14161F]">上架应用</span>
+              <span className="mt-3 text-sm font-semibold text-[#14161F]">{t("上架应用")}</span>
             </button>
           </div>
         </div>
@@ -1170,19 +1192,19 @@ function AdminRuntimesInner() {
         /* Full-Page Detail Editor Mode */
         <Card className="overflow-hidden">
           <CardTabs<AppModalTab>
-            label="应用配置维度"
+            label={t("应用配置维度")}
             value={modalTab}
             onChange={changeModalTab}
             items={[
               ...(appSchema.length > 0
-                ? [{ value: "config" as const, label: "参数预览" }]
+                ? [{ value: "config" as const, label: t("参数预览") }]
                 : []),
-              { value: "basic" as const, label: "基础信息" },
-              { value: "versions" as const, label: "游戏版本" },
-              { value: "schema" as const, label: "字段定义" },
-              { value: "commands" as const, label: "游戏指令" },
-              { value: "metrics" as const, label: "监控指标" },
-              { value: "presets" as const, label: "预设模板" },
+              { value: "basic" as const, label: t("基础信息") },
+              { value: "versions" as const, label: t("游戏版本") },
+              { value: "schema" as const, label: t("字段定义") },
+              { value: "commands" as const, label: t("游戏指令") },
+              { value: "metrics" as const, label: t("监控指标") },
+              { value: "presets" as const, label: t("预设模板") },
             ]}
             actions={
               modalTab === "schema" ? (
@@ -1203,7 +1225,7 @@ function AdminRuntimesInner() {
                         setAddFieldOpen((v) => !v);
                       }}
                     >
-                      {addFieldOpen ? "收起" : "新增字段"}
+                      {addFieldOpen ? t("收起") : t("新增字段")}
                     </Button>
                   )}
                   <Button
@@ -1215,14 +1237,14 @@ function AdminRuntimesInner() {
                       setJsonEditorOpen((v) => !v);
                     }}
                   >
-                    {jsonEditorOpen ? "列表视图" : "JSON"}
+                    {jsonEditorOpen ? t("列表视图") : "JSON"}
                   </Button>
                 </div>
               ) : modalTab === "commands" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex items-center gap-2">
                     <label htmlFor="app-console-delivery" className="text-xs font-medium text-[#5B6075]">
-                      投递通道
+                      {t("投递通道")}
                     </label>
                     <Select
                       id="app-console-delivery"
@@ -1230,22 +1252,22 @@ function AdminRuntimesInner() {
                       onChange={(e) => setAppConsoleDelivery(e.target.value)}
                       className="h-8 w-auto text-xs font-semibold"
                     >
-                      <option value="stdin">标准输入通道</option>
-                      <option value="rcon-cli">内置 RCON 协议</option>
-                      <option value="palworld-send-to-console">幻兽帕鲁 REST/RCON 通道</option>
-                      <option value="mc-send-to-console">Minecraft 控制台通道</option>
-                      <option value="tml-send-to-console">tModLoader 控制台通道</option>
-                      <option value="dst-send-to-console">饥荒多世界控制台通道</option>
-                      <option value="7dtd-send-to-console">七日杀本地 Telnet 通道</option>
+                      <option value="stdin">{t("标准输入通道")}</option>
+                      <option value="rcon-cli">{t("内置 RCON 协议")}</option>
+                      <option value="palworld-send-to-console">{t("幻兽帕鲁 REST/RCON 通道")}</option>
+                      <option value="mc-send-to-console">{t("Minecraft 控制台通道")}</option>
+                      <option value="tml-send-to-console">{t("tModLoader 控制台通道")}</option>
+                      <option value="dst-send-to-console">{t("饥荒多世界控制台通道")}</option>
+                      <option value="7dtd-send-to-console">{t("七日杀本地 Telnet 通道")}</option>
                     </Select>
                   </div>
                   <Segmented
                     size="sm"
-                    label="指令编辑模式"
+                    label={t("指令编辑模式")}
                     value={cmdJsonOpen ? "json" : "form"}
                     onChange={(v) => setCmdJsonOpen(v === "json")}
                     items={[
-                      { value: "form", label: "表单" },
+                      { value: "form", label: t("表单") },
                       { value: "json", label: "JSON" },
                     ]}
                   />
@@ -1256,19 +1278,19 @@ function AdminRuntimesInner() {
                     onClick={() => {
                       setCmdJsonOpen(false);
                       const newId = `cmd-${Date.now()}`;
-                      const defaultGroup = appConsoleActions[0]?.group || "常用指令";
+                      const defaultGroup = appConsoleActions[0]?.group || t("常用指令");
                       const newAction: AppConsoleAction = {
                         id: newId,
-                        title: "新游戏指令",
+                        title: t("新游戏指令"),
                         group: defaultGroup,
                         command: 'say "{{msg}}"',
                         starred: true,
                         params: [
                           {
                             name: "msg",
-                            label: "公告内容",
+                            label: t("公告内容"),
                             type: "text",
-                            defaultValue: "服务器将在 5 分钟后重启维护",
+                            defaultValue: t("服务器将在 5 分钟后重启维护"),
                           },
                         ],
                       };
@@ -1276,18 +1298,18 @@ function AdminRuntimesInner() {
                       setEditingCmdId(newId);
                     }}
                   >
-                    新增指令
+                    {t("新增指令")}
                   </Button>
                 </div>
               ) : modalTab === "metrics" ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Segmented
                     size="sm"
-                    label="指标编辑模式"
+                    label={t("指标编辑模式")}
                     value={metricsJsonOpen ? "json" : "form"}
                     onChange={(v) => setMetricsJsonOpen(v === "json")}
                     items={[
-                      { value: "form", label: "表单" },
+                      { value: "form", label: t("表单") },
                       { value: "json", label: "JSON" },
                     ]}
                   />
@@ -1300,7 +1322,7 @@ function AdminRuntimesInner() {
                       const newId = `metric_${appMetrics.length + 1}`;
                       const newMetric: AppMetricSpec = {
                         id: newId,
-                        label: "新自定义监控指标",
+                        label: t("新自定义监控指标"),
                         unit: "",
                         source: "stdin_log",
                         mode: "regex_value",
@@ -1311,14 +1333,14 @@ function AdminRuntimesInner() {
                       setEditingMetricId(newId);
                     }}
                   >
-                    新增指标
+                    {t("新增指标")}
                   </Button>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
                   {appName && <Mono className="text-xs text-[#8A90A6]">{appName}</Mono>}
                   <Badge tone={appPublished ? "success" : "warning"}>
-                    {appPublished ? "已上架" : "已下架"}
+                    {appPublished ? t("已上架") : t("已下架")}
                   </Badge>
                 </div>
               )
@@ -1341,15 +1363,15 @@ function AdminRuntimesInner() {
               {modalTab === "basic" && (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field label="应用名称" htmlFor="app-display">
+                    <Field label={t("应用名称")} htmlFor="app-display">
                       <Input
                         id="app-display"
-                        placeholder="例如 幻兽帕鲁 Palworld"
+                        placeholder={t("例如 幻兽帕鲁 Palworld")}
                         value={appDisplayName}
                         onChange={(e) => setAppDisplayName(e.target.value)}
                       />
                     </Field>
-                    <Field label="应用标识" htmlFor="app-id">
+                    <Field label={t("应用标识")} htmlFor="app-id">
                       <Input
                         id="app-id"
                         disabled={!!editingApp}
@@ -1359,29 +1381,29 @@ function AdminRuntimesInner() {
                         onChange={(e) => setAppName(e.target.value.toLowerCase())}
                       />
                     </Field>
-                    <Field label="分类" htmlFor="app-cat">
+                    <Field label={t("分类")} htmlFor="app-cat">
                       <Select id="app-cat" value={appCategory} onChange={(e) => setAppCategory(e.target.value)}>
-                        <option value="sandbox">沙盒建造</option>
-                        <option value="survival">生存合作</option>
-                        <option value="fps">动作射击</option>
-                        <option value="simulation">模拟经营</option>
-                        <option value="custom">自定义</option>
+                        <option value="sandbox">{t("沙盒建造")}</option>
+                        <option value="survival">{t("生存合作")}</option>
+                        <option value="fps">{t("动作射击")}</option>
+                        <option value="simulation">{t("模拟经营")}</option>
+                        <option value="custom">{t("自定义")}</option>
                       </Select>
                     </Field>
-                    <Field label="副标题" htmlFor="app-tagline">
+                    <Field label={t("副标题")} htmlFor="app-tagline">
                       <Input
                         id="app-tagline"
-                        placeholder="开放世界生存制作 · 32 人联机服"
+                        placeholder={t("开放世界生存制作 · 32 人联机服")}
                         value={appTagline}
                         onChange={(e) => setAppTagline(e.target.value)}
                       />
                     </Field>
                   </div>
 
-                  <Field label="简介" htmlFor="app-summary">
+                  <Field label={t("简介")} htmlFor="app-summary">
                     <Input
                       id="app-summary"
-                      placeholder="简要说明支持的游戏特性与配置能力"
+                      placeholder={t("简要说明支持的游戏特性与配置能力")}
                       value={appSummary}
                       onChange={(e) => setAppSummary(e.target.value)}
                     />
@@ -1404,11 +1426,11 @@ function AdminRuntimesInner() {
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[13px] font-medium text-[#3D4258]">游戏封面图</span>
+                        <span className="text-[13px] font-medium text-[#3D4258]">{t("游戏封面图")}</span>
                         <div className="flex items-center gap-2">
                           <label className={buttonClass("secondary", "sm", "cursor-pointer")}>
                             <ImagePlus className="h-3.5 w-3.5" />
-                            <span>上传封面</span>
+                            <span>{t("上传封面")}</span>
                             <input
                               type="file"
                               accept="image/*"
@@ -1420,9 +1442,9 @@ function AdminRuntimesInner() {
                                 try {
                                   const dataUrl = await compressCoverImageFile(file);
                                   setAppCover(dataUrl);
-                                  toast("success", "已载入封面图片，点击右上角保存生效");
+                                  toast("success", t("已载入封面图片，点击右上角保存生效"));
                                 } catch (err) {
-                                  toast("error", err instanceof Error ? err.message : "图片处理失败");
+                                  toast("error", err instanceof Error ? err.message : t("图片处理失败"));
                                 }
                               }}
                             />
@@ -1435,7 +1457,7 @@ function AdminRuntimesInner() {
                               icon={<Undo2 className="h-3.5 w-3.5" />}
                               onClick={() => setAppCover(defaultGameCover(appName))}
                             >
-                              恢复默认封面
+                              {t("恢复默认封面")}
                             </Button>
                           )}
                         </div>
@@ -1448,13 +1470,13 @@ function AdminRuntimesInner() {
                         className="font-mono text-xs"
                       />
                       {appCover.startsWith("data:image/") && (
-                        <div className="text-[11px] text-[#2B3AE8]">已使用本地上传封面</div>
+                        <div className="text-[11px] text-[#2B3AE8]">{t("已使用本地上传封面")}</div>
                       )}
                     </div>
                   </div>
 
                   <div className="space-y-4 border-t border-[#EEF0F7] pt-5">
-                    <Field label="启动前脚本 (选填)" htmlFor="app-pre-start-cmd">
+                    <Field label={t("启动前脚本 (选填)")} htmlFor="app-pre-start-cmd">
                       <Textarea
                         id="app-pre-start-cmd"
                         rows={3}
@@ -1465,32 +1487,32 @@ function AdminRuntimesInner() {
                       />
                     </Field>
 
-                    <Field label="启动命令" htmlFor="app-startup-cmd">
+                    <Field label={t("启动命令")} htmlFor="app-startup-cmd">
                       <Input
                         id="app-startup-cmd"
                         className="font-mono text-xs"
-                        placeholder="例如 java -Xms${MEMORY:-2G} -Xmx${MEMORY:-2G} -jar paper-{{Version}}.jar --nogui"
+                        placeholder={t("例如 java -Xms${MEMORY:-2G} -Xmx${MEMORY:-2G} -jar paper-{{Version}}.jar --nogui")}
                         value={appStartupCommand}
                         onChange={(e) => setAppStartupCommand(e.target.value)}
                       />
                     </Field>
 
-                    <Field label="停止前优雅存盘脚本 (选填)" htmlFor="app-pre-stop-cmd">
+                    <Field label={t("停止前优雅存盘脚本 (选填)")} htmlFor="app-pre-stop-cmd">
                       <Textarea
                         id="app-pre-stop-cmd"
                         rows={3}
                         className="font-mono text-xs"
-                        placeholder="容器停止/重启/重建前执行，例如保存存档并优雅退出游戏进程"
+                        placeholder={t("容器停止/重启/重建前执行，例如保存存档并优雅退出游戏进程")}
                         value={appPreStopCommand}
                         onChange={(e) => setAppPreStopCommand(e.target.value)}
                       />
                     </Field>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                      <Field label="CPU (核)" htmlFor="app-cpu">
+                      <Field label={t("CPU (核)")} htmlFor="app-cpu">
                         <Input id="app-cpu" className="font-mono" value={appCpu} onChange={(e) => setAppCpu(e.target.value)} />
                       </Field>
-                      <Field label="内存" htmlFor="app-mem">
+                      <Field label={t("内存")} htmlFor="app-mem">
                         <Input
                           id="app-mem"
                           className="font-mono"
@@ -1498,7 +1520,7 @@ function AdminRuntimesInner() {
                           onChange={(e) => setAppMemory(e.target.value)}
                         />
                       </Field>
-                      <Field label="存储" htmlFor="app-disk">
+                      <Field label={t("存储")} htmlFor="app-disk">
                         <Input
                           id="app-disk"
                           className="font-mono"
@@ -1512,7 +1534,7 @@ function AdminRuntimesInner() {
                   {/* Multi-Port Editor */}
                   <div className="space-y-3 border-t border-[#EEF0F7] pt-5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[13px] font-medium text-[#3D4258]">端口映射</span>
+                      <span className="text-[13px] font-medium text-[#3D4258]">{t("端口映射")}</span>
                       <Button
                         type="button"
                         size="sm"
@@ -1525,7 +1547,7 @@ function AdminRuntimesInner() {
                           ])
                         }
                       >
-                        添加端口
+                        {t("添加端口")}
                       </Button>
                     </div>
                     <div className="space-y-2.5">
@@ -1536,7 +1558,7 @@ function AdminRuntimesInner() {
                         >
                           <div className="flex items-center gap-2 sm:contents">
                             <Input
-                              placeholder="端口名 (如 game)"
+                              placeholder={t("端口名 (如 game)")}
                               value={p.name || ""}
                               className="font-mono"
                               onChange={(e) =>
@@ -1545,7 +1567,7 @@ function AdminRuntimesInner() {
                             />
                             {appPorts.length > 1 && (
                               <IconButton
-                                label="删除端口"
+                                label={t("删除端口")}
                                 className="sm:order-4"
                                 onClick={() => setAppPorts((prev) => prev.filter((_, i) => i !== idx))}
                               >
@@ -1567,7 +1589,7 @@ function AdminRuntimesInner() {
                             </Select>
                             <Input
                               type="number"
-                              placeholder="容器端口"
+                              placeholder={t("容器端口")}
                               value={String(p.targetPort || "")}
                               className="font-mono"
                               onChange={(e) =>
@@ -1583,7 +1605,7 @@ function AdminRuntimesInner() {
                   </div>
 
                   <div className="space-y-4 border-t border-[#EEF0F7] pt-5">
-                    <Field label="环境变量" htmlFor="app-env">
+                    <Field label={t("环境变量")} htmlFor="app-env">
                       <Textarea
                         id="app-env"
                         rows={4}
@@ -1597,7 +1619,7 @@ function AdminRuntimesInner() {
                     <div className="inline-flex items-center gap-2.5">
                       <Switch id="app-published" checked={appPublished} onChange={setAppPublished} />
                       <label htmlFor="app-published" className="cursor-pointer select-none text-sm text-[#14161F]">
-                        公开上架
+                        {t("公开上架")}
                       </label>
                     </div>
                   </div>
@@ -1627,7 +1649,7 @@ function AdminRuntimesInner() {
             <div>
               {jsonEditorOpen ? (
                 <div className="space-y-3 px-6 py-5">
-                  <Field label="字段定义 JSON" htmlFor="schema-json">
+                  <Field label={t("字段定义 JSON")} htmlFor="schema-json">
                     <Textarea
                       id="schema-json"
                       rows={16}
@@ -1638,10 +1660,10 @@ function AdminRuntimesInner() {
                   </Field>
                   <div className="flex justify-end gap-2">
                     <Button size="sm" variant="ghost" onClick={() => setJsonEditorOpen(false)}>
-                      取消
+                      {t("取消")}
                     </Button>
                     <Button size="sm" variant="primary" onClick={applySchemaJson}>
-                      应用 JSON
+                      {t("应用 JSON")}
                     </Button>
                   </div>
                 </div>
@@ -1653,7 +1675,7 @@ function AdminRuntimesInner() {
                       {hasMultiScope && (
                         <Segmented
                           size="sm"
-                          label="配置分组维度"
+                          label={t("配置分组维度")}
                           value={schemaSearch.trim() ? "" : schemaScopeFilter}
                           onChange={(sc) => {
                             setSchemaScopeFilter(sc);
@@ -1665,13 +1687,13 @@ function AdminRuntimesInner() {
                                 : "all",
                             );
                           }}
-                          items={schemaScopes.map((sc) => ({ value: sc, label: sc }))}
+                          items={schemaScopes.map((sc) => ({ value: sc, label: t(sc) }))}
                         />
                       )}
 
                       {schemaCategoriesForScope.length > 1 && (
                         <Select
-                          aria-label="字段分类筛选"
+                          aria-label={t("字段分类筛选")}
                           value={schemaSearch.trim() ? "all" : schemaGroupFilter}
                           onChange={(e) => {
                             setSchemaSearch("");
@@ -1679,17 +1701,17 @@ function AdminRuntimesInner() {
                           }}
                           className="h-8 w-auto text-xs"
                         >
-                          <option value="all">全部分类</option>
+                          <option value="all">{t("全部分类")}</option>
                           {schemaCategoriesForScope.map((cat) => (
                             <option key={cat.full} value={cat.full}>
-                              {cat.category}
+                              {t(cat.category)}
                             </option>
                           ))}
                         </Select>
                       )}
 
                       <span className="text-xs text-[#8A90A6]">
-                        共 {visibleSchemaFields.length} 项字段
+                        {tf("共 {count} 项字段", { count: visibleSchemaFields.length })}
                       </span>
 
                       {(visibleSchemaFields[0]?.fileTarget || appTemplates[0]?.path) && (
@@ -1711,7 +1733,7 @@ function AdminRuntimesInner() {
                     <div className="relative w-full sm:w-60">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                       <Input
-                        placeholder="搜索字段..."
+                        placeholder={t("搜索字段...")}
                         value={schemaSearch}
                         onChange={(e) => setSchemaSearch(e.target.value)}
                         className="h-9 pl-8 text-xs"
@@ -1722,11 +1744,11 @@ function AdminRuntimesInner() {
                   {/* On-Demand Collapsible Add Field Band */}
                   {addFieldOpen && (
                     <div className="border-b border-[#EEF0F7] bg-[#F7F8FC] px-6 py-4">
-                      <div className="mb-2.5 text-xs font-semibold text-[#14161F]">新增字段</div>
+                      <div className="mb-2.5 text-xs font-semibold text-[#14161F]">{t("新增字段")}</div>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                         <div className="sm:col-span-3">
                           <Input
-                            placeholder="字段 Key (如 expRate)"
+                            placeholder={t("字段 Key (如 expRate)")}
                             value={newField.name}
                             className="h-9 font-mono text-xs"
                             onChange={(e) => setNewField((prev) => ({ ...prev, name: e.target.value }))}
@@ -1734,7 +1756,7 @@ function AdminRuntimesInner() {
                         </div>
                         <div className="sm:col-span-3">
                           <Input
-                            placeholder="名称 (如 经验倍率)"
+                            placeholder={t("名称 (如 经验倍率)")}
                             value={newField.label}
                             className="h-9 text-xs"
                             onChange={(e) => setNewField((prev) => ({ ...prev, label: e.target.value }))}
@@ -1742,7 +1764,7 @@ function AdminRuntimesInner() {
                         </div>
                         <div className="sm:col-span-2">
                           <Input
-                            placeholder="分组"
+                            placeholder={t("分组")}
                             value={newField.group || ""}
                             className="h-9 text-xs"
                             onChange={(e) => setNewField((prev) => ({ ...prev, group: e.target.value }))}
@@ -1759,22 +1781,22 @@ function AdminRuntimesInner() {
                               }))
                             }
                           >
-                            <option value="text">文本</option>
-                            <option value="number">数值</option>
-                            <option value="select">下拉</option>
-                            <option value="boolean">开关</option>
-                            <option value="password">密码</option>
+                            <option value="text">{t("文本")}</option>
+                            <option value="number">{t("数值")}</option>
+                            <option value="select">{t("下拉")}</option>
+                            <option value="boolean">{t("开关")}</option>
+                            <option value="password">{t("密码")}</option>
                           </Select>
                         </div>
                         <div className="flex items-center gap-2 sm:col-span-2">
                           <Input
-                            placeholder="默认值"
+                            placeholder={t("默认值")}
                             value={newField.default || ""}
                             className="h-9 font-mono text-xs"
                             onChange={(e) => setNewField((prev) => ({ ...prev, default: e.target.value }))}
                           />
                           <Button type="button" size="sm" variant="primary" className="shrink-0" onClick={addSchemaField}>
-                            添加
+                            {t("添加")}
                           </Button>
                         </div>
                       </div>
@@ -1784,33 +1806,42 @@ function AdminRuntimesInner() {
                   {/* Mobile Uniform 3-Line Schema Cards */}
                   <div className="divide-y divide-[#EEF0F7] md:hidden">
                     {visibleSchemaFields.length === 0 ? (
-                      <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">暂无匹配字段</div>
+                      <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">{t("暂无匹配字段")}</div>
                     ) : (
                       visibleSchemaFields.map((f) => {
                         const typeLabel =
                           f.type === "number" && f.min !== undefined
-                            ? "滑块"
+                            ? t("滑块")
                             : f.type === "number"
-                              ? "数值"
+                              ? t("数值")
                               : f.type === "select"
-                                ? "下拉"
+                                ? t("下拉")
                                 : f.type === "boolean"
-                                  ? "开关"
+                                  ? t("开关")
                                   : f.type === "password"
-                                    ? "密码"
-                                    : "文本";
+                                    ? t("密码")
+                                    : t("文本");
+                        const optionPreview =
+                          f.options && f.options.length > 0
+                            ? f.options
+                                .slice(0, 4)
+                                .map((o) => o.label)
+                                .join(" / ")
+                            : "";
                         const bounds =
                           f.type === "number" && f.min !== undefined && f.max !== undefined
-                            ? `范围 ${f.min} ~ ${f.max}`
+                            ? tf("范围 {min} ~ {max}", { min: f.min, max: f.max })
                             : f.options && f.options.length > 0
-                              ? `${f.options
-                                  .slice(0, 4)
-                                  .map((o) => o.label)
-                                  .join(" / ")}${f.options.length > 4 ? ` 等 ${f.options.length} 项` : ""}`
+                              ? f.options.length > 4
+                                ? tf("{options} 等 {count} 项", {
+                                    options: optionPreview,
+                                    count: f.options.length,
+                                  })
+                                : optionPreview
                               : f.type === "boolean"
                                 ? "True / False"
                                 : f.envKey
-                                  ? `映射 ${f.envKey}`
+                                  ? tf("映射 {envKey}", { envKey: f.envKey })
                                   : "-";
                         const defaultText = f.default !== undefined && f.default !== "" ? String(f.default) : "-";
                         return (
@@ -1823,7 +1854,7 @@ function AdminRuntimesInner() {
                                 <Badge tone="neutral" className="shrink-0">{typeLabel}</Badge>
                               </div>
                               <IconButton
-                                label={`删除字段 ${f.name}`}
+                                label={tf("删除字段 {name}", { name: f.name })}
                                 onClick={() => setAppSchema((prev) => prev.filter((x) => x.name !== f.name))}
                                 className="shrink-0 hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                               >
@@ -1833,7 +1864,7 @@ function AdminRuntimesInner() {
                             <div className="flex items-center justify-between gap-3 text-xs leading-5">
                               <Mono className="min-w-0 truncate text-[#8A90A6]">{f.name}</Mono>
                               <span className="max-w-[52%] shrink-0 truncate text-[#5B6075]" title={defaultText}>
-                                默认 <Mono className="text-[#14161F]">{defaultText}</Mono>
+                                {t("默认")} <Mono className="text-[#14161F]">{defaultText}</Mono>
                               </span>
                             </div>
                             <div className="truncate text-xs leading-5 text-[#5B6075]" title={bounds}>
@@ -1846,46 +1877,55 @@ function AdminRuntimesInner() {
                   </div>
 
                   {/* Desktop Full-Bleed 5-Column Schema Table */}
-                  <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="字段定义列表">
+                  <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label={t("字段定义列表")}>
                     <table className="w-full min-w-[680px] table-fixed text-left text-sm">
                       <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
                         <tr>
-                          <th className="w-[38%] px-6 py-3 font-medium">字段名称</th>
-                          <th className="w-[12%] px-6 py-3 font-medium">控件类型</th>
-                          <th className="w-[28%] px-6 py-3 font-medium">范围与映射</th>
-                          <th className="w-[14%] px-6 py-3 text-right font-medium">默认值</th>
-                          <th className="w-[8%] px-6 py-3 text-right font-medium">操作</th>
+                          <th className="w-[38%] px-6 py-3 font-medium">{t("字段名称")}</th>
+                          <th className="w-[12%] px-6 py-3 font-medium">{t("控件类型")}</th>
+                          <th className="w-[28%] px-6 py-3 font-medium">{t("范围与映射")}</th>
+                          <th className="w-[14%] px-6 py-3 text-right font-medium">{t("默认值")}</th>
+                          <th className="w-[8%] px-6 py-3 text-right font-medium">{t("操作")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#EEF0F7] text-sm">
                         {visibleSchemaFields.length === 0 ? (
                           <tr>
                             <td colSpan={5} className="px-6 py-12 text-center text-sm text-[#8A90A6]">
-                              暂无匹配字段
+                              {t("暂无匹配字段")}
                             </td>
                           </tr>
                         ) : (
                           visibleSchemaFields.map((f) => {
                             const typeLabel =
                               f.type === "number" && f.min !== undefined
-                                ? "滑块"
+                                ? t("滑块")
                                 : f.type === "number"
-                                  ? "数值"
+                                  ? t("数值")
                                   : f.type === "select"
-                                    ? "下拉"
+                                    ? t("下拉")
                                     : f.type === "boolean"
-                                      ? "开关"
+                                      ? t("开关")
                                       : f.type === "password"
-                                        ? "密码"
-                                        : "文本";
+                                        ? t("密码")
+                                        : t("文本");
+                            const optionPreview =
+                              f.options && f.options.length > 0
+                                ? f.options
+                                    .slice(0, 4)
+                                    .map((o) => o.label)
+                                    .join(" / ")
+                                : "";
                             const bounds =
                               f.type === "number" && f.min !== undefined && f.max !== undefined
                                 ? `${f.min} ~ ${f.max}`
                                 : f.options && f.options.length > 0
-                                  ? `${f.options
-                                      .slice(0, 4)
-                                      .map((o) => o.label)
-                                      .join(" / ")}${f.options.length > 4 ? ` 等 ${f.options.length} 项` : ""}`
+                                  ? f.options.length > 4
+                                    ? tf("{options} 等 {count} 项", {
+                                        options: optionPreview,
+                                        count: f.options.length,
+                                      })
+                                    : optionPreview
                                   : f.type === "boolean"
                                     ? "True / False"
                                     : f.envKey || "-";
@@ -1920,7 +1960,7 @@ function AdminRuntimesInner() {
                                 </td>
                                 <td className="whitespace-nowrap px-6 py-4 text-right">
                                   <IconButton
-                                    label={`删除字段 ${f.name}`}
+                                    label={tf("删除字段 {name}", { name: f.name })}
                                     onClick={() => setAppSchema((prev) => prev.filter((x) => x.name !== f.name))}
                                     className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                                   >
@@ -1946,18 +1986,18 @@ function AdminRuntimesInner() {
                 <div className="flex flex-wrap items-center gap-3">
                   <Segmented
                     size="sm"
-                    label="预设与模板切换"
+                    label={t("预设与模板切换")}
                     value={presetsSubView}
                     onChange={(v) => setPresetsSubView(v as "playstyle" | "templates")}
                     items={[
-                      { value: "playstyle", label: "玩法预设" },
-                      { value: "templates", label: "配置文件模板" },
+                      { value: "playstyle", label: t("玩法预设") },
+                      { value: "templates", label: t("配置文件模板") },
                     ]}
                   />
                   <span className="text-xs text-[#8A90A6]">
                     {presetsSubView === "playstyle"
-                      ? `共 ${appPresets.length} 套玩法预设`
-                      : `共 ${appTemplates.length} 份文件模板`}
+                      ? tf("共 {count} 套玩法预设", { count: appPresets.length })
+                      : tf("共 {count} 份文件模板", { count: appTemplates.length })}
                   </span>
                 </div>
 
@@ -1970,7 +2010,7 @@ function AdminRuntimesInner() {
                         variant="ghost"
                         onClick={() => openCreatePreset(true)}
                       >
-                        基于默认参数创建
+                        {t("基于默认参数创建")}
                       </Button>
                     )}
                     <Button
@@ -1987,7 +2027,7 @@ function AdminRuntimesInner() {
                         }
                       }}
                     >
-                      {presetFormOpen ? "收起" : "新增预设"}
+                      {presetFormOpen ? t("收起") : t("新增预设")}
                     </Button>
                   </div>
                 ) : (
@@ -2003,7 +2043,7 @@ function AdminRuntimesInner() {
                       ])
                     }
                   >
-                    添加模板
+                    {t("添加模板")}
                   </Button>
                 )}
               </div>
@@ -2013,10 +2053,10 @@ function AdminRuntimesInner() {
                   {presetFormOpen && (
                     <div className="space-y-3 border-b border-[#EEF0F7] bg-[#F7F8FC] px-6 py-5">
                       <div className="text-xs font-semibold text-[#14161F]">
-                        {editingPresetIdx === null ? "新增玩法预设" : "编辑玩法预设"}
+                        {editingPresetIdx === null ? t("新增玩法预设") : t("编辑玩法预设")}
                       </div>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <Field label="预设标识 (ID)" htmlFor="preset-id">
+                        <Field label={t("预设标识 (ID)")} htmlFor="preset-id">
                           <Input
                             id="preset-id"
                             disabled={editingPresetIdx !== null}
@@ -2026,26 +2066,26 @@ function AdminRuntimesInner() {
                             onChange={(e) => setPresetId(e.target.value)}
                           />
                         </Field>
-                        <Field label="预设名称" htmlFor="preset-name">
+                        <Field label={t("预设名称")} htmlFor="preset-name">
                           <Input
                             id="preset-name"
-                            placeholder="双倍经验休闲服"
+                            placeholder={t("双倍经验休闲服")}
                             value={presetName}
                             className="h-9 text-xs"
                             onChange={(e) => setPresetName(e.target.value)}
                           />
                         </Field>
-                        <Field label="预设简介" htmlFor="preset-desc">
+                        <Field label={t("预设简介")} htmlFor="preset-desc">
                           <Input
                             id="preset-desc"
-                            placeholder="双倍采集与经验、死亡不掉落"
+                            placeholder={t("双倍采集与经验、死亡不掉落")}
                             value={presetDesc}
                             className="h-9 text-xs"
                             onChange={(e) => setPresetDesc(e.target.value)}
                           />
                         </Field>
                       </div>
-                      <Field label="覆盖参数 (每行一个 字段Key=值)" htmlFor="preset-values">
+                      <Field label={t("覆盖参数 (每行一个 字段Key=值)")} htmlFor="preset-values">
                         <Textarea
                           id="preset-values"
                           rows={5}
@@ -2065,10 +2105,10 @@ function AdminRuntimesInner() {
                             setEditingPresetIdx(null);
                           }}
                         >
-                          取消
+                          {t("取消")}
                         </Button>
                         <Button type="button" size="sm" variant="primary" onClick={savePresetItem}>
-                          保存预设
+                          {t("保存预设")}
                         </Button>
                       </div>
                     </div>
@@ -2076,7 +2116,7 @@ function AdminRuntimesInner() {
 
                   {appPresets.length === 0 ? (
                     <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">
-                      暂无预设，点击右上角「新增预设」添加一键玩法配置。
+                      {t("暂无预设，点击右上角「新增预设」添加一键玩法配置。")}
                     </div>
                   ) : (
                     <div className="divide-y divide-[#EEF0F7]">
@@ -2089,11 +2129,11 @@ function AdminRuntimesInner() {
                                 {p.name}
                               </span>
                               <div className="flex shrink-0 items-center gap-1">
-                                <IconButton label={`编辑预设 ${p.name}`} onClick={() => openEditPreset(idx)}>
+                                <IconButton label={tf("编辑预设 {name}", { name: p.name })} onClick={() => openEditPreset(idx)}>
                                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                                 </IconButton>
                                 <IconButton
-                                  label={`删除预设 ${p.name}`}
+                                  label={tf("删除预设 {name}", { name: p.name })}
                                   onClick={() => setAppPresets((prev) => prev.filter((_, i) => i !== idx))}
                                   className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                                 >
@@ -2105,14 +2145,14 @@ function AdminRuntimesInner() {
                               className={`truncate text-xs leading-5 ${p.description ? "text-[#5B6075]" : "text-[#8A90A6]"}`}
                               title={p.description || undefined}
                             >
-                              {p.description || "暂无简介"}
+                              {p.description || t("暂无简介")}
                             </div>
                             <div className="flex items-center justify-between gap-2 pt-0.5">
                               <Mono className="min-w-0 truncate rounded bg-[#F4F6FB] px-2 py-0.5 text-[11px] text-[#5B6075]">
                                 {p.id}
                               </Mono>
                               <Badge tone="neutral" className="shrink-0">
-                                {Object.keys(p.values || {}).length} 项参数
+                                {tf("{count} 项参数", { count: Object.keys(p.values || {}).length })}
                               </Badge>
                             </div>
                           </div>
@@ -2129,13 +2169,13 @@ function AdminRuntimesInner() {
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-3">
-                              <Badge tone="neutral">{Object.keys(p.values || {}).length} 项参数</Badge>
+                              <Badge tone="neutral">{tf("{count} 项参数", { count: Object.keys(p.values || {}).length })}</Badge>
                               <div className="flex items-center gap-1">
-                                <IconButton label={`编辑预设 ${p.name}`} onClick={() => openEditPreset(idx)}>
+                                <IconButton label={tf("编辑预设 {name}", { name: p.name })} onClick={() => openEditPreset(idx)}>
                                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                                 </IconButton>
                                 <IconButton
-                                  label={`删除预设 ${p.name}`}
+                                  label={tf("删除预设 {name}", { name: p.name })}
                                   onClick={() => setAppPresets((prev) => prev.filter((_, i) => i !== idx))}
                                   className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                                 >
@@ -2151,7 +2191,7 @@ function AdminRuntimesInner() {
                 </div>
               ) : appTemplates.length === 0 ? (
                 <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">
-                  未设置文件模板，仅注入环境变量。
+                  {t("未设置文件模板，仅注入环境变量。")}
                 </div>
               ) : (
                 <div className="divide-y divide-[#EEF0F7]">
@@ -2160,7 +2200,7 @@ function AdminRuntimesInner() {
                       <div className="flex items-center justify-between gap-3">
                         <Input
                           value={tpl.path}
-                          placeholder="工作目录相对路径，例如 Pal/Saved/Config/LinuxServer/PalWorldSettings.ini"
+                          placeholder={t("工作目录相对路径，例如 Pal/Saved/Config/LinuxServer/PalWorldSettings.ini")}
                           className="font-mono text-xs"
                           onChange={(e) =>
                             setAppTemplates((prev) =>
@@ -2169,7 +2209,7 @@ function AdminRuntimesInner() {
                           }
                         />
                         <IconButton
-                          label="删除模板"
+                          label={t("删除模板")}
                           onClick={() => setAppTemplates((prev) => prev.filter((_, i) => i !== idx))}
                           className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                         >
@@ -2180,7 +2220,7 @@ function AdminRuntimesInner() {
                         rows={8}
                         className="font-mono text-xs"
                         value={tpl.content}
-                        placeholder="使用 {{fieldName}} 引用参数"
+                        placeholder={t("使用 {{fieldName}} 引用参数")}
                         onChange={(e) =>
                           setAppTemplates((prev) =>
                             prev.map((x, i) => (i === idx ? { ...x, content: e.target.value } : x)),
@@ -2228,9 +2268,9 @@ function AdminRuntimesInner() {
         onConfirm={() => void confirmDeleteApp()}
         loading={deletingApp}
         danger
-        title={`删除游戏应用「${deleteAppTarget?.displayName ?? ""}」？`}
-        body="删除后该游戏将不再出现在新建服务器向导中，已创建的服务器不受影响。"
-        confirmLabel="确认删除"
+        title={tf("删除游戏应用「{name}」？", { name: deleteAppTarget?.displayName ?? "" })}
+        body={t("删除后该游戏将不再出现在新建服务器向导中，已创建的服务器不受影响。")}
+        confirmLabel={t("确认删除")}
       />
     </div>
   );

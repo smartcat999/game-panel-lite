@@ -181,7 +181,7 @@ func (o *operator) testMail(ctx context.Context, in *corev1.MailSetting) *corev1
 		res.Message = err.Error()
 		return res
 	}
-	msg := mail.BuildTestEmail(cand.FromName, cand.Provider)
+	msg := mail.BuildTestEmailLocalized(cand.FromName, cand.Provider, mail.LocaleFromContext(ctx))
 	msg.To = testTo
 	sendErr := sender.Send(ctx, msg)
 	res.LatencyMs = time.Since(start).Milliseconds()

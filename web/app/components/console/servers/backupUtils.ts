@@ -1,3 +1,4 @@
+import { trWeb, trfWeb } from "@/app/lib/i18n";
 import type {
   InstanceBackupRecord,
   InstanceBackupSaveConfirmation,
@@ -71,7 +72,7 @@ export function formatBackupDisplayName(rawPath: string, instanceName: string, c
   }
   if (!stem || stem.toLowerCase() === "archive") {
     const ts = formatCompactIsoTimestamp(completedAt);
-    return ts ? `手动备份 · ${ts}` : "手动备份";
+    return ts ? trfWeb("手动备份 · {ts}", { ts }) : trWeb("手动备份");
   }
   const desktopHexMatch = stem.match(
     /^desktop-(?:(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?)?--([0-9a-f]+)$/i,
@@ -108,12 +109,12 @@ export function formatBackupDisplayName(rawPath: string, instanceName: string, c
   const autoMatch = stem.match(/^auto-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?$/);
   if (autoMatch) {
     const [, y, m, d, hh, mm] = autoMatch;
-    return `自动备份 · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
+    return trfWeb("自动备份 · {ts}", { ts: formatCompactTimestamp(y, m, d, hh, mm) });
   }
   const tsMatch = stem.match(/^(?:backup-)?(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:\.\d+)?$/i);
   if (tsMatch) {
     const [, y, m, d, hh, mm] = tsMatch;
-    return `手动备份 · ${formatCompactTimestamp(y, m, d, hh, mm)}`;
+    return trfWeb("手动备份 · {ts}", { ts: formatCompactTimestamp(y, m, d, hh, mm) });
   }
   return stem;
 }
@@ -121,14 +122,14 @@ export function formatBackupDisplayName(rawPath: string, instanceName: string, c
 export function buildCloudSaveDisplayName(sourceName: string, backupDisplayName: string): string {
   const src = sourceName.trim();
   const label = backupDisplayName.trim();
-  if (!label) return src || "云存档";
-  const manualPrefix = label.match(/^(?:手动备份|存档备份)\s*[·\s]\s*(.+)$/);
+  if (!label) return src || trWeb("云存档");
+  const manualPrefix = label.match(/^(?:手动备份|存档备份|Manual Backup|Save Backup)\s*[·\s]\s*(.+)$/i);
   if (manualPrefix) {
-    return src ? `${src} · ${manualPrefix[1].trim()}` : `存档 · ${manualPrefix[1].trim()}`;
+    return src ? `${src} · ${manualPrefix[1].trim()}` : trfWeb("存档 · {ts}", { ts: manualPrefix[1].trim() });
   }
-  const autoPrefix = label.match(/^自动备份\s*[·\s]\s*(.+)$/);
+  const autoPrefix = label.match(/^(?:自动备份|Auto Backup)\s*[·\s]\s*(.+)$/i);
   if (autoPrefix) {
-    return src ? `${src} · 自动 ${autoPrefix[1].trim()}` : `自动存档 · ${autoPrefix[1].trim()}`;
+    return src ? trfWeb("{src} · 自动 {ts}", { src, ts: autoPrefix[1].trim() }) : trfWeb("自动存档 · {ts}", { ts: autoPrefix[1].trim() });
   }
   return src ? `${src} · ${label}` : label;
 }
@@ -136,14 +137,14 @@ export function buildCloudSaveDisplayName(sourceName: string, backupDisplayName:
 export function formatSaveArchiveDisplayName(rawDisplayName?: string, sourceName?: string): string {
   const raw = (rawDisplayName || "").trim();
   const src = (sourceName || "").trim();
-  if (!raw) return src ? `${src} · 存档` : "未命名存档";
+  if (!raw) return src ? trfWeb("{src} · 存档", { src }) : trWeb("未命名存档");
 
   const splitIdx = raw.indexOf(" · ");
   if (splitIdx > 0) {
     const prefix = raw.slice(0, splitIdx).trim();
     const suffix = raw.slice(splitIdx + 3).trim();
     const cleanedSuffix = formatBackupDisplayName(suffix, prefix || src);
-    if (cleanedSuffix !== suffix || /^(?:手动备份|存档备份|自动备份)\s*[·\s]/.test(cleanedSuffix)) {
+    if (cleanedSuffix !== suffix || /^(?:手动备份|存档备份|自动备份|Manual Backup|Save Backup|Auto Backup)\s*[·\s]/i.test(cleanedSuffix)) {
       return buildCloudSaveDisplayName(prefix, cleanedSuffix);
     }
     return raw;
@@ -163,32 +164,32 @@ export function isTerminalBackupPhase(phase?: string): boolean {
 export function formatBackupStageLabel(stage?: string, isRestoring?: boolean): string {
   switch (stage) {
     case "Quota":
-      return isRestoring ? "正在准备恢复任务" : "正在校验配额";
+      return isRestoring ? trWeb("正在准备恢复任务") : trWeb("正在校验配额");
     case "PreHook":
-      return "正在保存世界存档";
+      return trWeb("正在保存世界存档");
     case "Archiving":
-      return "正在打包存档";
+      return trWeb("正在打包存档");
     case "Uploading":
-      return "正在上传至对象存储";
+      return trWeb("正在上传至对象存储");
     case "Inspecting":
-      return "正在解析归档目录与游戏配置";
+      return trWeb("正在解析归档目录与游戏配置");
     case "Stopping":
-      return "正在安全停服";
+      return trWeb("正在安全停服");
     case "Downloading":
-      return "正在拉取备份归档";
+      return trWeb("正在拉取备份归档");
     case "Extracting":
-      return "正在还原存档文件";
+      return trWeb("正在还原存档文件");
     case "Restarting":
-      return "正在重启服务器";
+      return trWeb("正在重启服务器");
     case "Settling":
-      return "正在结算配额";
+      return trWeb("正在结算配额");
     case "Completed":
       return "";
     case "Failed":
-      return "执行失败";
+      return trWeb("执行失败");
     default:
       if (!stage || /^[\x00-\x7F]+$/.test(stage)) return "";
-      return stage;
+      return trWeb(stage);
   }
 }
 
@@ -227,13 +228,13 @@ export function formatConfigSideValue(
   const raw = (side === "archive" ? item.archiveValue : item.currentValue) || "";
   const isSet = side === "archive" ? (item.archiveSet ?? Boolean(raw)) : (item.currentSet ?? Boolean(raw));
   if (item.secret) {
-    return { text: isSet ? "已配置" : "未设置", muted: !isSet };
+    return { text: isSet ? trWeb("已配置") : trWeb("未设置"), muted: !isSet };
   }
   if (!isSet) {
-    return { text: "未设置", muted: true };
+    return { text: trWeb("未设置"), muted: true };
   }
   if (item.type === "boolean") {
-    return { text: raw === "true" ? "开启" : raw === "false" ? "关闭" : raw, muted: false };
+    return { text: raw === "true" ? trWeb("开启") : raw === "false" ? trWeb("关闭") : raw, muted: false };
   }
   return { text: raw, muted: false };
 }
@@ -268,14 +269,14 @@ export function formatBackupAddonVersion(version?: string): string {
 }
 
 export function formatAddonScopeLabel(scope: string): string {
-  if (scope === "Master") return "地上";
-  if (scope === "Caves") return "洞穴";
+  if (scope === "Master") return trWeb("地上");
+  if (scope === "Caves") return trWeb("洞穴");
   return scope;
 }
 
 export function formatBackupShardList(shards?: string[]): string {
   if (!shards || shards.length === 0) return "";
-  return shards.map((s) => (s === "master" ? "地上" : s === "caves" ? "洞穴" : s)).join(" + ");
+  return shards.map((s) => (s === "master" ? trWeb("地上") : s === "caves" ? trWeb("洞穴") : s)).join(" + ");
 }
 
 export function formatBackupSaveConfirmationSummary(
@@ -285,19 +286,19 @@ export function formatBackupSaveConfirmationSummary(
   if (conf?.status === "Unconfirmed") {
     return {
       status: "Unconfirmed",
-      label: "已归档，存档未确认",
-      warning: conf.warning || "未收到完整存档落盘回执",
+      label: trWeb("已归档，存档未确认"),
+      warning: conf.warning || trWeb("未收到完整存档落盘回执"),
     };
   }
   if (conf?.status === "Confirmed") {
     const shards = formatBackupShardList(conf.confirmedShards || conf.expectedShards);
     return {
       status: "Confirmed",
-      label: shards ? `存档已确认（${shards}）` : "存档已确认",
+      label: shards ? trfWeb("存档已确认（{shards}）", { shards }) : trWeb("存档已确认"),
     };
   }
   if (options?.isLegacyDST) {
-    return { status: "Unrecorded", label: "存档确认：未记录" };
+    return { status: "Unrecorded", label: trWeb("存档确认：未记录") };
   }
   return { status: null, label: "" };
 }
@@ -306,13 +307,13 @@ export function buildBackupRowMeta(record: InstanceBackupRecord, addonNoun = "�
   const parts: string[] = [];
   const ver = (record.snapshot?.serverVersion || "").trim();
   if (ver && ver.toLowerCase() !== "latest") {
-    parts.push(`版本 ${ver}`);
+    parts.push(trfWeb("版本 {ver}", { ver }));
   }
   const addonCount =
     record.snapshot?.addonCount ?? record.snapshot?.addons?.length ?? record.inspection?.extractedAddons?.length ?? 0;
-  if (addonCount > 0) parts.push(`${addonCount} 个${addonNoun}`);
+  if (addonCount > 0) parts.push(trfWeb("{count} 个{noun}", { count: addonCount, noun: trWeb(addonNoun) }));
   const fileCount = record.inspection?.fileCount ?? 0;
-  if (fileCount > 0) parts.push(`${fileCount} 个文件`);
+  if (fileCount > 0) parts.push(trfWeb("{count} 个文件", { count: fileCount }));
   return parts.join(" · ");
 }
 
@@ -328,11 +329,11 @@ export function parseRestoreTargetInput(raw: string): { normalized: string; empt
     return { normalized: "", empty: true };
   }
   if (trimmed.includes("\0")) {
-    return { normalized: "", empty: false, error: "目标路径包含非法字符" };
+    return { normalized: "", empty: false, error: trWeb("目标路径包含非法字符") };
   }
   const slash = trimmed.replace(/\\/g, "/");
   if (/^[a-zA-Z]:/.test(slash)) {
-    return { normalized: "", empty: false, error: "请填写相对于实例工作区的目录路径" };
+    return { normalized: "", empty: false, error: trWeb("请填写相对于实例工作区的目录路径") };
   }
   let norm = slash.replace(/\/+/g, "/");
   while (norm.startsWith("./")) norm = norm.slice(2);
@@ -344,14 +345,14 @@ export function parseRestoreTargetInput(raw: string): { normalized: string; empt
   }
   const parts = norm.split("/").filter((seg) => seg !== "" && seg !== ".");
   if (parts.some((seg) => seg === "..")) {
-    return { normalized: "", empty: false, error: "目标路径不能包含 .. 上级目录" };
+    return { normalized: "", empty: false, error: trWeb("目标路径不能包含 .. 上级目录") };
   }
   const cleaned = parts.join("/");
   if (!cleaned || cleaned === ".") {
     return { normalized: ".", empty: false };
   }
   if (parts.some((seg) => seg.startsWith(".gp-"))) {
-    return { normalized: "", empty: false, error: "不能使用系统保留临时目录" };
+    return { normalized: "", empty: false, error: trWeb("不能使用系统保留临时目录") };
   }
   return { normalized: cleaned, empty: false };
 }

@@ -72,6 +72,7 @@ import {
   INSTANCE_APP_VERSION_ANNOTATION,
   INSTANCE_RESTART_REQUESTED_AT_ANNOTATION,
 } from "./shared";
+import { getWebLocale, useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 type SortMode = "downloads" | "trend" | "toprated" | "newest" | "updated";
 
@@ -119,15 +120,15 @@ function looksLikeResolveInput(input: string, isSteam: boolean): boolean {
 
 function formatCompactCount(n?: number): string {
   if (n === undefined || n === null || n <= 0) return "-";
-  if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(1)} 亿`;
-  if (n >= 10_000) return `${(n / 10_000).toFixed(1)} 万`;
-  return n.toLocaleString("zh-CN");
+  if (n >= 100_000_000) return trfWeb("{toFixed} 亿", { toFixed: (n / 100_000_000).toFixed(1) });
+  if (n >= 10_000) return trfWeb("{toFixed} 万", { toFixed: (n / 10_000).toFixed(1) });
+  return n.toLocaleString(getWebLocale() === "en" ? "en-US" : "zh-CN");
 }
 
 function formatAddonVersion(version: string | undefined): string {
   const v = (version || "").trim();
   if (!v || v === "1" || v.toLowerCase() === "latest") {
-    return "默认版本";
+    return trWeb("默认版本");
   }
   if (/^\d{9,11}$/.test(v)) {
     const sec = Number(v);
@@ -255,18 +256,19 @@ function AddonDetailBody({
   compatibilityWarning?: string;
   onSelectVersion?: (nextVersion: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   if (loading && !item) {
     return (
       <div className="flex min-h-full items-center justify-center py-14 text-sm text-[#5B6075]">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        正在加载{noun}详情…
+        {t("正在加载")}{noun}{t("详情…")}
       </div>
     );
   }
   if (!item) {
     return (
       <div className="flex min-h-full items-center justify-center py-10 text-center text-sm text-[#5B6075]">
-        暂无法获取该{noun}的详情。
+        {t("暂无法获取该")}{noun}{t("的详情。")}
       </div>
     );
   }
@@ -280,7 +282,7 @@ function AddonDetailBody({
         <div className="min-w-0 flex-1 space-y-1.5">
           {!hideTitle && <h3 className="text-base font-semibold text-[#14161F]">{item.title}</h3>}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5B6075]">
-            {item.author && <span>作者：{item.author}</span>}
+            {item.author && <span>{t("作者：")}{item.author}</span>}
             <span>
               {idLabel}：<Mono className="text-[#14161F]">{item.package}</Mono>
             </span>
@@ -312,11 +314,11 @@ function AddonDetailBody({
 
       {pinnedVersion && versionOptions && versionOptions.length > 0 && onSelectVersion && (
         <div className="flex flex-col gap-2 rounded-2xl bg-[#F7F8FC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs font-medium text-[#14161F]">当前版本</span>
+          <span className="text-xs font-medium text-[#14161F]">{t("当前版本")}</span>
           {versionOptions.length > 1 ? (
             <div className="w-full sm:w-72">
               <Select
-                aria-label="选择当前版本"
+                aria-label={t("选择当前版本")}
                 value={pinnedVersion}
                 onChange={(e) => onSelectVersion(e.target.value)}
               >
@@ -341,7 +343,7 @@ function AddonDetailBody({
             <GalleryPreviewImage
               key={imgUrl}
               src={imgUrl}
-              alt={`${item.title} 预览图 ${idx + 1}`}
+              alt={tf("{title} 预览图 {v1}", { title: item.title, v1: idx + 1 })}
             />
           ))}
         </div>
@@ -351,13 +353,13 @@ function AddonDetailBody({
         <dl className="grid grid-cols-1 gap-2 rounded-2xl bg-[#F7F8FC] px-4 py-3 text-xs sm:grid-cols-2">
           {item.modIds && item.modIds.length > 0 && (
             <div>
-              <dt className="text-[#8A90A6]">模组标识</dt>
+              <dt className="text-[#8A90A6]">{t("模组标识")}</dt>
               <dd className="mt-0.5 font-mono text-[#14161F]">{item.modIds.join("; ")}</dd>
             </div>
           )}
           {item.mapFolders && item.mapFolders.length > 0 && (
             <div>
-              <dt className="text-[#8A90A6]">地图目录</dt>
+              <dt className="text-[#8A90A6]">{t("地图目录")}</dt>
               <dd className="mt-0.5 font-mono text-[#14161F]">{item.mapFolders.join("; ")}</dd>
             </div>
           )}
@@ -366,7 +368,7 @@ function AddonDetailBody({
 
       {item.dependencies && item.dependencies.length > 0 && (
         <div className="rounded-2xl bg-[#F7F8FC] px-4 py-3 text-xs">
-          <div className="font-medium text-[#3D4258]">所需前置{noun}</div>
+          <div className="font-medium text-[#3D4258]">{t("所需前置")}{noun}</div>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {item.dependencies.map((dep) => {
               const isInstalled = installedIds?.has(dep.package);
@@ -376,7 +378,7 @@ function AddonDetailBody({
                   className="inline-flex items-center gap-1.5 rounded-md border border-[#E3E6F2] bg-white px-2.5 py-1 text-[#14161F]"
                 >
                   <span>{dep.title || dep.package}</span>
-                  {isInstalled && <span className="font-medium text-[#1F7A45]">✓ 已安装</span>}
+                  {isInstalled && <span className="font-medium text-[#1F7A45]">{t("✓ 已安装")}</span>}
                 </span>
               );
             })}
@@ -398,6 +400,7 @@ export function AddonsTab({
   app: AppItem;
   running: boolean;
 }) {
+  const { t, tf } = useWebI18n();
   const { apiFetch, tenant, toast, token, isAdmin } = useConsole();
   const { busy, updateSpec, setState } = useServerActions();
   const serverFiles = useServerFiles(inst.metadata.name);
@@ -453,7 +456,7 @@ export function AddonsTab({
         (e) => !e.isDir && /\.t?wld(\.bak\d?)?$/i.test(e.name),
       );
       if (worldFiles.length === 0) {
-        toast("info", "当前 Worlds/ 目录暂无已有世界文件，启动服务器即可按当前模组生成新世界");
+        toast("info", t("当前 Worlds/ 目录暂无已有世界文件，启动服务器即可按当前模组生成新世界"));
         setArchiveWorldOpen(false);
         return;
       }
@@ -481,10 +484,10 @@ export function AddonsTab({
       await setState(inst, "Running");
       toast(
         "success",
-        `已安全归档 ${worldFiles.length} 个旧世界文件至 ${archiveDir}/，正在按当前模组重新生成世界`,
+        tf("已安全归档 {length} 个旧世界文件至 {archiveDir}/，正在按当前模组重新生成世界", { length: worldFiles.length, archiveDir }),
       );
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "归档旧世界失败，请先手动停止服务器后重试");
+      toast("error", err instanceof Error ? err.message : t("归档旧世界失败，请先手动停止服务器后重试"));
     } finally {
       setArchivingWorld(false);
     }
@@ -616,18 +619,18 @@ export function AddonsTab({
     () =>
       isSteam
         ? [
-            { value: "downloads", label: "最多订阅" },
-            { value: "trend", label: "近期热门" },
-            { value: "toprated", label: "最高评分" },
-            { value: "updated", label: "最近更新" },
+            { value: "downloads", label: t("最多订阅") },
+            { value: "trend", label: t("近期热门") },
+            { value: "toprated", label: t("最高评分") },
+            { value: "updated", label: t("最近更新") },
           ]
         : [
-            { value: "downloads", label: "最多下载" },
-            { value: "trend", label: "近期热门" },
-            { value: "newest", label: "最新发布" },
-            { value: "updated", label: "最近更新" },
+            { value: "downloads", label: t("最多下载") },
+            { value: "trend", label: t("近期热门") },
+            { value: "newest", label: t("最新发布") },
+            { value: "updated", label: t("最近更新") },
           ],
-    [isSteam],
+    [isSteam, t],
   );
 
   const mergeHydratedPackages = useCallback(
@@ -753,16 +756,16 @@ export function AddonsTab({
             }),
           },
         );
-        if (!res.ok) throw new Error(await errorMessage(res, "重新触发同步失败"));
-        toast("success", `已重新加入同步队列`);
+        if (!res.ok) throw new Error(await errorMessage(res, t("重新触发同步失败")));
+        toast("success", t("已重新加入同步队列"));
         await loadRepoArtifacts();
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "重试失败");
+        toast("error", err instanceof Error ? err.message : t("重试失败"));
       } finally {
         setRetryingCoord(null);
       }
     },
-    [apiFetch, loadRepoArtifacts, toast],
+    [apiFetch, loadRepoArtifacts, toast, t],
   );
 
   useEffect(() => {
@@ -845,7 +848,7 @@ export function AddonsTab({
     })
       .then(async (res) => {
         if (!res.ok) {
-          throw new Error(await errorMessage(res, `加载${marketLabel}失败`));
+          throw new Error(await errorMessage(res, tf("加载{marketLabel}失败", { marketLabel })));
         }
         const data = (await res.json()) as ListResponse<RegistryPackage>;
         if (controller.signal.aborted) return;
@@ -862,7 +865,7 @@ export function AddonsTab({
         ) {
           return;
         }
-        setCatalogError(err instanceof Error ? err.message : `加载${marketLabel}失败`);
+        setCatalogError(err instanceof Error ? err.message : tf("加载{marketLabel}失败", { marketLabel }));
       })
       .finally(() => {
         if (!controller.signal.aborted) setCatalogLoading(false);
@@ -883,7 +886,7 @@ export function AddonsTab({
     repoName,
     submittedQuery,
     catalogReloadSeq,
-  ]);
+   tf]);
 
   // Load package detail & cached artifact versions when detailTargetId is opened
   useEffect(() => {
@@ -967,7 +970,7 @@ export function AddonsTab({
             if (displayVersion) params.set("gameVersion", displayVersion);
             const res = await apiFetch(`/apis/registry.gamepanel.io/v1/packages?${params.toString()}`);
             if (!res.ok) {
-              throw new Error(await errorMessage(res, `解析${noun}版本失败`));
+              throw new Error(await errorMessage(res, tf("解析{noun}版本失败", { noun })));
             }
             const list = (await res.json()) as ListResponse<RegistryPackage>;
             if (list.items) {
@@ -977,7 +980,7 @@ export function AddonsTab({
               );
             }
           } catch (err) {
-            toast("error", err instanceof Error ? err.message : `解析${noun}适配版本失败`);
+            toast("error", err instanceof Error ? err.message : tf("解析{noun}适配版本失败", { noun }));
             return 0;
           }
         }
@@ -991,7 +994,7 @@ export function AddonsTab({
         for (const item of resolvedItems) {
           const cleanId = normalizePackageId(item.package, isSteam);
           if (!isSteam && displayVersion && !item.latestVersion?.trim()) {
-            toast("error", `「${item.title || cleanId}」暂无适配 ${displayVersion} 的版本`);
+            toast("error", tf("「{v0}」暂无适配 {displayVersion} 的版本", { v0: item.title || cleanId, displayVersion }));
             continue;
           }
           compatibleItems.push(item);
@@ -1104,10 +1107,10 @@ export function AddonsTab({
         });
 
         if (autoAddedDeps > 0) {
-          toast("info", `已自动补齐 ${autoAddedDeps} 项前置依赖${noun}`);
+          toast("info", tf("已自动补齐 {autoAddedDeps} 项前置依赖{noun}", { autoAddedDeps, noun }));
         }
         if (skippedDeps.length > 0 && displayVersion) {
-          toast("error", `前置依赖「${skippedDeps[0]}」暂无适配 ${displayVersion} 的版本`);
+          toast("error", tf("前置依赖「{v0}」暂无适配 {displayVersion} 的版本", { v0: skippedDeps[0], displayVersion }));
         }
         return stagedMainCount + autoAddedDeps;
       } finally {
@@ -1118,7 +1121,7 @@ export function AddonsTab({
         });
       }
     },
-    [apiFetch, binding, displayVersion, isSteam, mergeHydratedPackages, noun, repoName, stagedMap, toast],
+    [apiFetch, binding, displayVersion, isSteam, mergeHydratedPackages, noun, repoName, stagedMap, toast, tf],
   );
 
   const updateAddonVersion = useCallback(
@@ -1170,12 +1173,12 @@ export function AddonsTab({
         if (displayVersion) params.set("gameVersion", displayVersion);
         const res = await apiFetch(`/apis/registry.gamepanel.io/v1/packages?${params.toString()}`);
         if (!res.ok) {
-          throw new Error(await errorMessage(res, `解析${noun}链接失败`));
+          throw new Error(await errorMessage(res, tf("解析{noun}链接失败", { noun })));
         }
         const data = (await res.json()) as ListResponse<RegistryPackage>;
         const items = data.items || [];
         if (items.length === 0) {
-          toast("error", `未找到对应的${noun}，请检查链接或编号是否正确`);
+          toast("error", tf("未找到对应的{noun}，请检查链接或编号是否正确", { noun }));
           return false;
         }
         mergeHydratedPackages(items, true);
@@ -1186,18 +1189,18 @@ export function AddonsTab({
         toast(
           "success",
           items.length > 1
-            ? `已解析并加入 ${items.length} 项${noun}，点击「保存更改」生效`
-            : `已加入「${items[0].title || items[0].package}」，点击「保存更改」生效`,
+            ? tf("已解析并加入 {length} 项{noun}，点击「保存更改」生效", { length: items.length, noun })
+            : tf("已加入「{v0}」，点击「保存更改」生效", { v0: items[0].title || items[0].package }),
         );
         return true;
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : `解析${noun}失败`);
+        toast("error", err instanceof Error ? err.message : tf("解析{noun}失败", { noun }));
         return false;
       } finally {
         setResolvingInput(false);
       }
     },
-    [apiFetch, displayVersion, mergeHydratedPackages, noun, repoName, resolvingInput, stagePackages, toast],
+    [apiFetch, displayVersion, mergeHydratedPackages, noun, repoName, resolvingInput, stagePackages, toast, tf],
   );
 
   const handleSave = useCallback(async () => {
@@ -1206,8 +1209,8 @@ export function AddonsTab({
       inst,
       { addons: stagedAddons },
       running
-        ? `已保存${noun}配置，下载完成后将自动生效`
-        : `已保存${noun}配置，启动服务器时自动加载`,
+        ? tf("已保存{noun}配置，下载完成后将自动生效", { noun })
+        : tf("已保存{noun}配置，启动服务器时自动加载", { noun }),
       running ? { [INSTANCE_RESTART_REQUESTED_AT_ANNOTATION]: new Date().toISOString() } : undefined,
     );
     if (ok) {
@@ -1215,7 +1218,7 @@ export function AddonsTab({
       setDetailTargetId(null);
       setBrowseOpen(false);
     }
-  }, [dirty, inst, isUpdating, loadRepoArtifacts, noun, running, stagedAddons, updateSpec]);
+  }, [dirty, inst, isUpdating, loadRepoArtifacts, noun, running, stagedAddons, updateSpec, tf]);
 
   const handleSaveSchemaConfig = useCallback(
     async (pkgId: string, nextConfig: Record<string, string> | undefined): Promise<boolean> => {
@@ -1248,15 +1251,15 @@ export function AddonsTab({
 
       setStagedAddons(nextAddons);
       if (hasOtherStaged) {
-        toast("info", `已暂存${noun}配置，请点击「保存更改」一并生效`);
+        toast("info", tf("已暂存{noun}配置，请点击「保存更改」一并生效", { noun }));
         return true;
       }
       const ok = await updateSpec(
         inst,
         { addons: nextAddons },
         running
-          ? `已保存${noun}配置，重启服务器后生效`
-          : `已保存${noun}配置，启动服务器时自动加载`,
+          ? tf("已保存{noun}配置，重启服务器后生效", { noun })
+          : tf("已保存{noun}配置，启动服务器时自动加载", { noun }),
         running ? { [INSTANCE_RESTART_REQUESTED_AT_ANNOTATION]: new Date().toISOString() } : undefined,
       );
       if (ok) {
@@ -1264,7 +1267,7 @@ export function AddonsTab({
       }
       return ok;
     },
-    [inst, loadRepoArtifacts, noun, repoName, running, savedAddons, stagedAddons, toast, updateSpec],
+    [inst, loadRepoArtifacts, noun, repoName, running, savedAddons, stagedAddons, toast, updateSpec, tf],
   );
 
   const filterKeyword = filterQuery.trim().toLowerCase();
@@ -1304,7 +1307,7 @@ export function AddonsTab({
       if (!clean || seen.has(clean)) return;
       seen.add(clean);
       const formatted = formatAddonVersion(clean);
-      const baseLabel = /^\d{4}-\d{2}-\d{2}$/.test(formatted) ? `${formatted} 更新` : formatted;
+      const baseLabel = /^\d{4}-\d{2}-\d{2}$/.test(formatted) ? tf("{formatted} 更新", { formatted }) : formatted;
       opts.push({
         value: clean,
         label: suffix ? `${baseLabel}（${suffix}）` : baseLabel,
@@ -1315,17 +1318,17 @@ export function AddonsTab({
       const isIncompatible =
         versionChecked && isConcreteVersion(staged.version) && !availSet.has(staged.version);
       const suffix = isIncompatible
-        ? `当前 · 不兼容 ${displayVersion}`
+        ? tf("当前 · 不兼容 {displayVersion}", { displayVersion })
         : detailItem?.latestVersion && detailItem.latestVersion === staged.version
-          ? "当前 · 最新"
-          : "当前";
+          ? t("当前 · 最新")
+          : t("当前");
       pushOpt(staged.version, suffix);
     }
     if (detailItem?.latestVersion) {
-      pushOpt(detailItem.latestVersion, "最新");
+      pushOpt(detailItem.latestVersion, t("最新"));
     }
     for (const ver of availList) {
-      pushOpt(ver, !isSteam && displayVersion ? `适配 ${displayVersion}` : "");
+      pushOpt(ver, !isSteam && displayVersion ? tf("适配 {displayVersion}", { displayVersion }) : "");
     }
     for (const art of detailArtifacts) {
       if (art.status?.phase !== "Ready") continue;
@@ -1333,7 +1336,7 @@ export function AddonsTab({
       if (!isSteam && displayVersion && gvs.length > 0 && !gvs.includes(displayVersion)) {
         continue;
       }
-      pushOpt(art.spec.version, "已缓存");
+      pushOpt(art.spec.version, t("已缓存"));
     }
     return opts;
   }, [
@@ -1345,7 +1348,7 @@ export function AddonsTab({
     isSteam,
     stagedMap,
     versionHydratedIds,
-  ]);
+   tf, t]);
 
   const addonCompatibility = useCallback(
     (addon: InstanceAddon) => {
@@ -1394,9 +1397,9 @@ export function AddonsTab({
     );
     toast(
       "success",
-      `已切换 ${fixableUpdates.size} 项${noun}至适配 ${displayVersion} 的版本，点击「保存更改」生效`,
+      tf("已切换 {size} 项{noun}至适配 {displayVersion} 的版本，点击「保存更改」生效", { size: fixableUpdates.size, noun, displayVersion }),
     );
-  }, [displayVersion, fixableUpdates, noun, repoName, toast]);
+  }, [displayVersion, fixableUpdates, noun, repoName, toast, tf]);
 
   if (!binding || !repoName) return null;
 
@@ -1436,17 +1439,17 @@ export function AddonsTab({
       !(detailItem?.availableVersions || []).includes(detailStaged.version),
   );
   const detailCompatWarning = detailNoCompatibleVersion
-    ? `该${noun}暂无适配游戏版本 ${displayVersion} 的发布包。`
+    ? tf("该{noun}暂无适配游戏版本 {displayVersion} 的发布包。", { noun, displayVersion })
     : detailIncompatiblePinned
-      ? `当前固定版本 ${formatAddonVersion(detailStaged?.version)} 不兼容游戏版本 ${displayVersion}，请在上方下拉列表切换兼容版本。`
+      ? tf("当前固定版本 {v0} 不兼容游戏版本 {displayVersion}，请在上方下拉列表切换兼容版本。", { v0: formatAddonVersion(detailStaged?.version), displayVersion })
       : undefined;
 
   const detailMetaLine = detailItem
     ? [
-        detailItem.updatedAt ? `更新于 ${relativeTime(detailItem.updatedAt)}` : null,
+        detailItem.updatedAt ? tf("更新于 {v0}", { v0: relativeTime(detailItem.updatedAt) }) : null,
         detailItem.sizeBytes ? formatBytes(detailItem.sizeBytes) : null,
         detailItem.downloads
-          ? `${formatCompactCount(detailItem.downloads)} ${isSteam ? "订阅" : "下载"}`
+          ? `${formatCompactCount(detailItem.downloads)} ${isSteam ? t("订阅") : t("下载")}`
           : null,
       ]
         .filter(Boolean)
@@ -1461,7 +1464,7 @@ export function AddonsTab({
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex items-baseline gap-2">
                 <h2 id={cardHeadingId} className="text-base font-semibold text-[#14161F]">
-                  {binding.label || noun}
+                  {binding.label ? t(binding.label) : noun}
                 </h2>
                 {activeStagedAddons.length > 0 && (
                   <span className="text-xs font-medium tabular-nums text-[#8A90A6]">
@@ -1472,7 +1475,7 @@ export function AddonsTab({
               {bindings.length > 1 && (
                 <div className="hidden sm:block">
                   <Segmented
-                    label="管理分类"
+                    label={t("管理分类")}
                     size="sm"
                     value={repoName}
                     onChange={(nextRepo) => {
@@ -1485,7 +1488,7 @@ export function AddonsTab({
                     }}
                     items={bindings.map((b) => ({
                       value: b.repository,
-                      label: b.label || addonBindingMeta(b).noun,
+                      label: b.label ? t(b.label) : addonBindingMeta(b).noun,
                     }))}
                   />
                 </div>
@@ -1511,7 +1514,7 @@ export function AddonsTab({
           {bindings.length > 1 && (
             <div className="sm:hidden">
               <Segmented
-                label="管理分类"
+                label={t("管理分类")}
                 size="sm"
                 value={repoName}
                 onChange={(nextRepo) => {
@@ -1524,7 +1527,7 @@ export function AddonsTab({
                 }}
                 items={bindings.map((b) => ({
                   value: b.repository,
-                  label: b.label || addonBindingMeta(b).noun,
+                  label: b.label ? t(b.label) : addonBindingMeta(b).noun,
                 }))}
               />
             </div>
@@ -1547,7 +1550,7 @@ export function AddonsTab({
                   className="relative"
                 >
                   <label htmlFor={filterInputId} className="sr-only">
-                    搜索已安装{noun}
+                    {t("搜索已安装")}{noun}
                   </label>
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]"
@@ -1568,14 +1571,14 @@ export function AddonsTab({
                     autoCapitalize="none"
                     spellCheck={false}
                     enterKeyHint="search"
-                    placeholder={`搜索已安装${noun}…`}
+                    placeholder={tf("搜索已安装{noun}…", { noun })}
                     className="h-8 rounded-lg border-[#DDE2F2] bg-[#F7F8FC] pl-8 pr-7 text-xs focus:bg-white [&::-webkit-search-cancel-button]:hidden"
                   />
                   {filterQuery && (
                     <button
                       type="button"
-                      aria-label="清空搜索"
-                      title="清空搜索"
+                      aria-label={t("清空搜索")}
+                      title={t("清空搜索")}
                       onClick={() => setFilterQuery("")}
                       className={`absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-md text-[#8A90A6] transition-colors hover:bg-[#E7EAF5] hover:text-[#14161F] ${focusRing}`}
                     >
@@ -1583,7 +1586,7 @@ export function AddonsTab({
                     </button>
                   )}
                   <button type="submit" className="sr-only">
-                    搜索
+                    {t("搜索")}
                   </button>
                 </form>
               </search>
@@ -1598,7 +1601,7 @@ export function AddonsTab({
                   disabled={isUpdating}
                   onClick={() => setStagedAddons(savedAddons)}
                 >
-                  撤销
+                  {t("撤销")}
                 </Button>
                 <Button
                   variant="primary"
@@ -1606,7 +1609,7 @@ export function AddonsTab({
                   loading={isUpdating}
                   onClick={() => void handleSave()}
                 >
-                  保存更改 ({changedCount})
+                  {t("保存更改 (")}{changedCount})
                 </Button>
               </div>
             )}
@@ -1634,11 +1637,11 @@ export function AddonsTab({
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden />
               <span>
-                检测到 {incompatibleCount} 项{noun}当前固定版本不适配游戏版本{" "}
+                {t("检测到")} {incompatibleCount} {t("项")}{noun}{t("当前固定版本不适配游戏版本")}{" "}
                 <Mono className="font-semibold text-[#92400E]">{displayVersion}</Mono>
                 {fixableUpdates.size < incompatibleCount
-                  ? `（其中 ${incompatibleCount - fixableUpdates.size} 项暂无 ${displayVersion} 适配版本）`
-                  : "，建议切换至适配版本后保存。"}
+                  ? tf("（其中 {v0} 项暂无 {displayVersion} 适配版本）", { v0: incompatibleCount - fixableUpdates.size, displayVersion })
+                  : t("，建议切换至适配版本后保存。")}
               </span>
             </div>
             {fixableUpdates.size > 0 && (
@@ -1648,7 +1651,7 @@ export function AddonsTab({
                 disabled={isUpdating}
                 onClick={switchAllToCompatible}
               >
-                一键切换适配版本 ({fixableUpdates.size})
+                {t("一键切换适配版本 (")}{fixableUpdates.size})
               </Button>
             )}
           </div>
@@ -1662,7 +1665,7 @@ export function AddonsTab({
             <div className="flex items-start gap-2 sm:items-center">
               <Archive className="mt-0.5 h-4 w-4 shrink-0 text-[#5B6075] sm:mt-0" aria-hidden />
               <span className="leading-relaxed">
-                新安装含地形生成的模组（如灾厄、法狗）后，需归档旧世界并重新开图才会生成新群系。
+                {t("新安装含地形生成的模组（如灾厄、法狗）后，需归档旧世界并重新开图才会生成新群系。")}
               </span>
             </div>
             <Button
@@ -1672,14 +1675,14 @@ export function AddonsTab({
               disabled={isUpdating || archivingWorld || dirty}
               onClick={() => setArchiveWorldOpen(true)}
             >
-              归档旧世界并重开图
+              {t("归档旧世界并重开图")}
             </Button>
           </div>
         )}
 
         {activeStagedAddons.length === 0 ? (
           <EmptyState
-            title={`暂未安装${noun}`}
+            title={tf("暂未安装{noun}", { noun })}
             action={
               <Button
                 variant="primary"
@@ -1697,14 +1700,14 @@ export function AddonsTab({
         ) : visibleAddons.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <p className="text-sm font-medium text-[#14161F]">
-              未找到匹配的已安装{noun}「{filterQuery.trim()}」
+              {t("未找到匹配的已安装")}{noun}「{filterQuery.trim()}」
             </p>
             <p className="mt-1 text-xs text-[#5B6075]">
-              可清空筛选词，或前往{marketLabel}搜索添加。
+              {t("可清空筛选词，或前往")}{marketLabel}{t("搜索添加。")}
             </p>
             <div className="mt-4 flex justify-center gap-2">
               <Button size="sm" variant="ghost" onClick={() => setFilterQuery("")}>
-                清空筛选
+                {t("清空筛选")}
               </Button>
               <Button
                 size="sm"
@@ -1719,7 +1722,7 @@ export function AddonsTab({
                   setBrowseOpen(true);
                 }}
               >
-                去{marketLabel}搜索
+                {t("去")}{marketLabel}{t("搜索")}
               </Button>
             </div>
           </div>
@@ -1729,7 +1732,7 @@ export function AddonsTab({
             <div className="divide-y divide-[#EEF0F7] md:hidden">
               {visibleAddons.map((addon) => {
                 const meta = hydratedMap[addon.package];
-                const title = meta?.title || addon.title || (hydrating ? `加载中 (${addon.package})…` : addon.package);
+                const title = meta?.title || addon.title || (hydrating ? tf("加载中 ({package})…", { package: addon.package }) : addon.package);
                 const savedEntry = savedMap.get(addon.package);
                 const isRowStaged =
                   !savedEntry ||
@@ -1761,30 +1764,30 @@ export function AddonsTab({
 
                 let statusBadge: { tone: "neutral" | "accent" | "success" | "warning" | "danger"; label: string };
                 if (isRowStaged) {
-                  statusBadge = { tone: "warning", label: "待保存" };
+                  statusBadge = { tone: "warning", label: t("待保存") };
                 } else if (addon.disabled) {
-                  statusBadge = { tone: "neutral", label: "已停用" };
+                  statusBadge = { tone: "neutral", label: t("已停用") };
                 } else if (artPhase === "Failed") {
-                  statusBadge = { tone: "danger", label: "下载失败" };
+                  statusBadge = { tone: "danger", label: t("下载失败") };
                 } else if (artPhase === "Pending" || artPhase === "Syncing") {
                   const isInspectingCached =
                     Boolean(art?.status?.descriptor?.digest) && art?.status?.stage !== "Downloading";
-                  statusBadge = { tone: "warning", label: isInspectingCached ? "解析中" : "下载中" };
+                  statusBadge = { tone: "warning", label: isInspectingCached ? t("解析中") : t("下载中") };
                 } else if (compat.incompatible && displayVersion) {
                   statusBadge = {
                     tone: compat.fixVersion ? "warning" : "danger",
-                    label: `不兼容 ${displayVersion}`,
+                    label: tf("不兼容 {displayVersion}", { displayVersion }),
                   };
                 } else if (pendingRestart) {
-                  statusBadge = { tone: "warning", label: "待重启" };
+                  statusBadge = { tone: "warning", label: t("待重启") };
                 } else {
-                  statusBadge = { tone: "success", label: "已安装" };
+                  statusBadge = { tone: "success", label: t("已安装") };
                 }
 
                 const overflowItems: MenuItem[] = [];
                 if (isAdmin && art && artPhase === "Failed" && !isRowStaged) {
                   overflowItems.push({
-                    label: "重新下载",
+                    label: t("重新下载"),
                     icon: (
                       <Download
                         className={`h-4 w-4 ${retryingCoord === art.metadata.name ? "animate-pulse" : ""}`}
@@ -1795,24 +1798,24 @@ export function AddonsTab({
                   });
                 }
                 overflowItems.push({
-                  label: `${noun}配置`,
+                  label: tf("{noun}配置", { noun }),
                   icon: <Settings2 className="h-4 w-4" />,
                   onSelect: () => setConfigTargetPkg(addon.package),
                 });
                 overflowItems.push({
-                  label: "版本与详情",
+                  label: t("版本与详情"),
                   icon: <SlidersHorizontal className="h-4 w-4" />,
                   onSelect: () => setDetailTargetId(addon.package),
                 });
                 if (art) {
                   overflowItems.push({
-                    label: "查看日志",
+                    label: t("查看日志"),
                     icon: <LogIcon className="h-4 w-4" />,
                     onSelect: () => setLogArtifactId(art.metadata.name),
                   });
                 }
                 overflowItems.push({
-                  label: "移除",
+                  label: t("移除"),
                   icon: <Trash2 className="h-4 w-4" />,
                   danger: true,
                   disabled: isUpdating,
@@ -1841,11 +1844,11 @@ export function AddonsTab({
                         <Switch
                           checked={!addon.disabled}
                           onChange={(next) => toggleAddonEnabled(addon.package, next)}
-                          label={addon.disabled ? `启用 ${title}` : `停用 ${title}`}
+                          label={addon.disabled ? tf("启用 {title}", { title }) : tf("停用 {title}", { title })}
                           disabled={isUpdating}
                         />
                         <MoreMenu
-                          label={`更多操作 (${title})`}
+                          label={tf("更多操作 ({title})", { title })}
                           className="h-8 w-8 bg-transparent"
                           items={overflowItems}
                         />
@@ -1865,10 +1868,10 @@ export function AddonsTab({
                               className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-medium text-[#92400E] ${focusRing}`}
                             >
                               <ArrowUpCircle className="h-3 w-3" />
-                              切换适配版
+                              {t("切换适配版")}
                             </button>
                           ) : (
-                            <span className="shrink-0 text-[11px] text-[#B42318]">暂无适配版</span>
+                            <span className="shrink-0 text-[11px] text-[#B42318]">{t("暂无适配版")}</span>
                           )
                         ) : (
                           hasNewerUpstream &&
@@ -1879,7 +1882,7 @@ export function AddonsTab({
                               className={`inline-flex shrink-0 items-center gap-1 rounded-md bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-medium text-[#2B3AE8] ${focusRing}`}
                             >
                               <ArrowUpCircle className="h-3 w-3" />
-                              更新
+                              {t("更新")}
                             </button>
                           )
                         )}
@@ -1903,17 +1906,17 @@ export function AddonsTab({
               <table className="w-full min-w-[640px] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                  <th className="px-6 py-3.5 font-medium">名称</th>
-                  <th className="w-[176px] px-4 py-3.5 font-medium">当前版本</th>
-                  <th className="hidden w-[104px] px-4 py-3.5 font-medium sm:table-cell">大小</th>
-                  <th className="w-[116px] px-4 py-3.5 font-medium">状态</th>
-                  <th className="w-[116px] px-6 py-3.5 text-right font-medium">操作</th>
+                  <th className="px-6 py-3.5 font-medium">{t("名称")}</th>
+                  <th className="w-[176px] px-4 py-3.5 font-medium">{t("当前版本")}</th>
+                  <th className="hidden w-[104px] px-4 py-3.5 font-medium sm:table-cell">{t("大小")}</th>
+                  <th className="w-[116px] px-4 py-3.5 font-medium">{t("状态")}</th>
+                  <th className="w-[116px] px-6 py-3.5 text-right font-medium">{t("操作")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
                 {visibleAddons.map((addon) => {
                   const meta = hydratedMap[addon.package];
-                  const title = meta?.title || addon.title || (hydrating ? `加载中 (${addon.package})…` : addon.package);
+                  const title = meta?.title || addon.title || (hydrating ? tf("加载中 ({package})…", { package: addon.package }) : addon.package);
                   const savedEntry = savedMap.get(addon.package);
                   const isRowStaged =
                     !savedEntry ||
@@ -1945,30 +1948,30 @@ export function AddonsTab({
 
                   let statusBadge: { tone: "neutral" | "accent" | "success" | "warning" | "danger"; label: string };
                   if (isRowStaged) {
-                    statusBadge = { tone: "warning", label: "待保存" };
+                    statusBadge = { tone: "warning", label: t("待保存") };
                   } else if (addon.disabled) {
-                    statusBadge = { tone: "neutral", label: "已停用" };
+                    statusBadge = { tone: "neutral", label: t("已停用") };
                   } else if (artPhase === "Failed") {
-                    statusBadge = { tone: "danger", label: "下载失败" };
+                    statusBadge = { tone: "danger", label: t("下载失败") };
                   } else if (artPhase === "Pending" || artPhase === "Syncing") {
                     const isInspectingCached =
                       Boolean(art?.status?.descriptor?.digest) && art?.status?.stage !== "Downloading";
-                    statusBadge = { tone: "warning", label: isInspectingCached ? "解析中" : "下载中" };
+                    statusBadge = { tone: "warning", label: isInspectingCached ? t("解析中") : t("下载中") };
                   } else if (compat.incompatible && displayVersion) {
                     statusBadge = {
                       tone: compat.fixVersion ? "warning" : "danger",
-                      label: `不兼容 ${displayVersion}`,
+                      label: tf("不兼容 {displayVersion}", { displayVersion }),
                     };
                   } else if (pendingRestart) {
-                    statusBadge = { tone: "warning", label: "待重启" };
+                    statusBadge = { tone: "warning", label: t("待重启") };
                   } else {
-                    statusBadge = { tone: "success", label: "已安装" };
+                    statusBadge = { tone: "success", label: t("已安装") };
                   }
 
                   const overflowItems: MenuItem[] = [];
                   if (isAdmin && art && artPhase === "Failed" && !isRowStaged) {
                     overflowItems.push({
-                      label: "重新下载",
+                      label: t("重新下载"),
                       icon: (
                         <Download
                           className={`h-4 w-4 ${retryingCoord === art.metadata.name ? "animate-pulse" : ""}`}
@@ -1979,24 +1982,24 @@ export function AddonsTab({
                     });
                   }
                   overflowItems.push({
-                    label: `${noun}配置`,
+                    label: tf("{noun}配置", { noun }),
                     icon: <Settings2 className="h-4 w-4" />,
                     onSelect: () => setConfigTargetPkg(addon.package),
                   });
                   overflowItems.push({
-                    label: "版本与详情",
+                    label: t("版本与详情"),
                     icon: <SlidersHorizontal className="h-4 w-4" />,
                     onSelect: () => setDetailTargetId(addon.package),
                   });
                   if (art) {
                     overflowItems.push({
-                      label: "查看日志",
+                      label: t("查看日志"),
                       icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogArtifactId(art.metadata.name),
                     });
                   }
                   overflowItems.push({
-                    label: "移除",
+                    label: t("移除"),
                     icon: <Trash2 className="h-4 w-4" />,
                     danger: true,
                     disabled: isUpdating,
@@ -2033,14 +2036,14 @@ export function AddonsTab({
                               <button
                                 type="button"
                                 onClick={() => updateAddonVersion(addon.package, compat.fixVersion!)}
-                                title={`切换至适配 ${displayVersion} 的版本 ${formatAddonVersion(compat.fixVersion)}`}
+                                title={tf("切换至适配 {displayVersion} 的版本 {v1}", { displayVersion, v1: formatAddonVersion(compat.fixVersion) })}
                                 className={`inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-xs font-medium text-[#92400E] transition-colors hover:bg-[#FDE68A] ${focusRing}`}
                               >
                                 <ArrowUpCircle className="h-3.5 w-3.5" />
-                                切换适配版本
+                                {t("切换适配版本")}
                               </button>
                             ) : (
-                              <span className="text-xs text-[#B42318]">暂无适配版</span>
+                              <span className="text-xs text-[#B42318]">{t("暂无适配版")}</span>
                             )
                           ) : (
                             hasNewerUpstream &&
@@ -2048,11 +2051,11 @@ export function AddonsTab({
                               <button
                                 type="button"
                                 onClick={() => updateAddonVersion(addon.package, meta.latestVersion!)}
-                                title={`更新至新版本 ${formatAddonVersion(meta.latestVersion)}`}
+                                title={tf("更新至新版本 {v0}", { v0: formatAddonVersion(meta.latestVersion) })}
                                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF] ${focusRing}`}
                               >
                                 <ArrowUpCircle className="h-3.5 w-3.5" />
-                                更新
+                                {t("更新")}
                               </button>
                             )
                           )}
@@ -2072,11 +2075,11 @@ export function AddonsTab({
                           <Switch
                             checked={!addon.disabled}
                             onChange={(next) => toggleAddonEnabled(addon.package, next)}
-                            label={addon.disabled ? `启用 ${title}` : `停用 ${title}`}
+                            label={addon.disabled ? tf("启用 {title}", { title }) : tf("停用 {title}", { title })}
                             disabled={isUpdating}
                           />
                           <MoreMenu
-                            label={`更多操作 (${title})`}
+                            label={tf("更多操作 ({title})", { title })}
                             className="h-8 w-8 bg-transparent"
                             items={overflowItems}
                           />
@@ -2099,7 +2102,9 @@ export function AddonsTab({
         width={(isSteamUnconfigured || isModIOUnconfigured) && !inBrowseDetail ? "max-w-xl" : "max-w-4xl h-[min(700px,85dvh)]"}
         title={browseActionLabel}
         description={
-          displayVersion ? `${app.displayName} · 适配版本 ${displayVersion}` : app.displayName
+          displayVersion
+            ? tf("{displayName} · 适配版本 {displayVersion}", { displayName: t(app.displayName), displayVersion })
+            : t(app.displayName)
         }
         subheader={
           inBrowseDetail ? (
@@ -2110,7 +2115,7 @@ export function AddonsTab({
                 className={`inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
               >
                 <ArrowLeft className="h-4 w-4" />
-                返回列表
+                {t("返回列表")}
               </button>
               {detailMetaLine && (
                 <span className="text-xs tabular-nums text-[#8A90A6]">{detailMetaLine}</span>
@@ -2119,7 +2124,7 @@ export function AddonsTab({
           ) : (isSteamUnconfigured || isModIOUnconfigured) ? undefined : (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Segmented<SortMode>
-                label="排序方式"
+                label={t("排序方式")}
                 value={browseSort}
                 onChange={(v) => {
                   setBrowseSort(v);
@@ -2129,7 +2134,7 @@ export function AddonsTab({
               />
               <search className="w-full sm:w-[360px]">
                 <span id={browseHeadingId} className="sr-only">
-                  搜索或粘贴链接解析{noun}
+                  {t("搜索或粘贴链接解析")}{noun}
                 </span>
                 <form
                   aria-labelledby={browseHeadingId}
@@ -2141,7 +2146,7 @@ export function AddonsTab({
                   className="flex h-9 w-full items-center gap-1.5 rounded-lg border border-[#DDE2F2] bg-[#F7F8FC] pl-3 pr-1 transition-[border-color,background-color,box-shadow] hover:border-[#B8C0E6] focus-within:border-[#2B3AE8] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#2B3AE8]/15"
                 >
                   <label htmlFor={browseSearchId} className="sr-only">
-                    {isSteam ? `搜索${noun}名称，或粘贴工坊单品与合集链接` : `搜索${noun}名称，或粘贴${noun}链接`}
+                    {isSteam ? tf("搜索{noun}名称，或粘贴工坊单品与合集链接", { noun }) : tf("搜索{noun}名称，或粘贴{noun2}链接", { noun, noun2: noun })}
                   </label>
                   {isResolveDraft ? (
                     <Link2 className="h-4 w-4 shrink-0 text-[#2B3AE8]" aria-hidden />
@@ -2166,16 +2171,16 @@ export function AddonsTab({
                     enterKeyHint="search"
                     placeholder={
                       isSteam
-                        ? "搜索名称，或粘贴单品 / 合集链接…"
-                        : `搜索${noun}名称，或粘贴链接…`
+                        ? t("搜索名称，或粘贴单品 / 合集链接…")
+                        : tf("搜索{noun}名称，或粘贴链接…", { noun })
                     }
                     className="flex-1 text-[13px] [&::-webkit-search-cancel-button]:hidden"
                   />
                   {(browseQuery || submittedQuery) && (
                     <button
                       type="button"
-                      aria-label="清空搜索"
-                      title="清空搜索"
+                      aria-label={t("清空搜索")}
+                      title={t("清空搜索")}
                       onClick={() => {
                         setBrowseQuery("");
                         if (submittedQuery !== "") {
@@ -2198,7 +2203,7 @@ export function AddonsTab({
                     {catalogLoading && catalogItems !== null && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     )}
-                    {isResolveDraft ? "解析" : "搜索"}
+                    {isResolveDraft ? t("解析") : t("搜索")}
                   </button>
                 </form>
               </search>
@@ -2217,17 +2222,17 @@ export function AddonsTab({
                     className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    查看{isSteam ? "工坊主页" : `${noun}主页`}
+                    {t("查看")}{isSteam ? t("工坊主页") : tf("{noun}主页", { noun })}
                   </a>
                 )}
               </div>
               <div className="flex items-center gap-2.5">
                 <Button variant="ghost" onClick={() => setDetailTargetId(null)}>
-                  返回列表
+                  {t("返回列表")}
                 </Button>
                 {stagedMap.has(detailTargetId) ? (
                   <Button variant="danger" onClick={() => removeAddon(detailTargetId)}>
-                    移除
+                    {t("移除")}
                   </Button>
                 ) : (
                   <Button
@@ -2245,7 +2250,7 @@ export function AddonsTab({
                       }
                     }}
                   >
-                    添加
+                    {t("添加")}
                   </Button>
                 )}
                 {dirty && (
@@ -2254,7 +2259,7 @@ export function AddonsTab({
                     loading={isUpdating}
                     onClick={() => void handleSave()}
                   >
-                    保存更改 ({changedCount})
+                    {t("保存更改 (")}{changedCount})
                   </Button>
                 )}
               </div>
@@ -2265,7 +2270,7 @@ export function AddonsTab({
                 {!resolvedMode && !catalogError && catalogTotal > 0 && (
                   <>
                     <IconButton
-                      label="上一页"
+                      label={t("上一页")}
                       disabled={browsePage <= 1 || catalogLoading}
                       onClick={() => setBrowsePage((p) => Math.max(1, p - 1))}
                       className="h-8 w-8"
@@ -2273,10 +2278,10 @@ export function AddonsTab({
                       <ChevronLeft className="h-4 w-4" />
                     </IconButton>
                     <span className="tabular-nums">
-                      第 {browsePage} / {totalPages} 页（共 {catalogTotal.toLocaleString("zh-CN")} 项）
+                      {t("第")} {browsePage} / {totalPages} {t("页（共")} {catalogTotal.toLocaleString(getWebLocale() === "en" ? "en-US" : "zh-CN")} {t("项）")}
                     </span>
                     <IconButton
-                      label="下一页"
+                      label={t("下一页")}
                       disabled={browsePage >= totalPages || catalogLoading}
                       onClick={() => setBrowsePage((p) => p + 1)}
                       className="h-8 w-8"
@@ -2288,7 +2293,7 @@ export function AddonsTab({
               </div>
               <div className="flex items-center gap-2.5">
                 <Button variant="ghost" onClick={closeBrowseModal}>
-                  关闭
+                  {t("关闭")}
                 </Button>
                 {dirty && (
                   <Button
@@ -2296,7 +2301,7 @@ export function AddonsTab({
                     loading={isUpdating}
                     onClick={() => void handleSave()}
                   >
-                    保存更改 ({changedCount})
+                    {t("保存更改 (")}{changedCount})
                   </Button>
                 )}
               </div>
@@ -2327,7 +2332,7 @@ export function AddonsTab({
         ) : catalogError ? (
           <div className="flex min-h-full flex-col items-center justify-center px-6 py-12 text-center">
             <p className="text-sm font-medium text-[#14161F]">
-              {isSteam ? "暂时无法加载创意工坊列表" : `暂时无法加载${noun}列表`}
+              {isSteam ? t("暂时无法加载创意工坊列表") : tf("暂时无法加载{noun}列表", { noun })}
             </p>
             <p className="mt-1 max-w-[36ch] break-words text-xs leading-relaxed text-[#5B6075]">
               {catalogError}
@@ -2340,7 +2345,7 @@ export function AddonsTab({
                 icon={<RefreshCw className="h-3.5 w-3.5" />}
                 onClick={() => setCatalogReloadSeq((n) => n + 1)}
               >
-                重新加载
+                {t("重新加载")}
               </Button>
               {submittedQuery && (
                 <Button
@@ -2352,7 +2357,7 @@ export function AddonsTab({
                     setBrowsePage(1);
                   }}
                 >
-                  清空搜索
+                  {t("清空搜索")}
                 </Button>
               )}
             </div>
@@ -2363,10 +2368,10 @@ export function AddonsTab({
               <div className="space-y-4">
                 <div className="rounded-2xl bg-[#F7F8FC] p-4 sm:p-5">
                   <div className="text-sm font-semibold text-[#14161F]">
-                    粘贴创意工坊链接或数字 ID 添加
+                    {t("粘贴创意工坊链接或数字 ID 添加")}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-[#5B6075]">
-                    支持单品链接、合集链接或纯数字 ID（如 2804469978），无需配置密钥即可直接解析安装
+                    {t("支持单品链接、合集链接或纯数字 ID（如 2804469978），无需配置密钥即可直接解析安装")}
                   </p>
                   <form
                     onSubmit={(e) => {
@@ -2381,25 +2386,25 @@ export function AddonsTab({
                     <Input
                       value={browseQuery}
                       onChange={(e) => setBrowseQuery(e.target.value)}
-                      placeholder="粘贴工坊链接或数字 ID，如 2804469978"
+                      placeholder={t("粘贴工坊链接或数字 ID，如 2804469978")}
                       className="min-w-0 flex-1"
                     />
                     <Button type="submit" variant="primary" className="shrink-0">
-                      解析
+                      {t("解析")}
                     </Button>
                   </form>
                 </div>
 
                 <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E3E6F2] bg-white px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:items-center sm:justify-between">
-                  <span>未配置 Steam Web API 密钥时暂不支持关键词搜索与热门榜单浏览。</span>
+                  <span>{t("未配置 Steam Web API 密钥时暂不支持关键词搜索与热门榜单浏览。")}</span>
                   <ConfirmDialog
         open={archiveWorldOpen}
         onClose={() => {
           if (!archivingWorld) setArchiveWorldOpen(false);
         }}
-        title="归档当前世界并重新开图？"
-        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
-        confirmLabel="确认归档并重开图"
+        title={t("归档当前世界并重新开图？")}
+        body={t("系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。")}
+        confirmLabel={t("确认归档并重开图")}
         loading={archivingWorld}
         onConfirm={() => void handleArchiveWorldsAndRecreate()}
       />
@@ -2411,7 +2416,7 @@ export function AddonsTab({
                       className="shrink-0 self-start sm:self-auto"
                       onClick={() => setProxyModalOpen(true)}
                     >
-                      立即配置密钥
+                      {t("立即配置密钥")}
                     </Button>
                   )}
                 </div>
@@ -2420,23 +2425,23 @@ export function AddonsTab({
               <div className="space-y-4 py-1 text-left">
                 <div className="rounded-2xl bg-[#F7F8FC] p-4 sm:p-5">
                   <div className="text-sm font-semibold text-[#14161F]">
-                    尚未配置 mod.io API 密钥
+                    {t("尚未配置 mod.io API 密钥")}
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#5B6075]">
-                    浏览与下载 mod.io 官方模组需要配置 API 密钥（服务端环境变量{" "}
-                    <Mono>GP_ADDON_MIRROR_MODIO_API_KEY</Mono> / 上游凭证）。在此之前，你可以先切换使用无需密钥的「Thunderstore 模组」源。
+                    {t("浏览与下载 mod.io 官方模组需要配置 API 密钥（服务端环境变量")}{" "}
+                    <Mono>GP_ADDON_MIRROR_MODIO_API_KEY</Mono> {t("/ 上游凭证）。在此之前，你可以先切换使用无需密钥的「Thunderstore 模组」源。")}
                   </p>
                 </div>
                 <div className="flex flex-col gap-2.5 rounded-2xl border border-[#E3E6F2] bg-white px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:items-center sm:justify-between">
-                  <span>管理员可在「镜像设置」中为 mod.io 上游填写 API 密钥。</span>
+                  <span>{t("管理员可在「镜像设置」中为 mod.io 上游填写 API 密钥。")}</span>
                   <ConfirmDialog
         open={archiveWorldOpen}
         onClose={() => {
           if (!archivingWorld) setArchiveWorldOpen(false);
         }}
-        title="归档当前世界并重新开图？"
-        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
-        confirmLabel="确认归档并重开图"
+        title={t("归档当前世界并重新开图？")}
+        body={t("系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。")}
+        confirmLabel={t("确认归档并重开图")}
         loading={archivingWorld}
         onConfirm={() => void handleArchiveWorldsAndRecreate()}
       />
@@ -2448,14 +2453,14 @@ export function AddonsTab({
                       className="shrink-0 self-start sm:self-auto"
                       onClick={() => setProxyModalOpen(true)}
                     >
-                      立即配置密钥
+                      {t("立即配置密钥")}
                     </Button>
                   )}
                 </div>
               </div>
             ) : (
               <>
-                <p className="text-sm text-[#5B6075]">未找到匹配的{noun}，请更换关键词或链接重试。</p>
+                <p className="text-sm text-[#5B6075]">{t("未找到匹配的")}{noun}{t("，请更换关键词或链接重试。")}</p>
                 {submittedQuery && (
                   <Button
                     size="sm"
@@ -2467,7 +2472,7 @@ export function AddonsTab({
                       setBrowsePage(1);
                     }}
                   >
-                    返回列表
+                    {t("返回列表")}
                   </Button>
                 )}
               </>
@@ -2477,14 +2482,14 @@ export function AddonsTab({
           <div className="space-y-3">
             {resolvedMode && catalogItems.length > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F7F8FC] px-4 py-2.5 text-xs text-[#3D4258]">
-                <span>已解析到 {catalogItems.length} 项{noun}</span>
+                <span>{t("已解析到")} {catalogItems.length} {t("项")}{noun}</span>
                 <Button
                   size="sm"
                   variant="secondary"
                   icon={<Plus className="h-3.5 w-3.5" />}
                   onClick={() => void stagePackages(catalogItems)}
                 >
-                  全部添加
+                  {t("全部添加")}
                 </Button>
               </div>
             )}
@@ -2527,7 +2532,7 @@ export function AddonsTab({
                           {item.author && <span>{item.author}</span>}
                           {item.downloads ? (
                             <span>
-                              {formatCompactCount(item.downloads)} {isSteam ? "订阅" : "下载"}
+                              {formatCompactCount(item.downloads)} {isSteam ? t("订阅") : t("下载")}
                             </span>
                           ) : null}
                           {item.sizeBytes ? <span>{formatBytes(item.sizeBytes)}</span> : null}
@@ -2543,7 +2548,7 @@ export function AddonsTab({
                           icon={<Check className="h-3.5 w-3.5 text-[#1F9D55]" />}
                           onClick={() => removeAddon(cleanId)}
                         >
-                          已添加
+                          {t("已添加")}
                         </Button>
                       ) : (
                         <Button
@@ -2554,7 +2559,7 @@ export function AddonsTab({
                           disabled={stagingIds.has(cleanId)}
                           onClick={() => void stagePackages([item])}
                         >
-                          添加
+                          {t("添加")}
                         </Button>
                       )}
                     </div>
@@ -2571,7 +2576,7 @@ export function AddonsTab({
         open={!browseOpen && Boolean(detailTargetId)}
         onClose={() => setDetailTargetId(null)}
         width="max-w-2xl h-[min(660px,84dvh)]"
-        title={detailItem?.title || detailStaged?.title || detailTargetId || `${noun}详情`}
+        title={detailItem?.title || detailStaged?.title || detailTargetId || tf("{noun}详情", { noun })}
         description={detailMetaLine || undefined}
         footer={
           detailTargetId ? (
@@ -2585,13 +2590,13 @@ export function AddonsTab({
                     className={`inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    查看{isSteam ? "工坊主页" : `${noun}主页`}
+                    {t("查看")}{isSteam ? t("工坊主页") : tf("{noun}主页", { noun })}
                   </a>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="ghost" onClick={() => setDetailTargetId(null)}>
-                  关闭
+                  {t("关闭")}
                 </Button>
                 {stagedMap.has(detailTargetId) ? (
                   <Button
@@ -2601,7 +2606,7 @@ export function AddonsTab({
                       setDetailTargetId(null);
                     }}
                   >
-                    移除
+                    {t("移除")}
                   </Button>
                 ) : (
                   <Button
@@ -2621,7 +2626,7 @@ export function AddonsTab({
                       }
                     }}
                   >
-                    添加
+                    {t("添加")}
                   </Button>
                 )}
                 {dirty && (
@@ -2630,7 +2635,7 @@ export function AddonsTab({
                     loading={isUpdating}
                     onClick={() => void handleSave()}
                   >
-                    保存更改 ({changedCount})
+                    {t("保存更改 (")}{changedCount})
                   </Button>
                 )}
               </div>
@@ -2695,13 +2700,13 @@ export function AddonsTab({
         onClose={() => {
           if (!retryingCoord) setConfirmRetryArt(null);
         }}
-        title={`确认重新下载${noun}包`}
+        title={tf("确认重新下载{noun}包", { noun })}
         body={
           confirmRetryArt
-            ? `将重新同步“${confirmRetryArt.spec.package}”到对象存储镜像库，若本地缓存不可用则会从上游重新下载，是否继续？`
+            ? tf("将重新同步“{package}”到对象存储镜像库，若本地缓存不可用则会从上游重新下载，是否继续？", { package: confirmRetryArt.spec.package })
             : ""
         }
-        confirmLabel="确认重新下载"
+        confirmLabel={t("确认重新下载")}
         loading={!!confirmRetryArt && retryingCoord === confirmRetryArt.metadata.name}
         onConfirm={async () => {
           if (!confirmRetryArt) return;
@@ -2715,9 +2720,9 @@ export function AddonsTab({
         onClose={() => {
           if (!archivingWorld) setArchiveWorldOpen(false);
         }}
-        title="归档当前世界并重新开图？"
-        body="系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。"
-        confirmLabel="确认归档并重开图"
+        title={t("归档当前世界并重新开图？")}
+        body={t("系统会先停止服务器（如运行中），将 Worlds/ 目录下现有世界文件（.wld / .twld / .bak）安全移至 Worlds/archive-<时间戳>/ 归档保存，随后自动启动并按当前已安装模组生成全新世界。旧存档不会被删除，随时可在文件管理中找回。")}
+        confirmLabel={t("确认归档并重开图")}
         loading={archivingWorld}
         onConfirm={() => void handleArchiveWorldsAndRecreate()}
       />

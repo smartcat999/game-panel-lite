@@ -14,11 +14,12 @@ import type {
   RegistryArtifact,
 } from "../../../console/lib/types";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 export interface AddonBindingMeta {
   isSteam: boolean;
   isPlugin: boolean;
-  noun: "插件" | "模组" | "地图";
+  noun: string;
   idLabel: string;
   marketLabel: string;
   browseActionLabel: string;
@@ -55,16 +56,16 @@ export function addonBindingMeta(binding?: AppAddonBinding): AddonBindingMeta {
     !isSteam &&
     (mode === "" || mode === "flat_dir" || mode === "oxide" || mode === "cs2_plugin") &&
     targetLeaf !== "mods";
-  const noun: "插件" | "模组" | "地图" =
-    mode === "cs2_workshop" ? "地图" : isPlugin ? "插件" : "模组";
-  const marketLabel = isSteam ? "创意工坊" : isPlugin ? "插件市场" : "模组市场";
+  const noun: string =
+    mode === "cs2_workshop" ? trWeb("地图") : isPlugin ? trWeb("插件") : trWeb("模组");
+  const marketLabel = isSteam ? trWeb("创意工坊") : isPlugin ? trWeb("插件市场") : trWeb("模组市场");
   return {
     isSteam,
     isPlugin,
     noun,
-    idLabel: isSteam ? "工坊编号" : `${noun}标识`,
+    idLabel: isSteam ? trWeb("工坊编号") : trfWeb("{noun}标识", { noun }),
     marketLabel,
-    browseActionLabel: isSteam ? "浏览创意工坊" : `添加${noun}`,
+    browseActionLabel: isSteam ? trWeb("浏览创意工坊") : trfWeb("添加{noun}", { noun }),
   };
 }
 
@@ -96,7 +97,7 @@ export function gameOf(inst: InstanceItem, apps?: AppItem[]) {
     const defaultCover = gameCover(id, matchedApp.coverImage);
     return {
       id,
-      title: matchedApp.displayName || id,
+      title: matchedApp.displayName ? trWeb(matchedApp.displayName) : id,
       cover: customCover || defaultCover,
       defaultCover,
       customCover,
@@ -116,7 +117,7 @@ export function gameOf(inst: InstanceItem, apps?: AppItem[]) {
 
   return {
     id: "custom-container",
-    title: "自定义镜像",
+    title: trWeb("自定义镜像"),
     cover: customCover || DEFAULT_GAME_COVER,
     defaultCover: DEFAULT_GAME_COVER,
     customCover,
@@ -154,12 +155,13 @@ export function DeleteServerDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   return (
     <ConfirmDialog
       open={!!inst}
-      title={`删除服务器 ${inst?.metadata.name ?? ""}？`}
-      body="服务器上的世界存档、配置和文件都会被清除，且无法恢复。需要保留存档的话，请先在「备份」里做一次备份。"
-      confirmLabel="删除服务器"
+      title={tf("删除服务器 {v0}？", { v0: inst?.metadata.name ?? "" })}
+      body={t("服务器上的世界存档、配置和文件都会被清除，且无法恢复。需要保留存档的话，请先在「备份」里做一次备份。")}
+      confirmLabel={t("删除服务器")}
       danger
       loading={loading}
       onConfirm={onConfirm}

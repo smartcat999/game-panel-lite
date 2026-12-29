@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -214,5 +215,26 @@ func TestChangeEmailRequiresValidReauthAndConsumes(t *testing.T) {
 	}
 	if err := op.VerifyReauth(userCtx, "alice", validToken); err == nil {
 		t.Fatalf("expected consumed reauth token to fail verification")
+	}
+}
+
+func TestSendCodeRespectsLocaleAndCanonicalEnglishErrors(t *testing.T) {
+	op, sender := setupTestAuthCode(t)
+	enCtx := mail.WithLocale(context.Background(), mail.LocaleEN)
+	resp, err := op.SendCode(enCtx, &iamv1.VerificationCode{
+		Email:   "en-user@example.com",
+		Purpose: iamv1.VerificationPurposeRegister,
+	}, "127.0.0.6")
+	if err != nil || !resp.Sent || resp.Message != registerSentMessage {
+		t.Fatalf("unexpected EN SendCode response: resp=%+v err=%v", resp, err)
+	}
+	if len(sender.sent) != 1 || !strings.Contains(sender.sent[0].Subject, "Account Sign-Up Verification Code") {
+		t.Fatalf("expected English verification email, got %+v", sender.sent)
+	}
+	if err := op.VerifyAndConsume(enCtx, iamv1.VerificationPurposeRegister, "en-user@example.com", ""); err == nil || !strings.Contains(err.Error(), "verification code must be 6 digits") {
+		t.Fatalf("expected canonical English missing-code error, got %v", err)
+	}
+	if err := op.VerifyAndConsume(enCtx, iamv1.VerificationPurposeRegister, "en-user@example.com", "000000"); err == nil || !strings.Contains(err.Error(), "invalid or expired verification code") {
+		t.Fatalf("expected canonical English invalid-code error, got %v", err)
 	}
 }

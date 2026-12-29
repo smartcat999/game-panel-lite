@@ -61,6 +61,7 @@ import type {
   RegistryUpstream,
 } from "../../../console/lib/types";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
+import { useWebI18n } from "../../../lib/i18n";
 
 type CategoryFilter = "all" | "game" | "mod";
 type StatusFilter = "all" | "syncing" | "failed" | "ready";
@@ -137,6 +138,7 @@ function isStaleArtifactVersion(existing: RegistryArtifact, incoming: RegistryAr
 
 export default function AdminRegistryPage() {
   const { apps, tenants, token, apiFetch, toast, capabilities } = useConsole();
+  const { locale, t, tf } = useWebI18n();
   const hasPrewarm = Boolean(capabilities.features.prewarm);
   const [repos, setRepos] = useState<RegistryRepository[]>(() => registrySWR?.repos || []);
   const [groupedPackages, setGroupedPackages] = useState<RegistryPackage[]>(
@@ -161,14 +163,14 @@ export default function AdminRegistryPage() {
   const externalSourceLabel = useMemo(() => {
     const authMode = registrySetting?.authMode;
     const ep = (registrySetting?.endpoint || "").trim();
-    if (authMode === "cloudBinding") return "云端镜像站";
-    if (!ep) return "外部镜像站";
+    if (authMode === "cloudBinding") return t("云端镜像站");
+    if (!ep) return t("外部镜像站");
     try {
       return new URL(ep).host || ep;
     } catch {
       return ep;
     }
-  }, [registrySetting]);
+  }, [registrySetting, t]);
 
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -314,7 +316,7 @@ export default function AdminRegistryPage() {
           `/apis/registry.gamepanel.io/v1/packages?${params.toString()}`,
         );
         if (seq !== pageReqSeqRef.current) return;
-        if (!pkgRes.ok) throw new Error(await errorMessage(pkgRes, "加载镜像缓存列表失败"));
+        if (!pkgRes.ok) throw new Error(await errorMessage(pkgRes, t("加载镜像缓存列表失败")));
 
         const pkgJson = (await pkgRes.json()) as KubeList<RegistryPackage>;
         const nextItems = pkgJson.items || [];
@@ -341,7 +343,7 @@ export default function AdminRegistryPage() {
         }
       } catch (e) {
         if (seq === pageReqSeqRef.current && !silent) {
-          toast("error", e instanceof Error ? e.message : "加载镜像站数据失败");
+          toast("error", e instanceof Error ? e.message : t("加载镜像站数据失败"));
         }
       } finally {
         if (seq === pageReqSeqRef.current) {
@@ -350,7 +352,7 @@ export default function AdminRegistryPage() {
         }
       }
     },
-    [apiFetch, toast, page, category, statusFilter, selectedAppReposKey, debouncedQuery],
+    [apiFetch, toast, page, category, statusFilter, selectedAppReposKey, debouncedQuery, t],
   );
 
   const refreshRepoMetadata = useCallback(
@@ -553,8 +555,8 @@ export default function AdminRegistryPage() {
       );
       const appName = ownerApp?.metadata.name || repository;
       const appLabel =
-        ownerApp?.displayName ||
-        cleanRepoDisplayTitle(repo, repository) ||
+        (ownerApp?.displayName ? t(ownerApp.displayName) : "") ||
+        t(cleanRepoDisplayTitle(repo, repository)) ||
         repository;
 
       const activeArtifact = sorted.find(
@@ -596,15 +598,20 @@ export default function AdminRegistryPage() {
 
       let subtitle = "";
       if (activeArtifact) {
-        subtitle = `正在同步 ${activeArtifact.spec.version} · ${artifactStageShortLabel(activeArtifact)}`;
+        subtitle = tf("正在同步 {version} · {stage}", {
+          version: activeArtifact.spec.version,
+          stage: artifactStageShortLabel(activeArtifact),
+        });
       } else if (failedArtifact) {
         subtitle = humanizeSyncError(failedArtifact.status?.message);
       } else if (isGamePkg) {
         subtitle = isLocalUpload
-          ? "本地上传安装包"
-          : ownerApp?.tagline?.trim() || "官方发行版";
+          ? t("本地上传安装包")
+          : ownerApp?.tagline?.trim()
+            ? t(ownerApp.tagline.trim())
+            : t("官方发行版");
       } else {
-        subtitle = `编号 ${packageId}`;
+        subtitle = tf("编号 {id}", { id: packageId });
       }
 
       const iconUrl = isGamePkg
@@ -668,7 +675,7 @@ export default function AdminRegistryPage() {
       });
     }
     return groups;
-  }, [groupedPackages, repoByName, appByRepo]);
+  }, [groupedPackages, repoByName, appByRepo, t, tf]);
 
   const selectedGroup = useMemo(
     () =>
@@ -693,15 +700,15 @@ export default function AdminRegistryPage() {
       const repo = repoByName.get(repository);
       const appName = ownerApp?.metadata.name || repository;
       const appLabel =
-        ownerApp?.displayName ||
-        cleanRepoDisplayTitle(repo, repository) ||
+        (ownerApp?.displayName ? t(ownerApp.displayName) : "") ||
+        t(cleanRepoDisplayTitle(repo, repository)) ||
         repository;
       map.set(appName, appLabel);
     }
     return Array.from(map.entries())
       .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, "zh-Hans-CN"));
-  }, [infoSummary?.cachedRepositories, pagedGroups, appByRepo, repoByName]);
+      .sort((a, b) => a.label.localeCompare(b.label, locale === "en" ? "en-US" : "zh-Hans-CN"));
+  }, [infoSummary?.cachedRepositories, pagedGroups, appByRepo, repoByName, locale, t]);
 
   useEffect(() => {
     setPage(1);
@@ -774,10 +781,10 @@ export default function AdminRegistryPage() {
 
   const prePullKindItems = useMemo<Array<{ value: PrePullKind; label: string }>>(
     () => [
-      ...(selectedAppSupportsGame ? [{ value: "game" as const, label: "游戏版本" }] : []),
-      ...(selectedAppSupportsMod ? [{ value: "mod" as const, label: "模组" }] : []),
+      ...(selectedAppSupportsGame ? [{ value: "game" as const, label: t("游戏版本") }] : []),
+      ...(selectedAppSupportsMod ? [{ value: "mod" as const, label: t("模组") }] : []),
     ],
-    [selectedAppSupportsGame, selectedAppSupportsMod],
+    [selectedAppSupportsGame, selectedAppSupportsMod, t],
   );
 
   useEffect(() => {
@@ -860,7 +867,7 @@ export default function AdminRegistryPage() {
       const sb = selectedPrePullApp.serverBinding;
       const ver = (prePullVersion === "__custom__" ? prePullCustomVersion : prePullVersion).trim();
       if (!sb?.repository || !sb?.package || !ver) {
-        toast("error", "请选择或填写游戏版本号");
+        toast("error", t("请选择或填写游戏版本号"));
         return;
       }
       spec = { repository: sb.repository, package: sb.package, version: ver };
@@ -868,7 +875,7 @@ export default function AdminRegistryPage() {
       const ab = selectedPrePullApp.addonBinding;
       const pkg = parseAddonInput(prePullAddonInput);
       if (!ab?.repository || !pkg) {
-        toast("error", "请输入模组编号 / 链接");
+        toast("error", t("请输入模组编号 / 链接"));
         return;
       }
       spec = { repository: ab.repository, package: pkg, version: "latest" };
@@ -887,11 +894,11 @@ export default function AdminRegistryPage() {
           spec,
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "添加资源失败"));
-      toast("success", "已加入镜像站拉取队列，正在后台同步");
+      if (!res.ok) throw new Error(await errorMessage(res, t("添加资源失败")));
+      toast("success", t("已加入镜像站拉取队列，正在后台同步"));
       setPrePullOpen(false);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "添加资源失败");
+      toast("error", err instanceof Error ? err.message : t("添加资源失败"));
     } finally {
       setPrePullBusy(false);
     }
@@ -918,10 +925,13 @@ export default function AdminRegistryPage() {
           },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "发起拉取失败"));
-      toast("success", `已将 ${group.title} ${cleanVer} 加入拉取队列`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("发起拉取失败")));
+      toast(
+        "success",
+        tf("已将 {title} {version} 加入拉取队列", { title: group.title, version: cleanVer }),
+      );
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "拉取失败");
+      toast("error", err instanceof Error ? err.message : t("拉取失败"));
     } finally {
       setBusyCoord(null);
     }
@@ -965,11 +975,14 @@ export default function AdminRegistryPage() {
               },
             }),
           });
-      if (!res.ok) throw new Error(await errorMessage(res, "同步上游失败"));
-      toast("success", isRetryable ? "已创建新的拉取任务并加入队列" : "已触发上游版本校验与更新");
+      if (!res.ok) throw new Error(await errorMessage(res, t("同步上游失败")));
+      toast(
+        "success",
+        isRetryable ? t("已创建新的拉取任务并加入队列") : t("已触发上游版本校验与更新"),
+      );
       void loadData(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "操作失败");
+      toast("error", err instanceof Error ? err.message : t("操作失败"));
     } finally {
       setBusyCoord(null);
     }
@@ -986,15 +999,15 @@ export default function AdminRegistryPage() {
           method: "PUT",
           body: JSON.stringify({
             state: "Cancelled",
-            reason: "用户手动取消",
+            reason: t("用户手动取消"),
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "取消任务失败"));
-      toast("success", "已发送取消请求");
+      if (!res.ok) throw new Error(await errorMessage(res, t("取消任务失败")));
+      toast("success", t("已发送取消请求"));
       void loadData(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "取消任务失败");
+      toast("error", err instanceof Error ? err.message : t("取消任务失败"));
     } finally {
       setBusyCoord(null);
     }
@@ -1057,7 +1070,7 @@ export default function AdminRegistryPage() {
           },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "检查更新失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("检查更新失败")));
       const returned = (await res.json()) as RegistryArtifact;
       setGroupedPackages((prev) =>
         prev.map((pkg) => {
@@ -1076,12 +1089,18 @@ export default function AdminRegistryPage() {
         returned.spec.version || group.upstreamNewerVersion || "latest",
       );
       if (returned.status?.phase === "Ready") {
-        toast("info", `「${group.title}」当前已是最新版本（${verLabel}）`);
+        toast(
+          "info",
+          tf("「{title}」当前已是最新版本（{version}）", {
+            title: group.title,
+            version: verLabel,
+          }),
+        );
       } else {
-        toast("success", `发现新版本 ${verLabel}，已加入同步队列`);
+        toast("success", tf("发现新版本 {version}，已加入同步队列", { version: verLabel }));
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "操作失败");
+      toast("error", err instanceof Error ? err.message : t("操作失败"));
     } finally {
       setBusyCoord(null);
     }
@@ -1098,15 +1117,15 @@ export default function AdminRegistryPage() {
             { method: "DELETE" },
           );
           if (!res.ok && res.status !== 404) {
-            throw new Error(await errorMessage(res, "清理缓存文件失败"));
+            throw new Error(await errorMessage(res, t("清理缓存文件失败")));
           }
         }),
       );
-      toast("success", `已清理「${cleaningTarget.label}」的镜像缓存`);
+      toast("success", tf("已清理「{label}」的镜像缓存", { label: cleaningTarget.label }));
       setCleaningTarget(null);
       await Promise.all([loadData(true), loadInfoSummary()]);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "清理失败");
+      toast("error", err instanceof Error ? err.message : t("清理失败"));
     } finally {
       setCleanBusy(false);
     }
@@ -1114,16 +1133,20 @@ export default function AdminRegistryPage() {
 
   const headerSubtitle = useMemo(() => {
     if (loading && pagedGroups.length === 0) {
-      return "正在加载镜像资源...";
+      return t("正在加载镜像资源...");
     }
     const sizeText = totalSizeBytes > 0 ? formatBytes(totalSizeBytes) : "0 B";
     if (isExternalRegistry) {
-      return `外部镜像站 · ${externalSourceLabel} · 共 ${totalPackageCount} 项（${sizeText}）`;
+      return tf("外部镜像站 · {source} · 共 {count} 项（{size}）", {
+        source: externalSourceLabel,
+        count: totalPackageCount,
+        size: sizeText,
+      });
     }
     const parts = [
-      `共 ${totalPackageCount} 项（${sizeText}）`,
-      hasProxy ? "代理已开启" : "直连上游",
-      ...(hasPrewarm ? [autoPrewarmEnabled ? "自动预热已开启" : "自动预热已关闭"] : []),
+      tf("共 {count} 项（{size}）", { count: totalPackageCount, size: sizeText }),
+      hasProxy ? t("代理已开启") : t("直连上游"),
+      ...(hasPrewarm ? [autoPrewarmEnabled ? t("自动预热已开启") : t("自动预热已关闭")] : []),
     ];
     return parts.join(" · ");
   }, [
@@ -1136,6 +1159,8 @@ export default function AdminRegistryPage() {
     hasProxy,
     hasPrewarm,
     autoPrewarmEnabled,
+    t,
+    tf,
   ]);
 
   const activeLogArtifact = useMemo(() => {
@@ -1158,24 +1183,24 @@ export default function AdminRegistryPage() {
     <div>
       <PageHeader
         mobileStackActions
-        title="镜像站"
+        title={t("镜像站")}
         description={headerSubtitle}
         actions={
           isExternalRegistry ? (
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <Link href="/console/admin/settings?tab=registry">
                 <Button type="button" variant="secondary" icon={<Settings className="h-4 w-4" />}>
-                  镜像源设置
+                  {t("镜像源设置")}
                 </Button>
               </Link>
               <Button
                 type="button"
                 variant="secondary"
                 icon={<RefreshCw className="h-4 w-4" />}
-                aria-label="刷新"
+                aria-label={t("刷新")}
                 onClick={() => void loadData(false)}
               >
-                <span className="hidden sm:inline">刷新</span>
+                <span className="hidden sm:inline">{t("刷新")}</span>
               </Button>
             </div>
           ) : (
@@ -1186,7 +1211,7 @@ export default function AdminRegistryPage() {
                 icon={<Settings className="h-4 w-4" />}
                 onClick={() => setProxyModalOpen(true)}
               >
-                镜像设置
+                {t("镜像设置")}
               </Button>
               <Button
                 type="button"
@@ -1195,46 +1220,46 @@ export default function AdminRegistryPage() {
                 onClick={() => openPrePullModal()}
                 disabled={prePullApps.length === 0}
               >
-                添加资源
+                {t("添加资源")}
               </Button>
             </div>
           )
         }
       />
 
-      <search aria-label="镜像站缓存筛选" className="mb-5 flex flex-wrap items-center gap-2.5 sm:gap-3">
+      <search aria-label={t("镜像站缓存筛选")} className="mb-5 flex flex-wrap items-center gap-2.5 sm:gap-3">
         <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
           <Segmented
-            label="缓存资源类型"
+            label={t("缓存资源类型")}
             value={category}
             onChange={(v) => changeCategory(v as CategoryFilter)}
             items={[
-              { value: "all", label: "全部" },
-              { value: "game", label: "游戏" },
-              { value: "mod", label: "模组" },
+              { value: "all", label: t("全部") },
+              { value: "game", label: t("游戏") },
+              { value: "mod", label: t("模组") },
             ]}
           />
         </div>
         <div className="order-3 grid w-full grid-cols-2 gap-2 sm:order-2 sm:ml-auto sm:flex sm:w-auto sm:items-center sm:gap-2.5">
           <div className="sm:w-36 sm:shrink-0">
             <Select
-              aria-label="状态筛选"
+              aria-label={t("状态筛选")}
               value={statusFilter}
               onChange={(e) => changeStatusFilter(e.target.value as StatusFilter)}
             >
-              <option value="all">全部状态</option>
-              <option value="syncing">同步中</option>
-              <option value="failed">异常</option>
-              <option value="ready">已就绪</option>
+              <option value="all">{t("全部状态")}</option>
+              <option value="syncing">{t("同步中")}</option>
+              <option value="failed">{t("异常")}</option>
+              <option value="ready">{t("已就绪")}</option>
             </Select>
           </div>
           <div className="sm:w-44 sm:shrink-0">
             <Select
-              aria-label="所属游戏筛选"
+              aria-label={t("所属游戏筛选")}
               value={appFilter}
               onChange={(e) => changeAppFilter(e.target.value)}
             >
-              <option value="all">全部游戏</option>
+              <option value="all">{t("全部游戏")}</option>
               {gameFilterOptions.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
@@ -1248,8 +1273,8 @@ export default function AdminRegistryPage() {
           <Input
             type="search"
             name="q"
-            aria-label="搜索缓存文件"
-            placeholder="搜索名称、版本号或模组编号..."
+            aria-label={t("搜索缓存文件")}
+            placeholder={t("搜索名称、版本号或模组编号...")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoCorrect="off"
@@ -1273,11 +1298,11 @@ export default function AdminRegistryPage() {
               </colgroup>
               <thead>
                 <tr className="border-b border-[#EEF0F7] text-[12px] font-semibold text-[#5B6075]">
-                  <th className="px-6 py-3.5">名称</th>
-                  <th className="px-4 py-3.5">所属游戏</th>
-                  <th className="px-4 py-3.5">版本与大小</th>
-                  <th className="px-4 py-3.5">状态</th>
-                  <th className="px-6 py-3.5 text-right">操作</th>
+                  <th className="px-6 py-3.5">{t("名称")}</th>
+                  <th className="px-4 py-3.5">{t("所属游戏")}</th>
+                  <th className="px-4 py-3.5">{t("版本与大小")}</th>
+                  <th className="px-4 py-3.5">{t("状态")}</th>
+                  <th className="px-6 py-3.5 text-right">{t("操作")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F7]">
@@ -1318,11 +1343,11 @@ export default function AdminRegistryPage() {
         ) : pagedGroups.length === 0 ? (
           <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
-              title="暂无镜像资源"
+              title={t("暂无镜像资源")}
               body={
                 totalPackageCount === 0
-                  ? "创建服务器时将自动同步所需文件，也可点击右上角「添加资源」提前同步"
-                  : "当前筛选条件下没有匹配的缓存记录"
+                  ? t("创建服务器时将自动同步所需文件，也可点击右上角「添加资源」提前同步")
+                  : t("当前筛选条件下没有匹配的缓存记录")
               }
               action={
                 totalPackageCount === 0 ? (
@@ -1333,7 +1358,7 @@ export default function AdminRegistryPage() {
                     onClick={() => openPrePullModal()}
                     disabled={prePullApps.length === 0}
                   >
-                    添加资源
+                    {t("添加资源")}
                   </Button>
                 ) : (
                   <Button
@@ -1346,7 +1371,7 @@ export default function AdminRegistryPage() {
                       setQuery("");
                     }}
                   >
-                    重置筛选条件
+                    {t("重置筛选条件")}
                   </Button>
                 )
               }
@@ -1390,7 +1415,10 @@ export default function AdminRegistryPage() {
                   : formatAddonVersion(group.latestVersion);
                 const versionPrimaryText =
                   group.artifacts.length > 1
-                    ? `${versionSummaryText} 等 ${group.artifacts.length} 个版本`
+                    ? tf("{version} 等 {count} 个版本", {
+                        version: versionSummaryText,
+                        count: group.artifacts.length,
+                      })
                     : versionSummaryText;
                 const sizeSummaryText = formatByteValue(group.totalSizeBytes);
                 const newerLabel = group.upstreamNewerVersion
@@ -1417,7 +1445,7 @@ export default function AdminRegistryPage() {
                     : undefined;
                 const overflowItems: MenuItem[] = [
                   {
-                    label: "版本管理",
+                    label: t("版本管理"),
                     icon: <Layers className="h-4 w-4" />,
                     onSelect: () => selectGroup(group.key),
                   },
@@ -1425,7 +1453,7 @@ export default function AdminRegistryPage() {
                 if (!isExternalRegistry) {
                   if (!group.isLocalUpload && activeArt?.status?.activeTaskID) {
                     overflowItems.push({
-                      label: "取消拉取",
+                      label: t("取消拉取"),
                       icon: <Square className="h-3.5 w-3.5" />,
                       danger: true,
                       disabled: isRowBusy,
@@ -1434,21 +1462,21 @@ export default function AdminRegistryPage() {
                   }
                   if (!group.isLocalUpload && !activeArt && failedArt) {
                     overflowItems.push({
-                      label: "重新拉取",
+                      label: t("重新拉取"),
                       icon: <RefreshCw className="h-4 w-4" />,
                       disabled: isRowBusy,
                       onSelect: () => void handleRefreshArtifact(failedArt),
                     });
                   } else if (!group.isLocalUpload && !activeArt && !failedArt && newerLabel) {
                     overflowItems.push({
-                      label: `更新至 ${newerLabel}`,
+                      label: tf("更新至 {version}", { version: newerLabel }),
                       icon: <ArrowUpCircle className="h-4 w-4" />,
                       disabled: isRowBusy,
                       onSelect: () => void handleUpdateToLatest(group),
                     });
                   } else if (floatingArt) {
                     overflowItems.push({
-                      label: "检查更新",
+                      label: t("检查更新"),
                       icon: <RefreshCw className="h-4 w-4" />,
                       disabled: busyCoord === floatingArt.metadata.name,
                       onSelect: () => void handleRefreshArtifact(floatingArt),
@@ -1460,7 +1488,7 @@ export default function AdminRegistryPage() {
                     !failedArt
                   ) {
                     overflowItems.push({
-                      label: "检查更新",
+                      label: t("检查更新"),
                       icon: <RefreshCw className="h-4 w-4" />,
                       disabled: isRowBusy,
                       onSelect: () => void handleUpdateToLatest(group),
@@ -1468,14 +1496,14 @@ export default function AdminRegistryPage() {
                   }
                   if (logTarget && !group.isLocalUpload) {
                     overflowItems.push({
-                      label: "查看日志",
+                      label: t("查看日志"),
                       icon: <LogIcon className="h-4 w-4" />,
                       onSelect: () => setLogArtifactName(logTarget.metadata.name),
                     });
                   }
                   if (!group.isLocalUpload) {
                     overflowItems.push({
-                      label: "清理缓存",
+                      label: t("清理缓存"),
                       icon: <Trash2 className="h-4 w-4" />,
                       danger: true,
                       onSelect: () =>
@@ -1531,21 +1559,21 @@ export default function AdminRegistryPage() {
                         ) : group.overallPhase === "Failed" ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B42318]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#D92D20]" aria-hidden />
-                            异常
+                            {t("异常")}
                           </span>
                         ) : group.overallPhase === "Local" ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5B6075]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#9CA3AF]" aria-hidden />
-                            本地上传
+                            {t("本地上传")}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#067647]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
-                            已就绪
+                            {t("已就绪")}
                           </span>
                         )}
                         <MoreMenu
-                          label={`更多操作 (${group.title})`}
+                          label={tf("更多操作 ({title})", { title: group.title })}
                           className="h-7 w-7 bg-transparent"
                           items={overflowItems}
                         />
@@ -1555,13 +1583,13 @@ export default function AdminRegistryPage() {
                     {activeArt && (
                       <div className="space-y-1">
                         {isIndeterminate ? (
-                          <progress max={100} className="gp-progress h-[5px] w-full" aria-label="同步进度" />
+                          <progress max={100} className="gp-progress h-[5px] w-full" aria-label={t("同步进度")} />
                         ) : (
                           <progress
                             max={100}
                             value={Math.min(100, Math.max(0, activeProgress))}
                             className="gp-progress h-[5px] w-full"
-                            aria-label="同步进度"
+                            aria-label={t("同步进度")}
                           />
                         )}
                       </div>
@@ -1569,11 +1597,11 @@ export default function AdminRegistryPage() {
 
                     <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                       <div className="flex items-center justify-between gap-3 py-2">
-                        <dt className="shrink-0 text-[#8A90A6]">所属游戏</dt>
+                        <dt className="shrink-0 text-[#8A90A6]">{t("所属游戏")}</dt>
                         <dd className="min-w-0 truncate text-right text-[#5B6075]">{group.appLabel}</dd>
                       </div>
                       <div className="flex items-center justify-between gap-3 py-2">
-                        <dt className="shrink-0 text-[#8A90A6]">{activeArt ? "同步进度" : "版本与大小"}</dt>
+                        <dt className="shrink-0 text-[#8A90A6]">{activeArt ? t("同步进度") : t("版本与大小")}</dt>
                         <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
                           {activeArt
                             ? `${activeArt.spec.version} · ${activeTelemetry}`
@@ -1582,7 +1610,7 @@ export default function AdminRegistryPage() {
                       </div>
                       {!activeArt && newerLabel && (
                         <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                          <dt className="shrink-0 text-[#8A90A6]">上游更新</dt>
+                          <dt className="shrink-0 text-[#8A90A6]">{t("上游更新")}</dt>
                           <dd className="min-w-0 truncate text-right">
                             <button
                               type="button"
@@ -1590,7 +1618,7 @@ export default function AdminRegistryPage() {
                               onClick={() => void handleUpdateToLatest(group)}
                               className="font-medium text-[#2B3AE8] hover:underline disabled:opacity-50"
                             >
-                              可升级至 {newerLabel}
+                              {tf("可升级至 {version}", { version: newerLabel })}
                             </button>
                           </dd>
                         </div>
@@ -1604,7 +1632,7 @@ export default function AdminRegistryPage() {
             <div
               tabIndex={0}
               role="region"
-              aria-label="镜像缓存列表"
+              aria-label={t("镜像缓存列表")}
               className="hidden flex-1 overflow-x-auto [scrollbar-gutter:stable] focus:outline-none md:block"
             >
                 <table className="w-full min-w-[840px] table-fixed text-left text-sm">
@@ -1617,11 +1645,11 @@ export default function AdminRegistryPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-[12px] font-semibold text-[#5B6075]">
-                      <th className="px-6 py-3.5">名称</th>
-                      <th className="px-4 py-3.5">所属游戏</th>
-                      <th className="px-4 py-3.5">版本与大小</th>
-                      <th className="px-4 py-3.5">状态</th>
-                      <th className="px-6 py-3.5 text-right">操作</th>
+                      <th className="px-6 py-3.5">{t("名称")}</th>
+                      <th className="px-4 py-3.5">{t("所属游戏")}</th>
+                      <th className="px-4 py-3.5">{t("版本与大小")}</th>
+                      <th className="px-4 py-3.5">{t("状态")}</th>
+                      <th className="px-6 py-3.5 text-right">{t("操作")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF0F7]">
@@ -1655,7 +1683,10 @@ export default function AdminRegistryPage() {
                         : formatAddonVersion(group.latestVersion);
                       const versionPrimaryText =
                         group.artifacts.length > 1
-                          ? `${versionSummaryText} 等 ${group.artifacts.length} 个版本`
+                          ? tf("{version} 等 {count} 个版本", {
+                              version: versionSummaryText,
+                              count: group.artifacts.length,
+                            })
                           : versionSummaryText;
                       const sizeSummaryText = formatByteValue(group.totalSizeBytes);
                       const newerLabel = group.upstreamNewerVersion
@@ -1684,7 +1715,7 @@ export default function AdminRegistryPage() {
                       if (!isExternalRegistry) {
                         if (!group.isLocalUpload && activeArt?.status?.activeTaskID) {
                           overflowItems.push({
-                            label: "取消拉取",
+                            label: t("取消拉取"),
                             icon: <Square className="h-3.5 w-3.5" />,
                             danger: true,
                             disabled: isRowBusy,
@@ -1693,21 +1724,21 @@ export default function AdminRegistryPage() {
                         }
                         if (!group.isLocalUpload && !activeArt && failedArt) {
                           overflowItems.push({
-                            label: "重新拉取",
+                            label: t("重新拉取"),
                             icon: <RefreshCw className="h-4 w-4" />,
                             disabled: isRowBusy,
                             onSelect: () => void handleRefreshArtifact(failedArt),
                           });
                         } else if (!group.isLocalUpload && !activeArt && !failedArt && newerLabel) {
                           overflowItems.push({
-                            label: `更新至 ${newerLabel}`,
+                            label: tf("更新至 {version}", { version: newerLabel }),
                             icon: <ArrowUpCircle className="h-4 w-4" />,
                             disabled: isRowBusy,
                             onSelect: () => void handleUpdateToLatest(group),
                           });
                         } else if (floatingArt) {
                           overflowItems.push({
-                            label: "检查更新",
+                            label: t("检查更新"),
                             icon: <RefreshCw className="h-4 w-4" />,
                             disabled: busyCoord === floatingArt.metadata.name,
                             onSelect: () => void handleRefreshArtifact(floatingArt),
@@ -1719,7 +1750,7 @@ export default function AdminRegistryPage() {
                           !failedArt
                         ) {
                           overflowItems.push({
-                            label: "检查更新",
+                            label: t("检查更新"),
                             icon: <RefreshCw className="h-4 w-4" />,
                             disabled: isRowBusy,
                             onSelect: () => void handleUpdateToLatest(group),
@@ -1727,14 +1758,14 @@ export default function AdminRegistryPage() {
                         }
                         if (logTarget && !group.isLocalUpload) {
                           overflowItems.push({
-                            label: "查看日志",
+                            label: t("查看日志"),
                             icon: <LogIcon className="h-4 w-4" />,
                             onSelect: () => setLogArtifactName(logTarget.metadata.name),
                           });
                         }
                         if (!group.isLocalUpload) {
                           overflowItems.push({
-                            label: "清理缓存",
+                            label: t("清理缓存"),
                             icon: <Trash2 className="h-4 w-4" />,
                             danger: true,
                             onSelect: () =>
@@ -1803,14 +1834,14 @@ export default function AdminRegistryPage() {
                                   <progress
                                     max={100}
                                     className="gp-progress h-[5px] w-full"
-                                    aria-label="同步进度"
+                                    aria-label={t("同步进度")}
                                   />
                                 ) : (
                                   <progress
                                     max={100}
                                     value={Math.min(100, Math.max(0, activeProgress))}
                                     className="gp-progress h-[5px] w-full"
-                                    aria-label="同步进度"
+                                    aria-label={t("同步进度")}
                                   />
                                 )}
                               </div>
@@ -1832,11 +1863,11 @@ export default function AdminRegistryPage() {
                                       <button
                                         type="button"
                                         disabled={isRowBusy}
-                                        title={`点击更新至 ${newerLabel}`}
+                                        title={tf("点击更新至 {version}", { version: newerLabel })}
                                         onClick={() => void handleUpdateToLatest(group)}
                                         className="truncate font-medium text-[#2B3AE8] hover:underline disabled:opacity-50"
                                       >
-                                        新版 {newerLabel}
+                                        {tf("新版 {version}", { version: newerLabel })}
                                       </button>
                                     </>
                                   )}
@@ -1853,24 +1884,24 @@ export default function AdminRegistryPage() {
                                 </span>
                               </Badge>
                             ) : group.overallPhase === "Failed" ? (
-                              <Badge tone="danger">异常</Badge>
+                              <Badge tone="danger">{t("异常")}</Badge>
                             ) : group.overallPhase === "Local" ? (
-                              <Badge tone="neutral">本地上传</Badge>
+                              <Badge tone="neutral">{t("本地上传")}</Badge>
                             ) : (
-                              <Badge tone="success">已就绪</Badge>
+                              <Badge tone="success">{t("已就绪")}</Badge>
                             )}
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
                               <IconButton
-                                label="版本管理"
+                                label={t("版本管理")}
                                 className="h-8 w-8 bg-transparent"
                                 onClick={() => selectGroup(group.key)}
                               >
                                 <Layers className="h-4 w-4" aria-hidden="true" />
                               </IconButton>
                               <MoreMenu
-                                label={`更多操作 (${group.title})`}
+                                label={tf("更多操作 ({title})", { title: group.title })}
                                 className="h-8 w-8 bg-transparent"
                                 items={overflowItems}
                               />
@@ -1886,7 +1917,11 @@ export default function AdminRegistryPage() {
               {totalFiltered > PAGE_SIZE && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF0F7] px-6 py-3.5 text-xs text-[#5B6075]">
                   <span>
-                    第 {Math.min(page, totalPages)} / {totalPages} 页 · 共 {totalFiltered} 项
+                    {tf("第 {page} / {total} 页 · 共 {count} 项", {
+                      page: Math.min(page, totalPages),
+                      total: totalPages,
+                      count: totalFiltered,
+                    })}
                   </span>
                   <div className="flex items-center gap-2">
                     <Button
@@ -1896,7 +1931,7 @@ export default function AdminRegistryPage() {
                       disabled={page <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
-                      上一页
+                      {t("上一页")}
                     </Button>
                     <Button
                       type="button"
@@ -1905,7 +1940,7 @@ export default function AdminRegistryPage() {
                       disabled={page >= totalPages}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     >
-                      下一页
+                      {t("下一页")}
                     </Button>
                   </div>
                 </div>
@@ -1923,7 +1958,10 @@ export default function AdminRegistryPage() {
         onPullGameVersion={handlePullGameVersion}
         onCheckGameUpdates={async (group) => {
           await refreshRepoMetadata(group.repository);
-          toast("info", `已向官方上游刷新「${group.title}」最新可用版本列表`);
+          toast(
+            "info",
+            tf("已向官方上游刷新「{title}」最新可用版本列表", { title: group.title }),
+          );
         }}
         onPullLatestAddon={handleUpdateToLatest}
         onRefreshArtifact={(art) => void handleRefreshArtifact(art)}
@@ -1951,27 +1989,27 @@ export default function AdminRegistryPage() {
         onCancel={(art) => void handleCancelArtifact(art)}
         retrying={Boolean(activeLogArtifact && busyCoord === activeLogArtifact.metadata.name)}
         onRetry={(art) => void handleRefreshArtifact(art)}
-        backLabel={selectedGroup ? "返回版本列表" : "关闭"}
+        backLabel={selectedGroup ? t("返回版本列表") : t("关闭")}
       />
 
       <Modal
         open={prePullOpen}
         onClose={() => setPrePullOpen(false)}
-        title="添加资源"
-        description="从上游同步指定游戏版本或创意工坊模组至镜像站"
+        title={t("添加资源")}
+        description={t("从上游同步指定游戏版本或创意工坊模组至镜像站")}
         footer={
           <>
             <Button type="button" variant="ghost" onClick={() => setPrePullOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button type="submit" form="mirror-prepull-form" loading={prePullBusy}>
-              开始同步
+              {t("开始同步")}
             </Button>
           </>
         }
       >
         <form id="mirror-prepull-form" onSubmit={(e) => void handlePrePull(e)} className="space-y-4">
-          <Field label="所属游戏" htmlFor="prepull-app">
+          <Field label={t("所属游戏")} htmlFor="prepull-app">
             <Select
               id="prepull-app"
               name="appName"
@@ -1980,7 +2018,7 @@ export default function AdminRegistryPage() {
             >
               {prePullApps.map((a) => (
                 <option key={a.metadata.name} value={a.metadata.name}>
-                  {a.displayName}
+                  {t(a.displayName)}
                 </option>
               ))}
             </Select>
@@ -1988,9 +2026,9 @@ export default function AdminRegistryPage() {
 
           {prePullKindItems.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[13px] font-medium text-[#3D4258]">资源类型</div>
+              <div className="text-[13px] font-medium text-[#3D4258]">{t("资源类型")}</div>
               <Segmented
-                label="资源类型"
+                label={t("资源类型")}
                 value={effectivePrePullKind}
                 onChange={(v) => setPrePullKind(v as PrePullKind)}
                 items={prePullKindItems}
@@ -2005,7 +2043,7 @@ export default function AdminRegistryPage() {
               <div className="grid grid-cols-1">
                 <div
                   role="tabpanel"
-                  aria-label="游戏版本"
+                  aria-label={t("游戏版本")}
                   inert={!isGamePrePull}
                   aria-hidden={!isGamePrePull}
                   className={
@@ -2015,9 +2053,9 @@ export default function AdminRegistryPage() {
                   }
                 >
                   <Field
-                    label="游戏版本号"
+                    label={t("游戏版本号")}
                     htmlFor={useCustomGameVer ? "prepull-custom-ver" : "prepull-game-ver"}
-                    hint={loadingVersions ? "正在从上游获取可用版本..." : undefined}
+                    hint={loadingVersions ? t("正在从上游获取可用版本...") : undefined}
                   >
                     {prePullAvailableVersions.length > 0 ? (
                       useCustomGameVer ? (
@@ -2028,7 +2066,7 @@ export default function AdminRegistryPage() {
                             value={prePullCustomVersion}
                             onChange={(e) => setPrePullCustomVersion(e.target.value)}
                             disabled={!isGamePrePull}
-                            placeholder="输入指定版本号，如 1.21.4"
+                            placeholder={t("输入指定版本号，如 1.21.4")}
                             autoCorrect="off"
                             autoCapitalize="none"
                             spellCheck={false}
@@ -2040,7 +2078,7 @@ export default function AdminRegistryPage() {
                             disabled={!isGamePrePull}
                             onClick={() => setPrePullVersion(prePullAvailableVersions[0] || "")}
                           >
-                            返回列表
+                            {t("返回列表")}
                           </Button>
                         </div>
                       ) : (
@@ -2056,7 +2094,7 @@ export default function AdminRegistryPage() {
                               {v}
                             </option>
                           ))}
-                          <option value="__custom__">手动输入其他版本号...</option>
+                          <option value="__custom__">{t("手动输入其他版本号...")}</option>
                         </Select>
                       )
                     ) : (
@@ -2066,7 +2104,7 @@ export default function AdminRegistryPage() {
                         value={prePullVersion}
                         onChange={(e) => setPrePullVersion(e.target.value)}
                         disabled={!isGamePrePull}
-                        placeholder="例如 latest 或 1.21.4"
+                        placeholder={t("例如 latest 或 1.21.4")}
                         autoCorrect="off"
                         autoCapitalize="none"
                         spellCheck={false}
@@ -2076,7 +2114,7 @@ export default function AdminRegistryPage() {
                 </div>
                 <div
                   role="tabpanel"
-                  aria-label="模组"
+                  aria-label={t("模组")}
                   inert={isGamePrePull}
                   aria-hidden={isGamePrePull}
                   className={
@@ -2086,9 +2124,9 @@ export default function AdminRegistryPage() {
                   }
                 >
                   <Field
-                    label="模组 / 插件编号或链接"
+                    label={t("模组 / 插件编号或链接")}
                     htmlFor="prepull-addon-id"
-                    hint="支持 Steam 创意工坊、Thunderstore、Modrinth、Factorio Mod 门户、Vintage Story Mod DB、ficsit.app、mod.io 或 GitHub 模组/插件链接"
+                    hint={t("支持 Steam 创意工坊、Thunderstore、Modrinth、Factorio Mod 门户、Vintage Story Mod DB、ficsit.app、mod.io 或 GitHub 模组/插件链接")}
                   >
                     <Input
                       id="prepull-addon-id"
@@ -2096,7 +2134,7 @@ export default function AdminRegistryPage() {
                       value={prePullAddonInput}
                       onChange={(e) => setPrePullAddonInput(e.target.value)}
                       disabled={isGamePrePull}
-                      placeholder="例如 1207269058 或 https://steamcommunity.com/sharedfiles/filedetails/?id=..."
+                      placeholder={t("例如 1207269058 或 https://steamcommunity.com/sharedfiles/filedetails/?id=...")}
                       autoCorrect="off"
                       autoCapitalize="none"
                       spellCheck={false}
@@ -2112,15 +2150,16 @@ export default function AdminRegistryPage() {
       <ConfirmDialog
         open={Boolean(cleaningTarget)}
         onClose={() => setCleaningTarget(null)}
-        title="确认清理镜像缓存"
+        title={t("确认清理镜像缓存")}
         body={
           cleaningTarget ? (
             <>
-              确定从镜像站清理 <Mono>{cleaningTarget.label}</Mono> 吗？清理后若有新服务器需要该文件，平台将重新按需从上游拉取。
+              {t("确定从镜像站清理")} <Mono>{cleaningTarget.label}</Mono>{" "}
+              {t("吗？清理后若有新服务器需要该文件，平台将重新按需从上游拉取。")}
             </>
           ) : undefined
         }
-        confirmLabel="确认清理"
+        confirmLabel={t("确认清理")}
         danger
         loading={cleanBusy}
         onConfirm={() => void confirmCleanTarget()}

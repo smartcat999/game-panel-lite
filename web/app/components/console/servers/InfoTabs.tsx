@@ -38,6 +38,7 @@ import {
   addonBindingMeta,
   gameOf,
 } from "./shared";
+import { getWebLocale, useWebI18n, trfWeb } from "@/app/lib/i18n";
 
 function InfoList({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
@@ -55,7 +56,10 @@ function InfoList({ rows }: { rows: Array<[string, ReactNode]> }) {
 function formatTime(iso?: string) {
   if (!iso) return "—";
   const d = new Date(iso);
-  return `${d.toLocaleString("zh-CN", { hour12: false })}（${relativeTime(iso)}）`;
+  return trfWeb("{dt}（{rel}）", {
+    dt: d.toLocaleString(getWebLocale() === "en" ? "en-US" : "zh-CN", { hour12: false }),
+    rel: relativeTime(iso),
+  });
 }
 
 export function PortsTable({
@@ -69,12 +73,13 @@ export function PortsTable({
   onRemovePort?: (targetPort: number, protocol: string) => void;
   busy?: boolean;
 }) {
+  const { t, tf } = useWebI18n();
   const { apps, exposures } = useConsole();
   const host = hostOf(inst, nodes, exposures);
   const ports = portsOf(inst, apps, exposures);
   const stopped = phaseOf(inst) === "Stopped";
   const pendingLabel = endpointPendingHint(inst, nodes, exposures);
-  if (!ports.length) return <p className="px-6 py-6 text-sm text-[#8A90A6]">未配置对外开放端口。</p>;
+  if (!ports.length) return <p className="px-6 py-6 text-sm text-[#8A90A6]">{t("未配置对外开放端口。")}</p>;
   return (
     <>
       {/* Mobile Uniform 2-Row Port Cards */}
@@ -87,7 +92,7 @@ export function PortsTable({
               <div className="flex h-7 items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-sm font-medium text-[#14161F]">{p.name || "—"}</span>
-                  {idx === 0 && ports.length > 1 && <Badge tone="neutral" className="shrink-0">主端口</Badge>}
+                  {idx === 0 && ports.length > 1 && <Badge tone="neutral" className="shrink-0">{t("主端口")}</Badge>}
                   <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 font-mono text-[11px] text-[#5B6075]">
                     {proto}
                   </span>
@@ -98,11 +103,11 @@ export function PortsTable({
                   {p.publishedPort ? (
                     <Mono className="font-semibold text-[#14161F]">{p.publishedPort}</Mono>
                   ) : (
-                    <span className="text-[#8A90A6]">{stopped ? "动态" : "分配中"}</span>
+                    <span className="text-[#8A90A6]">{stopped ? t("动态") : t("分配中")}</span>
                   )}
                   {onRemovePort && ports.length > 1 && idx > 0 && (
                     <IconButton
-                      label={`删除端口 ${p.targetPort}`}
+                      label={tf("删除端口 {targetPort}", { targetPort: p.targetPort })}
                       disabled={busy}
                       onClick={() => onRemovePort(p.targetPort, proto)}
                       className="ml-1 h-7 w-7 bg-transparent hover:bg-[#FEF3F2] hover:text-[#D92D20]"
@@ -116,7 +121,7 @@ export function PortsTable({
                 {addr ? (
                   <>
                     <Mono className="min-w-0 truncate text-[#5B6075]">{addr}</Mono>
-                    <CopyButton text={addr} label="复制连接地址" />
+                    <CopyButton text={addr} label={t("复制连接地址")} />
                   </>
                 ) : (
                   <span className="truncate text-[#8A90A6]">{pendingLabel}</span>
@@ -128,14 +133,14 @@ export function PortsTable({
       </div>
 
       {/* Desktop 5-Column Port Table */}
-      <div tabIndex={0} role="region" aria-label="端口映射列表" className="hidden overflow-x-auto md:block">
+      <div tabIndex={0} role="region" aria-label={t("端口映射列表")} className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[560px] text-left text-sm">
         <thead>
           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-            <th scope="col" className="px-6 py-3.5 font-medium">名称</th>
-            <th scope="col" className="px-4 py-3.5 font-medium">协议</th>
-            <th scope="col" className="px-4 py-3.5 font-medium">端口映射</th>
-            <th scope="col" className="px-6 py-3.5 font-medium">连接地址</th>
+            <th scope="col" className="px-6 py-3.5 font-medium">{t("名称")}</th>
+            <th scope="col" className="px-4 py-3.5 font-medium">{t("协议")}</th>
+            <th scope="col" className="px-4 py-3.5 font-medium">{t("端口映射")}</th>
+            <th scope="col" className="px-6 py-3.5 font-medium">{t("连接地址")}</th>
             {onRemovePort && ports.length > 1 && <th scope="col" className="w-16 px-6 py-3.5 text-right font-medium" />}
           </tr>
         </thead>
@@ -148,7 +153,7 @@ export function PortsTable({
                 <td className="px-6 py-4 text-[#14161F]">
                   <span className="inline-flex items-center gap-2">
                     <span>{p.name || "—"}</span>
-                    {idx === 0 && ports.length > 1 && <Badge tone="neutral">主连接端口</Badge>}
+                    {idx === 0 && ports.length > 1 && <Badge tone="neutral">{t("主连接端口")}</Badge>}
                   </span>
                 </td>
                 <td className="px-4 py-4 text-[#5B6075]">{proto}</td>
@@ -159,7 +164,7 @@ export function PortsTable({
                     {p.publishedPort ? (
                       <Mono>{p.publishedPort}</Mono>
                     ) : (
-                      <span className="text-[#8A90A6]">{stopped ? "动态分配" : "分配中"}</span>
+                      <span className="text-[#8A90A6]">{stopped ? t("动态分配") : t("分配中")}</span>
                     )}
                   </span>
                 </td>
@@ -167,7 +172,7 @@ export function PortsTable({
                   {addr ? (
                     <span className="inline-flex items-center gap-0.5">
                       <Mono>{addr}</Mono>
-                      <CopyButton text={addr} label="复制连接地址" />
+                      <CopyButton text={addr} label={t("复制连接地址")} />
                     </span>
                   ) : (
                     <span className="text-[#8A90A6]">{pendingLabel}</span>
@@ -177,7 +182,7 @@ export function PortsTable({
                   <td className="px-6 py-4 text-right">
                     {idx > 0 && (
                       <IconButton
-                        label={`删除端口 ${p.targetPort}`}
+                        label={tf("删除端口 {targetPort}", { targetPort: p.targetPort })}
                         disabled={busy}
                         onClick={() => onRemovePort(p.targetPort, proto)}
                         className="bg-transparent hover:bg-[#FEF3F2] hover:text-[#D92D20]"
@@ -208,6 +213,7 @@ export function formatBytesCompact(bytes: number): string {
 }
 
 function SpecTiles({ inst }: { inst: InstanceItem }) {
+  const { t: tr, tf } = useWebI18n();
   const running = phaseOf(inst) === "Running";
   const usage = inst.status?.usage;
 
@@ -248,19 +254,19 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
 
   const tiles = [
     {
-      label: "CPU 负载",
-      usedText: running ? `${cpuUsedCores.toFixed(2)} 核` : "0 核",
+      label: tr("CPU 负载"),
+      usedText: running ? tf("{toFixed} 核", { toFixed: cpuUsedCores.toFixed(2) }) : tr("0 核"),
       limitText: formatCpu(resourceOf(inst, "cpu")),
       pct: cpuPct,
     },
     {
-      label: "内存占用",
+      label: tr("内存占用"),
       usedText: running ? formatBytesCompact(memUsedBytes) : "0 MB",
       limitText: formatGB(resourceOf(inst, "memory")),
       pct: memPct,
     },
     {
-      label: "存储空间",
+      label: tr("存储空间"),
       usedText: formatBytesCompact(diskUsedBytes),
       limitText: formatGB(resourceOf(inst, "storage")),
       pct: diskPct,
@@ -287,17 +293,17 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
 
       <div className="px-6 py-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-[#5B6075]">网络速率</span>
-          <span className="text-xs font-medium text-[#5B6075]">{running ? "实时" : "离线"}</span>
+          <span className="text-[13px] font-medium text-[#5B6075]">{tr("网络速率")}</span>
+          <span className="text-xs font-medium text-[#5B6075]">{running ? tr("实时") : tr("离线")}</span>
         </div>
 
         <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
           <span className="text-xl font-semibold text-[#14161F]">↓ {formatRateBytes(rxRate)}</span>
-          <span className="text-xs text-[#8A90A6]">/ 下行</span>
+          <span className="text-xs text-[#8A90A6]">{tr("/ 下行")}</span>
         </div>
 
         <div className="mt-2.5 flex items-center justify-between gap-2 text-xs tabular-nums">
-          <span className="text-[#8A90A6]">上行速率</span>
+          <span className="text-[#8A90A6]">{tr("上行速率")}</span>
           <span className="font-mono text-[#5B6075]">↑ {formatRateBytes(txRate)}</span>
         </div>
       </div>
@@ -306,6 +312,7 @@ function SpecTiles({ inst }: { inst: InstanceItem }) {
 }
 
 export function OverviewTab({ inst, nodes }: { inst: InstanceItem; nodes: NodeItem[] }) {
+  const { t, tf } = useWebI18n();
   const { apps, exposures } = useConsole();
   const endpoint = endpointOf(inst, nodes, apps, exposures);
   const host = hostOf(inst, nodes, exposures);
@@ -325,12 +332,12 @@ export function OverviewTab({ inst, nodes }: { inst: InstanceItem; nodes: NodeIt
           return (
             <div key={`${p.name}-${p.targetPort}-${proto}`} className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-[#8A90A6]">
-                {p.name || (idx === 0 ? "主端口" : `端口 ${idx + 1}`)} ({proto})
+                {p.name || (idx === 0 ? t("主端口") : tf("端口 {v0}", { v0: idx + 1 }))} ({proto})
               </span>
               {addr ? (
                 <span className="inline-flex items-center gap-0.5">
                   <Mono>{addr}</Mono>
-                  <CopyButton text={addr} label={`复制 ${p.name || "连接"}地址`} />
+                  <CopyButton text={addr} label={tf("复制 {v0}地址", { v0: p.name || t("连接") })} />
                 </span>
               ) : (
                 <span className="text-xs text-[#8A90A6]">{pendingHint}</span>
@@ -342,7 +349,7 @@ export function OverviewTab({ inst, nodes }: { inst: InstanceItem; nodes: NodeIt
     ) : endpoint ? (
       <span className="inline-flex items-center gap-0.5">
         <Mono>{endpoint}</Mono>
-        <CopyButton text={endpoint} label="复制连接地址" />
+        <CopyButton text={endpoint} label={t("复制连接地址")} />
       </span>
     ) : (
       <span className="text-[#8A90A6]">{pendingHint}</span>
@@ -351,13 +358,13 @@ export function OverviewTab({ inst, nodes }: { inst: InstanceItem; nodes: NodeIt
   return (
     <Card>
       <SpecTiles inst={inst} />
-      <CardHeader title="基本信息" />
+      <CardHeader title={t("基本信息")} />
       <InfoList
         rows={[
-          ["游戏应用", gameOf(inst, apps).title],
-          ["连接地址", connectionNode],
-          ...(appVersion ? ([["游戏版本", <Mono key="ver">{appVersion}</Mono>]] as Array<[string, ReactNode]>) : []),
-          ["创建时间", formatTime(inst.metadata.creationTimestamp)],
+          [t("游戏应用"), gameOf(inst, apps).title],
+          [t("连接地址"), connectionNode],
+          ...(appVersion ? ([[t("游戏版本"), <Mono key="ver">{appVersion}</Mono>]] as Array<[string, ReactNode]>) : []),
+          [t("创建时间"), formatTime(inst.metadata.creationTimestamp)],
         ]}
       />
     </Card>
@@ -372,9 +379,10 @@ export function NetworkTab({
   nodes: NodeItem[];
   readOnly?: boolean;
 }) {
+  const { t } = useWebI18n();
   return (
     <Card>
-      <CardHeader title="连接端口" />
+      <CardHeader title={t("连接端口")} />
       <PortsTable inst={inst} nodes={nodes} />
     </Card>
   );
@@ -389,6 +397,7 @@ export function SettingsTab({
   onDelete?: () => void;
   readOnly?: boolean;
 }) {
+  const { t, tf } = useWebI18n();
   const { quota, apps, toast } = useConsole();
   const { busy, updateSpec } = useServerActions();
   const isUpdating = busy[inst.metadata.name] === "update";
@@ -533,18 +542,18 @@ export function SettingsTab({
   const cpuError =
     !quota.cpu.unlimited && Number(cpuCores) > maxCpuAllowed
       ? holdsCompute
-        ? `超出当前可用 CPU 配额（最多可用 ${maxCpuAllowed} 核）`
-        : `超出工作区单服 CPU 上限（最大 ${maxCpuAllowed} 核）`
+        ? tf("超出当前可用 CPU 配额（最多可用 {maxCpuAllowed} 核）", { maxCpuAllowed })
+        : tf("超出工作区单服 CPU 上限（最大 {maxCpuAllowed} 核）", { maxCpuAllowed })
       : undefined;
   const memError =
     !quota.memory.unlimited && Number(memGB) > maxMemAllowed
       ? holdsCompute
-        ? `超出当前可用内存配额（最多可用 ${maxMemAllowed} GB）`
-        : `超出工作区单服内存上限（最大 ${maxMemAllowed} GB）`
+        ? tf("超出当前可用内存配额（最多可用 {maxMemAllowed} GB）", { maxMemAllowed })
+        : tf("超出工作区单服内存上限（最大 {maxMemAllowed} GB）", { maxMemAllowed })
       : undefined;
   const diskError =
     !quota.storage.unlimited && Number(diskGB) > maxDiskAllowed
-      ? `超出剩余存储配额（最多可用 ${maxDiskAllowed} GB）`
+      ? tf("超出剩余存储配额（最多可用 {maxDiskAllowed} GB）", { maxDiskAllowed })
       : undefined;
   const quotaExceeded = !!(cpuError || memError || diskError);
 
@@ -639,28 +648,28 @@ export function SettingsTab({
         },
       },
       addonVersionChangeCount > 0 && bindingMeta
-        ? `已更新游戏版本至 ${appVersion}，请前往「${bindingMeta.noun}」页签同步兼容版本`
+        ? tf("已更新游戏版本至 {appVersion}，请前往「{noun}」页签同步兼容版本", { appVersion, noun: bindingMeta.noun })
         : appVersion !== initialAppVersion
-          ? "已更新游戏版本与参数，服务器正在平滑升级重启"
+          ? t("已更新游戏版本与参数，服务器正在平滑升级重启")
           : onlyCoverChanged
-            ? "已更新服务器封面"
-            : "已保存配置，服务器正在自动应用新配置",
+            ? t("已更新服务器封面")
+            : t("已保存配置，服务器正在自动应用新配置"),
       Object.keys(annotationsPatch).length > 0 ? annotationsPatch : undefined,
     );
   }
 
   type SettingsSubTab = "game" | "container" | "cover" | "danger";
   const settingsTabItems: Array<CardTabItem<SettingsSubTab>> = [
-    ...(hasGameSchema ? [{ value: "game" as const, label: "游戏参数" }] : []),
-    { value: "container", label: "资源规格" },
-    { value: "cover", label: "服务器封面" },
-    ...(canDelete ? [{ value: "danger" as const, label: "危险操作", danger: true }] : []),
+    ...(hasGameSchema ? [{ value: "game" as const, label: t("游戏参数") }] : []),
+    { value: "container", label: t("资源规格") },
+    { value: "cover", label: t("服务器封面") },
+    ...(canDelete ? [{ value: "danger" as const, label: t("危险操作"), danger: true }] : []),
   ];
 
   return (
     <Card>
       <CardTabs<SettingsSubTab>
-        label="配置视图"
+        label={t("配置视图")}
         value={subTab}
         onChange={changeSubTab}
         items={settingsTabItems}
@@ -674,7 +683,7 @@ export function SettingsTab({
                 disabled={isUpdating}
                 onClick={handleDiscardSettings}
               >
-                放弃
+                {t("放弃")}
               </Button>
               <Button
                 size="sm"
@@ -683,7 +692,7 @@ export function SettingsTab({
                 disabled={!dirty || isUpdating || quotaExceeded}
                 onClick={() => void handleSaveSettings()}
               >
-                保存
+                {t("保存")}
               </Button>
             </>
           ) : undefined
@@ -698,9 +707,7 @@ export function SettingsTab({
             >
               <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" aria-hidden />
               <span>
-                切换游戏版本至 <Mono className="font-semibold text-[#92400E]">{appVersion}</Mono> 后，
-                已安装的 {addonVersionChangeCount} 项{bindingMeta.noun}可能与新版本不兼容，
-                保存后请前往「{bindingMeta.noun}」页签一键切换适配版本。
+                {t("切换游戏版本至")} <Mono className="font-semibold text-[#92400E]">{appVersion}</Mono> {t("后， 已安装的")} {addonVersionChangeCount} {t("项")}{bindingMeta.noun}{t("可能与新版本不兼容， 保存后请前往「")}{bindingMeta.noun}{t("」页签一键切换适配版本。")}
               </span>
             </div>
           )}
@@ -731,12 +738,12 @@ export function SettingsTab({
           </div>
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-semibold text-[#14161F]">自定义服务器封面</div>
+              <div className="text-sm font-semibold text-[#14161F]">{t("自定义服务器封面")}</div>
               {!readOnly && (
                 <div className="flex items-center gap-2">
                   <label className={buttonClass("secondary", "sm", "cursor-pointer")}>
                     <ImagePlus className="h-3.5 w-3.5" aria-hidden />
-                    <span>上传图片</span>
+                    <span>{t("上传图片")}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -748,9 +755,9 @@ export function SettingsTab({
                         try {
                           const dataUrl = await compressCoverImageFile(file);
                           setCustomCover(dataUrl);
-                          toast("success", "已载入新封面，点击右上角「保存」生效");
+                          toast("success", t("已载入新封面，点击右上角「保存」生效"));
                         } catch (err) {
-                          toast("error", err instanceof Error ? err.message : "图片处理失败");
+                          toast("error", err instanceof Error ? err.message : t("图片处理失败"));
                         }
                       }}
                     />
@@ -763,7 +770,7 @@ export function SettingsTab({
                       icon={<Undo2 className="h-3.5 w-3.5" />}
                       onClick={() => setCustomCover("")}
                     >
-                      恢复默认封面
+                      {t("恢复默认封面")}
                     </Button>
                   )}
                 </div>
@@ -777,18 +784,18 @@ export function SettingsTab({
               className="font-mono text-xs"
             />
             {customCover.startsWith("data:image/") && (
-              <div className="text-xs text-[#2B3AE8]">已选择本地上传封面，保存后生效</div>
+              <div className="text-xs text-[#2B3AE8]">{t("已选择本地上传封面，保存后生效")}</div>
             )}
           </div>
         </div>
       ) : subTab === "danger" && canDelete ? (
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-6">
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-[#B42318]">删除服务器</h3>
-            <p className="mt-1 text-sm text-[#5B6075]">删除后世界存档和所有文件都会被清除，且无法恢复。</p>
+            <h3 className="text-base font-semibold text-[#B42318]">{t("删除服务器")}</h3>
+            <p className="mt-1 text-sm text-[#5B6075]">{t("删除后世界存档和所有文件都会被清除，且无法恢复。")}</p>
           </div>
           <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={onDelete}>
-            删除服务器
+            {t("删除服务器")}
           </Button>
         </div>
       ) : (
@@ -800,13 +807,13 @@ export function SettingsTab({
                   const over = v > maxCpuAllowed;
                   return (
                     <option key={v} value={String(v)} disabled={over}>
-                      {v} 核{over ? "（超出剩余配额）" : ""}
+                      {v} {t("核")}{over ? t("（超出剩余配额）") : ""}
                     </option>
                   );
                 })}
               </Select>
             </Field>
-            <Field label="内存" htmlFor="cfg-mem" error={memError}>
+            <Field label={t("内存")} htmlFor="cfg-mem" error={memError}>
               <Select
                 id="cfg-mem"
                 disabled={readOnly}
@@ -817,19 +824,19 @@ export function SettingsTab({
                   const over = v > maxMemAllowed;
                   return (
                     <option key={v} value={String(v)} disabled={over}>
-                      {v} GB{over ? "（超出剩余配额）" : ""}
+                      {v} GB{over ? t("（超出剩余配额）") : ""}
                     </option>
                   );
                 })}
               </Select>
             </Field>
-            <Field label="存储" htmlFor="cfg-disk" error={diskError}>
+            <Field label={t("存储")} htmlFor="cfg-disk" error={diskError}>
               <Select id="cfg-disk" disabled={readOnly} value={diskGB} onChange={(e) => setDiskGB(e.target.value)}>
                 {[10, 20, 40, 80].map((v) => {
                   const over = v > maxDiskAllowed;
                   return (
                     <option key={v} value={String(v)} disabled={over}>
-                      {v} GB{over ? "（超出剩余配额）" : ""}
+                      {v} GB{over ? t("（超出剩余配额）") : ""}
                     </option>
                   );
                 })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
 import {
   Activity,
   CheckCircle2,
@@ -37,7 +38,9 @@ function formatHeartbeatClock(iso?: string): string | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
-  return `最近心跳：${d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  return trfWeb("最近心跳：{time}", {
+    time: d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+  });
 }
 
 function formatDurationShort(sec?: number): string {
@@ -53,11 +56,11 @@ function formatDurationShort(sec?: number): string {
 function formatNATLabel(nat?: string): string {
   const k = (nat || "").toLowerCase();
   if (!k) return "—";
-  if (k.includes("fullcone") || k.includes("full_cone")) return "全锥";
-  if (k.includes("portrestricted") || k.includes("port_restricted")) return "端口受限";
-  if (k.includes("restricted")) return "受限锥";
-  if (k.includes("symmetric")) return "对称 NAT";
-  if (k.includes("open") || k === "nopat") return "公网";
+  if (k.includes("fullcone") || k.includes("full_cone")) return trWeb("全锥");
+  if (k.includes("portrestricted") || k.includes("port_restricted")) return trWeb("端口受限");
+  if (k.includes("restricted")) return trWeb("受限锥");
+  if (k.includes("symmetric")) return trWeb("对称 NAT");
+  if (k.includes("open") || k === "nopat") return trWeb("公网");
   return nat || "—";
 }
 
@@ -82,6 +85,7 @@ export function GatewayP2PComponentRow({
   onOpenLogs: () => void;
   onToggleDrain: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const port = gw.p2p?.port || p2pMetrics?.signalPort || 11010;
   const endpoint = `${gw.address}:${port}`;
   const isDraining = Boolean(gw.p2p?.draining);
@@ -92,7 +96,7 @@ export function GatewayP2PComponentRow({
   return (
     <tr>
       <td className="px-6 py-4 whitespace-nowrap">
-        <div className="truncate font-semibold text-[#14161F]">智能 P2P 联机</div>
+        <div className="truncate font-semibold text-[#14161F]">{t("智能 P2P 联机")}</div>
         <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">
           {p2pMetrics?.engineVersion ? `EasyTier v${p2pMetrics.engineVersion.replace(/^v/i, "")}` : "EasyTier"}
         </div>
@@ -100,7 +104,7 @@ export function GatewayP2PComponentRow({
       <td className="px-4 py-4 whitespace-nowrap">
         <span title={formatHeartbeatClock(p2pMetrics?.lastSeenTime)}>
           <Badge tone={isDraining ? "warning" : isHealthy ? "success" : "warning"}>
-            {isDraining ? "已摘除" : isHealthy ? "正常" : "待连接"}
+            {isDraining ? t("已摘除") : isHealthy ? t("正常") : t("待连接")}
           </Badge>
         </span>
         {!isHealthy && p2pMetrics?.lastSeenTime && (
@@ -112,7 +116,7 @@ export function GatewayP2PComponentRow({
           <span className="min-w-0 truncate" title={`${endpoint} (TCP/UDP)`}>
             <Mono>{endpoint}</Mono>
           </span>
-          <CopyButton text={endpoint} label="复制 P2P 入口" />
+          <CopyButton text={endpoint} label={t("复制 P2P 入口")} />
         </div>
         <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">
           TCP/UDP{p2pMetrics?.uptimeSeconds ? ` · ${formatDurationShort(p2pMetrics.uptimeSeconds)}` : ""}
@@ -121,9 +125,9 @@ export function GatewayP2PComponentRow({
       <td className="px-4 py-4">
         <div className="w-36 space-y-1.5 font-mono text-xs tabular-nums">
           <div className="flex items-baseline justify-between gap-1 whitespace-nowrap">
-            <span className="text-[#14161F]">{p2pMetrics?.activeRooms ?? 0} 房</span>
+            <span className="text-[#14161F]">{tf("{count} 房", { count: p2pMetrics?.activeRooms ?? 0 })}</span>
             <span className={p2pMetrics && p2pMetrics.onlinePeers > 0 ? "text-[#16A34A]" : "text-[#8A90A6]"}>
-              {p2pMetrics && p2pMetrics.onlinePeers > 0 ? `直连 ${directPct}%` : "空闲"}
+              {p2pMetrics && p2pMetrics.onlinePeers > 0 ? tf("直连 {percent}%", { percent: directPct }) : t("空闲")}
             </span>
           </div>
           <div className="flex h-1.5 overflow-hidden rounded-full bg-[#EEF0F7]">
@@ -140,37 +144,43 @@ export function GatewayP2PComponentRow({
         {isHealthy ? (
           <div className="space-y-1 font-mono tabular-nums">
             <div className="grid grid-cols-2 gap-x-3 text-[#14161F]">
-              <span className="min-w-0 truncate">在线 {p2pMetrics?.onlinePeers ?? 0} 端</span>
+              <span className="min-w-0 truncate">{tf("在线 {count} 端", { count: p2pMetrics?.onlinePeers ?? 0 })}</span>
               <span className="min-w-0 truncate">
-                {p2pMetrics?.processMemoryBytes ? `内存 ${formatBytes(p2pMetrics.processMemoryBytes)}` : "内存 —"}
+                {p2pMetrics?.processMemoryBytes
+                  ? tf("内存 {size}", { size: formatBytes(p2pMetrics.processMemoryBytes) })
+                  : t("内存 —")}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-x-3 text-[#5B6075]">
-              <span className="min-w-0 truncate">中继 {formatRateBytes(p2pMetrics?.forwardedBytesPerSec ?? 0)}</span>
-              <span className="min-w-0 truncate">今日 {formatBytes(p2pMetrics?.todayForwardedBytes ?? 0)}</span>
+              <span className="min-w-0 truncate">
+                {tf("中继 {rate}", { rate: formatRateBytes(p2pMetrics?.forwardedBytesPerSec ?? 0) })}
+              </span>
+              <span className="min-w-0 truncate">
+                {tf("今日 {size}", { size: formatBytes(p2pMetrics?.todayForwardedBytes ?? 0) })}
+              </span>
             </div>
           </div>
         ) : (
-          <span className="whitespace-nowrap text-[#B54708]">等待引擎心跳上报</span>
+          <span className="whitespace-nowrap text-[#B54708]">{t("等待引擎心跳上报")}</span>
         )}
       </td>
       <td className="px-6 py-4 text-right whitespace-nowrap">
         <MoreMenu
-          label="智能 P2P 联机操作"
+          label={t("智能 P2P 联机操作")}
           className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
           items={[
             {
-              label: "查看活跃房间",
+              label: t("查看活跃房间"),
               icon: <Eye className="h-4 w-4" aria-hidden />,
               onSelect: onOpenRooms,
             },
             {
-              label: "查看引擎日志",
+              label: t("查看引擎日志"),
               icon: <LogIcon className="h-4 w-4" aria-hidden />,
               onSelect: onOpenLogs,
             },
             {
-              label: isDraining ? "恢复调度" : "维护摘除",
+              label: isDraining ? t("恢复调度") : t("维护摘除"),
               icon: isDraining ? (
                 <PlayCircle className="h-4 w-4" aria-hidden />
               ) : (
@@ -196,6 +206,7 @@ export function GatewayP2PRoomsTable({
   onInspectRoom: (room: P2PActiveRoomItem) => void;
   onDisconnectRoom: (room: P2PActiveRoomItem) => Promise<void>;
 }) {
+  const { t, tf } = useWebI18n();
   const [query, setQuery] = useState("");
   const [pathFilter, setPathFilter] = useState<"all" | "relay">("all");
   const [kickTarget, setKickTarget] = useState<P2PActiveRoomItem | null>(null);
@@ -220,12 +231,12 @@ export function GatewayP2PRoomsTable({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-6 py-3">
         <Segmented<"all" | "relay">
-          label="连接路径筛选"
+          label={t("连接路径筛选")}
           value={pathFilter}
           onChange={setPathFilter}
           items={[
-            { value: "all", label: "全部" },
-            { value: "relay", label: "仅中继" },
+            { value: "all", label: t("全部") },
+            { value: "relay", label: t("仅中继") },
           ]}
         />
         <div className="relative w-full sm:w-64">
@@ -234,14 +245,14 @@ export function GatewayP2PRoomsTable({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索房间、房主或游戏"
+            placeholder={t("搜索房间、房主或游戏")}
             className="h-8 pl-8 text-xs"
           />
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState image={null} title="暂无活跃 P2P 房间" />
+        <EmptyState image={null} title={t("暂无活跃 P2P 房间")} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] table-fixed text-left text-xs">
@@ -254,11 +265,11 @@ export function GatewayP2PRoomsTable({
             </colgroup>
             <thead>
               <tr className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-[#8A90A6]">
-                <th className="px-6 py-3 font-medium">房间</th>
-                <th className="px-3 py-3 font-medium">路径</th>
-                <th className="px-3 py-3 font-medium">质量</th>
-                <th className="px-3 py-3 text-right font-medium">中继流量</th>
-                <th className="px-6 py-3 text-right font-medium">操作</th>
+                <th className="px-6 py-3 font-medium">{t("房间")}</th>
+                <th className="px-3 py-3 font-medium">{t("路径")}</th>
+                <th className="px-3 py-3 font-medium">{t("质量")}</th>
+                <th className="px-3 py-3 text-right font-medium">{t("中继流量")}</th>
+                <th className="px-6 py-3 text-right font-medium">{t("操作")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF0F7]">
@@ -284,19 +295,20 @@ export function GatewayP2PRoomsTable({
                       <Badge tone={usesRelay ? "warning" : "success"}>
                         {usesRelay
                           ? totalPeers > 0
-                            ? `中继 ${room.relayPeers}/${totalPeers}`
-                            : "中继转发"
+                            ? tf("中继 {relay}/{total}", { relay: room.relayPeers, total: totalPeers })
+                            : t("中继转发")
                           : totalPeers > 0
-                            ? "P2P 直连"
-                            : "已就绪"}
+                            ? t("P2P 直连")
+                            : t("已就绪")}
                       </Badge>
                     </td>
                     <td className="px-3 py-3.5 font-mono tabular-nums">
                       <div className="truncate text-[#14161F]">
-                        {totalPeers} 端 · {room.avgLatencyMs ? `${Math.round(room.avgLatencyMs)}ms` : "—"}
+                        {tf("{count} 端", { count: totalPeers })} ·{" "}
+                        {room.avgLatencyMs ? `${Math.round(room.avgLatencyMs)}ms` : "—"}
                       </div>
                       <div className="truncate text-[11px] text-[#8A90A6]">
-                        丢包 {formatLoss(room.lossRate)}
+                        {tf("丢包 {loss}", { loss: formatLoss(room.lossRate) })}
                       </div>
                     </td>
                     <td className="px-3 py-3.5 text-right font-mono tabular-nums">
@@ -304,23 +316,23 @@ export function GatewayP2PRoomsTable({
                         {formatRateBytes(room.forwardedBytesPerSec)}
                       </div>
                       <div className="truncate text-[11px] text-[#8A90A6]">
-                        {formatBytes(room.forwardedBytesTotal)} · 拥塞 {room.queueFullTotal}
+                        {formatBytes(room.forwardedBytesTotal)} · {tf("拥塞 {count}", { count: room.queueFullTotal })}
                       </div>
                     </td>
                     <td className="px-6 py-3.5 text-right whitespace-nowrap">
                       <MoreMenu
-                        label={`${room.title}操作`}
+                        label={tf("{title}操作", { title: room.title })}
                         className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
                         items={[
                           {
-                            label: "查看对端明细",
+                            label: t("查看对端明细"),
                             icon: <Eye className="h-4 w-4" aria-hidden />,
                             onSelect: () => onInspectRoom(room),
                           },
                           ...(room.lobbyName
                             ? [
                                 {
-                                  label: "强制下架",
+                                  label: t("强制下架"),
                                   icon: <PowerOff className="h-4 w-4" aria-hidden />,
                                   danger: true,
                                   onSelect: () => setKickTarget(room),
@@ -340,9 +352,9 @@ export function GatewayP2PRoomsTable({
 
       <ConfirmDialog
         open={Boolean(kickTarget)}
-        title={`强制下架「${kickTarget?.title ?? ""}」？`}
-        body="房间将立即从联机大厅移除并撤销 P2P 凭证。"
-        confirmLabel="强制下架"
+        title={tf("强制下架「{title}」？", { title: kickTarget?.title ?? "" })}
+        body={t("房间将立即从联机大厅移除并撤销 P2P 凭证。")}
+        confirmLabel={t("强制下架")}
         danger
         loading={kicking}
         onClose={() => !kicking && setKickTarget(null)}
@@ -369,16 +381,17 @@ export function GatewayP2PPeersModal({
   room: P2PActiveRoomItem | null;
   onClose: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const peers = room?.peers ?? [];
   return (
     <Modal
       open={Boolean(room)}
       onClose={onClose}
-      title={room ? `${room.title} · 对端明细` : "对端明细"}
+      title={room ? tf("{title} · 对端明细", { title: room.title }) : t("对端明细")}
       width="max-w-2xl"
       footer={
         <Button variant="secondary" onClick={onClose}>
-          关闭
+          {t("关闭")}
         </Button>
       }
     >
@@ -386,27 +399,27 @@ export function GatewayP2PPeersModal({
         <div className="space-y-4">
           <div className="grid grid-cols-4 gap-2.5 text-center font-mono text-xs tabular-nums">
             <div className="rounded-lg bg-[#F7F8FC] py-2.5">
-              <div className="text-[11px] text-[#8A90A6]">P2P 直连</div>
+              <div className="text-[11px] text-[#8A90A6]">{t("P2P 直连")}</div>
               <div className="mt-0.5 text-sm font-semibold text-[#16A34A]">{room.directPeers}</div>
             </div>
             <div className="rounded-lg bg-[#F7F8FC] py-2.5">
-              <div className="text-[11px] text-[#8A90A6]">云端中继</div>
+              <div className="text-[11px] text-[#8A90A6]">{t("云端中继")}</div>
               <div className="mt-0.5 text-sm font-semibold text-[#D97706]">{room.relayPeers}</div>
             </div>
             <div className="rounded-lg bg-[#F7F8FC] py-2.5">
-              <div className="text-[11px] text-[#8A90A6]">中继速率</div>
+              <div className="text-[11px] text-[#8A90A6]">{t("中继速率")}</div>
               <div className="mt-0.5 text-sm font-semibold text-[#14161F]">
                 {formatRateBytes(room.forwardedBytesPerSec)}
               </div>
             </div>
             <div className="rounded-lg bg-[#F7F8FC] py-2.5">
-              <div className="text-[11px] text-[#8A90A6]">队列拥塞</div>
+              <div className="text-[11px] text-[#8A90A6]">{t("队列拥塞")}</div>
               <div className="mt-0.5 text-sm font-semibold text-[#14161F]">{room.queueFullTotal}</div>
             </div>
           </div>
 
           {peers.length === 0 ? (
-            <EmptyState image={null} title="暂无在线对端数据" />
+            <EmptyState image={null} title={t("暂无在线对端数据")} />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-[#EEF0F7]">
               <table className="w-full min-w-[540px] table-fixed text-left text-xs">
@@ -419,11 +432,11 @@ export function GatewayP2PPeersModal({
                 </colgroup>
                 <thead>
                   <tr className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-[#8A90A6]">
-                    <th className="px-3.5 py-2.5 font-medium">对端</th>
-                    <th className="px-3 py-2.5 font-medium">路径</th>
+                    <th className="px-3.5 py-2.5 font-medium">{t("对端")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("路径")}</th>
                     <th className="px-3 py-2.5 font-medium">NAT</th>
-                    <th className="px-3 py-2.5 text-right font-medium">质量</th>
-                    <th className="px-3.5 py-2.5 text-right font-medium">速率</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t("质量")}</th>
+                    <th className="px-3.5 py-2.5 text-right font-medium">{t("速率")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EEF0F7] font-mono tabular-nums">
@@ -434,7 +447,7 @@ export function GatewayP2PPeersModal({
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge tone={p.linkMode === "p2p" ? "success" : "warning"}>
-                          {p.linkMode === "p2p" ? "直连" : "中继"}
+                          {p.linkMode === "p2p" ? t("直连") : t("中继")}
                           {p.tunnelProto ? ` · ${p.tunnelProto}` : ""}
                         </Badge>
                       </td>
@@ -478,19 +491,20 @@ export function GatewayProbeModal({
   onRerun: () => void;
   onClose: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={`连通性检测 · ${gatewayName}`}
+      title={tf("连通性检测 · {name}", { name: gatewayName })}
       width="max-w-md"
       footer={
         <>
           <Button variant="secondary" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={loading} onClick={onRerun}>
-            重新检测
+            {t("重新检测")}
           </Button>
           <Button variant="primary" onClick={onClose}>
-            完成
+            {t("完成")}
           </Button>
         </>
       }
@@ -499,7 +513,7 @@ export function GatewayProbeModal({
         {loading && !result ? (
           <div className="flex items-center gap-2 py-6 text-[#8A90A6]">
             <Activity className="h-4 w-4 animate-pulse text-[#2B3AE8]" />
-            <span>正在探测入口端口...</span>
+            <span>{t("正在探测入口端口...")}</span>
           </div>
         ) : (
           (result?.checks ?? []).map((chk, idx) => (
@@ -515,7 +529,7 @@ export function GatewayProbeModal({
                   <XCircle className="h-4 w-4 text-[#DC2626]" />
                 )}
                 <span className={chk.ok ? "text-[#16A34A]" : "text-[#DC2626]"}>
-                  {chk.latencyMs ? `${Math.round(chk.latencyMs)}ms` : chk.detail || (chk.ok ? "正常" : "异常")}
+                  {chk.latencyMs ? `${Math.round(chk.latencyMs)}ms` : chk.detail || (chk.ok ? t("正常") : t("异常"))}
                 </span>
               </div>
             </div>

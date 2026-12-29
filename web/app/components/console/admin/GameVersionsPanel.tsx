@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Box, FileText as LogIcon, Plus, RefreshCw, Star, Trash2, Upload } from "lucide-react";
+import { useWebI18n, trWeb, trfWeb } from "../../../lib/i18n";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { formatBytes } from "../../../console/lib/format";
 import { errorMessage } from "../../../console/lib/session";
@@ -168,10 +169,10 @@ async function putWithProgress(
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve({ etag: xhr.getResponseHeader("ETag") || undefined });
       } else {
-        reject(new Error(`文件分片上传失败 (${xhr.status})`));
+        reject(new Error(trfWeb("文件分片上传失败 ({status})", { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error("上传网络中断，请稍后重试"));
+    xhr.onerror = () => reject(new Error(trWeb("上传网络中断，请稍后重试")));
     xhr.send(body);
   });
 }
@@ -186,6 +187,7 @@ export function GameVersionsPanel({
   onServerBindingChange,
   onPersistVersions,
 }: GameVersionsPanelProps) {
+  const { t, tf } = useWebI18n();
   const { apiFetch, toast, token } = useConsole();
 
   const [serverRepo, setServerRepo] = useState<RegistryRepository | null>(null);
@@ -297,7 +299,7 @@ export function GameVersionsPanel({
 
   async function triggerSyncVersion(ver: string) {
     if (!serverRepoName || !serverPkgName) {
-      toast("error", "当前游戏尚未绑定镜像站仓库");
+      toast("error", t("当前游戏尚未绑定镜像站仓库"));
       return;
     }
     setBusyVersion(ver);
@@ -321,9 +323,9 @@ export function GameVersionsPanel({
           },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "触发镜像站同步失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("触发镜像站同步失败")));
       const created = (await res.json().catch(() => null)) as RegistryArtifact | null;
-      toast("success", `已开始同步版本 ${ver}`);
+      toast("success", tf("已开始同步版本 {version}", { version: ver }));
       if (created?.metadata?.name) {
         setServerArtifacts((prev) => [
           created,
@@ -331,7 +333,7 @@ export function GameVersionsPanel({
         ]);
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "同步版本失败");
+      toast("error", err instanceof Error ? err.message : t("同步版本失败"));
     } finally {
       setBusyVersion(null);
     }
@@ -386,9 +388,9 @@ export function GameVersionsPanel({
     try {
       const nextList = displayVersions.includes(ver) ? displayVersions : [ver, ...displayVersions];
       await commitVersions(nextList, ver);
-      toast("success", `已将 ${ver} 设为默认版本`);
+      toast("success", tf("已将 {version} 设为默认版本", { version: ver }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "设置默认版本失败");
+      toast("error", err instanceof Error ? err.message : t("设置默认版本失败"));
     } finally {
       setBusyVersion(null);
     }
@@ -432,7 +434,7 @@ export function GameVersionsPanel({
         }),
       });
       if (!createRepo.ok && createRepo.status !== 409) {
-        throw new Error(await errorMessage(createRepo, "准备镜像站存储空间失败"));
+        throw new Error(await errorMessage(createRepo, t("准备镜像站存储空间失败")));
       }
     }
     const binding: AppServerBinding = {
@@ -453,28 +455,28 @@ export function GameVersionsPanel({
           : officialInput
     ).trim();
     if (!ver) {
-      toast("error", "请选择或输入游戏版本号");
+      toast("error", t("请选择或输入游戏版本号"));
       return;
     }
     if (displayVersions.includes(ver)) {
-      toast("info", `版本 ${ver} 已在列表中`);
+      toast("info", tf("版本 {version} 已在列表中", { version: ver }));
       setAddModalOpen(false);
       return;
     }
     const nextList = [ver, ...displayVersions];
     await commitVersions(nextList, effectiveDefault || ver);
-    toast("success", `已添加版本 ${ver}`);
+    toast("success", tf("已添加版本 {version}", { version: ver }));
     setAddModalOpen(false);
   }
 
   async function submitLocalUpload() {
     const ver = uploadVersion.trim();
     if (!ver) {
-      toast("error", "请填写游戏版本号");
+      toast("error", t("请填写游戏版本号"));
       return;
     }
     if (!uploadFile) {
-      toast("error", "请选择要上传的服务端版本包文件");
+      toast("error", t("请选择要上传的服务端版本包文件"));
       return;
     }
     setUploadPercent(0);
@@ -494,7 +496,7 @@ export function GameVersionsPanel({
         fileName: uploadFile.name,
       }),
     });
-    if (!initRes.ok) throw new Error(await errorMessage(initRes, "初始化版本包上传失败"));
+    if (!initRes.ok) throw new Error(await errorMessage(initRes, t("初始化版本包上传失败")));
     const session = (await initRes.json()) as RegistryBlobUpload;
 
     if (session.parts && session.parts.length > 0 && session.partSize) {
@@ -516,7 +518,7 @@ export function GameVersionsPanel({
           body: JSON.stringify({ digest, parts: completedParts }),
         },
       );
-      if (!compRes.ok) throw new Error(await errorMessage(compRes, "校验合并版本包失败"));
+      if (!compRes.ok) throw new Error(await errorMessage(compRes, t("校验合并版本包失败")));
     } else if (session.presignedURL) {
       await putWithProgress(session.presignedURL, uploadFile, (loaded, total) => {
         setUploadPercent(Math.min(99, Math.round((loaded / Math.max(1, total)) * 100)));
@@ -528,7 +530,7 @@ export function GameVersionsPanel({
           body: JSON.stringify({ digest }),
         },
       );
-      if (!compRes.ok) throw new Error(await errorMessage(compRes, "确认版本包上传失败"));
+      if (!compRes.ok) throw new Error(await errorMessage(compRes, t("确认版本包上传失败")));
     }
     setUploadPercent(100);
 
@@ -562,11 +564,11 @@ export function GameVersionsPanel({
         },
       }),
     });
-    if (!createArtRes.ok) throw new Error(await errorMessage(createArtRes, "保存服务端版本包失败"));
+    if (!createArtRes.ok) throw new Error(await errorMessage(createArtRes, t("保存服务端版本包失败")));
 
     const nextList = displayVersions.includes(ver) ? displayVersions : [ver, ...displayVersions];
     await commitVersions(nextList, effectiveDefault || ver, binding);
-    toast("success", `版本 ${ver} 版本包已上传就绪`);
+    toast("success", tf("版本 {version} 版本包已上传就绪", { version: ver }));
     setAddModalOpen(false);
     setUploadVersion("");
     setUploadFile(null);
@@ -584,7 +586,7 @@ export function GameVersionsPanel({
         await submitLocalUpload();
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "添加版本失败");
+      toast("error", err instanceof Error ? err.message : t("添加版本失败"));
     } finally {
       setSavingAdd(false);
       setUploadPercent(null);
@@ -604,17 +606,17 @@ export function GameVersionsPanel({
           { method: "DELETE" },
         );
         if (!delRes.ok && delRes.status !== 404) {
-          throw new Error(await errorMessage(delRes, "清理上传安装包失败"));
+          throw new Error(await errorMessage(delRes, t("清理上传安装包失败")));
         }
       }
       const nextList = displayVersions.filter((v) => v !== target);
       const nextRec = target === effectiveDefault ? nextList[0] || "" : effectiveDefault;
       await commitVersions(nextList, nextRec);
-      toast("success", `已移除版本 ${target}`);
+      toast("success", tf("已移除版本 {version}", { version: target }));
       setRemovingVersion(null);
       await loadData();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "移除版本失败");
+      toast("error", err instanceof Error ? err.message : t("移除版本失败"));
     } finally {
       setRemovingBusy(false);
     }
@@ -624,7 +626,9 @@ export function GameVersionsPanel({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:px-6">
         <p className="text-[13px] text-[#5B6075]">
-          管理向玩家开放的服务端版本，新建服务器时默认选中推荐版本（共 {displayVersions.length} 个版本）
+          {tf("管理向玩家开放的服务端版本，新建服务器时默认选中推荐版本（共 {count} 个版本）", {
+            count: displayVersions.length,
+          })}
         </p>
         <Button
           type="button"
@@ -633,15 +637,15 @@ export function GameVersionsPanel({
           icon={<Plus className="h-4 w-4" aria-hidden />}
           onClick={() => openAddVersionModal()}
         >
-          添加版本
+          {t("添加版本")}
         </Button>
       </div>
 
       {displayVersions.length === 0 ? (
         <EmptyState
           image={null}
-          title="尚未配置可选游戏版本"
-          body="添加一个官方版本号或上传自定义服务端版本包"
+          title={t("尚未配置可选游戏版本")}
+          body={t("添加一个官方版本号或上传自定义服务端版本包")}
           action={
             <Button
               type="button"
@@ -649,7 +653,7 @@ export function GameVersionsPanel({
               icon={<Plus className="h-4 w-4" aria-hidden />}
               onClick={() => openAddVersionModal()}
             >
-              添加版本
+              {t("添加版本")}
             </Button>
           }
         />
@@ -671,16 +675,19 @@ export function GameVersionsPanel({
               const rowBusy = busyVersion === ver || loading;
               const badge: { tone: "success" | "accent" | "danger" | "neutral"; label: string } =
                 phase === "Ready"
-                  ? { tone: "success", label: "已就绪" }
+                  ? { tone: "success", label: t("已就绪") }
                   : syncing
-                    ? { tone: "accent", label: progress > 0 ? `同步中 ${progress}%` : "同步中" }
+                    ? {
+                        tone: "accent",
+                        label: progress > 0 ? tf("同步中 {progress}%", { progress }) : t("同步中"),
+                      }
                     : phase === "Failed"
-                      ? { tone: "danger", label: "同步失败" }
-                      : { tone: "neutral", label: "按需拉取" };
+                      ? { tone: "danger", label: t("同步失败") }
+                      : { tone: "neutral", label: t("按需拉取") };
               const overflowItems: MenuItem[] = [];
               if (hasOfficialSource && !isLocalUpload) {
                 overflowItems.push({
-                  label: art?.status?.phase === "Failed" ? "重新拉取" : "同步版本缓存",
+                  label: art?.status?.phase === "Failed" ? t("重新拉取") : t("同步版本缓存"),
                   icon: <RefreshCw className="h-4 w-4" aria-hidden="true" />,
                   disabled: rowBusy || syncing,
                   onSelect: () => void triggerSyncVersion(ver),
@@ -688,7 +695,7 @@ export function GameVersionsPanel({
               }
               if (!isDefault) {
                 overflowItems.push({
-                  label: "设为默认版本",
+                  label: t("设为默认版本"),
                   icon: <Star className="h-4 w-4" aria-hidden="true" />,
                   disabled: rowBusy,
                   onSelect: () => void handleSetDefault(ver),
@@ -696,13 +703,13 @@ export function GameVersionsPanel({
               }
               if (art) {
                 overflowItems.push({
-                  label: "查看日志",
+                  label: t("查看日志"),
                   icon: <LogIcon className="h-4 w-4" aria-hidden="true" />,
                   onSelect: () => setLogArtifact(art),
                 });
               }
               overflowItems.push({
-                label: "移除版本",
+                label: t("移除版本"),
                 icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
                 danger: true,
                 disabled: rowBusy || displayVersions.length <= 1,
@@ -715,7 +722,7 @@ export function GameVersionsPanel({
                       <Mono className="truncate font-semibold text-[#14161F]">{ver}</Mono>
                       {isDefault && (
                         <span className="shrink-0 rounded bg-[#EEF1FF] px-1.5 py-0.5 text-[11px] font-medium text-[#2B3AE8]">
-                          默认
+                          {t("默认")}
                         </span>
                       )}
                     </div>
@@ -723,7 +730,7 @@ export function GameVersionsPanel({
                       <Badge tone={badge.tone}>{badge.label}</Badge>
                       {isLocalUpload && (
                         <IconButton
-                          label={`重新上传版本包 ${ver}`}
+                          label={tf("重新上传版本包 {version}", { version: ver })}
                           disabled={rowBusy}
                           onClick={() => openAddVersionModal(ver)}
                         >
@@ -731,7 +738,7 @@ export function GameVersionsPanel({
                         </IconButton>
                       )}
                       <MoreMenu
-                        label={`更多操作 (${ver})`}
+                        label={tf("更多操作 ({version})", { version: ver })}
                         className="h-8 w-8 bg-transparent"
                         items={overflowItems}
                       />
@@ -741,7 +748,7 @@ export function GameVersionsPanel({
                     <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                       {isLocalUpload && <Box className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" aria-hidden />}
                       <span className="truncate">
-                        {isLocalUpload ? "本地上传" : "官方发行版"}
+                        {isLocalUpload ? t("本地上传") : t("官方发行版")}
                         {sizeBytes && sizeBytes > 0 ? ` · ${formatBytes(sizeBytes)}` : ""}
                       </span>
                     </span>
@@ -762,7 +769,7 @@ export function GameVersionsPanel({
           <div
             tabIndex={0}
             role="region"
-            aria-label="游戏版本列表"
+            aria-label={t("游戏版本列表")}
             className="hidden overflow-x-auto [scrollbar-gutter:stable] md:block"
           >
           <table className="w-full min-w-[640px] table-fixed text-left text-sm">
@@ -774,10 +781,10 @@ export function GameVersionsPanel({
             </colgroup>
             <thead>
               <tr className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-[12px] font-semibold text-[#5B6075]">
-                <th className="px-6 py-3">游戏版本</th>
-                <th className="px-4 py-3">来源与大小</th>
-                <th className="px-4 py-3">缓存状态</th>
-                <th className="px-6 py-3 text-right">操作</th>
+                <th className="px-6 py-3">{t("游戏版本")}</th>
+                <th className="px-4 py-3">{t("来源与大小")}</th>
+                <th className="px-4 py-3">{t("缓存状态")}</th>
+                <th className="px-6 py-3 text-right">{t("操作")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF0F7]">
@@ -795,19 +802,19 @@ export function GameVersionsPanel({
                 const rowBusy = busyVersion === ver || loading;
                 const badge: { tone: "success" | "accent" | "danger" | "neutral"; label: string } =
                   phase === "Ready"
-                    ? { tone: "success", label: "已就绪" }
+                    ? { tone: "success", label: t("已就绪") }
                     : syncing
-                      ? { tone: "accent", label: "同步中" }
+                      ? { tone: "accent", label: t("同步中") }
                       : phase === "Failed"
-                        ? { tone: "danger", label: "同步失败" }
-                        : { tone: "neutral", label: "按需拉取" };
+                        ? { tone: "danger", label: t("同步失败") }
+                        : { tone: "neutral", label: t("按需拉取") };
                 return (
                   <tr key={ver} className="transition-colors hover:bg-[#F7F8FC]/60">
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <Mono className="font-semibold text-[#14161F]">{ver}</Mono>
                         {isDefault && (
-                          <span className="text-xs font-medium text-[#2B3AE8]">· 默认版本</span>
+                          <span className="text-xs font-medium text-[#2B3AE8]">· {t("默认版本")}</span>
                         )}
                       </div>
                     </td>
@@ -815,12 +822,12 @@ export function GameVersionsPanel({
                       {isLocalUpload ? (
                         <span className="inline-flex items-center gap-1.5">
                           <Box className="h-3.5 w-3.5 text-[#8A90A6]" aria-hidden />
-                          本地上传
+                          {t("本地上传")}
                           {sizeBytes && sizeBytes > 0 ? ` · ${formatBytes(sizeBytes)}` : ""}
                         </span>
                       ) : (
                         <span>
-                          官方发行版
+                          {t("官方发行版")}
                           {sizeBytes && sizeBytes > 0 ? ` · ${formatBytes(sizeBytes)}` : ""}
                         </span>
                       )}
@@ -842,7 +849,7 @@ export function GameVersionsPanel({
                         const overflowItems: MenuItem[] = [];
                         if (hasOfficialSource && !isLocalUpload) {
                           overflowItems.push({
-                            label: art?.status?.phase === "Failed" ? "重新拉取" : "同步版本缓存",
+                            label: art?.status?.phase === "Failed" ? t("重新拉取") : t("同步版本缓存"),
                             icon: <RefreshCw className="h-4 w-4" aria-hidden="true" />,
                             disabled: rowBusy || syncing,
                             onSelect: () => void triggerSyncVersion(ver),
@@ -850,7 +857,7 @@ export function GameVersionsPanel({
                         }
                         if (!isDefault) {
                           overflowItems.push({
-                            label: "设为默认版本",
+                            label: t("设为默认版本"),
                             icon: <Star className="h-4 w-4" aria-hidden="true" />,
                             disabled: rowBusy,
                             onSelect: () => void handleSetDefault(ver),
@@ -858,13 +865,13 @@ export function GameVersionsPanel({
                         }
                         if (art) {
                           overflowItems.push({
-                            label: "查看日志",
+                            label: t("查看日志"),
                             icon: <LogIcon className="h-4 w-4" aria-hidden="true" />,
                             onSelect: () => setLogArtifact(art),
                           });
                         }
                         overflowItems.push({
-                          label: "移除版本",
+                          label: t("移除版本"),
                           icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
                           danger: true,
                           disabled: rowBusy || displayVersions.length <= 1,
@@ -874,7 +881,7 @@ export function GameVersionsPanel({
                           <div className="inline-flex items-center justify-end gap-1">
                             {isLocalUpload && (
                               <IconButton
-                                label={`重新上传版本包 ${ver}`}
+                                label={tf("重新上传版本包 {version}", { version: ver })}
                                 disabled={rowBusy}
                                 onClick={() => openAddVersionModal(ver)}
                               >
@@ -882,7 +889,7 @@ export function GameVersionsPanel({
                               </IconButton>
                             )}
                             <MoreMenu
-                              label={`更多操作 (${ver})`}
+                              label={tf("更多操作 ({version})", { version: ver })}
                               className="h-8 w-8 bg-transparent"
                               items={overflowItems}
                             />
@@ -902,8 +909,8 @@ export function GameVersionsPanel({
       <Modal
         open={addModalOpen}
         onClose={() => !savingAdd && setAddModalOpen(false)}
-        title="添加游戏版本"
-        description="新增玩家创建服务器时可选的服务端版本，或上传本地服务端版本包"
+        title={t("添加游戏版本")}
+        description={t("新增玩家创建服务器时可选的服务端版本，或上传本地服务端版本包")}
         footer={
           <>
             <Button
@@ -912,7 +919,7 @@ export function GameVersionsPanel({
               onClick={() => setAddModalOpen(false)}
               disabled={savingAdd}
             >
-              取消
+              {t("取消")}
             </Button>
             <Button
               type="submit"
@@ -920,7 +927,7 @@ export function GameVersionsPanel({
               loading={savingAdd}
               className="min-w-[116px]"
             >
-              {addMode === "upload" ? "上传并添加" : "确认添加"}
+              {addMode === "upload" ? t("上传并添加") : t("确认添加")}
             </Button>
           </>
         }
@@ -928,14 +935,14 @@ export function GameVersionsPanel({
         <form id="add-game-version-form" onSubmit={(e) => void handleAddSubmit(e)} className="space-y-4">
           {hasOfficialSource && (
             <div className="space-y-1.5">
-              <div className="text-[13px] font-medium text-[#3D4258]">版本来源</div>
+              <div className="text-[13px] font-medium text-[#3D4258]">{t("版本来源")}</div>
               <Segmented
-                label="版本来源"
+                label={t("版本来源")}
                 value={addMode}
                 onChange={(v) => setAddMode(v as AddVersionMode)}
                 items={[
-                  { value: "official", label: "官方发行版" },
-                  { value: "upload", label: "本地上传版本包" },
+                  { value: "official", label: t("官方发行版") },
+                  { value: "upload", label: t("本地上传版本包") },
                 ]}
               />
             </div>
@@ -949,14 +956,14 @@ export function GameVersionsPanel({
               <div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                   <div className="sm:col-span-2">
-                    <Field label="版本号标识" htmlFor="ver-upload-name">
+                    <Field label={t("版本号标识")} htmlFor="ver-upload-name">
                       <Input
                         id="ver-upload-name"
                         name="uploadVersion"
                         value={uploadVersion}
                         onChange={(e) => setUploadVersion(e.target.value)}
                         disabled={isOfficialMode}
-                        placeholder="如 1.21.4-custom"
+                        placeholder={t("如 1.21.4-custom")}
                         autoCorrect="off"
                         autoCapitalize="none"
                         spellCheck={false}
@@ -964,7 +971,7 @@ export function GameVersionsPanel({
                     </Field>
                   </div>
                   <div className="sm:col-span-3">
-                    <Field label="服务端版本包" htmlFor="ver-upload-file">
+                    <Field label={t("服务端版本包")} htmlFor="ver-upload-file">
                       <label
                         htmlFor="ver-upload-file"
                         className="flex h-10 cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-[#CFD5EA] bg-[#F7F8FC] px-3.5 text-sm text-[#3D4258] transition-colors hover:border-[#2B3AE8]"
@@ -972,7 +979,7 @@ export function GameVersionsPanel({
                         <span className="truncate">
                           {uploadFile
                             ? `${uploadFile.name} (${formatBytes(uploadFile.size)})`
-                            : "点击选择本地版本包"}
+                            : t("点击选择本地版本包")}
                         </span>
                         <Upload className="h-4 w-4 shrink-0 text-[#5B6075]" aria-hidden />
                         <input
@@ -989,7 +996,7 @@ export function GameVersionsPanel({
                   </div>
                 </div>
                 <p id="ver-upload-file-hint" className="mt-1.5 text-[13px] text-[#8A90A6]">
-                  支持 .zip、.tar.gz、.tgz、.jar 或 .tmod 格式
+                  {t("支持 .zip、.tar.gz、.tgz、.jar 或 .tmod 格式")}
                 </p>
                 <div className="mt-2 flex h-5 items-center gap-3">
                   {savingAdd && uploadPercent !== null && (
@@ -1012,7 +1019,7 @@ export function GameVersionsPanel({
               <div className="grid min-h-[156px] grid-cols-1">
                 <div
                   role="tabpanel"
-                  aria-label="官方发行版"
+                  aria-label={t("官方发行版")}
                   inert={!isOfficialMode}
                   aria-hidden={!isOfficialMode}
                   className={
@@ -1022,7 +1029,7 @@ export function GameVersionsPanel({
                   }
                 >
                   <Field
-                    label="选择官方版本号"
+                    label={t("选择官方版本号")}
                     htmlFor={useCustomOfficial ? "ver-official-custom" : "ver-official-select"}
                   >
                     {availableOfficialChoices.length > 0 ? (
@@ -1034,7 +1041,7 @@ export function GameVersionsPanel({
                             value={customOfficialInput}
                             onChange={(e) => setCustomOfficialInput(e.target.value)}
                             disabled={!isOfficialMode}
-                            placeholder="输入指定版本号，如 1.21.4"
+                            placeholder={t("输入指定版本号，如 1.21.4")}
                             autoCorrect="off"
                             autoCapitalize="none"
                             spellCheck={false}
@@ -1046,7 +1053,7 @@ export function GameVersionsPanel({
                             disabled={!isOfficialMode}
                             onClick={() => setOfficialInput(availableOfficialChoices[0] || "")}
                           >
-                            返回列表
+                            {t("返回列表")}
                           </Button>
                         </div>
                       ) : (
@@ -1062,7 +1069,7 @@ export function GameVersionsPanel({
                               {v}
                             </option>
                           ))}
-                          <option value="__custom__">手动输入其他版本号...</option>
+                          <option value="__custom__">{t("手动输入其他版本号...")}</option>
                         </Select>
                       )
                     ) : (
@@ -1072,7 +1079,7 @@ export function GameVersionsPanel({
                         value={officialInput}
                         onChange={(e) => setOfficialInput(e.target.value)}
                         disabled={!isOfficialMode}
-                        placeholder="例如 latest 或 1.21.4"
+                        placeholder={t("例如 latest 或 1.21.4")}
                         autoCorrect="off"
                         autoCapitalize="none"
                         spellCheck={false}
@@ -1082,7 +1089,7 @@ export function GameVersionsPanel({
                 </div>
                 <div
                   role="tabpanel"
-                  aria-label="本地上传版本包"
+                  aria-label={t("本地上传版本包")}
                   inert={isOfficialMode}
                   aria-hidden={isOfficialMode}
                   className={
@@ -1112,15 +1119,15 @@ export function GameVersionsPanel({
       <ConfirmDialog
         open={Boolean(removingVersion)}
         onClose={() => !removingBusy && setRemovingVersion(null)}
-        title="确认移除游戏版本"
+        title={t("确认移除游戏版本")}
         body={
-          removingVersion ? (
-            <>
-              确定从可选列表移除版本 <Mono>{removingVersion}</Mono> 吗？已创建使用该版本的服务器不受影响。
-            </>
-          ) : undefined
+          removingVersion
+            ? tf("确定从可选列表移除版本 {version} 吗？已创建使用该版本的服务器不受影响。", {
+                version: removingVersion,
+              })
+            : undefined
         }
-        confirmLabel="确认移除"
+        confirmLabel={t("确认移除")}
         danger
         loading={removingBusy}
         onConfirm={() => void confirmRemoveVersion()}

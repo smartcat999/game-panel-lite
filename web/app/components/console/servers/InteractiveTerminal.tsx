@@ -6,6 +6,7 @@ import type { Terminal as XTermType } from "@xterm/xterm";
 import type { FitAddon as FitAddonType } from "@xterm/addon-fit";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { buildExecTtyWsUrl, buildNodeExecTtyWsUrl } from "./api";
+import { useWebI18n } from "@/app/lib/i18n";
 
 export type TerminalConnectionStatus = "idle" | "connecting" | "connected" | "disconnected" | "error";
 
@@ -54,6 +55,7 @@ const MONO_FONT_FAMILY =
 
 export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, InteractiveTerminalProps>(
   function InteractiveTerminal({ name, targetScope = "instance", running, activated, visible, onStatusChange }, ref) {
+    const { t, tf } = useWebI18n();
     const { tenant, token } = useConsole();
     const hostRef = useRef<HTMLDivElement>(null);
     const termRef = useRef<XTermType | null>(null);
@@ -139,16 +141,16 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
       closeSocket(true);
 
       if (!nameRef.current) {
-        setStatus("disconnected", "暂无可用节点");
+        setStatus("disconnected", t("暂无可用节点"));
         return;
       }
 
       if (!runningRef.current) {
-        const offlineTitle = targetScopeRef.current === "node" ? "节点未在线" : "服务器未运行";
+        const offlineTitle = targetScopeRef.current === "node" ? t("节点未在线") : t("服务器未运行");
         const offlineHint =
           targetScopeRef.current === "node"
-            ? "\r\n\x1b[90m[节点未在线，恢复在线后可连接终端]\x1b[0m"
-            : "\r\n\x1b[90m[服务器未运行，启动后可连接终端]\x1b[0m";
+            ? t("\r\n\u001b[90m[节点未在线，恢复在线后可连接终端]\u001b[0m")
+            : t("\r\n\u001b[90m[服务器未运行，启动后可连接终端]\u001b[0m");
         setStatus("disconnected", offlineTitle);
         term.writeln(offlineHint);
         return;
@@ -202,9 +204,9 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
           if (ctrl?.type === "pong") return;
           if (ctrl?.type === "error") {
             hadErrorRef.current = true;
-            const detail = ctrl.message || "终端会话异常";
+            const detail = ctrl.message || t("终端会话异常");
             setStatus("error", detail);
-            term.writeln(`\r\n\x1b[31m[终端错误] ${detail}\x1b[0m`);
+            term.writeln(tf("\r\n\u001b[31m[终端错误] {detail}\u001b[0m", { detail }));
             return;
           }
         } catch {
@@ -216,7 +218,7 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
       ws.addEventListener("error", () => {
         if (seq !== connectSeqRef.current) return;
         hadErrorRef.current = true;
-        setStatus("error", "终端连接异常");
+        setStatus("error", t("终端连接异常"));
       });
 
       ws.addEventListener("close", () => {
@@ -225,14 +227,14 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
         if (wsRef.current === ws) wsRef.current = null;
         if (intentionalCloseRef.current) return;
         if (hadErrorRef.current) {
-          setStatus("error", "终端连接已中断");
-          term.writeln("\r\n\x1b[31m[连接已中断，按 Enter 或点击重连]\x1b[0m");
+          setStatus("error", t("终端连接已中断"));
+          term.writeln(t("\r\n\u001b[31m[连接已中断，按 Enter 或点击重连]\u001b[0m"));
         } else {
           setStatus("disconnected");
-          term.writeln("\r\n\x1b[90m[会话已结束，按 Enter 或点击重连]\x1b[0m");
+          term.writeln(t("\r\n\u001b[90m[会话已结束，按 Enter 或点击重连]\u001b[0m"));
         }
       });
-    }, [closeSocket, fitTerminal, sendResizeFrame, setStatus, stopHeartbeat]);
+    }, [closeSocket, fitTerminal, sendResizeFrame, setStatus, stopHeartbeat, t, tf]);
 
     const connectRef = useRef(connect);
     connectRef.current = connect;
@@ -380,11 +382,11 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
       if (!running) {
         if (wasRunning || wsRef.current) {
           closeSocket(true);
-          setStatus("disconnected", targetScope === "node" ? "节点未在线" : "服务器未运行");
+          setStatus("disconnected", targetScope === "node" ? t("节点未在线") : t("服务器未运行"));
           termRef.current?.writeln(
             targetScope === "node"
-              ? "\r\n\x1b[90m[节点已离线，恢复在线后可重连终端]\x1b[0m"
-              : "\r\n\x1b[90m[服务器已停止，启动后可重连终端]\x1b[0m",
+              ? t("\r\n\u001b[90m[节点已离线，恢复在线后可重连终端]\u001b[0m")
+              : t("\r\n\u001b[90m[服务器已停止，启动后可重连终端]\u001b[0m"),
           );
         }
         return;
@@ -393,7 +395,7 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
       if (!wsRef.current && (!wasRunning || activated)) {
         connect();
       }
-    }, [activated, closeSocket, connect, name, running, setStatus, targetScope, tenant, termReady]);
+    }, [activated, closeSocket, connect, name, running, setStatus, targetScope, tenant, termReady, t]);
 
     useEffect(() => {
       if (!termReady || !visible) return;
@@ -414,8 +416,8 @@ export const InteractiveTerminal = forwardRef<InteractiveTerminalHandle, Interac
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
             <span className="rounded-md border border-[#E3E6F2] bg-white/95 px-2.5 py-1 text-[11px] font-medium text-[#5B6075] shadow-xs">
               {targetScope === "node"
-                ? "节点未在线，恢复在线后可连接终端"
-                : "服务器未运行，请先启动服务器再连接终端"}
+                ? t("节点未在线，恢复在线后可连接终端")
+                : t("服务器未运行，请先启动服务器再连接终端")}
             </span>
           </div>
         )}

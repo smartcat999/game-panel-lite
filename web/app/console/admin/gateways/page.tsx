@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { LogIcon } from "../../../components/console/icons";
+import { trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
 import { useConsole } from "../../ConsoleProvider";
 import {
   GatewayMetricsCard,
@@ -86,24 +87,25 @@ const PROVIDER_META: Record<GatewayProvider, { label: string; regionPlaceholder:
 };
 
 function providerLabel(provider: GatewayProvider): string {
-  return PROVIDER_META[provider]?.label || provider;
+  const label = PROVIDER_META[provider]?.label;
+  return label ? trWeb(label) : provider;
 }
 
 function validateAddress(v: string): string {
   const s = v.trim();
-  if (!s) return "请填写公网连接域名或 IP";
-  if (/[\s/\\]/.test(s)) return "连接地址不能包含空格或斜杠";
+  if (!s) return trWeb("请填写公网连接域名或 IP");
+  if (/[\s/\\]/.test(s)) return trWeb("连接地址不能包含空格或斜杠");
   return "";
 }
 
 function validatePortBounds(minRaw: string, maxRaw: string): string {
   if (!/^\d+$/.test(minRaw.trim()) || !/^\d+$/.test(maxRaw.trim())) {
-    return "端口范围需填写整数（1024–65535）";
+    return trWeb("端口范围需填写整数（1024–65535）");
   }
   const min = parseInt(minRaw.trim(), 10);
   const max = parseInt(maxRaw.trim(), 10);
   if (min < 1024 || max > 65535 || min > max) {
-    return "端口范围需满足 1024 ≤ 起始端口 ≤ 结束端口 ≤ 65535";
+    return trWeb("端口范围需满足 1024 ≤ 起始端口 ≤ 结束端口 ≤ 65535");
   }
   return "";
 }
@@ -111,21 +113,21 @@ function validatePortBounds(minRaw: string, maxRaw: string): string {
 function validateMaxPorts(raw: string): string {
   const s = raw.trim();
   if (!s) return "";
-  if (!/^\d+$/.test(s)) return "端口上限需填写非负整数，留空表示不限";
+  if (!/^\d+$/.test(s)) return trWeb("端口上限需填写非负整数，留空表示不限");
   return "";
 }
 
 function validateDurationField(raw: string, label: string): string {
   const s = raw.trim();
   if (!s) return "";
-  if (!/^\d+(?:ms|s|m|h)$/.test(s)) return `${label}需填写合法时长（如 5s 或 60s）`;
+  if (!/^\d+(?:ms|s|m|h)$/.test(s)) return trfWeb("{label}需填写合法时长（如 5s 或 60s）", { label });
   return "";
 }
 
 function validateRelayEndpoint(raw: string): string {
   const s = raw.trim();
   if (!s) return "";
-  if (!/^wss?:\/\/\S+$/i.test(s)) return "中继接入地址需以 ws:// 或 wss:// 开头且不含空格";
+  if (!/^wss?:\/\/\S+$/i.test(s)) return trWeb("中继接入地址需以 ws:// 或 wss:// 开头且不含空格");
   return "";
 }
 
@@ -152,15 +154,24 @@ function validateRelayPortBounds(
   gwMinRaw: string,
   gwMaxRaw: string,
 ): string {
-  const baseErr = validatePortBounds(relayMinRaw, relayMaxRaw);
-  if (baseErr) return `中继${baseErr}`;
-  if (gwProvider === "direct") return "";
+  if (!/^\d+$/.test(relayMinRaw.trim()) || !/^\d+$/.test(relayMaxRaw.trim())) {
+    return trWeb("中继端口范围需填写整数（1024–65535）");
+  }
   const rMin = parseInt(relayMinRaw.trim(), 10);
   const rMax = parseInt(relayMaxRaw.trim(), 10);
+  if (rMin < 1024 || rMax > 65535 || rMin > rMax) {
+    return trWeb("中继端口范围需满足 1024 ≤ 起始端口 ≤ 结束端口 ≤ 65535");
+  }
+  if (gwProvider === "direct") return "";
   const gMin = parseInt(gwMinRaw.trim(), 10);
   const gMax = parseInt(gwMaxRaw.trim(), 10);
   if (Number.isFinite(gMin) && Number.isFinite(gMax) && rMin <= gMax && gMin <= rMax) {
-    return `中继端口范围（${rMin}–${rMax}）不能与接入端口范围（${gMin}–${gMax}）重叠`;
+    return trfWeb("中继端口范围（{relayMin}–{relayMax}）不能与接入端口范围（{gwMin}–{gwMax}）重叠", {
+      relayMin: rMin,
+      relayMax: rMax,
+      gwMin: gMin,
+      gwMax: gMax,
+    });
   }
   return "";
 }
@@ -355,13 +366,13 @@ function buildGatewayDockerCommand(opts: {
 function exposurePhaseMeta(phase?: string): { label: string; tone: "success" | "warning" | "danger" | "neutral" } {
   switch (phase) {
     case "Programmed":
-      return { label: "已生效", tone: "success" };
+      return { label: trWeb("已生效"), tone: "success" };
     case "Pending":
-      return { label: "同步中", tone: "warning" };
+      return { label: trWeb("同步中"), tone: "warning" };
     case "Releasing":
-      return { label: "回收中", tone: "neutral" };
+      return { label: trWeb("回收中"), tone: "neutral" };
     case "Failed":
-      return { label: "同步失败", tone: "danger" };
+      return { label: trWeb("同步失败"), tone: "danger" };
     default:
       return { label: phase || "—", tone: "neutral" };
   }
@@ -382,7 +393,9 @@ function formatHeartbeatTooltip(iso?: string): string | undefined {
   if (!iso) return undefined;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
-  return `最近心跳：${d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  return trfWeb("最近心跳：{time}", {
+    time: d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+  });
 }
 
 function CardStat({ label, children }: { label: string; children: ReactNode }) {
@@ -397,6 +410,7 @@ function CardStat({ label, children }: { label: string; children: ReactNode }) {
 export default function AdminGatewaysPage() {
   const { gateways: ctxGateways, nodes, instances, token, loading, setTenant, apiFetch, toast, reload } =
     useConsole();
+  const { t, tf } = useWebI18n();
   const router = useRouter();
 
   const [liveGateways, setLiveGateways] = useState<GatewayItem[]>([]);
@@ -665,15 +679,15 @@ export default function AdminGatewaysPage() {
           `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}/p2p-probe`,
           { method: "POST" },
         );
-        if (!res.ok) throw new Error(await errorMessage(res, "连通性检测失败"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("连通性检测失败")));
         setProbeResult((await res.json()) as GatewayProbeResult);
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "连通性检测失败");
+        toast("error", err instanceof Error ? err.message : t("连通性检测失败"));
       } finally {
         setProbeLoading(false);
       }
     },
-    [apiFetch, toast],
+    [apiFetch, t, toast],
   );
 
   const toggleGatewayP2PDrain = useCallback(
@@ -696,16 +710,16 @@ export default function AdminGatewaysPage() {
             }),
           },
         );
-        if (!res.ok) throw new Error(await errorMessage(res, "更新 P2P 调度状态失败"));
-        toast("success", nextDraining ? "已设为维护摘除" : "已恢复 P2P 调度");
+        if (!res.ok) throw new Error(await errorMessage(res, t("更新 P2P 调度状态失败")));
+        toast("success", nextDraining ? t("已设为维护摘除") : t("已恢复 P2P 调度"));
         await Promise.all([reload(), loadGatewaySnapshots(), loadP2PMetrics(gw.metadata.name, metricsWindow)]);
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "更新 P2P 调度状态失败");
+        toast("error", err instanceof Error ? err.message : t("更新 P2P 调度状态失败"));
       } finally {
         setDrainingBusy(false);
       }
     },
-    [apiFetch, loadGatewaySnapshots, loadP2PMetrics, metricsWindow, reload, toast],
+    [apiFetch, loadGatewaySnapshots, loadP2PMetrics, metricsWindow, reload, t, toast],
   );
 
   const disconnectGatewayP2PRoom = useCallback(
@@ -715,11 +729,11 @@ export default function AdminGatewaysPage() {
         `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}/p2p-rooms/${encodeURIComponent(room.lobbyName)}`,
         { method: "DELETE" },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "强制下架房间失败"));
-      toast("success", `已强制下架「${room.title}」`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("强制下架房间失败")));
+      toast("success", tf("已强制下架「{title}」", { title: room.title }));
       await loadP2PMetrics(gwName, metricsWindow);
     },
-    [apiFetch, loadP2PMetrics, metricsWindow, toast],
+    [apiFetch, loadP2PMetrics, metricsWindow, t, tf, toast],
   );
 
   const populateFormFields = useCallback((gw: GatewayItem) => {
@@ -854,15 +868,15 @@ export default function AdminGatewaysPage() {
 
   const activeEditTarget = selectedGateway && detailTab === "settings" ? selectedGateway : editingTarget;
   const isCloudLB = formProvider === "tencent-clb" || formProvider === "aliyun-nlb";
-  const nameErr = activeEditTarget ? "" : validateName(formName, "接入名称");
+  const nameErr = activeEditTarget ? "" : validateName(formName, t("接入名称"));
   const addrErr = validateAddress(formAddress);
-  const regionErr = isCloudLB && !formRegion.trim() ? "请填写云负载均衡所在地域" : "";
-  const lbErr = isCloudLB && !formLoadBalancerId.trim() ? "请填写负载均衡实例 ID" : "";
-  const vpcErr = formProvider === "aliyun-nlb" && !formVpcId.trim() ? "请填写专有网络 VPC ID" : "";
+  const regionErr = isCloudLB && !formRegion.trim() ? t("请填写云负载均衡所在地域") : "";
+  const lbErr = isCloudLB && !formLoadBalancerId.trim() ? t("请填写负载均衡实例 ID") : "";
+  const vpcErr = formProvider === "aliyun-nlb" && !formVpcId.trim() ? t("请填写专有网络 VPC ID") : "";
   const portsErr = formProvider === "direct" ? "" : validatePortBounds(formPortMin, formPortMax);
   const maxPortsErr = formProvider === "direct" ? "" : validateMaxPorts(formMaxPorts);
-  const connTimeoutErr = formProvider === "envoy" ? validateDurationField(formConnectTimeout, "连接超时") : "";
-  const udpIdleErr = formProvider === "envoy" ? validateDurationField(formUdpIdleTimeout, "UDP 会话超时") : "";
+  const connTimeoutErr = formProvider === "envoy" ? validateDurationField(formConnectTimeout, t("连接超时")) : "";
+  const udpIdleErr = formProvider === "envoy" ? validateDurationField(formUdpIdleTimeout, t("UDP 会话超时")) : "";
   const relayEndpointErr = formRelayEnabled ? validateRelayEndpoint(formRelayEndpoint) : "";
   const relayPortsErr = formRelayEnabled
     ? validateRelayPortBounds(formRelayPortMin, formRelayPortMax, formProvider, formPortMin, formPortMax)
@@ -1025,10 +1039,15 @@ export default function AdminGatewaysPage() {
         method: target ? "PUT" : "POST",
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, target ? "更新网络接入失败" : "添加网络接入失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, target ? t("更新网络接入失败") : t("添加网络接入失败")));
       const updatedGw = (await res.json().catch(() => null)) as GatewayItem | null;
       const gwName = formName.trim();
-      toast("success", target ? `网络接入 ${target.metadata.name} 已更新` : `网络接入 ${gwName} 已添加`);
+      toast(
+        "success",
+        target
+          ? tf("网络接入 {name} 已更新", { name: target.metadata.name })
+          : tf("网络接入 {name} 已添加", { name: gwName }),
+      );
       if (closeModalAfter) setModalOpen(false);
       if (target && !closeModalAfter && updatedGw) {
         populateFormFields(updatedGw);
@@ -1059,7 +1078,7 @@ export default function AdminGatewaysPage() {
         await issueGatewayToken(createdGw);
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存网络接入失败");
+      toast("error", err instanceof Error ? err.message : t("保存网络接入失败"));
     } finally {
       setSaving(false);
     }
@@ -1073,10 +1092,10 @@ export default function AdminGatewaysPage() {
         method: "POST",
         body: JSON.stringify({ kind: "Gateway", identifier: gatewayName }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "签发网关接入凭证失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("签发网关接入凭证失败")));
       const sess = (await res.json()) as { token?: string };
       const rawToken = (sess.token || "").trim();
-      if (!rawToken) throw new Error("服务端未返回网关接入凭证");
+      if (!rawToken) throw new Error(t("服务端未返回网关接入凭证"));
       setXdsEndpoint((cur) => cur || defaultXdsEndpoint());
       setApiEndpoint((cur) => cur || defaultApiEndpoint());
       setIssued({
@@ -1089,7 +1108,7 @@ export default function AdminGatewaysPage() {
         p2p: gw.p2p,
       });
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "签发网关接入凭证失败");
+      toast("error", err instanceof Error ? err.message : t("签发网关接入凭证失败"));
     } finally {
       setTokenBusy(null);
     }
@@ -1114,12 +1133,17 @@ export default function AdminGatewaysPage() {
           body: JSON.stringify({ disabled: !toggleTarget.disabled }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "更新状态失败"));
-      toast("success", !toggleTarget.disabled ? `已停用 ${toggleTarget.metadata.name}` : `已启用 ${toggleTarget.metadata.name}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("更新状态失败")));
+      toast(
+        "success",
+        !toggleTarget.disabled
+          ? tf("已停用 {name}", { name: toggleTarget.metadata.name })
+          : tf("已启用 {name}", { name: toggleTarget.metadata.name }),
+      );
       setToggleTarget(null);
       await Promise.all([reload(), loadGatewaySnapshots()]);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "更新状态失败");
+      toast("error", err instanceof Error ? err.message : t("更新状态失败"));
     } finally {
       setToggleBusy(false);
     }
@@ -1133,8 +1157,8 @@ export default function AdminGatewaysPage() {
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gwName)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除网络接入失败"));
-      toast("success", `已删除网络接入 ${gwName}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("删除网络接入失败")));
+      toast("success", tf("已删除网络接入 {name}", { name: gwName }));
       setDeleteTarget(null);
       if (selectedGatewayName === gwName) {
         setSelectedGatewayName(null);
@@ -1142,7 +1166,7 @@ export default function AdminGatewaysPage() {
       }
       await Promise.all([reload(), loadGatewaySnapshots()]);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除网络接入失败");
+      toast("error", err instanceof Error ? err.message : t("删除网络接入失败"));
     } finally {
       setDeleting(false);
     }
@@ -1155,25 +1179,36 @@ export default function AdminGatewaysPage() {
       {!selectedGateway ? (
         <>
           <PageHeader
-            title="节点网络"
-            description={`${enabledCount} 个启用中${connectedEnvoyCount > 0 ? ` · ${connectedEnvoyCount} 个边缘网关在线` : ""} · 共 ${gateways.length} 个网络接入`}
+            title={t("节点网络")}
+            description={
+              connectedEnvoyCount > 0
+                ? tf("{enabled} 个启用中 · {online} 个边缘网关在线 · 共 {total} 个网络接入", {
+                    enabled: enabledCount,
+                    online: connectedEnvoyCount,
+                    total: gateways.length,
+                  })
+                : tf("{enabled} 个启用中 · 共 {total} 个网络接入", {
+                    enabled: enabledCount,
+                    total: gateways.length,
+                  })
+            }
             actions={
               <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                添加接入
+                {t("添加接入")}
               </Button>
             }
           />
 
           <PageTabs<"nodes" | "gateways">
             className="mb-5"
-            label="节点网络模块"
+            label={t("节点网络模块")}
             value="gateways"
             onChange={(next) => {
               if (next === "nodes") router.push("/console/admin/nodes");
             }}
             items={[
-              { value: "nodes", label: "计算节点" },
-              { value: "gateways", label: "网络接入" },
+              { value: "nodes", label: t("计算节点") },
+              { value: "gateways", label: t("网络接入") },
             ]}
           />
 
@@ -1181,14 +1216,14 @@ export default function AdminGatewaysPage() {
             <div className="mb-5 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:gap-3">
               <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
                 <Segmented<ProviderFilter>
-                  label="按接入方式筛选"
+                  label={t("按接入方式筛选")}
                   value={filter}
                   onChange={changeFilter}
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "direct", label: "节点直连" },
-                    { value: "envoy", label: "Envoy 转发" },
-                    { value: "cloudlb", label: "云负载均衡" },
+                    { value: "all", label: t("全部") },
+                    { value: "direct", label: t("节点直连") },
+                    { value: "envoy", label: t("Envoy 转发") },
+                    { value: "cloudlb", label: t("云负载均衡") },
                   ]}
                 />
               </div>
@@ -1202,16 +1237,16 @@ export default function AdminGatewaysPage() {
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="搜索名称、连接地址或地域"
-                    aria-label="搜索网络接入"
+                    placeholder={t("搜索名称、连接地址或地域")}
+                    aria-label={t("搜索网络接入")}
                     className="pl-9"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => changeView(view === "cards" ? "table" : "cards")}
-                  aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
-                  title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  aria-label={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
+                  title={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
                   className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
                 >
                   {view === "cards" ? (
@@ -1223,7 +1258,7 @@ export default function AdminGatewaysPage() {
               </div>
               <div className="hidden sm:order-3 sm:block">
                 <Segmented<ViewMode>
-                  label="显示方式"
+                  label={t("显示方式")}
                   value={view}
                   onChange={changeView}
                   items={[
@@ -1232,7 +1267,7 @@ export default function AdminGatewaysPage() {
                       label: (
                         <>
                           <LayoutGrid className="h-4 w-4" aria-hidden />
-                          <span className="sr-only">卡片视图</span>
+                          <span className="sr-only">{t("卡片视图")}</span>
                         </>
                       ),
                     },
@@ -1241,7 +1276,7 @@ export default function AdminGatewaysPage() {
                       label: (
                         <>
                           <List className="h-4 w-4" aria-hidden />
-                          <span className="sr-only">列表视图</span>
+                          <span className="sr-only">{t("列表视图")}</span>
                         </>
                       ),
                     },
@@ -1280,18 +1315,22 @@ export default function AdminGatewaysPage() {
             <Card>
               <EmptyState
                 image="/landing/features/connect.jpg"
-                title="还没有配置网络接入"
-                body="计算节点无独立公网 IP 时，可在此添加边缘转发或云负载均衡统一分配连接地址。"
+                title={t("还没有配置网络接入")}
+                body={t("计算节点无独立公网 IP 时，可在此添加边缘转发或云负载均衡统一分配连接地址。")}
                 action={
                   <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                    添加接入
+                    {t("添加接入")}
                   </Button>
                 }
               />
             </Card>
           ) : filteredGateways.length === 0 ? (
             <Card>
-              <EmptyState image={null} title="没有符合条件的网络接入" body="尝试切换筛选条件或清空搜索关键词。" />
+              <EmptyState
+                image={null}
+                title={t("没有符合条件的网络接入")}
+                body={t("尝试切换筛选条件或清空搜索关键词。")}
+              />
             </Card>
           ) : view === "cards" ? (
             <div className="grid gap-4 lg:grid-cols-2">
@@ -1300,8 +1339,11 @@ export default function AdminGatewaysPage() {
                 const rt = gw.runtime;
                 const isEnvoy = gw.provider === "envoy";
                 const peersText = rt?.connectedPeers?.length
-                  ? `${rt.connectedReplicas ?? rt.connectedPeers.length} 个副本 · ${rt.connectedPeers.join(", ")}`
-                  : "等待 xDS 连接";
+                  ? tf("{count} 个副本 · {peers}", {
+                      count: rt.connectedReplicas ?? rt.connectedPeers.length,
+                      peers: rt.connectedPeers.join(", "),
+                    })
+                  : t("等待 xDS 连接");
                 return (
                   <Card
                     key={gw.metadata.name}
@@ -1332,19 +1374,26 @@ export default function AdminGatewaysPage() {
                             {gw.relay?.enabled && (
                               <Badge tone={rt?.relay?.state === "Connected" ? "success" : "warning"}>
                                 {rt?.relay?.state === "Connected"
-                                  ? `中继已连接${rt.relay.activeLeases ? ` · ${rt.relay.activeLeases} 隧道` : ""}`
-                                  : "中继待连接"}
+                                  ? rt.relay.activeLeases
+                                    ? tf("中继已连接 · {count} 隧道", { count: rt.relay.activeLeases })
+                                    : t("中继已连接")
+                                  : t("中继待连接")}
                               </Badge>
                             )}
                             <span>
-                              {u.nodes} 台节点 · {u.exposures} 台服务器
+                              {tf("{nodes} 台节点 · {exposures} 台服务器", {
+                                nodes: u.nodes,
+                                exposures: u.exposures,
+                              })}
                             </span>
                           </div>
                         </div>
                       </div>
                       <div className="text-right text-xs text-[#8A90A6]">
                         <div className="font-medium text-[#5B6075]">{providerLabel(gw.provider)}</div>
-                        <div className="mt-0.5">{gw.region ? `地域：${gw.region}` : "默认地域"}</div>
+                        <div className="mt-0.5">
+                          {gw.region ? tf("地域：{region}", { region: gw.region }) : t("默认地域")}
+                        </div>
                       </div>
                     </div>
 
@@ -1354,43 +1403,43 @@ export default function AdminGatewaysPage() {
                       onClick={() => openGatewayDetail(gw, "overview")}
                       className="grid cursor-pointer grid-cols-1 gap-x-6 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-6 sm:py-5"
                     >
-                      <CardStat label="公网连接地址">
+                      <CardStat label={t("公网连接地址")}>
                         <span className="inline-flex max-w-full items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                           <Mono className="truncate">{gw.address}</Mono>
-                          <CopyButton text={gw.address} label="复制连接地址" />
+                          <CopyButton text={gw.address} label={t("复制连接地址")} />
                         </span>
                       </CardStat>
-                      <CardStat label="公网端口池">
+                      <CardStat label={t("公网端口池")}>
                         {gw.provider === "direct" ? (
-                          "复用节点端口"
+                          t("复用节点端口")
                         ) : gw.portRange ? (
                           <span>
                             <Mono>{gw.portRange.min}–{gw.portRange.max}</Mono>
                             <span className="ml-1.5 text-xs text-[#8A90A6]">
                               {gw.maxPorts !== undefined && gw.maxPorts !== null
                                 ? `(${u.ports}/${gw.maxPorts})`
-                                : `(已用 ${u.ports})`}
+                                : tf("(已用 {count})", { count: u.ports })}
                             </span>
                           </span>
                         ) : (
                           "—"
                         )}
                       </CardStat>
-                      <CardStat label="实时转发速率">
+                      <CardStat label={t("实时转发速率")}>
                         {isEnvoy || gw.relay?.enabled ? (
                           <Mono>{`↓ ${formatRateBytes(rt?.networkRxBytesPerSec)} · ↑ ${formatRateBytes(rt?.networkTxBytesPerSec)}`}</Mono>
                         ) : (
-                          <span className="text-[#8A90A6]">不经过转发代理</span>
+                          <span className="text-[#8A90A6]">{t("不经过转发代理")}</span>
                         )}
                       </CardStat>
-                      <CardStat label="活跃连接">
+                      <CardStat label={t("活跃连接")}>
                         {isEnvoy || gw.relay?.enabled ? (
                           <Mono>{`TCP ${rt?.activeTcpConnections ?? 0} · UDP ${rt?.activeUdpSessions ?? 0}`}</Mono>
                         ) : (
-                          <span>{u.exposures} 路映射</span>
+                          <span>{tf("{count} 路映射", { count: u.exposures })}</span>
                         )}
                       </CardStat>
-                      <CardStat label={isEnvoy ? "控制面接入" : "配置状态"}>
+                      <CardStat label={isEnvoy ? t("控制面接入") : t("配置状态")}>
                         {isEnvoy ? (
                           rt?.lastSyncError ? (
                             <span className="text-xs font-medium text-[#B42318]" title={rt.lastSyncError}>
@@ -1404,52 +1453,56 @@ export default function AdminGatewaysPage() {
                             {rt.lastSyncError}
                           </span>
                         ) : (
-                          "正常"
+                          t("正常")
                         )}
                       </CardStat>
-                      <CardStat label={isEnvoy ? "配置版本" : "生效端口"}>
+                      <CardStat label={isEnvoy ? t("配置版本") : t("生效端口")}>
                         {isEnvoy ? (
                           rt?.lastSeenTime ? (
                             <span title={formatHeartbeatTooltip(rt.lastSeenTime)}>
-                              <Mono>{rt.ackedVersion ? `xDS v${rt.ackedVersion}` : "已同步"}</Mono>
+                              <Mono>{rt.ackedVersion ? `xDS v${rt.ackedVersion}` : t("已同步")}</Mono>
                             </span>
                           ) : (
-                            "等待首次同步"
+                            t("等待首次同步")
                           )
                         ) : (
-                          `${u.ports} 个端口`
+                          tf("{count} 个端口", { count: u.ports })
                         )}
                       </CardStat>
                     </div>
 
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF0F7] px-6 py-3.5">
                       <IconButton
-                        label={`删除网络接入 ${gw.metadata.name}`}
+                        label={tf("删除网络接入 {name}", { name: gw.metadata.name })}
                         onClick={() => setDeleteTarget(gw)}
                         className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden />
                       </IconButton>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <IconButton label={`编辑配置 ${gw.metadata.name}`} onClick={() => openEdit(gw)}>
+                        <IconButton label={tf("编辑配置 {name}", { name: gw.metadata.name })} onClick={() => openEdit(gw)}>
                           <Pencil className="h-4 w-4" aria-hidden />
                         </IconButton>
                         <IconButton
-                          label={`查看网关日志 ${gw.metadata.name}`}
+                          label={tf("查看网关日志 {name}", { name: gw.metadata.name })}
                           onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
                         >
                           <LogIcon className="h-4 w-4" aria-hidden />
                         </IconButton>
                         {isEnvoy && (
                           <IconButton
-                            label={`查看转发监控 ${gw.metadata.name}`}
+                            label={tf("查看转发监控 {name}", { name: gw.metadata.name })}
                             onClick={() => setMetricsGateway(gw)}
                           >
                             <Activity className="h-4 w-4" aria-hidden />
                           </IconButton>
                         )}
                         <IconButton
-                          label={`${gw.disabled ? "恢复启用" : "停用"} ${gw.metadata.name}`}
+                          label={
+                            gw.disabled
+                              ? tf("恢复启用 {name}", { name: gw.metadata.name })
+                              : tf("停用 {name}", { name: gw.metadata.name })
+                          }
                           onClick={() => setToggleTarget(gw)}
                         >
                           {gw.disabled ? (
@@ -1460,7 +1513,7 @@ export default function AdminGatewaysPage() {
                         </IconButton>
                         {(isEnvoy || Boolean(gw.relay?.enabled)) && (
                           <IconButton
-                            label={`签发或重置接入凭证 ${gw.metadata.name}`}
+                            label={tf("签发或重置接入凭证 {name}", { name: gw.metadata.name })}
                             disabled={tokenBusy === gw.metadata.name}
                             onClick={() => requestGatewayToken(gw)}
                           >
@@ -1475,16 +1528,16 @@ export default function AdminGatewaysPage() {
             </div>
           ) : (
             <Card className="overflow-visible">
-              <div tabIndex={0} role="region" aria-label="网络接入列表" className="overflow-x-auto">
+              <div tabIndex={0} role="region" aria-label={t("网络接入列表")} className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <caption className="sr-only">网络接入列表</caption>
+                  <caption className="sr-only">{t("网络接入列表")}</caption>
                   <thead className="sticky top-0 z-10 bg-white">
                     <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                      <th scope="col" className="px-6 py-3.5 font-medium">名称</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">公网入口</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">实时转发与端口</th>
-                      <th scope="col" className="px-6 py-3.5 text-right font-medium">操作</th>
+                      <th scope="col" className="px-6 py-3.5 font-medium">{t("名称")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{t("状态")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{t("公网入口")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{t("实时转发与端口")}</th>
+                      <th scope="col" className="px-6 py-3.5 text-right font-medium">{t("操作")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1510,7 +1563,10 @@ export default function AdminGatewaysPage() {
                               {gw.metadata.name}
                             </button>
                             <div className="mt-0.5 text-xs text-[#8A90A6]">
-                              {u.nodes} 台节点 · {u.exposures} 台服务器
+                              {tf("{nodes} 台节点 · {exposures} 台服务器", {
+                                nodes: u.nodes,
+                                exposures: u.exposures,
+                              })}
                             </div>
                           </th>
                           <td className="px-4 py-4">
@@ -1520,7 +1576,7 @@ export default function AdminGatewaysPage() {
                             <div className="text-xs text-[#5B6075]">{providerLabel(gw.provider)}</div>
                             <span className="mt-0.5 inline-flex items-center gap-0.5">
                               <Mono className="text-[#14161F]">{gw.address}</Mono>
-                              <CopyButton text={gw.address} label="复制连接地址" />
+                              <CopyButton text={gw.address} label={t("复制连接地址")} />
                             </span>
                           </td>
                           <td className="px-4 py-4">
@@ -1539,36 +1595,38 @@ export default function AdminGatewaysPage() {
                               <>
                                 <div className="text-[#14161F]">
                                   {gw.provider === "direct"
-                                    ? "复用节点端口"
+                                    ? t("复用节点端口")
                                     : gw.portRange
                                       ? `${gw.portRange.min}–${gw.portRange.max}`
                                       : "—"}
                                 </div>
-                                <div className="mt-0.5 text-xs text-[#8A90A6]">已映射 {u.ports} 个端口</div>
+                                <div className="mt-0.5 text-xs text-[#8A90A6]">
+                                  {tf("已映射 {count} 个端口", { count: u.ports })}
+                                </div>
                               </>
                             )}
                           </td>
                           <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             <MoreMenu
-                              label={`更多操作 (${gw.metadata.name})`}
+                              label={tf("更多操作 ({name})", { name: gw.metadata.name })}
                               items={[
                                 ...(isEnvoy
                                   ? [
                                       {
-                                        label: "查看监控",
+                                        label: t("查看监控"),
                                         icon: <Activity className="h-4 w-4" aria-hidden />,
                                         onSelect: () => setMetricsGateway(gw),
                                       },
                                     ]
                                   : []),
                                 {
-                                  label: "查看日志",
+                                  label: t("查看日志"),
                                   icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                   onSelect: () =>
                                     openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name }),
                                 },
                                 {
-                                  label: "编辑配置",
+                                  label: t("编辑配置"),
                                   icon: <Pencil className="h-4 w-4" aria-hidden />,
                                   onSelect: () => openEdit(gw),
                                 },
@@ -1577,19 +1635,19 @@ export default function AdminGatewaysPage() {
                                       {
                                         label:
                                           (gw.runtime?.connectedReplicas ?? 0) > 0
-                                            ? "重置接入凭证"
-                                            : "签发接入凭证",
+                                            ? t("重置接入凭证")
+                                            : t("签发接入凭证"),
                                         icon: <KeyRound className="h-4 w-4" aria-hidden />,
                                         onSelect: () => requestGatewayToken(gw),
                                       },
                                     ]
                                   : []),
                                 {
-                                  label: gw.disabled ? "恢复启用" : "停用",
+                                  label: gw.disabled ? t("恢复启用") : t("停用"),
                                   onSelect: () => setToggleTarget(gw),
                                 },
                                 {
-                                  label: "删除",
+                                  label: t("删除"),
                                   danger: true,
                                   onSelect: () => setDeleteTarget(gw),
                                 },
@@ -1630,7 +1688,7 @@ export default function AdminGatewaysPage() {
                 className={`mb-5 inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden />
-                网络接入
+                {t("网络接入")}
               </button>
 
               <PageHeader
@@ -1646,12 +1704,17 @@ export default function AdminGatewaysPage() {
                     <span>{providerLabel(gw.provider)}</span>
                     <span className="text-[#CBD0E0]">|</span>
                     <span>
-                      公网入口：<Mono>{gw.address}</Mono>
+                      {t("公网入口：")}
+                      <Mono>{gw.address}</Mono>
                     </span>
                     <span className="text-[#CBD0E0]">|</span>
                     <span>
-                      {gwNodes.length} 台节点 · {gwExposures.length} 台服务器 · {allocatedPortsCount} 个映射端口
-                      {gwRelays.length > 0 ? ` · ${gwRelays.length} 个桌面中继端口` : ""}
+                      {tf("{nodes} 台节点 · {exposures} 台服务器 · {ports} 个映射端口", {
+                        nodes: gwNodes.length,
+                        exposures: gwExposures.length,
+                        ports: allocatedPortsCount,
+                      })}
+                      {gwRelays.length > 0 ? ` · ${tf("{count} 个桌面中继端口", { count: gwRelays.length })}` : ""}
                     </span>
                   </span>
                 }
@@ -1668,7 +1731,7 @@ export default function AdminGatewaysPage() {
                             loading={tokenBusy === gw.metadata.name}
                             onClick={() => requestGatewayToken(gw)}
                           >
-                            {(rt?.connectedReplicas ?? 0) > 0 ? "接入凭证" : "签发凭证"}
+                            {(rt?.connectedReplicas ?? 0) > 0 ? t("接入凭证") : t("签发凭证")}
                           </Button>
                           <Button
                             variant="secondary"
@@ -1676,14 +1739,14 @@ export default function AdminGatewaysPage() {
                             icon={<Activity className="h-4 w-4" aria-hidden />}
                             onClick={() => void runGatewayProbe(gw.metadata.name)}
                           >
-                            连通性检测
+                            {t("连通性检测")}
                           </Button>
                           <MoreMenu
-                            label="更多网关操作"
+                            label={t("更多网关操作")}
                             className="h-9 w-9 shrink-0 rounded-lg border border-[#D5DAEE] bg-white hover:bg-[#F5F7FD]"
                             items={[
                               {
-                                label: "网关日志",
+                                label: t("网关日志"),
                                 icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                 onSelect: () => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name }),
                               },
@@ -1698,7 +1761,7 @@ export default function AdminGatewaysPage() {
                             icon={<Activity className="h-4 w-4" aria-hidden />}
                             onClick={() => void runGatewayProbe(gw.metadata.name)}
                           >
-                            连通性检测
+                            {t("连通性检测")}
                           </Button>
                           <Button
                             variant="secondary"
@@ -1706,7 +1769,7 @@ export default function AdminGatewaysPage() {
                             icon={<LogIcon className="h-4 w-4" aria-hidden />}
                             onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
                           >
-                            网关日志
+                            {t("网关日志")}
                           </Button>
                         </>
                       )}
@@ -1718,14 +1781,14 @@ export default function AdminGatewaysPage() {
                         icon={<Activity className="h-4 w-4" aria-hidden />}
                         onClick={() => void runGatewayProbe(gw.metadata.name)}
                       >
-                        连通性检测
+                        {t("连通性检测")}
                       </Button>
                       <Button
                         variant="secondary"
                         icon={<LogIcon className="h-4 w-4" aria-hidden />}
                         onClick={() => openFloatingToolbox({ tool: "logs", gateway: gw.metadata.name })}
                       >
-                        网关日志
+                        {t("网关日志")}
                       </Button>
                       {(isEnvoy || Boolean(gw.relay?.enabled) || Boolean(gw.p2p?.enabled)) && (
                         <Button
@@ -1734,7 +1797,7 @@ export default function AdminGatewaysPage() {
                           loading={tokenBusy === gw.metadata.name}
                           onClick={() => requestGatewayToken(gw)}
                         >
-                          {(rt?.connectedReplicas ?? 0) > 0 ? "接入凭证" : "签发凭证"}
+                          {(rt?.connectedReplicas ?? 0) > 0 ? t("接入凭证") : t("签发凭证")}
                         </Button>
                       )}
                     </div>
@@ -1744,18 +1807,18 @@ export default function AdminGatewaysPage() {
 
               <PageTabs<GatewayDetailTab>
                 className="mb-6"
-                label="接入详情"
+                label={t("接入详情")}
                 value={detailTab}
-                onChange={(t) => {
-                  setDetailTab(t);
-                  if (t === "settings") populateFormFields(gw);
-                  syncGatewayUrl(gw.metadata.name, t);
+                onChange={(nextTab) => {
+                  setDetailTab(nextTab);
+                  if (nextTab === "settings") populateFormFields(gw);
+                  syncGatewayUrl(gw.metadata.name, nextTab);
                 }}
                 items={[
-                  { value: "overview", label: "概览" },
-                  { value: "mappings", label: "连接" },
-                  { value: "nodes", label: "节点" },
-                  { value: "settings", label: "设置" },
+                  { value: "overview", label: t("概览") },
+                  { value: "mappings", label: t("连接") },
+                  { value: "nodes", label: t("节点") },
+                  { value: "settings", label: t("设置") },
                 ]}
               />
 
@@ -1791,8 +1854,12 @@ export default function AdminGatewaysPage() {
                 const relayEndpoint =
                   gw.relay?.endpoint || `ws://${gw.address}:18443/relay/v1/connect`;
                 const customTimeoutTags = [
-                  gw.parameters?.connectTimeout ? `连接超时 ${gw.parameters.connectTimeout}` : "",
-                  gw.parameters?.udpIdleTimeout ? `UDP 超时 ${gw.parameters.udpIdleTimeout}` : "",
+                  gw.parameters?.connectTimeout
+                    ? tf("连接超时 {timeout}", { timeout: gw.parameters.connectTimeout })
+                    : "",
+                  gw.parameters?.udpIdleTimeout
+                    ? tf("UDP 超时 {timeout}", { timeout: gw.parameters.udpIdleTimeout })
+                    : "",
                 ].filter(Boolean);
 
                 const showForwardingCharts = isEnvoy || relayEnabled;
@@ -1819,22 +1886,22 @@ export default function AdminGatewaysPage() {
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-xs text-[#8A90A6]">公网连接地址</div>
+                          <div className="text-xs text-[#8A90A6]">{t("公网连接地址")}</div>
                           <div className="mt-1 inline-flex items-center gap-0.5 text-sm font-medium text-[#14161F]">
                             <Mono>{gw.address}</Mono>
-                            <CopyButton text={gw.address} label="复制公网地址" />
+                            <CopyButton text={gw.address} label={t("复制公网地址")} />
                           </div>
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs text-[#8A90A6]">所属地域</div>
+                          <div className="text-xs text-[#8A90A6]">{t("所属地域")}</div>
                           <div className="mt-1 truncate text-sm font-medium text-[#14161F]">
-                            {gw.region || "默认地域"}
+                            {gw.region || t("默认地域")}
                           </div>
                         </div>
                         {(gw.provider === "tencent-clb" || gw.provider === "aliyun-nlb") &&
                         gw.parameters?.loadBalancerId ? (
                           <div className="min-w-0">
-                            <div className="text-xs text-[#8A90A6]">云负载均衡 ID</div>
+                            <div className="text-xs text-[#8A90A6]">{t("云负载均衡 ID")}</div>
                             <div className="mt-1 truncate text-sm font-medium text-[#14161F]">
                               <Mono>
                                 {gw.parameters.loadBalancerId}
@@ -1844,7 +1911,7 @@ export default function AdminGatewaysPage() {
                           </div>
                         ) : (
                           <div className="min-w-0">
-                            <div className="text-xs text-[#8A90A6]">接入方式</div>
+                            <div className="text-xs text-[#8A90A6]">{t("接入方式")}</div>
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-[#14161F]">
                               <span>{providerLabel(gw.provider)}</span>
                               {customTimeoutTags.map((tag) => (
@@ -1862,7 +1929,7 @@ export default function AdminGatewaysPage() {
                     </Card>
 
                     <Card className="overflow-hidden">
-                      <CardHeader title="接入服务" />
+                      <CardHeader title={t("接入服务")} />
                       {/* Mobile: Key-Value Detail Rows (Plan 2 — zero truncation & clear layering) */}
                       <div className="divide-y divide-[#EEF0F7] md:hidden">
                         {/* 1. Primary forwarder component */}
@@ -1870,18 +1937,20 @@ export default function AdminGatewaysPage() {
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
                               <span className="truncate text-[14px] font-semibold text-[#14161F]">
-                                {isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}
+                                {isEnvoy ? t("Envoy 云服转发") : providerLabel(gw.provider)}
                               </span>
                               <span title={formatHeartbeatTooltip(rt?.lastSeenTime)} className="shrink-0">
                                 <GatewayStatusBadge gw={gw} />
                               </span>
                             </div>
                             <MoreMenu
-                              label={`${isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}操作`}
+                              label={tf("{service}操作", {
+                                service: isEnvoy ? t("Envoy 云服转发") : providerLabel(gw.provider),
+                              })}
                               className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
                               items={[
                                 {
-                                  label: "查看端口映射",
+                                  label: t("查看端口映射"),
                                   icon: <Eye className="h-4 w-4" aria-hidden />,
                                   onSelect: () => {
                                     setChannelFilter("ports");
@@ -1892,14 +1961,14 @@ export default function AdminGatewaysPage() {
                                 ...(isEnvoy
                                   ? [
                                       {
-                                        label: "查看转发监控",
+                                        label: t("查看转发监控"),
                                         icon: <Activity className="h-4 w-4" aria-hidden />,
                                         onSelect: () => setMetricsGateway(gw),
                                       },
                                     ]
                                   : []),
                                 {
-                                  label: "查看组件日志",
+                                  label: t("查看组件日志"),
                                   icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                   onSelect: () =>
                                     openFloatingToolbox({
@@ -1913,28 +1982,35 @@ export default function AdminGatewaysPage() {
                           </div>
                           <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                             <div className="flex items-center justify-between gap-3 py-2">
-                              <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                              <dt className="shrink-0 text-[#8A90A6]">{t("入口")}</dt>
                               <dd className="min-w-0 text-right text-[#3D4258]">
                                 <div className="flex items-center justify-end gap-1">
                                   <span className="truncate" title={gw.address}>
                                     <Mono>{gw.address}</Mono>
                                   </span>
-                                  <CopyButton text={gw.address} label="复制公网地址" />
+                                  <CopyButton text={gw.address} label={t("复制公网地址")} />
                                 </div>
                                 {isEnvoy ? (
                                   rt?.lastSyncError ? (
                                     <div className="mt-0.5 truncate font-medium text-[#B42318]" title={rt.lastSyncError}>
-                                      同步异常：{rt.lastSyncError}
+                                      {tf("同步异常：{error}", { error: rt.lastSyncError })}
                                     </div>
                                   ) : rt?.connectedPeers?.length ? (
                                     <div
                                       className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]"
-                                      title={`控制面副本 ${rt.connectedPeers.join(", ")}${rt.ackedVersion ? ` · 配置 v${rt.ackedVersion}` : ""}`}
+                                      title={
+                                        rt.ackedVersion
+                                          ? tf("控制面副本 {peers} · 配置 v{version}", {
+                                              peers: rt.connectedPeers.join(", "),
+                                              version: rt.ackedVersion,
+                                            })
+                                          : tf("控制面副本 {peers}", { peers: rt.connectedPeers.join(", ") })
+                                      }
                                     >
-                                      TCP/UDP · {rt.connectedPeers.length} 个副本
+                                      TCP/UDP · {tf("{count} 个副本", { count: rt.connectedPeers.length })}
                                     </div>
                                   ) : (
-                                    <div className="mt-0.5 truncate text-[11px] text-[#B54708]">等待控制面连接</div>
+                                    <div className="mt-0.5 truncate text-[11px] text-[#B54708]">{t("等待控制面连接")}</div>
                                   )
                                 ) : (
                                   <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">TCP/UDP</div>
@@ -1942,25 +2018,25 @@ export default function AdminGatewaysPage() {
                               </dd>
                             </div>
                             <div className="flex items-center justify-between gap-3 py-2">
-                              <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                              <dt className="shrink-0 text-[#8A90A6]">{t("容量")}</dt>
                               <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
                                 {gw.provider === "direct"
-                                  ? "复用计算节点端口"
+                                  ? t("复用计算节点端口")
                                   : gw.portRange
                                     ? `${gw.portRange.min}–${gw.portRange.max} · ${
                                         gw.maxPorts !== undefined && gw.maxPorts !== null
                                           ? `${allocatedPortsCount}/${gw.maxPorts}`
-                                          : `已用 ${allocatedPortsCount}`
+                                          : tf("已用 {count}", { count: allocatedPortsCount })
                                       }`
                                     : "—"}
                               </dd>
                             </div>
                             <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                              <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                              <dt className="shrink-0 text-[#8A90A6]">{t("实时负载")}</dt>
                               <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
                                 {isEnvoy
                                   ? `TCP ${envoyTcp} · UDP ${envoyUdp} · ↓${formatRateBytes(envoyRx)} ↑${formatRateBytes(envoyTx)}`
-                                  : `${gwExposures.length} 路映射 · ${allocatedPortsCount} 端口`}
+                                  : `${tf("{count} 路映射", { count: gwExposures.length })} · ${tf("{count} 端口", { count: allocatedPortsCount })}`}
                               </dd>
                             </div>
                           </dl>
@@ -1972,7 +2048,7 @@ export default function AdminGatewaysPage() {
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex min-w-0 items-center gap-2">
                                 <span className="truncate text-[14px] font-semibold text-[#14161F]">
-                                  桌面端公网中继
+                                  {t("桌面端公网中继")}
                                 </span>
                                 <span
                                   title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}
@@ -1986,15 +2062,15 @@ export default function AdminGatewaysPage() {
                                     }`}
                                     aria-hidden
                                   />
-                                  {relayConnected ? "正常" : "待连接"}
+                                  {relayConnected ? t("正常") : t("待连接")}
                                 </span>
                               </div>
                               <MoreMenu
-                                label="桌面端公网中继操作"
+                                label={t("桌面端公网中继操作")}
                                 className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
                                 items={[
                                   {
-                                    label: "查看中继隧道",
+                                    label: t("查看中继隧道"),
                                     icon: <Eye className="h-4 w-4" aria-hidden />,
                                     onSelect: () => {
                                       setChannelFilter("ports");
@@ -2003,7 +2079,7 @@ export default function AdminGatewaysPage() {
                                     },
                                   },
                                   {
-                                    label: "查看中继日志",
+                                    label: t("查看中继日志"),
                                     icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                     onSelect: () =>
                                       openFloatingToolbox({
@@ -2017,7 +2093,7 @@ export default function AdminGatewaysPage() {
                             </div>
                             <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                               <div className="flex items-center justify-between gap-3 py-2">
-                                <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                                <dt className="shrink-0 text-[#8A90A6]">{t("入口")}</dt>
                                 {(() => {
                                   const rd = formatRelayEntryDisplay(relayEndpoint, gw.address);
                                   return (
@@ -2026,7 +2102,7 @@ export default function AdminGatewaysPage() {
                                         <span className="truncate" title={relayEndpoint}>
                                           <Mono>{rd.hostPort}</Mono>
                                         </span>
-                                        <CopyButton text={relayEndpoint} label="复制中继地址" />
+                                        <CopyButton text={relayEndpoint} label={t("复制中继地址")} />
                                       </div>
                                       <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">
                                         {rd.schemeLabel} · TCP/UDP
@@ -2036,20 +2112,20 @@ export default function AdminGatewaysPage() {
                                 })()}
                               </div>
                               <div className="flex items-center justify-between gap-3 py-2">
-                                <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                                <dt className="shrink-0 text-[#8A90A6]">{t("容量")}</dt>
                                 <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
                                   {gw.relay?.portRange
-                                    ? `${gw.relay.portRange.min}–${gw.relay.portRange.max} · 已用 ${gwRelays.length}`
+                                    ? `${gw.relay.portRange.min}–${gw.relay.portRange.max} · ${tf("已用 {count}", { count: gwRelays.length })}`
                                     : "—"}
                                 </dd>
                               </div>
                               <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                                <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                                <dt className="shrink-0 text-[#8A90A6]">{t("实时负载")}</dt>
                                 <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
                                   {relayConnected ? (
                                     `TCP ${relayTcp} · UDP ${relayUdp} · ↓${formatRateBytes(relayRx)} ↑${formatRateBytes(relayTx)}`
                                   ) : (
-                                    <span className="font-sans text-[#B54708]">等待 relay-server 心跳上报</span>
+                                    <span className="font-sans text-[#B54708]">{t("等待 relay-server 心跳上报")}</span>
                                   )}
                                 </dd>
                               </div>
@@ -2071,7 +2147,7 @@ export default function AdminGatewaysPage() {
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
                                     <span className="truncate text-[14px] font-semibold text-[#14161F]">
-                                      智能 P2P 联机
+                                      {t("智能 P2P 联机")}
                                     </span>
                                     <span
                                       className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
@@ -2084,7 +2160,7 @@ export default function AdminGatewaysPage() {
                                         }`}
                                         aria-hidden
                                       />
-                                      {p2pDraining ? "已摘除" : p2pHealthy ? "正常" : "待连接"}
+                                      {p2pDraining ? t("已摘除") : p2pHealthy ? t("正常") : t("待连接")}
                                     </span>
                                   </div>
                                   <div className="mt-0.5 truncate font-mono text-[11px] text-[#8A90A6]">
@@ -2094,11 +2170,11 @@ export default function AdminGatewaysPage() {
                                   </div>
                                 </div>
                                 <MoreMenu
-                                  label="智能 P2P 联机操作"
+                                  label={t("智能 P2P 联机操作")}
                                   className="h-8 w-8 shrink-0 bg-transparent hover:bg-[#F1F3FB]"
                                   items={[
                                     {
-                                      label: "查看活跃房间",
+                                      label: t("查看活跃房间"),
                                       icon: <Eye className="h-4 w-4" aria-hidden />,
                                       onSelect: () => {
                                         setChannelFilter("p2p");
@@ -2107,7 +2183,7 @@ export default function AdminGatewaysPage() {
                                       },
                                     },
                                     {
-                                      label: "查看引擎日志",
+                                      label: t("查看引擎日志"),
                                       icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                       onSelect: () =>
                                         openFloatingToolbox({
@@ -2117,7 +2193,7 @@ export default function AdminGatewaysPage() {
                                         }),
                                     },
                                     {
-                                      label: p2pDraining ? "恢复调度" : "维护摘除",
+                                      label: p2pDraining ? t("恢复调度") : t("维护摘除"),
                                       icon: p2pDraining ? (
                                         <PlayCircle className="h-4 w-4" aria-hidden />
                                       ) : (
@@ -2131,28 +2207,34 @@ export default function AdminGatewaysPage() {
                               </div>
                               <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">入口</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("入口")}</dt>
                                   <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
                                     <span className="truncate" title={`${p2pEndpoint} (TCP/UDP)`}>
                                       <Mono>{p2pEndpoint}</Mono>
                                     </span>
-                                    <CopyButton text={p2pEndpoint} label="复制 P2P 入口" />
+                                    <CopyButton text={p2pEndpoint} label={t("复制 P2P 入口")} />
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">容量</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("容量")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#3D4258]">
-                                    {p2pMetrics?.activeRooms ?? 0} 房 ·{" "}
-                                    {p2pMetrics && p2pMetrics.onlinePeers > 0 ? `直连 ${p2pDirectPct}%` : "空闲"}
+                                    {tf("{count} 房", { count: p2pMetrics?.activeRooms ?? 0 })} ·{" "}
+                                    {p2pMetrics && p2pMetrics.onlinePeers > 0
+                                      ? tf("直连 {percent}%", { percent: p2pDirectPct })
+                                      : t("空闲")}
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                                  <dt className="shrink-0 text-[#8A90A6]">实时负载</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("实时负载")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#14161F]">
                                     {p2pHealthy ? (
-                                      `在线 ${p2pMetrics?.onlinePeers ?? 0} 端 · 中继 ${formatRateBytes(p2pMetrics?.forwardedBytesPerSec ?? 0)} · 今日 ${formatBytes(p2pMetrics?.todayForwardedBytes ?? 0)}`
+                                      tf("在线 {peers} 端 · 中继 {rate} · 今日 {today}", {
+                                        peers: p2pMetrics?.onlinePeers ?? 0,
+                                        rate: formatRateBytes(p2pMetrics?.forwardedBytesPerSec ?? 0),
+                                        today: formatBytes(p2pMetrics?.todayForwardedBytes ?? 0),
+                                      })
                                     ) : (
-                                      <span className="font-sans text-[#B54708]">等待引擎心跳上报</span>
+                                      <span className="font-sans text-[#B54708]">{t("等待引擎心跳上报")}</span>
                                     )}
                                   </dd>
                                 </div>
@@ -2162,7 +2244,7 @@ export default function AdminGatewaysPage() {
                         })()}
                       </div>
 
-                      <div tabIndex={0} role="region" aria-label="接入服务" className="hidden overflow-x-auto md:block">
+                      <div tabIndex={0} role="region" aria-label={t("接入服务")} className="hidden overflow-x-auto md:block">
                         <table className="w-full min-w-[920px] table-fixed text-left text-sm">
                           <colgroup>
                             <col className="w-[152px]" />
@@ -2174,18 +2256,18 @@ export default function AdminGatewaysPage() {
                           </colgroup>
                           <thead>
                             <tr className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
-                              <th scope="col" className="whitespace-nowrap px-6 py-3 font-medium">服务</th>
-                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">状态</th>
-                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">入口</th>
-                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">容量</th>
-                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">实时负载</th>
-                              <th scope="col" className="whitespace-nowrap px-6 py-3 text-right font-medium">操作</th>
+                              <th scope="col" className="whitespace-nowrap px-6 py-3 font-medium">{t("服务")}</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{t("状态")}</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{t("入口")}</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{t("容量")}</th>
+                              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">{t("实时负载")}</th>
+                              <th scope="col" className="whitespace-nowrap px-6 py-3 text-right font-medium">{t("操作")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#EEF0F7]">
                             <tr>
                               <td className="px-6 py-4 font-semibold whitespace-nowrap text-[#14161F]">
-                                {isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}
+                                {isEnvoy ? t("Envoy 云服转发") : providerLabel(gw.provider)}
                               </td>
                               <td className="px-4 py-4 whitespace-nowrap">
                                 <span title={formatHeartbeatTooltip(rt?.lastSeenTime)}>
@@ -2197,7 +2279,7 @@ export default function AdminGatewaysPage() {
                                   <span className="min-w-0 truncate" title={gw.address}>
                                     <Mono>{gw.address}</Mono>
                                   </span>
-                                  <CopyButton text={gw.address} label="复制公网地址" />
+                                  <CopyButton text={gw.address} label={t("复制公网地址")} />
                                 </div>
                                 {isEnvoy ? (
                                   rt?.lastSyncError ? (
@@ -2205,17 +2287,24 @@ export default function AdminGatewaysPage() {
                                       className="mt-0.5 truncate text-[11.5px] font-medium text-[#B42318]"
                                       title={rt.lastSyncError}
                                     >
-                                      同步异常：{rt.lastSyncError}
+                                      {tf("同步异常：{error}", { error: rt.lastSyncError })}
                                     </div>
                                   ) : rt?.connectedPeers?.length ? (
                                     <div
                                       className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]"
-                                      title={`控制面副本 ${rt.connectedPeers.join(", ")}${rt.ackedVersion ? ` · 配置 v${rt.ackedVersion}` : ""}`}
+                                      title={
+                                        rt.ackedVersion
+                                          ? tf("控制面副本 {peers} · 配置 v{version}", {
+                                              peers: rt.connectedPeers.join(", "),
+                                              version: rt.ackedVersion,
+                                            })
+                                          : tf("控制面副本 {peers}", { peers: rt.connectedPeers.join(", ") })
+                                      }
                                     >
-                                      TCP/UDP · {rt.connectedPeers.length} 个副本
+                                      TCP/UDP · {tf("{count} 个副本", { count: rt.connectedPeers.length })}
                                     </div>
                                   ) : (
-                                    <div className="mt-0.5 truncate text-[11.5px] text-[#B54708]">等待控制面连接</div>
+                                    <div className="mt-0.5 truncate text-[11.5px] text-[#B54708]">{t("等待控制面连接")}</div>
                                   )
                                 ) : (
                                   <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">TCP/UDP</div>
@@ -2223,7 +2312,7 @@ export default function AdminGatewaysPage() {
                               </td>
                               <td className="px-4 py-4">
                                 {gw.provider === "direct" ? (
-                                  <span className="text-xs whitespace-nowrap text-[#8A90A6]">复用计算节点端口</span>
+                                  <span className="text-xs whitespace-nowrap text-[#8A90A6]">{t("复用计算节点端口")}</span>
                                 ) : gw.portRange ? (
                                   <div className="w-36">
                                     <div className="flex items-baseline justify-between gap-2 font-mono text-xs whitespace-nowrap text-[#14161F] tabular-nums">
@@ -2231,7 +2320,7 @@ export default function AdminGatewaysPage() {
                                       <span className="text-[#8A90A6]">
                                         {gw.maxPorts !== undefined && gw.maxPorts !== null
                                           ? `${allocatedPortsCount}/${gw.maxPorts}`
-                                          : `已用 ${allocatedPortsCount}`}
+                                          : tf("已用 {count}", { count: allocatedPortsCount })}
                                       </span>
                                     </div>
                                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF0F7]">
@@ -2259,18 +2348,20 @@ export default function AdminGatewaysPage() {
                                   </div>
                                 ) : (
                                   <div className="grid grid-cols-2 gap-x-3 font-mono text-[#5B6075] tabular-nums">
-                                    <span className="min-w-0 truncate">{gwExposures.length} 路映射</span>
-                                    <span className="min-w-0 truncate">{allocatedPortsCount} 端口</span>
+                                    <span className="min-w-0 truncate">{tf("{count} 路映射", { count: gwExposures.length })}</span>
+                                    <span className="min-w-0 truncate">{tf("{count} 端口", { count: allocatedPortsCount })}</span>
                                   </div>
                                 )}
                               </td>
                               <td className="px-6 py-4 text-right whitespace-nowrap">
                                 <MoreMenu
-                                  label={`${isEnvoy ? "Envoy 云服转发" : providerLabel(gw.provider)}操作`}
+                                  label={tf("{service}操作", {
+                                    service: isEnvoy ? t("Envoy 云服转发") : providerLabel(gw.provider),
+                                  })}
                                   className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
                                   items={[
                                     {
-                                      label: "查看端口映射",
+                                      label: t("查看端口映射"),
                                       icon: <Eye className="h-4 w-4" aria-hidden />,
                                       onSelect: () => {
                                         setChannelFilter("ports");
@@ -2281,14 +2372,14 @@ export default function AdminGatewaysPage() {
                                     ...(isEnvoy
                                       ? [
                                           {
-                                            label: "查看转发监控",
+                                            label: t("查看转发监控"),
                                             icon: <Activity className="h-4 w-4" aria-hidden />,
                                             onSelect: () => setMetricsGateway(gw),
                                           },
                                         ]
                                       : []),
                                     {
-                                      label: "查看组件日志",
+                                      label: t("查看组件日志"),
                                       icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                       onSelect: () =>
                                         openFloatingToolbox({
@@ -2305,12 +2396,12 @@ export default function AdminGatewaysPage() {
                             {relayEnabled && (
                               <tr>
                                 <td className="px-6 py-4 font-semibold whitespace-nowrap text-[#14161F]">
-                                  桌面端公网中继
+                                  {t("桌面端公网中继")}
                                 </td>
                                 <td className="px-4 py-4 whitespace-nowrap">
                                   <span title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}>
                                     <Badge tone={relayConnected ? "success" : "warning"}>
-                                      {relayConnected ? "正常" : "待连接"}
+                                      {relayConnected ? t("正常") : t("待连接")}
                                     </Badge>
                                   </span>
                                   {!relayConnected && rt?.relay?.lastSeenTime && (
@@ -2328,7 +2419,7 @@ export default function AdminGatewaysPage() {
                                           <span className="min-w-0 truncate" title={relayEndpoint}>
                                             <Mono>{rd.hostPort}</Mono>
                                           </span>
-                                          <CopyButton text={relayEndpoint} label="复制中继地址" />
+                                          <CopyButton text={relayEndpoint} label={t("复制中继地址")} />
                                         </div>
                                         <div className="mt-0.5 truncate font-mono text-[11.5px] text-[#8A90A6]">
                                           {rd.schemeLabel} · TCP/UDP
@@ -2342,7 +2433,7 @@ export default function AdminGatewaysPage() {
                                     <div className="w-36">
                                       <div className="flex items-baseline justify-between gap-2 font-mono text-xs whitespace-nowrap text-[#14161F] tabular-nums">
                                         <span>{gw.relay.portRange.min}–{gw.relay.portRange.max}</span>
-                                        <span className="text-[#8A90A6]">已用 {gwRelays.length}</span>
+                                        <span className="text-[#8A90A6]">{tf("已用 {count}", { count: gwRelays.length })}</span>
                                       </div>
                                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF0F7]">
                                         <div
@@ -2368,16 +2459,16 @@ export default function AdminGatewaysPage() {
                                       </div>
                                     </div>
                                   ) : (
-                                    <span className="whitespace-nowrap text-[#B54708]">等待 relay-server 心跳上报</span>
+                                    <span className="whitespace-nowrap text-[#B54708]">{t("等待 relay-server 心跳上报")}</span>
                                   )}
                                 </td>
                                 <td className="px-6 py-4 text-right whitespace-nowrap">
                                   <MoreMenu
-                                    label="桌面端公网中继操作"
+                                    label={t("桌面端公网中继操作")}
                                     className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
                                     items={[
                                       {
-                                        label: "查看中继隧道",
+                                        label: t("查看中继隧道"),
                                         icon: <Eye className="h-4 w-4" aria-hidden />,
                                         onSelect: () => {
                                           setChannelFilter("ports");
@@ -2386,7 +2477,7 @@ export default function AdminGatewaysPage() {
                                         },
                                       },
                                       {
-                                        label: "查看中继日志",
+                                        label: t("查看中继日志"),
                                         icon: <LogIcon className="h-4 w-4" aria-hidden />,
                                         onSelect: () =>
                                           openFloatingToolbox({
@@ -2432,14 +2523,14 @@ export default function AdminGatewaysPage() {
               {detailTab === "mappings" && (
                 <Card>
                   <CardHeader
-                    title="连接"
+                    title={t("连接")}
                     actions={
                       <Segmented<"ports" | "p2p">
-                        label="连接类型"
+                        label={t("连接类型")}
                         value={channelFilter}
                         onChange={setChannelFilter}
                         items={[
-                          { value: "ports", label: "转发" },
+                          { value: "ports", label: t("转发") },
                           { value: "p2p", label: "P2P" },
                         ]}
                       />
@@ -2454,7 +2545,7 @@ export default function AdminGatewaysPage() {
                   ) : gwExposures.length === 0 && gwRelays.length === 0 ? (
                     <EmptyState
                       image={null}
-                      title="暂无端口映射"
+                      title={t("暂无端口映射")}
                     />
                   ) : (
                     <>
@@ -2486,7 +2577,9 @@ export default function AdminGatewaysPage() {
                                   >
                                     {exp.metadata.name}
                                   </Link>
-                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">工作区：{tenantName}</div>
+                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">
+                                    {tf("工作区：{tenant}", { tenant: tenantName })}
+                                  </div>
                                 </div>
                                 <span
                                   title={exp.status?.phase === "Failed" ? condMsg : undefined}
@@ -2498,27 +2591,32 @@ export default function AdminGatewaysPage() {
                               </div>
                               <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">公网入口</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("公网入口")}</dt>
                                   <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
                                     <span className="truncate">
                                       <Mono>{epText}</Mono>
                                     </span>
-                                    <CopyButton text={epText} label="复制公网地址" />
+                                    <CopyButton text={epText} label={t("复制公网地址")} />
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">回源目标</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("回源目标")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono text-[#5B6075]">
-                                    {exp.spec.backendAddress || "未配置内网 IP"}
+                                    {exp.spec.backendAddress || t("未配置内网 IP")}
                                     {exp.spec.nodeName ? ` (${exp.spec.nodeName})` : ""}
                                   </dd>
                                 </div>
                                 <div className="flex items-start justify-between gap-3 pt-2 pb-0.5">
-                                  <dt className="shrink-0 text-[#8A90A6]">端口链路</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("端口链路")}</dt>
                                   <dd className="min-w-0 space-y-1 text-right font-mono text-[#14161F] tabular-nums">
                                     {exp.spec.ports.map((p) => (
                                       <div key={`${p.name}-${p.publishedPort}`} className="truncate">
-                                        {p.protocol} {p.publishedPort} → 节点 {p.nodePort} → 容器 {p.targetPort}
+                                        {tf("{protocol} {published} → 节点 {node} → 容器 {target}", {
+                                          protocol: p.protocol,
+                                          published: p.publishedPort,
+                                          node: p.nodePort,
+                                          target: p.targetPort,
+                                        })}
                                       </div>
                                     ))}
                                   </dd>
@@ -2543,33 +2641,39 @@ export default function AdminGatewaysPage() {
                                   >
                                     {lease.instanceName}
                                   </Link>
-                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">工作区：{tenantName}</div>
+                                  <div className="mt-0.5 text-[11px] text-[#8A90A6]">
+                                    {tf("工作区：{tenant}", { tenant: tenantName })}
+                                  </div>
                                 </div>
                                 <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#2B3AE8]">
                                   <span className="h-1.5 w-1.5 rounded-full bg-[#2B3AE8]" aria-hidden />
-                                  桌面中继
+                                  {t("桌面中继")}
                                 </span>
                               </div>
                               <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">公网入口</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("公网入口")}</dt>
                                   <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
                                     <span className="truncate">
                                       <Mono>{epText}</Mono>
                                     </span>
-                                    <CopyButton text={epText} label="复制公网地址" />
+                                    <CopyButton text={epText} label={t("复制公网地址")} />
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">回源目标</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("回源目标")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono text-[#5B6075]">
-                                    {lease.edgeNodeName} (反向隧道)
+                                    {lease.edgeNodeName} ({t("反向隧道")})
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                                  <dt className="shrink-0 text-[#8A90A6]">端口链路</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("端口链路")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono text-[#14161F] tabular-nums">
-                                    {lease.protocol} {lease.publicPort} → 桌面端 127.0.0.1:{lease.localPort}
+                                    {tf("{protocol} {publicPort} → 桌面端 127.0.0.1:{localPort}", {
+                                      protocol: lease.protocol,
+                                      publicPort: lease.publicPort ?? "",
+                                      localPort: lease.localPort,
+                                    })}
                                   </dd>
                                 </div>
                               </dl>
@@ -2578,16 +2682,16 @@ export default function AdminGatewaysPage() {
                         })}
                       </div>
 
-                      <div tabIndex={0} role="region" aria-label="公网端口映射明细" className="hidden overflow-x-auto md:block">
+                      <div tabIndex={0} role="region" aria-label={t("公网端口映射明细")} className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[720px] text-left text-sm">
-                        <caption className="sr-only">公网端口映射明细</caption>
+                        <caption className="sr-only">{t("公网端口映射明细")}</caption>
                         <thead className="sticky top-0 z-10 bg-white">
                           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                            <th scope="col" className="px-6 py-3.5 font-medium">实例 / 桌面房间</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">公网入口</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">回源目标</th>
-                            <th scope="col" className="px-6 py-3.5 font-medium">协议与端口链路</th>
+                            <th scope="col" className="px-6 py-3.5 font-medium">{t("实例 / 桌面房间")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("状态")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("公网入口")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("回源目标")}</th>
+                            <th scope="col" className="px-6 py-3.5 font-medium">{t("协议与端口链路")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2611,7 +2715,9 @@ export default function AdminGatewaysPage() {
                                   >
                                     {exp.metadata.name}
                                   </Link>
-                                  <div className="mt-0.5 text-xs text-[#8A90A6]">工作区：{tenantName}</div>
+                                  <div className="mt-0.5 text-xs text-[#8A90A6]">
+                                    {tf("工作区：{tenant}", { tenant: tenantName })}
+                                  </div>
                                 </th>
                                 <td className="px-4 py-4">
                                   <span title={exp.status?.phase === "Failed" ? condMsg : undefined}>
@@ -2621,12 +2727,12 @@ export default function AdminGatewaysPage() {
                                 <td className="px-4 py-4">
                                   <span className="inline-flex items-center gap-0.5">
                                     <Mono className="text-[#14161F]">{epText}</Mono>
-                                    <CopyButton text={epText} label="复制公网地址" />
+                                    <CopyButton text={epText} label={t("复制公网地址")} />
                                   </span>
                                 </td>
                                 <td className="px-4 py-4">
                                   <Mono className="text-[#14161F]">
-                                    {exp.spec.backendAddress || "未配置内网 IP"}
+                                    {exp.spec.backendAddress || t("未配置内网 IP")}
                                   </Mono>
                                   <div className="mt-0.5 text-xs text-[#8A90A6]">{exp.spec.nodeName}</div>
                                 </td>
@@ -2634,7 +2740,12 @@ export default function AdminGatewaysPage() {
                                   <div className="space-y-1 font-mono text-xs text-[#14161F] tabular-nums">
                                     {exp.spec.ports.map((p) => (
                                       <div key={`${p.name}-${p.publishedPort}`}>
-                                        {p.protocol} {p.publishedPort} → 节点 {p.nodePort} → 容器 {p.targetPort}
+                                        {tf("{protocol} {published} → 节点 {node} → 容器 {target}", {
+                                          protocol: p.protocol,
+                                          published: p.publishedPort,
+                                          node: p.nodePort,
+                                          target: p.targetPort,
+                                        })}
                                       </div>
                                     ))}
                                   </div>
@@ -2660,24 +2771,30 @@ export default function AdminGatewaysPage() {
                                   >
                                     {lease.instanceName}
                                   </Link>
-                                  <div className="mt-0.5 text-xs text-[#8A90A6]">工作区：{tenantName}</div>
+                                  <div className="mt-0.5 text-xs text-[#8A90A6]">
+                                    {tf("工作区：{tenant}", { tenant: tenantName })}
+                                  </div>
                                 </th>
                                 <td className="px-4 py-4">
-                                  <Badge tone="accent">桌面中继</Badge>
+                                  <Badge tone="accent">{t("桌面中继")}</Badge>
                                 </td>
                                 <td className="px-4 py-4">
                                   <span className="inline-flex items-center gap-0.5">
                                     <Mono className="text-[#14161F]">{epText}</Mono>
-                                    <CopyButton text={epText} label="复制公网地址" />
+                                    <CopyButton text={epText} label={t("复制公网地址")} />
                                   </span>
                                 </td>
                                 <td className="px-4 py-4">
                                   <Mono className="text-[#14161F]">{lease.edgeNodeName}</Mono>
-                                  <div className="mt-0.5 text-xs text-[#8A90A6]">桌面端反向隧道</div>
+                                  <div className="mt-0.5 text-xs text-[#8A90A6]">{t("桌面端反向隧道")}</div>
                                 </td>
                                 <td className="px-6 py-4">
                                   <div className="font-mono text-xs text-[#14161F] tabular-nums">
-                                    {lease.protocol} {lease.publicPort} → 桌面端 127.0.0.1:{lease.localPort}
+                                    {tf("{protocol} {publicPort} → 桌面端 127.0.0.1:{localPort}", {
+                                      protocol: lease.protocol,
+                                      publicPort: lease.publicPort ?? "",
+                                      localPort: lease.localPort,
+                                    })}
                                   </div>
                                 </td>
                               </tr>
@@ -2693,12 +2810,15 @@ export default function AdminGatewaysPage() {
 
               {detailTab === "nodes" && (
                 <Card>
-                  <CardHeader title="关联计算节点" description={`共 ${gwNodes.length} 台绑定节点`} />
+                  <CardHeader
+                    title={t("关联计算节点")}
+                    description={tf("共 {count} 台绑定节点", { count: gwNodes.length })}
+                  />
                   {gwNodes.length === 0 ? (
                     <EmptyState
                       image={null}
-                      title="还没有绑定计算节点"
-                      body="可在「计算节点 → 编辑配置」中选择此网络接入，让节点上的实例自动获取公网入口。"
+                      title={t("还没有绑定计算节点")}
+                      body={t("可在「计算节点 → 编辑配置」中选择此网络接入，让节点上的实例自动获取公网入口。")}
                     />
                   ) : (
                     <>
@@ -2729,27 +2849,29 @@ export default function AdminGatewaysPage() {
                                       className={`h-1.5 w-1.5 rounded-full ${ready ? "bg-[#1F9D55]" : "bg-[#D92D20]"}`}
                                       aria-hidden
                                     />
-                                    {ready ? "在线" : "离线"}
+                                    {ready ? t("在线") : t("离线")}
                                   </span>
                                 </div>
                                 <Link
                                   href={`/console/admin/nodes?node=${encodeURIComponent(n.metadata.name)}`}
                                   className="shrink-0 text-xs font-medium text-[#2B3AE8] hover:underline"
                                 >
-                                  查看节点
+                                  {t("查看节点")}
                                 </Link>
                               </div>
                               <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">回源内网</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("回源内网")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono text-[#14161F]">
                                     {effectiveInternal || "—"}
-                                    {n.spec?.internalIP ? " (已覆盖)" : ""}
+                                    {n.spec?.internalIP ? ` (${t("已覆盖")})` : ""}
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                                  <dt className="shrink-0 text-[#8A90A6]">运行服务器</dt>
-                                  <dd className="font-mono tabular-nums text-[#5B6075]">{hosted} 台</dd>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("运行服务器")}</dt>
+                                  <dd className="font-mono tabular-nums text-[#5B6075]">
+                                    {tf("{count} 台", { count: hosted })}
+                                  </dd>
                                 </div>
                               </dl>
                             </div>
@@ -2757,16 +2879,16 @@ export default function AdminGatewaysPage() {
                         })}
                       </div>
 
-                      <div tabIndex={0} role="region" aria-label="关联计算节点" className="hidden overflow-x-auto md:block">
+                      <div tabIndex={0} role="region" aria-label={t("关联计算节点")} className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[640px] text-left text-sm">
-                        <caption className="sr-only">关联计算节点</caption>
+                        <caption className="sr-only">{t("关联计算节点")}</caption>
                         <thead className="sticky top-0 z-10 bg-white">
                           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                            <th scope="col" className="px-6 py-3.5 font-medium">节点名称</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">回源内网地址</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">运行服务器</th>
-                            <th scope="col" className="px-6 py-3.5 text-right font-medium">操作</th>
+                            <th scope="col" className="px-6 py-3.5 font-medium">{t("节点名称")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("状态")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("回源内网地址")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("运行服务器")}</th>
+                            <th scope="col" className="px-6 py-3.5 text-right font-medium">{t("操作")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2790,21 +2912,21 @@ export default function AdminGatewaysPage() {
                                   </Link>
                                 </th>
                                 <td className="px-4 py-4">
-                                  <Badge tone={ready ? "success" : "danger"}>{ready ? "在线" : "离线"}</Badge>
+                                  <Badge tone={ready ? "success" : "danger"}>{ready ? t("在线") : t("离线")}</Badge>
                                 </td>
                                 <td className="px-4 py-4">
                                   <Mono className="text-[#14161F]">{effectiveInternal || "—"}</Mono>
                                   {n.spec?.internalIP && (
-                                    <div className="mt-0.5 text-xs text-[#8A90A6]">已指定覆盖地址</div>
+                                    <div className="mt-0.5 text-xs text-[#8A90A6]">{t("已指定覆盖地址")}</div>
                                   )}
                                 </td>
-                                <td className="px-4 py-4 text-[#5B6075]">{hosted} 台</td>
+                                <td className="px-4 py-4 text-[#5B6075]">{tf("{count} 台", { count: hosted })}</td>
                                 <td className="px-6 py-4 text-right">
                                   <Link
                                     href={`/console/admin/nodes?node=${encodeURIComponent(n.metadata.name)}`}
                                     className="text-xs font-medium text-[#2B3AE8] hover:underline"
                                   >
-                                    查看节点
+                                    {t("查看节点")}
                                   </Link>
                                 </td>
                               </tr>
@@ -2822,17 +2944,24 @@ export default function AdminGatewaysPage() {
                 const settingsDirty = hasGatewayFormChanges(gw, false);
                 const derivedRelayEndpoint = defaultRelayEndpointFor(formAddress.trim() || gw.address);
                 const effectiveRelayEndpoint = formRelayEndpoint.trim() || derivedRelayEndpoint;
-                const deleteBlockedParts = [
-                  gwNodes.length > 0 ? `${gwNodes.length} 台计算节点` : "",
-                  gwExposures.length > 0 ? `${gwExposures.length} 台服务器映射` : "",
-                ].filter(Boolean);
-                const deleteBlocked = deleteBlockedParts.length > 0;
+                const deleteBlockedSummary =
+                  gwNodes.length > 0 && gwExposures.length > 0
+                    ? tf("{nodes} 台计算节点与 {exposures} 台服务器映射", {
+                        nodes: gwNodes.length,
+                        exposures: gwExposures.length,
+                      })
+                    : gwNodes.length > 0
+                      ? tf("{count} 台计算节点", { count: gwNodes.length })
+                      : gwExposures.length > 0
+                        ? tf("{count} 台服务器映射", { count: gwExposures.length })
+                        : "";
+                const deleteBlocked = Boolean(deleteBlockedSummary);
 
                 return (
                   <div className="space-y-5">
                     {gw.disabled && (
                       <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-2.5 text-xs text-[#B54708]">
-                        当前接入已停用：云服转发、桌面端公网中继与智能 P2P 调度已暂停
+                        {t("当前接入已停用：云服转发、桌面端公网中继与智能 P2P 调度已暂停")}
                       </div>
                     )}
 
@@ -2842,10 +2971,10 @@ export default function AdminGatewaysPage() {
                       className="space-y-5"
                     >
                       <Card className="overflow-hidden">
-                        <CardHeader title="基础配置" />
+                        <CardHeader title={t("基础配置")} />
                         <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
                           <Field
-                            label="公网连接地址"
+                            label={t("公网连接地址")}
                             htmlFor="gw-address"
                             error={showAddrErr ? <span id={addrErrId}>{addrErr}</span> : undefined}
                           >
@@ -2865,7 +2994,7 @@ export default function AdminGatewaysPage() {
                             />
                           </Field>
                           <Field
-                            label="所属地域"
+                            label={t("所属地域")}
                             htmlFor="gw-region"
                             error={showRegionErr ? <span id={regionErrId}>{regionErr}</span> : undefined}
                           >
@@ -2878,7 +3007,7 @@ export default function AdminGatewaysPage() {
                                 setDirty((prev) => ({ ...prev, region: true }));
                               }}
                               onBlur={() => setBlurred((prev) => ({ ...prev, region: true }))}
-                              placeholder={meta.regionPlaceholder}
+                              placeholder={t(meta.regionPlaceholder)}
                               autoComplete="off"
                             />
                           </Field>
@@ -2886,21 +3015,21 @@ export default function AdminGatewaysPage() {
                       </Card>
 
                       <Card className="overflow-hidden">
-                        <CardHeader title="接入服务" />
+                        <CardHeader title={t("接入服务")} />
                         <div className="divide-y divide-[#EEF0F7]">
                           {/* 1. 云服转发 */}
                           <div className="space-y-4 p-6">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[14px] font-semibold text-[#14161F]">云服转发</span>
+                                <span className="text-[14px] font-semibold text-[#14161F]">{t("云服转发")}</span>
                                 <Badge tone="neutral">{providerLabel(formProvider)}</Badge>
                               </div>
-                              {gw.disabled && <Badge tone="warning">随网关停用</Badge>}
+                              {gw.disabled && <Badge tone="warning">{t("随网关停用")}</Badge>}
                             </div>
 
                             {formProvider === "direct" ? (
                               <div className="flex flex-col gap-1.5 rounded-xl border border-[#EEF0F7] bg-[#FAFBFD] px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#8A90A6]">复用计算节点宿主机端口，无需分配网关端口池</span>
+                                <span className="text-[#8A90A6]">{t("复用计算节点宿主机端口，无需分配网关端口池")}</span>
                                 <Mono className="shrink-0 text-[#14161F]">
                                   {formAddress.trim() || gw.address || "—"}
                                 </Mono>
@@ -2908,7 +3037,7 @@ export default function AdminGatewaysPage() {
                             ) : (
                               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <Field
-                                  label="公网端口池"
+                                  label={t("公网端口池")}
                                   htmlFor="gw-port-min"
                                   error={showPortsErr ? <span id={portsErrId}>{portsErr}</span> : undefined}
                                 >
@@ -2934,7 +3063,7 @@ export default function AdminGatewaysPage() {
                                       min={1024}
                                       max={65535}
                                       required
-                                      aria-label="结束公网端口"
+                                      aria-label={t("结束公网端口")}
                                       value={formPortMax}
                                       onChange={(e) => {
                                         setFormPortMax(e.target.value);
@@ -2947,7 +3076,7 @@ export default function AdminGatewaysPage() {
                                 </Field>
 
                                 <Field
-                                  label="端口上限"
+                                  label={t("端口上限")}
                                   htmlFor="gw-max-ports"
                                   error={showMaxPortsErr ? <span id={maxPortsErrId}>{maxPortsErr}</span> : undefined}
                                 >
@@ -2961,7 +3090,7 @@ export default function AdminGatewaysPage() {
                                       setDirty((prev) => ({ ...prev, maxPorts: true }));
                                     }}
                                     onBlur={() => setBlurred((prev) => ({ ...prev, maxPorts: true }))}
-                                    placeholder="留空表示不限"
+                                    placeholder={t("留空表示不限")}
                                     className="font-mono"
                                   />
                                 </Field>
@@ -2969,7 +3098,7 @@ export default function AdminGatewaysPage() {
                                 {formProvider === "envoy" && (
                                   <>
                                     <Field
-                                      label="回源连接超时"
+                                      label={t("回源连接超时")}
                                       htmlFor="gw-connect-timeout"
                                       error={
                                         showConnTimeoutErr ? (
@@ -2985,13 +3114,13 @@ export default function AdminGatewaysPage() {
                                           setDirty((prev) => ({ ...prev, connectTimeout: true }));
                                         }}
                                         onBlur={() => setBlurred((prev) => ({ ...prev, connectTimeout: true }))}
-                                        placeholder="默认 5s"
+                                        placeholder={t("默认 5s")}
                                         className="font-mono"
                                         autoComplete="off"
                                       />
                                     </Field>
                                     <Field
-                                      label="UDP 会话保持超时"
+                                      label={t("UDP 会话保持超时")}
                                       htmlFor="gw-udp-idle-timeout"
                                       error={showUdpIdleErr ? <span id={udpIdleErrId}>{udpIdleErr}</span> : undefined}
                                     >
@@ -3003,7 +3132,7 @@ export default function AdminGatewaysPage() {
                                           setDirty((prev) => ({ ...prev, udpIdleTimeout: true }));
                                         }}
                                         onBlur={() => setBlurred((prev) => ({ ...prev, udpIdleTimeout: true }))}
-                                        placeholder="默认 60s"
+                                        placeholder={t("默认 60s")}
                                         className="font-mono"
                                         autoComplete="off"
                                       />
@@ -3013,7 +3142,7 @@ export default function AdminGatewaysPage() {
 
                                 {isCloudLB && (
                                   <Field
-                                    label="负载均衡实例 ID"
+                                    label={t("负载均衡实例 ID")}
                                     htmlFor="gw-lb-id"
                                     error={showLbErr ? <span id={lbErrId}>{lbErr}</span> : undefined}
                                   >
@@ -3034,7 +3163,7 @@ export default function AdminGatewaysPage() {
 
                                 {formProvider === "aliyun-nlb" && (
                                   <Field
-                                    label="专有网络 VPC ID"
+                                    label={t("专有网络 VPC ID")}
                                     htmlFor="gw-vpc-id"
                                     error={showVpcErr ? <span id={vpcErrId}>{vpcErr}</span> : undefined}
                                   >
@@ -3060,20 +3189,20 @@ export default function AdminGatewaysPage() {
                           <div className="space-y-4 p-6">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[14px] font-semibold text-[#14161F]">桌面端公网中继</span>
-                                {gw.disabled && formRelayEnabled && <Badge tone="warning">随网关停用</Badge>}
+                                <span className="text-[14px] font-semibold text-[#14161F]">{t("桌面端公网中继")}</span>
+                                {gw.disabled && formRelayEnabled && <Badge tone="warning">{t("随网关停用")}</Badge>}
                               </div>
                               <Switch
                                 checked={formRelayEnabled}
                                 onChange={setFormRelayEnabled}
-                                label="开启桌面端公网中继"
+                                label={t("开启桌面端公网中继")}
                               />
                             </div>
 
                             {formRelayEnabled && (
                               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <Field
-                                  label="中继端口池"
+                                  label={t("中继端口池")}
                                   htmlFor="gw-relay-port-min"
                                   error={showRelayPortsErr ? <span id={relayPortsErrId}>{relayPortsErr}</span> : undefined}
                                 >
@@ -3102,7 +3231,7 @@ export default function AdminGatewaysPage() {
                                       min={1024}
                                       max={65535}
                                       required
-                                      aria-label="结束中继端口"
+                                      aria-label={t("结束中继端口")}
                                       value={formRelayPortMax}
                                       onChange={(e) => {
                                         setFormRelayPortMax(e.target.value);
@@ -3118,9 +3247,9 @@ export default function AdminGatewaysPage() {
                                 </Field>
 
                                 <Field
-                                  label="隧道入口地址"
+                                  label={t("隧道入口地址")}
                                   htmlFor="gw-relay-endpoint"
-                                  hint="留空跟随公网地址，HTTPS 反代时填写 wss://"
+                                  hint={t("留空跟随公网地址，HTTPS 反代时填写 wss://")}
                                   error={
                                     showRelayEndpointErr ? (
                                       <span id={relayEndpointErrId}>{relayEndpointErr}</span>
@@ -3138,12 +3267,12 @@ export default function AdminGatewaysPage() {
                                       onBlur={() => setBlurred((prev) => ({ ...prev, relayEndpoint: true }))}
                                       aria-invalid={showRelayEndpointErr ? "true" : "false"}
                                       aria-describedby={showRelayEndpointErr ? relayEndpointErrId : undefined}
-                                      placeholder={derivedRelayEndpoint || "留空自动跟随公网连接地址"}
+                                      placeholder={derivedRelayEndpoint || t("留空自动跟随公网连接地址")}
                                       className="min-w-0 flex-1 font-mono"
                                       autoComplete="off"
                                     />
                                     {effectiveRelayEndpoint && (
-                                      <CopyButton text={effectiveRelayEndpoint} label="复制中继地址" />
+                                      <CopyButton text={effectiveRelayEndpoint} label={t("复制中继地址")} />
                                     )}
                                   </div>
                                 </Field>
@@ -3155,19 +3284,19 @@ export default function AdminGatewaysPage() {
                           <div className="space-y-4 p-6">
                             <div className="flex items-center justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[14px] font-semibold text-[#14161F]">智能 P2P 联机</span>
-                                {gw.disabled && formP2PEnabled && <Badge tone="warning">随网关停用</Badge>}
+                                <span className="text-[14px] font-semibold text-[#14161F]">{t("智能 P2P 联机")}</span>
+                                {gw.disabled && formP2PEnabled && <Badge tone="warning">{t("随网关停用")}</Badge>}
                               </div>
                               <Switch
                                 checked={formP2PEnabled}
                                 onChange={setFormP2PEnabled}
-                                label="开启智能 P2P 联机"
+                                label={t("开启智能 P2P 联机")}
                               />
                             </div>
 
                             {formP2PEnabled && (
                               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field label="监听端口（TCP / UDP）" htmlFor="gw-p2p-port">
+                                <Field label={t("监听端口（TCP / UDP）")} htmlFor="gw-p2p-port">
                                   <Input
                                     id="gw-p2p-port"
                                     type="number"
@@ -3180,7 +3309,7 @@ export default function AdminGatewaysPage() {
                                   />
                                 </Field>
 
-                                <Field label="带宽警戒上限（MB/s）" htmlFor="gw-p2p-bw">
+                                <Field label={t("带宽警戒上限（MB/s）")} htmlFor="gw-p2p-bw">
                                   <Input
                                     id="gw-p2p-bw"
                                     type="number"
@@ -3194,27 +3323,27 @@ export default function AdminGatewaysPage() {
                                 </Field>
 
                                 <div className="space-y-1.5">
-                                  <div className="text-[13px] font-medium text-[#3D4258]">调度状态</div>
+                                  <div className="text-[13px] font-medium text-[#3D4258]">{t("调度状态")}</div>
                                   <Segmented<"active" | "drain">
-                                    label="调度状态"
+                                    label={t("调度状态")}
                                     value={formP2PDraining ? "drain" : "active"}
                                     onChange={(v) => setFormP2PDraining(v === "drain")}
                                     items={[
-                                      { value: "active", label: "正常调度" },
-                                      { value: "drain", label: "维护摘除" },
+                                      { value: "active", label: t("正常调度") },
+                                      { value: "drain", label: t("维护摘除") },
                                     ]}
                                   />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                  <div className="text-[13px] font-medium text-[#3D4258]">转发策略</div>
+                                  <div className="text-[13px] font-medium text-[#3D4258]">{t("转发策略")}</div>
                                   <Segmented<"auto" | "coordinate-only">
-                                    label="转发策略"
+                                    label={t("转发策略")}
                                     value={formP2PRelayMode}
                                     onChange={setFormP2PRelayMode}
                                     items={[
-                                      { value: "auto", label: "允许中继" },
-                                      { value: "coordinate-only", label: "仅穿透" },
+                                      { value: "auto", label: t("允许中继") },
+                                      { value: "coordinate-only", label: t("仅穿透") },
                                     ]}
                                   />
                                 </div>
@@ -3230,7 +3359,7 @@ export default function AdminGatewaysPage() {
                             disabled={!settingsDirty || saving}
                             onClick={() => populateFormFields(gw)}
                           >
-                            重置
+                            {t("重置")}
                           </Button>
                           <Button
                             variant="primary"
@@ -3238,7 +3367,7 @@ export default function AdminGatewaysPage() {
                             disabled={!settingsDirty || saving}
                             loading={saving}
                           >
-                            保存更改
+                            {t("保存更改")}
                           </Button>
                         </div>
                       </Card>
@@ -3246,45 +3375,49 @@ export default function AdminGatewaysPage() {
 
                     <Card className="overflow-hidden border-[#FECDCA]">
                       <div className="border-b border-[#FECDCA]/70 bg-[#FEF3F2]/60 px-6 py-4">
-                        <h3 className="text-[15px] font-semibold text-[#B42318]">危险操作</h3>
+                        <h3 className="text-[15px] font-semibold text-[#B42318]">{t("危险操作")}</h3>
                       </div>
                       <div className="divide-y divide-[#EEF0F7]">
                         <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-[#14161F]">
-                              {gw.disabled ? "恢复网络接入" : "停用网络接入"}
+                              {gw.disabled ? t("恢复网络接入") : t("停用网络接入")}
                             </div>
                             <div className="mt-0.5 text-xs text-[#8A90A6]">
                               {gw.disabled
-                                ? "恢复云服转发、公网中继与 P2P 调度"
-                                : "暂停云服转发、公网中继与 P2P 调度，节点与实例不受影响"}
+                                ? t("恢复云服转发、公网中继与 P2P 调度")
+                                : t("暂停云服转发、公网中继与 P2P 调度，节点与实例不受影响")}
                             </div>
                           </div>
                           <div className="shrink-0 self-start sm:self-center">
                             <Button variant="secondary" onClick={() => setToggleTarget(gw)}>
-                              {gw.disabled ? "恢复启用" : "停用接入"}
+                              {gw.disabled ? t("恢复启用") : t("停用接入")}
                             </Button>
                           </div>
                         </div>
 
                         <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                           <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium text-[#B42318]">删除网络接入</div>
+                            <div className="text-sm font-medium text-[#B42318]">{t("删除网络接入")}</div>
                             <div className="mt-0.5 text-xs text-[#8A90A6]">
                               {deleteBlocked
-                                ? `当前仍关联 ${deleteBlockedParts.join("与")}，请先解绑后再删除`
-                                : "不可恢复，释放全部端口池"}
+                                ? tf("当前仍关联 {targets}，请先解绑后再删除", { targets: deleteBlockedSummary })
+                                : t("不可恢复，释放全部端口池")}
                             </div>
                           </div>
                           <div className="shrink-0 self-start sm:self-center">
                             <Button
                               variant="danger"
                               disabled={deleteBlocked}
-                              title={deleteBlocked ? `需先解绑 ${deleteBlockedParts.join("与")}` : undefined}
+                              title={
+                                deleteBlocked
+                                  ? tf("需先解绑 {targets}", { targets: deleteBlockedSummary })
+                                  : undefined
+                              }
                               icon={<Trash2 className="h-4 w-4" aria-hidden />}
                               onClick={() => setDeleteTarget(gw)}
                             >
-                              删除接入
+                              {t("删除接入")}
                             </Button>
                           </div>
                         </div>
@@ -3310,12 +3443,16 @@ export default function AdminGatewaysPage() {
       <Modal
         open={modalOpen}
         onClose={closeEditModal}
-        title={editingTarget ? `编辑网络接入 · ${editingTarget.metadata.name}` : "添加网络接入"}
+        title={
+          editingTarget
+            ? tf("编辑网络接入 · {name}", { name: editingTarget.metadata.name })
+            : t("添加网络接入")
+        }
         width="max-w-xl"
         footer={
           <>
             <Button variant="ghost" onClick={closeEditModal} disabled={saving}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -3324,7 +3461,7 @@ export default function AdminGatewaysPage() {
               loading={saving}
               disabled={editingTarget ? !hasGatewayFormChanges(editingTarget, true) : false}
             >
-              {editingTarget ? "保存修改" : "添加接入"}
+              {editingTarget ? t("保存修改") : t("添加接入")}
             </Button>
           </>
         }
@@ -3333,7 +3470,7 @@ export default function AdminGatewaysPage() {
           <div className="min-h-[380px] space-y-4">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Field
-                label="名称"
+                label={t("名称")}
                 htmlFor="gw-name"
                 error={showNameErr ? <span id={nameErrId}>{nameErr}</span> : undefined}
               >
@@ -3349,33 +3486,33 @@ export default function AdminGatewaysPage() {
                   onBlur={() => setBlurred((prev) => ({ ...prev, name: true }))}
                   aria-invalid={showNameErr ? "true" : "false"}
                   aria-describedby={showNameErr ? nameErrId : undefined}
-                  placeholder="小写字母、数字和短横线"
+                  placeholder={t("小写字母、数字和短横线")}
                   autoComplete="off"
                 />
               </Field>
 
-              <Field label="接入方式" htmlFor="gw-provider">
+              <Field label={t("接入方式")} htmlFor="gw-provider">
                 <Select
                   id="gw-provider"
                   value={formProvider}
                   disabled={providerLocked}
-                  title={providerLocked ? "已有计算节点或运行中服务器关联，无法切换接入方式" : undefined}
+                  title={providerLocked ? t("已有计算节点或运行中服务器关联，无法切换接入方式") : undefined}
                   onChange={(e) => {
                     setFormProvider(e.target.value as GatewayProvider);
                     setSubmitted(false);
                   }}
                 >
-                  <option value="direct">节点直连</option>
-                  <option value="envoy">Envoy 边缘转发</option>
-                  <option value="tencent-clb">腾讯云负载均衡</option>
-                  <option value="aliyun-nlb">阿里云负载均衡</option>
+                  <option value="direct">{t("节点直连")}</option>
+                  <option value="envoy">{t("Envoy 边缘转发")}</option>
+                  <option value="tencent-clb">{t("腾讯云负载均衡")}</option>
+                  <option value="aliyun-nlb">{t("阿里云负载均衡")}</option>
                 </Select>
               </Field>
             </div>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Field
-                label="公网连接地址"
+                label={t("公网连接地址")}
                 htmlFor="gw-address"
                 error={showAddrErr ? <span id={addrErrId}>{addrErr}</span> : undefined}
               >
@@ -3390,14 +3527,14 @@ export default function AdminGatewaysPage() {
                   onBlur={() => setBlurred((prev) => ({ ...prev, address: true }))}
                   aria-invalid={showAddrErr ? "true" : "false"}
                   aria-describedby={showAddrErr ? addrErrId : undefined}
-                  placeholder="域名或公网 IP"
+                  placeholder={t("域名或公网 IP")}
                   className="font-mono"
                   autoComplete="off"
                 />
               </Field>
 
               <Field
-                label={isCloudLB ? "所属地域" : "所属地域（选填）"}
+                label={isCloudLB ? t("所属地域") : t("所属地域（选填）")}
                 htmlFor="gw-region"
                 error={showRegionErr ? <span id={regionErrId}>{regionErr}</span> : undefined}
               >
@@ -3412,7 +3549,7 @@ export default function AdminGatewaysPage() {
                   onBlur={() => setBlurred((prev) => ({ ...prev, region: true }))}
                   aria-invalid={showRegionErr ? "true" : "false"}
                   aria-describedby={showRegionErr ? regionErrId : undefined}
-                  placeholder={meta.regionPlaceholder}
+                  placeholder={t(meta.regionPlaceholder)}
                   autoComplete="off"
                 />
               </Field>
@@ -3420,7 +3557,7 @@ export default function AdminGatewaysPage() {
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               <Field
-                label="起始公网端口"
+                label={t("起始公网端口")}
                 htmlFor="gw-port-min"
                 error={showPortsErr ? <span id={portsErrId}>{portsErr}</span> : undefined}
               >
@@ -3432,7 +3569,7 @@ export default function AdminGatewaysPage() {
                   required={formProvider !== "direct"}
                   disabled={formProvider === "direct"}
                   value={formProvider === "direct" ? "" : formPortMin}
-                  placeholder={formProvider === "direct" ? "同节点端口" : undefined}
+                  placeholder={formProvider === "direct" ? t("同节点端口") : undefined}
                   onChange={(e) => {
                     setFormPortMin(e.target.value);
                     setDirty((prev) => ({ ...prev, portMin: true }));
@@ -3443,7 +3580,7 @@ export default function AdminGatewaysPage() {
                   className="font-mono"
                 />
               </Field>
-              <Field label="结束公网端口" htmlFor="gw-port-max">
+              <Field label={t("结束公网端口")} htmlFor="gw-port-max">
                 <Input
                   id="gw-port-max"
                   type={formProvider === "direct" ? "text" : "number"}
@@ -3452,7 +3589,7 @@ export default function AdminGatewaysPage() {
                   required={formProvider !== "direct"}
                   disabled={formProvider === "direct"}
                   value={formProvider === "direct" ? "" : formPortMax}
-                  placeholder={formProvider === "direct" ? "同节点端口" : undefined}
+                  placeholder={formProvider === "direct" ? t("同节点端口") : undefined}
                   onChange={(e) => {
                     setFormPortMax(e.target.value);
                     setDirty((prev) => ({ ...prev, portMax: true }));
@@ -3464,7 +3601,7 @@ export default function AdminGatewaysPage() {
                 />
               </Field>
               <Field
-                label="端口上限（选填）"
+                label={t("端口上限（选填）")}
                 htmlFor="gw-max-ports"
                 error={showMaxPortsErr ? <span id={maxPortsErrId}>{maxPortsErr}</span> : undefined}
               >
@@ -3481,7 +3618,7 @@ export default function AdminGatewaysPage() {
                   onBlur={() => setBlurred((prev) => ({ ...prev, maxPorts: true }))}
                   aria-invalid={showMaxPortsErr ? "true" : "false"}
                   aria-describedby={showMaxPortsErr ? maxPortsErrId : undefined}
-                  placeholder={formProvider === "direct" ? "—" : "不限"}
+                  placeholder={formProvider === "direct" ? "—" : t("不限")}
                   className="font-mono"
                 />
               </Field>
@@ -3490,7 +3627,7 @@ export default function AdminGatewaysPage() {
             {formProvider === "envoy" && (
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <Field
-                  label="回源连接超时（选填）"
+                  label={t("回源连接超时（选填）")}
                   htmlFor="gw-connect-timeout"
                   error={showConnTimeoutErr ? <span id={connTimeoutErrId}>{connTimeoutErr}</span> : undefined}
                 >
@@ -3502,13 +3639,13 @@ export default function AdminGatewaysPage() {
                       setDirty((prev) => ({ ...prev, connectTimeout: true }));
                     }}
                     onBlur={() => setBlurred((prev) => ({ ...prev, connectTimeout: true }))}
-                    placeholder="默认 5s"
+                    placeholder={t("默认 5s")}
                     className="font-mono"
                     autoComplete="off"
                   />
                 </Field>
                 <Field
-                  label="UDP 会话保持超时（选填）"
+                  label={t("UDP 会话保持超时（选填）")}
                   htmlFor="gw-udp-idle-timeout"
                   error={showUdpIdleErr ? <span id={udpIdleErrId}>{udpIdleErr}</span> : undefined}
                 >
@@ -3520,7 +3657,7 @@ export default function AdminGatewaysPage() {
                       setDirty((prev) => ({ ...prev, udpIdleTimeout: true }));
                     }}
                     onBlur={() => setBlurred((prev) => ({ ...prev, udpIdleTimeout: true }))}
-                    placeholder="默认 60s（如 120s）"
+                    placeholder={t("默认 60s（如 120s）")}
                     className="font-mono"
                     autoComplete="off"
                   />
@@ -3530,7 +3667,7 @@ export default function AdminGatewaysPage() {
 
             {formProvider === "tencent-clb" && (
               <Field
-                label="负载均衡实例 ID"
+                label={t("负载均衡实例 ID")}
                 htmlFor="gw-lb-id"
                 error={showLbErr ? <span id={lbErrId}>{lbErr}</span> : undefined}
               >
@@ -3555,7 +3692,7 @@ export default function AdminGatewaysPage() {
             {formProvider === "aliyun-nlb" && (
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <Field
-                  label="负载均衡实例 ID"
+                  label={t("负载均衡实例 ID")}
                   htmlFor="gw-lb-id"
                   error={showLbErr ? <span id={lbErrId}>{lbErr}</span> : undefined}
                 >
@@ -3576,7 +3713,7 @@ export default function AdminGatewaysPage() {
                   />
                 </Field>
                 <Field
-                  label="专有网络 VPC ID"
+                  label={t("专有网络 VPC ID")}
                   htmlFor="gw-vpc-id"
                   error={showVpcErr ? <span id={vpcErrId}>{vpcErr}</span> : undefined}
                 >
@@ -3602,20 +3739,20 @@ export default function AdminGatewaysPage() {
             <div className="space-y-3.5 border-t border-[#EEF0F7] pt-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[14px] font-medium text-[#14161F]">桌面端公网中继</div>
+                  <div className="text-[14px] font-medium text-[#14161F]">{t("桌面端公网中继")}</div>
                   <div className="mt-0.5 text-xs text-[#8A90A6]">
-                    开启后，此接入节点可兼作 GamePanel Desktop 本机房间的公网联机入口。
+                    {t("开启后，此接入节点可兼作 GamePanel Desktop 本机房间的公网联机入口。")}
                   </div>
                 </div>
                 <Switch
                   checked={formRelayEnabled}
                   onChange={setFormRelayEnabled}
-                  label="开启桌面端公网中继"
+                  label={t("开启桌面端公网中继")}
                 />
               </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                 <Field
-                  label="中继隧道地址"
+                  label={t("中继隧道地址")}
                   htmlFor="gw-modal-relay-endpoint"
                   error={showRelayEndpointErr ? <span id={relayEndpointErrId}>{relayEndpointErr}</span> : undefined}
                 >
@@ -3641,7 +3778,7 @@ export default function AdminGatewaysPage() {
                 </Field>
                 <div className="space-y-1.5">
                   <div className="grid grid-cols-2 gap-3.5">
-                    <Field label="起始中继端口" htmlFor="gw-modal-relay-port-min">
+                    <Field label={t("起始中继端口")} htmlFor="gw-modal-relay-port-min">
                       <Input
                         id="gw-modal-relay-port-min"
                         type="number"
@@ -3661,7 +3798,7 @@ export default function AdminGatewaysPage() {
                         className="font-mono"
                       />
                     </Field>
-                    <Field label="结束中继端口" htmlFor="gw-modal-relay-port-max">
+                    <Field label={t("结束中继端口")} htmlFor="gw-modal-relay-port-max">
                       <Input
                         id="gw-modal-relay-port-max"
                         type="number"
@@ -3693,8 +3830,8 @@ export default function AdminGatewaysPage() {
 
             {Boolean(editingTarget) && (
               <div className="flex items-center justify-between gap-4 border-t border-[#EEF0F7] pt-4">
-                <div className="text-[14px] font-medium text-[#14161F]">停用此网络接入</div>
-                <Switch checked={formDisabled} onChange={setFormDisabled} label="停用此网络接入" />
+                <div className="text-[14px] font-medium text-[#14161F]">{t("停用此网络接入")}</div>
+                <Switch checked={formDisabled} onChange={setFormDisabled} label={t("停用此网络接入")} />
               </div>
             )}
           </div>
@@ -3705,15 +3842,15 @@ export default function AdminGatewaysPage() {
         open={Boolean(toggleTarget)}
         title={
           toggleTarget?.disabled
-            ? `启用网络接入 ${toggleTarget.metadata.name}？`
-            : `停用网络接入 ${toggleTarget?.metadata.name ?? ""}？`
+            ? tf("启用网络接入 {name}？", { name: toggleTarget.metadata.name })
+            : tf("停用网络接入 {name}？", { name: toggleTarget?.metadata.name ?? "" })
         }
         body={
           toggleTarget?.disabled
-            ? "启用后将恢复云服转发、桌面端公网中继与智能 P2P 调度。"
-            : "停用后将暂停云服转发、桌面端公网中继与智能 P2P 调度，计算节点与游戏实例不受影响。"
+            ? t("启用后将恢复云服转发、桌面端公网中继与智能 P2P 调度。")
+            : t("停用后将暂停云服转发、桌面端公网中继与智能 P2P 调度，计算节点与游戏实例不受影响。")
         }
-        confirmLabel={toggleTarget?.disabled ? "确认启用" : "确认停用"}
+        confirmLabel={toggleTarget?.disabled ? t("确认启用") : t("确认停用")}
         loading={toggleBusy}
         onConfirm={() => void handleToggleDisabled()}
         onClose={() => !toggleBusy && setToggleTarget(null)}
@@ -3721,9 +3858,9 @@ export default function AdminGatewaysPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`删除网络接入 ${deleteTarget?.metadata.name ?? ""}？`}
-        body="仅当没有任何计算节点或服务器端口映射引用该接入时才可删除。"
-        confirmLabel="确认删除"
+        title={tf("删除网络接入 {name}？", { name: deleteTarget?.metadata.name ?? "" })}
+        body={t("仅当没有任何计算节点或服务器端口映射引用该接入时才可删除。")}
+        confirmLabel={t("确认删除")}
         danger
         loading={deleting}
         onConfirm={() => void handleDelete()}
@@ -3732,9 +3869,9 @@ export default function AdminGatewaysPage() {
 
       <ConfirmDialog
         open={Boolean(rotateTarget)}
-        title={`重置 ${rotateTarget?.metadata.name ?? ""} 的接入凭证？`}
-        body="重置后将生成新的专属接入凭证，旧凭证会立即失效（同时影响 Envoy 转发、桌面端中继与智能 P2P），需在接入服务器重新执行启动命令。"
-        confirmLabel="确认重置"
+        title={tf("重置 {name} 的接入凭证？", { name: rotateTarget?.metadata.name ?? "" })}
+        body={t("重置后将生成新的专属接入凭证，旧凭证会立即失效（同时影响 Envoy 转发、桌面端中继与智能 P2P），需在接入服务器重新执行启动命令。")}
+        confirmLabel={t("确认重置")}
         danger
         loading={Boolean(tokenBusy)}
         onConfirm={async () => {
@@ -3749,11 +3886,11 @@ export default function AdminGatewaysPage() {
       <Modal
         open={Boolean(issued)}
         onClose={() => setIssued(null)}
-        title={`接入凭证 · ${issued?.gateway ?? ""}`}
+        title={tf("接入凭证 · {name}", { name: issued?.gateway ?? "" })}
         width="max-w-xl"
         footer={
           <Button variant="primary" onClick={() => setIssued(null)}>
-            我已保存
+            {t("我已保存")}
           </Button>
         }
       >
@@ -3778,15 +3915,17 @@ export default function AdminGatewaysPage() {
           const rMax = issued.relay?.portRange?.max ?? 39999;
           const p2pPort = issued.p2p?.port || 11010;
           const firewallPorts = [
-            isEnvoyIssued ? `转发端口 TCP/UDP ${pMin}–${pMax}` : "",
-            relayEnabled ? `中继控制 ${relayPort}/TCP 及端口 TCP/UDP ${rMin}–${rMax}` : "",
-            p2pEnabled ? `智能 P2P TCP/UDP ${p2pPort}` : "",
+            isEnvoyIssued ? tf("转发端口 TCP/UDP {min}–{max}", { min: pMin, max: pMax }) : "",
+            relayEnabled
+              ? tf("中继控制 {port}/TCP 及端口 TCP/UDP {min}–{max}", { port: relayPort, min: rMin, max: rMax })
+              : "",
+            p2pEnabled ? tf("智能 P2P TCP/UDP {port}", { port: p2pPort }) : "",
           ].filter(Boolean);
           return (
             <div className="space-y-4">
               <div className={`grid grid-cols-1 gap-3.5 ${isEnvoyIssued && needsApiEndpoint ? "sm:grid-cols-2" : ""}`}>
                 {isEnvoyIssued && (
-                  <Field label="控制面 xDS 地址" htmlFor="gw-xds-endpoint">
+                  <Field label={t("控制面 xDS 地址")} htmlFor="gw-xds-endpoint">
                     <Input
                       id="gw-xds-endpoint"
                       value={xdsEndpoint}
@@ -3798,7 +3937,7 @@ export default function AdminGatewaysPage() {
                   </Field>
                 )}
                 {needsApiEndpoint && (
-                  <Field label="控制面 API 地址" htmlFor="gw-api-endpoint">
+                  <Field label={t("控制面 API 地址")} htmlFor="gw-api-endpoint">
                     <Input
                       id="gw-api-endpoint"
                       value={apiEndpoint}
@@ -3811,23 +3950,23 @@ export default function AdminGatewaysPage() {
                 )}
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">网关接入凭证</div>
+                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">{t("网关接入凭证")}</div>
                 <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
                   <Mono className="min-w-0 flex-1 break-all text-[13px] text-[#14161F]">{issued.token}</Mono>
-                  <CopyButton text={issued.token} label="复制凭证" />
+                  <CopyButton text={issued.token} label={t("复制凭证")} />
                 </div>
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">一键启动命令</div>
+                <div className="mb-1.5 text-xs font-medium text-[#5B6075]">{t("一键启动命令")}</div>
                 <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
                   <Mono className="min-w-0 flex-1 break-all text-[12px] text-[#14161F]">{deployCmd}</Mono>
-                  <CopyButton text={deployCmd} label="复制启动命令" />
+                  <CopyButton text={deployCmd} label={t("复制启动命令")} />
                 </div>
               </div>
               <p className="text-[13px] text-[#B54708]">
                 {firewallPorts.length > 0
-                  ? `请放行 ${firewallPorts.join("、")}；凭证仅显示一次。`
-                  : "凭证仅显示一次，请妥善保存。"}
+                  ? tf("请放行 {ports}；凭证仅显示一次。", { ports: firewallPorts.join(t("、")) })
+                  : t("凭证仅显示一次，请妥善保存。")}
               </p>
             </div>
           );

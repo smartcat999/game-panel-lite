@@ -41,6 +41,7 @@ import { AddonsTab } from "../../../../../components/console/servers/AddonsTab";
 import { BackupTab } from "../../../../../components/console/servers/BackupTab";
 import { ScheduleTab } from "../../../../../components/console/servers/ScheduleTab";
 import { InviteModal } from "../../../../../components/console/servers/InviteModal";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const TABS = [
   { value: "overview", label: "概览" },
@@ -55,6 +56,7 @@ type Tab = (typeof TABS)[number]["value"];
 const isTab = (v: string | null): v is Tab => TABS.some((t) => t.value === v);
 
 function BackLink() {
+  const { t } = useWebI18n();
   const { tenant } = useConsole();
   return (
     <Link
@@ -62,7 +64,7 @@ function BackLink() {
       className={`mb-5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
     >
       <ArrowLeft className="h-4 w-4" aria-hidden />
-      我的服务器
+      {t("我的服务器")}
     </Link>
   );
 }
@@ -83,6 +85,7 @@ function DetailSkeleton() {
 }
 
 function ServerDetail() {
+  const { t: tr, tf } = useWebI18n();
   const params = useParams<{ name: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -372,15 +375,15 @@ function ServerDetail() {
         <BackLink />
         <Card>
           <EmptyState
-            title="找不到这台服务器"
+            title={tr("找不到这台服务器")}
             body={
               <>
-                <Mono>{name}</Mono> 可能已经被删除，或者属于另一个工作区。可以在顶部切换工作区后再看看。
+                <Mono>{name}</Mono> {tr("可能已经被删除，或者属于另一个工作区。可以在顶部切换工作区后再看看。")}
               </>
             }
             action={
               <LinkButton href={tenantRoute(tenant)} variant="primary">
-                返回我的服务器
+                {tr("返回我的服务器")}
               </LinkButton>
             }
           />
@@ -422,14 +425,14 @@ function ServerDetail() {
       const res = await apiFetch(
         `/apis/registry.gamepanel.io/v1/artifacts/${encodeURIComponent(coord)}`,
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "加载下载日志失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("加载下载日志失败")));
       const art = (await res.json()) as RegistryArtifact;
       setPullLogTarget({
         artifact: art,
         title: alertBanner?.artifactLabel || art.spec.package,
       });
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "加载下载日志失败");
+      toast("error", err instanceof Error ? err.message : tr("加载下载日志失败"));
     }
   };
 
@@ -458,7 +461,7 @@ function ServerDetail() {
           scope: tenant,
           targetKind: "instances",
           targetName: name,
-          reason: "服务器详情页暂停通知",
+          reason: tr("服务器详情页暂停通知"),
           createdBy: userName || undefined,
           startsAt: now.toISOString(),
           expiresAt: new Date(now.getTime() + hours * 3600 * 1000).toISOString(),
@@ -482,17 +485,17 @@ function ServerDetail() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "更新通知免打扰失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("更新通知免打扰失败")));
       await reload();
       await loadServerAlerts();
       toast(
         "success",
         hours === 0
-          ? "已恢复当前实例的告警通知"
-          : `已暂停通知 ${hours} 小时，到期或恢复正常后自动解除`,
+          ? tr("已恢复当前实例的告警通知")
+          : tf("已暂停通知 {hours} 小时，到期或恢复正常后自动解除", { hours }),
       );
     } catch (e) {
-      toast("error", e instanceof Error ? e.message : "操作失败");
+      toast("error", e instanceof Error ? e.message : tr("操作失败"));
     } finally {
       setSavingSnooze(false);
     }
@@ -541,16 +544,16 @@ function ServerDetail() {
                   <Mono className="min-w-0 truncate">{endpoint}</Mono>
                   <CopyButton
                     text={endpoint}
-                    label="复制连接地址"
+                    label={tr("复制连接地址")}
                     className="h-6 w-6 text-white/75 hover:bg-white/15 hover:text-white"
                   />
                 </>
               ) : (
                 <span className="py-0.5 pr-1.5 text-white/80">
                   {phase === "Failed"
-                    ? "启动异常，等待重试"
+                    ? tr("启动异常，等待重试")
                     : phase === "WaitingResources"
-                      ? "等待资源释放后自动启动"
+                      ? tr("等待资源释放后自动启动")
                       : pendingHint}
                 </span>
               )}
@@ -562,7 +565,7 @@ function ServerDetail() {
               className="border-white/20 bg-white/12 text-white backdrop-blur-sm hover:border-white/35 hover:bg-white/20 hover:text-white"
               onClick={() => setInviteOpen(true)}
             >
-              邀请好友
+              {tr("邀请好友")}
             </Button>
             {canOperateInstances && (
               stopped ? (
@@ -573,7 +576,7 @@ function ServerDetail() {
                   disabled={!!state}
                   onClick={() => void setState(inst, "Running")}
                 >
-                  启动
+                  {tr("启动")}
                 </Button>
               ) : phase === "WaitingResources" ? (
                 <Button
@@ -582,7 +585,7 @@ function ServerDetail() {
                   disabled={!!state}
                   onClick={() => void setState(inst, "Stopped")}
                 >
-                  取消启动
+                  {tr("取消启动")}
                 </Button>
               ) : (
                 <>
@@ -592,7 +595,7 @@ function ServerDetail() {
                     disabled={!!state || phase === "Stopping" || phase === "Restarting"}
                     onClick={() => void setState(inst, "Stopped")}
                   >
-                    停止
+                    {tr("停止")}
                   </Button>
                   <Button
                     variant={phase === "Failed" ? "primary" : "secondary"}
@@ -601,7 +604,7 @@ function ServerDetail() {
                     disabled={!!state || phase === "Stopping" || phase === "Restarting"}
                     onClick={() => void restart(inst)}
                   >
-                    {phase === "Failed" ? "重试启动" : "重启"}
+                    {phase === "Failed" ? tr("重试启动") : tr("重启")}
                   </Button>
                 </>
               )
@@ -622,7 +625,7 @@ function ServerDetail() {
                 className="h-9 w-9 border border-white/20 bg-white/12 text-white backdrop-blur-sm hover:bg-white/20 hover:text-white"
                 items={[
                   {
-                    label: "删除服务器",
+                    label: tr("删除服务器"),
                     danger: true,
                     icon: <Trash2 className="h-4 w-4" />,
                     onSelect: () => setConfirmDelete(true),
@@ -648,7 +651,7 @@ function ServerDetail() {
               <span>{alertBanner.title}</span>
               {isRetryingLatchedBanner && (
                 <span className="inline-flex items-center rounded-md bg-black/5 px-2 py-0.5 text-[11px] font-medium">
-                  {phase === "Running" ? "已恢复运行，观察中…" : "正在重试启动…"}
+                  {phase === "Running" ? tr("已恢复运行，观察中…") : tr("正在重试启动…")}
                 </span>
               )}
             </div>
@@ -662,15 +665,15 @@ function ServerDetail() {
               {alertBanner.copyableDetail && (
                 <button
                   type="button"
-                  title="复制完整错误信息"
+                  title={tr("复制完整错误信息")}
                   className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium opacity-80 transition hover:bg-black/5 hover:opacity-100 ${focusRing}`}
                   onClick={() => {
                     void navigator.clipboard
                       ?.writeText(alertBanner.copyableDetail!)
-                      .then(() => toast("success", "已复制错误信息"));
+                      .then(() => toast("success", tr("已复制错误信息")));
                   }}
                 >
-                  复制
+                  {tr("复制")}
                 </button>
               )}
             </div>
@@ -686,7 +689,7 @@ function ServerDetail() {
                     disabled={!!state}
                     onClick={() => void setState(inst, "Stopped")}
                   >
-                    取消启动
+                    {tr("取消启动")}
                   </Button>
                 );
               }
@@ -697,7 +700,7 @@ function ServerDetail() {
                     variant="secondary"
                     href={tenantRoute(tenant, "/usage?tab=subscription")}
                   >
-                    续期套餐
+                    {tr("续期套餐")}
                   </LinkButton>
                 );
               }
@@ -708,21 +711,21 @@ function ServerDetail() {
                     variant="secondary"
                     onClick={() => void openFailedArtifactLog()}
                   >
-                    查看下载日志
+                    {tr("查看下载日志")}
                   </Button>
                 );
               }
               if (alertBanner.kind === "crash" && tab !== "console") {
                 return (
                   <Button size="sm" variant="secondary" onClick={() => changeTab("console")}>
-                    查看控制台
+                    {tr("查看控制台")}
                   </Button>
                 );
               }
               if (canOperateInstances && alertBanner.kind === "disk" && tab !== "files") {
                 return (
                   <Button size="sm" variant="secondary" onClick={() => changeTab("files")}>
-                    清理文件
+                    {tr("清理文件")}
                   </Button>
                 );
               }
@@ -737,7 +740,7 @@ function ServerDetail() {
                     variant="secondary"
                     onClick={() => changeTab("settings", { section: "container" })}
                   >
-                    调整配置
+                    {tr("调整配置")}
                   </Button>
                 );
               }
@@ -748,7 +751,7 @@ function ServerDetail() {
                     variant="ghost"
                     onClick={() => setLatchedBanner(null)}
                   >
-                    隐藏
+                    {tr("隐藏")}
                   </Button>
                 );
               }
@@ -786,17 +789,17 @@ function ServerDetail() {
               )?.title
             : undefined;
           const targetLabel = isServerPkg
-            ? `${game.title} 服务端 (${primary.spec.version})`
+            ? tf("{title} 服务端 ({version})", { title: game.title, version: primary.spec.version })
             : `${addonTabLabel}《${matchedAddonTitle || primary.spec.package}》`;
           const pct = typeof primary.status?.progress === "number" ? primary.status.progress : 0;
           return (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE3FA] bg-[#F5F7FF] px-5 py-3.5 text-sm text-[#14161F]">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">正在准备启动文件：{targetLabel}</span>
+                  <span className="font-semibold">{tr("正在准备启动文件：")}{targetLabel}</span>
                   {pullingList.length > 1 && (
                     <span className="text-xs text-[#5B6075]">
-                      （共 {pullingList.length} 项待同步）
+                      {tr("（共")} {pullingList.length} {tr("项待同步）")}
                     </span>
                   )}
                 </div>
@@ -817,7 +820,7 @@ function ServerDetail() {
                 variant="secondary"
                 onClick={() => setPullLogTarget({ artifact: primary, title: targetLabel })}
               >
-                查看下载日志
+                {tr("查看下载日志")}
               </Button>
             </div>
           );
@@ -842,7 +845,7 @@ function ServerDetail() {
 
       <PageTabs<Tab>
         className="mt-5 mb-6"
-        label="服务器详情"
+        label={tr("服务器详情")}
         value={tab}
         onChange={changeTab}
         items={TABS.filter((t) => {
@@ -854,10 +857,10 @@ function ServerDetail() {
             return false;
           }
           return true;
-        }).map((t) => (t.value === "addons" ? { ...t, label: addonTabLabel } : t))}
+        }).map((t) => (t.value === "addons" ? { ...t, label: addonTabLabel } : { ...t, label: tr(t.label) }))}
       />
 
-      <div role="tabpanel" className="sm:min-h-[560px]" aria-label={tab === "addons" ? addonTabLabel : TABS.find((t) => t.value === tab)?.label}>
+      <div role="tabpanel" className="sm:min-h-[560px]" aria-label={tab === "addons" ? addonTabLabel : tr(TABS.find((t) => t.value === tab)?.label || "")}>
         {tab === "overview" && <OverviewTab inst={inst} nodes={nodes} />}
         {tab === "console" && <ConsoleTab key={name} name={name} running={running} />}
         {tab === "files" && canOperateInstances && <FilesTab key={name} name={name} />}

@@ -5,6 +5,7 @@ import { Check, Copy, Loader2, Minus, X } from "lucide-react";
 import { formatBytes } from "../../../console/lib/format";
 import { LogStreamState, subscribeTaskLogStream } from "../../../console/lib/ws";
 import { Badge, Button, Modal, Switch } from "../ui";
+import { useWebI18n, trWeb } from "@/app/lib/i18n";
 
 const MAX_LINES = 1200;
 const MAX_PAUSED_LINES = 5000;
@@ -119,9 +120,9 @@ export function TaskLogModal({
   onCancel,
   canRetry = false,
   retrying = false,
-  retryLabel = "重新拉取",
+  retryLabel = trWeb("重新拉取"),
   onRetry,
-  backLabel = "关闭",
+  backLabel = trWeb("关闭"),
 }: {
   open: boolean;
   onClose: () => void;
@@ -149,6 +150,7 @@ export function TaskLogModal({
   onRetry?: () => void;
   backLabel?: string;
 }) {
+  const { t, tf } = useWebI18n();
   const [lines, setLines] = useState<TaskLogLine[]>([]);
   const [streamState, setStreamState] = useState<LogStreamState>("connecting");
   const [autoScroll, setAutoScroll] = useState(true);
@@ -282,8 +284,8 @@ export function TaskLogModal({
 
   const fullDescription =
     description && taskId
-      ? `${description} · 任务 ${taskId}`
-      : description || (taskId ? `任务 ${taskId}` : undefined);
+      ? tf("{description} · 任务 {taskId}", { description, taskId })
+      : description || (taskId ? tf("任务 {taskId}", { taskId }) : undefined);
 
   const normalizedSteps: TaskStepItem[] =
     steps && steps.length > 0
@@ -320,15 +322,15 @@ export function TaskLogModal({
   const footerMeta = (() => {
     if (isActive) return null;
     if (focusStep.status === "failed") {
-      return `已在第 ${focusStepIndex + 1} / ${normalizedSteps.length} 步中止`;
+      return tf("已在第 {v0} / {length} 步中止", { v0: focusStepIndex + 1, length: normalizedSteps.length });
     }
     if (focusStep.status === "cancelled") {
-      return `已在第 ${focusStepIndex + 1} / ${normalizedSteps.length} 步取消`;
+      return tf("已在第 {v0} / {length} 步取消", { v0: focusStepIndex + 1, length: normalizedSteps.length });
     }
     if (byteSummary) {
-      return `全部 ${normalizedSteps.length} 步已完成 · ${byteSummary}`;
+      return tf("全部 {length} 步已完成 · {byteSummary}", { length: normalizedSteps.length, byteSummary });
     }
-    return `全部 ${normalizedSteps.length} 步已完成`;
+    return tf("全部 {length} 步已完成", { length: normalizedSteps.length });
   })();
 
   const focusHeaderTone =
@@ -376,22 +378,22 @@ export function TaskLogModal({
           <div className="flex items-center gap-3">
             {isActive ? (
               <div className="flex items-center gap-2">
-                <Switch id={autoScrollId} label="自动滚动" checked={autoScroll} onChange={handleAutoScrollChange} />
+                <Switch id={autoScrollId} label={t("自动滚动")} checked={autoScroll} onChange={handleAutoScrollChange} />
                 <label htmlFor={autoScrollId} className="cursor-pointer select-none text-xs font-medium text-[#5B6075]">
-                  自动滚动
+                  {t("自动滚动")}
                 </label>
               </div>
             ) : (
               footerMeta && <span className="text-xs text-[#8A90A6]">{footerMeta}</span>
             )}
             {streamState === "error" && (
-              <span className="text-xs text-[#B42318]">连接中断，正在重连...</span>
+              <span className="text-xs text-[#B42318]">{t("连接中断，正在重连...")}</span>
             )}
           </div>
           <div className="flex items-center gap-2">
             {canCancel && onCancel && (
               <Button type="button" variant="danger" loading={cancelling} onClick={onCancel}>
-                取消任务
+                {t("取消任务")}
               </Button>
             )}
             {canRetry && onRetry && (
@@ -422,7 +424,7 @@ export function TaskLogModal({
               <StepStatusIcon status={step.status} />
               <span className="truncate font-medium text-[#2D3247]">{step.label}</span>
             </div>
-            <span className="shrink-0 text-xs text-[#8A90A6]">已完成</span>
+            <span className="shrink-0 text-xs text-[#8A90A6]">{t("已完成")}</span>
           </div>
         ))}
 
@@ -487,7 +489,7 @@ export function TaskLogModal({
                     ) : (
                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    {copiedLogs ? "已复制" : "复制日志"}
+                    {copiedLogs ? t("已复制") : t("复制日志")}
                   </button>
                 )}
               </div>
@@ -520,13 +522,13 @@ export function TaskLogModal({
             {isActive && (
               <div className="mt-2">
                 {isIndeterminate ? (
-                  <progress max={100} className="gp-progress gp-progress-accent w-full" aria-label="任务执行进度" />
+                  <progress max={100} className="gp-progress gp-progress-accent w-full" aria-label={t("任务执行进度")} />
                 ) : (
                   <progress
                     max={100}
                     value={clampedProgress}
                     className="gp-progress gp-progress-accent w-full"
-                    aria-label="任务执行进度"
+                    aria-label={t("任务执行进度")}
                   />
                 )}
               </div>
@@ -537,16 +539,16 @@ export function TaskLogModal({
             ref={terminalRef}
             tabIndex={0}
             role="region"
-            aria-label="步骤日志内容"
+            aria-label={t("步骤日志内容")}
             className="h-[260px] overflow-y-auto [overflow-anchor:none] bg-[#0E1220] px-4 py-3 font-mono text-xs leading-relaxed text-[#DCE3FA] [color-scheme:dark] [scrollbar-width:thin] [scrollbar-color:#2D3554_transparent] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2B3AE8]"
           >
             {lines.length === 0 && !showTerminalErrorTail ? (
               <div className="flex h-full items-center justify-center text-[#7D859F]">
                 {streamState === "connecting"
-                  ? "正在加载日志..."
+                  ? t("正在加载日志...")
                   : isActive
-                    ? "等待日志输出..."
-                    : "暂无日志输出"}
+                    ? t("等待日志输出...")
+                    : t("暂无日志输出")}
               </div>
             ) : (
               <div className="space-y-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -575,7 +577,7 @@ export function TaskLogModal({
               <StepStatusIcon status={step.status} />
               <span className="truncate">{step.label}</span>
             </div>
-            <span className="shrink-0 text-xs">等待中</span>
+            <span className="shrink-0 text-xs">{t("等待中")}</span>
           </div>
         ))}
       </div>

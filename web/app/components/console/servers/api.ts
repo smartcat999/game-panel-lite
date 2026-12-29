@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { trWeb, trfWeb } from "@/app/lib/i18n";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { errorMessage, localizeApiError } from "../../../console/lib/session";
 import { buildWsUrl } from "../../../console/lib/ws";
@@ -94,7 +95,7 @@ export function useServerActions() {
 
   const putState = useCallback(
     async (name: string, desired: "Running" | "Stopped" | "Restart") => {
-      const fallback = desired === "Running" ? "启动失败" : desired === "Restart" ? "重启失败" : "停止失败";
+      const fallback = desired === "Running" ? trWeb("启动失败") : desired === "Restart" ? trWeb("重启失败") : trWeb("停止失败");
       const res = await apiFetch(`${instancePath(tenant, name)}/state`, {
         method: "PUT",
         body: JSON.stringify({ state: desired }),
@@ -111,12 +112,14 @@ export function useServerActions() {
       await putState(name, desired);
       toast(
         "success",
-        desired === "Running" ? `${name} 正在启动，稍等片刻就能连接` : `${name} 正在停止，存档会在停止前保存`,
+        desired === "Running"
+          ? trfWeb("{name} 正在启动，稍等片刻就能连接", { name })
+          : trfWeb("{name} 正在停止，存档会在停止前保存", { name }),
       );
       await reloadInstances();
       return true;
     } catch (err) {
-      toast("error", `${msg(err, "操作失败")}，请稍后重试`);
+      toast("error", trfWeb("{reason}，请稍后重试", { reason: msg(err, trWeb("操作失败")) }));
       return false;
     } finally {
       mark(name);
@@ -129,11 +132,11 @@ export function useServerActions() {
     mark(name, "restart");
     try {
       await putState(name, "Restart");
-      toast("success", `${name} 正在重启`);
+      toast("success", trfWeb("{name} 正在重启", { name }));
       await reloadInstances();
       return true;
     } catch (err) {
-      toast("error", `重启没有完成：${msg(err, "未知错误")}。可以手动再点一次启动`);
+      toast("error", trfWeb("重启没有完成：{reason}。可以手动再点一次启动", { reason: msg(err, trWeb("未知错误")) }));
       return false;
     } finally {
       mark(name);
@@ -145,12 +148,12 @@ export function useServerActions() {
     mark(name, "delete");
     try {
       const res = await apiFetch(instancePath(tenant, name), { method: "DELETE" });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除失败"));
-      toast("success", `服务器 ${name} 已删除`);
+      if (!res.ok) throw new Error(await errorMessage(res, trWeb("删除失败")));
+      toast("success", trfWeb("服务器 {name} 已删除", { name }));
       await reloadInstances();
       return true;
     } catch (err) {
-      toast("error", `${msg(err, "删除失败")}，请稍后重试`);
+      toast("error", trfWeb("{reason}，请稍后重试", { reason: msg(err, trWeb("删除失败")) }));
       return false;
     } finally {
       mark(name);
@@ -211,13 +214,13 @@ export function useServerActions() {
         current = (await latestRes.json()) as InstanceItem;
       }
       if (!res || !res.ok) {
-        throw new Error(res ? await errorMessage(res, "保存配置失败") : "保存配置失败");
+        throw new Error(res ? await errorMessage(res, trWeb("保存配置失败")) : trWeb("保存配置失败"));
       }
-      if (successMsg) toast("success", successMsg);
+      if (successMsg) toast("success", trWeb(successMsg));
       await reloadInstances();
       return true;
     } catch (err) {
-      toast("error", `${msg(err, "保存配置失败")}，请稍后重试`);
+      toast("error", trfWeb("{reason}，请稍后重试", { reason: msg(err, trWeb("保存配置失败")) }));
       return false;
     } finally {
       mark(name);
@@ -234,11 +237,11 @@ export function useServerShell(name: string) {
   const fetchLogs = useCallback(async (): Promise<string> => {
     try {
       const res = await apiFetch(`${instancePath(tenant, name)}/log?tailLines=200`);
-      if (!res.ok) return `读取日志失败：${await errorMessage(res, "服务器暂时无法响应")}`;
+      if (!res.ok) return trfWeb("读取日志失败：{reason}", { reason: await errorMessage(res, trWeb("服务器暂时无法响应")) });
       const text = await res.text();
-      return text || "暂无日志输出";
+      return text || trWeb("暂无日志输出");
     } catch (err) {
-      return `读取日志失败：${msg(err, "网络异常")}`;
+      return trfWeb("读取日志失败：{reason}", { reason: msg(err, trWeb("网络异常")) });
     }
   }, [apiFetch, tenant, name]);
 
@@ -249,7 +252,7 @@ export function useServerShell(name: string) {
   const streamLogs = useCallback(
     async (onChunk: (text: string) => void, signal: AbortSignal, tailLines = 200): Promise<void> => {
       const res = await apiFetch(`${instancePath(tenant, name)}/log?follow=true&tailLines=${tailLines}`, { signal });
-      if (!res.ok) throw new Error(await errorMessage(res, "读取日志失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, trWeb("读取日志失败")));
       if (!res.body) {
         onChunk(await res.text());
         return;
@@ -278,11 +281,11 @@ export function useServerShell(name: string) {
           body: JSON.stringify({ command: ["sh", "-c", command] }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) return { ok: false, output: localizeApiError(data?.message || "", res.status, "命令执行失败") };
+        if (!res.ok) return { ok: false, output: localizeApiError(data?.message || "", res.status, trWeb("命令执行失败")) };
         const output: string = data?.output ?? "";
-        return { ok: true, output: output.trim() ? output : "(命令执行成功，无输出)" };
+        return { ok: true, output: output.trim() ? output : trWeb("(命令执行成功，无输出)") };
       } catch (err) {
-        return { ok: false, output: msg(err, "命令执行异常") };
+        return { ok: false, output: msg(err, trWeb("命令执行异常")) };
       }
     },
     [apiFetch, tenant, name],
@@ -291,7 +294,7 @@ export function useServerShell(name: string) {
   const sendGameCommand = useCallback(
     async (gameCommand: string, delivery?: string): Promise<{ ok: boolean; output: string }> => {
       const trimmed = gameCommand.trim();
-      if (!trimmed) return { ok: false, output: "指令不能为空" };
+      if (!trimmed) return { ok: false, output: trWeb("指令不能为空") };
       const channel = (delivery || "stdin").trim();
       let argv: string[];
       if (!channel || channel === "stdin") {
@@ -308,10 +311,10 @@ export function useServerShell(name: string) {
           body: JSON.stringify({ command: argv }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) return { ok: false, output: localizeApiError(data?.message || "", res.status, "指令发送失败") };
+        if (!res.ok) return { ok: false, output: localizeApiError(data?.message || "", res.status, trWeb("指令发送失败")) };
         return { ok: true, output: data?.output ?? "" };
       } catch (err) {
-        return { ok: false, output: msg(err, "指令发送异常") };
+        return { ok: false, output: msg(err, trWeb("指令发送异常")) };
       }
     },
     [apiFetch, tenant, name],
@@ -332,7 +335,8 @@ async function ensureOk(res: Response, fallback: string) {
     /* plain text */
   }
   const localized = localizeApiError(message, res.status, fallback);
-  throw new Error(localized.startsWith(fallback) ? localized : `${fallback}：${localized}`);
+  const trFallback = trWeb(fallback);
+  throw new Error(localized.startsWith(trFallback) ? localized : trfWeb("{fallback}：{reason}", { fallback: trFallback, reason: localized }));
 }
 
 /** Ticket actions accepted by node-agent; "delete" maps to HTTP DELETE on the agent. */
@@ -441,10 +445,10 @@ async function xhrPutBlob(
         onProgress?.(100);
         resolve();
       } else {
-        reject(new Error(`上传文件失败（HTTP ${xhr.status}）`));
+        reject(new Error(trfWeb("上传文件失败（HTTP {status}）", { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error(networkErrMsg));
+    xhr.onerror = () => reject(new Error(trWeb(networkErrMsg)));
     xhr.send(body);
   });
 }
@@ -460,17 +464,17 @@ export function useServerFiles(name: string) {
       });
       const ticketBody = await ticketRes.json().catch(() => ({}));
       if (!ticketRes.ok) {
-        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, "获取文件访问凭证失败"));
+        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, trWeb("获取文件访问凭证失败")));
       }
       const directURL: string = ticketBody?.directURL || "";
-      if (!directURL) throw new Error("服务器所在节点没有返回文件访问地址");
+      if (!directURL) throw new Error(trWeb("服务器所在节点没有返回文件访问地址"));
       const url = toSameOriginDirectURL(directURL);
       url.searchParams.set("path", path);
       try {
         // Plain fetch: the signed ticket authorizes the request, no console bearer token needed.
         return await fetch(url.toString(), init);
       } catch {
-        throw new Error("无法连接到服务器所在节点，请检查网络后重试");
+        throw new Error(trWeb("无法连接到服务器所在节点，请检查网络后重试"));
       }
     },
     [apiFetch, tenant, name],
@@ -547,10 +551,10 @@ export function useServerFiles(name: string) {
       });
       const ticketBody = await ticketRes.json().catch(() => ({}));
       if (!ticketRes.ok) {
-        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, "获取文件访问凭证失败"));
+        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, trWeb("获取文件访问凭证失败")));
       }
       const directURL: string = ticketBody?.directURL || "";
-      if (!directURL) throw new Error("服务器所在节点没有返回文件访问地址");
+      if (!directURL) throw new Error(trWeb("服务器所在节点没有返回文件访问地址"));
       const url = toSameOriginDirectURL(directURL);
       url.searchParams.set("path", path);
       await xhrPutBlob(
@@ -572,10 +576,10 @@ export function useServerFiles(name: string) {
       });
       const ticketBody = await ticketRes.json().catch(() => ({}));
       if (!ticketRes.ok) {
-        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, "获取文件访问凭证失败"));
+        throw new Error(localizeApiError(ticketBody?.message || "", ticketRes.status, trWeb("获取文件访问凭证失败")));
       }
       const directURL: string = ticketBody?.directURL || "";
-      if (!directURL) throw new Error("服务器所在节点没有返回文件访问地址");
+      if (!directURL) throw new Error(trWeb("服务器所在节点没有返回文件访问地址"));
       const url = toSameOriginDirectURL(directURL);
       url.searchParams.set("path", path);
       url.searchParams.set("download", "1");
@@ -677,7 +681,7 @@ export function useServerFiles(name: string) {
       await ensureOk(res, "获取备份下载链接失败");
       const body = await res.json().catch(() => ({}));
       const directURL: string = body?.directURL || "";
-      if (!directURL) throw new Error("未返回备份下载地址");
+      if (!directURL) throw new Error(trWeb("未返回备份下载地址"));
       const downloadURL = toSameOriginDirectURL(directURL).toString();
 
       const cleanPath = path.split("?")[0];
@@ -749,20 +753,20 @@ export function useServerFiles(name: string) {
         const message: string = slot?.message || "";
         if (stage === "Failed" || phase === "Deleting" || phase === "Deleted") {
           await cancelPending(operationID, objectPath);
-          throw new Error(message || "工作区备份配额不足，无法上传备份");
+          throw new Error(message || trWeb("工作区备份配额不足，无法上传备份"));
         }
         if (signal?.aborted) {
           await cancelPending(operationID, objectPath);
-          throw new Error("已取消上传");
+          throw new Error(trWeb("已取消上传"));
         }
         if (Date.now() >= deadline) {
           await cancelPending(operationID, objectPath);
-          throw new Error("等待备份配额校验超时，请稍后重试");
+          throw new Error(trWeb("等待备份配额校验超时，请稍后重试"));
         }
         await new Promise((resolve) => setTimeout(resolve, 300));
         if (signal?.aborted) {
           await cancelPending(operationID, objectPath);
-          throw new Error("已取消上传");
+          throw new Error(trWeb("已取消上传"));
         }
         slot = await requestSlot(operationID, objectPath);
         directURL = slot?.directURL || "";

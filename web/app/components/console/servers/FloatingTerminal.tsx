@@ -40,6 +40,7 @@ import type {
 import { Button, IconButton, Input, Meter, Segmented, Select, focusRing } from "../ui";
 import { useServerActions, useServerShell } from "./api";
 import { CONFIG_OPTIONS_SOURCE_ADDON_MAPS, mergeDynamicFieldOptions, useAddonMapOptions } from "./shared";
+import { getWebLocale, useWebI18n, trfWeb } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -127,12 +128,12 @@ function inferAppId(inst: InstanceItem, catalog: AppItem[]): string | undefined 
 function formatClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return d.toLocaleTimeString(getWebLocale() === "en" ? "en-US" : "zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function formatCores(millicores: number): string {
   const cores = Math.max(0, millicores) / 1000;
-  return `${cores.toFixed(2).replace(/\.?0+$/, "")} 核`;
+  return trfWeb("{replace} 核", { replace: cores.toFixed(2).replace(/\.?0+$/, "") });
 }
 
 function windowDurationMs(w: WindowKey): number {
@@ -168,6 +169,7 @@ function MetricAreaChart({
   formatValue: (v: number) => string;
   formatSample?: (s: MetricSample) => string;
 }) {
+  const { t } = useWebI18n();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const valueOfRef = useRef(valueOf);
   valueOfRef.current = valueOf;
@@ -202,7 +204,7 @@ function MetricAreaChart({
   if (!points.length) {
     return (
       <div className="flex h-[72px] items-center justify-center rounded-xl bg-[#F7F8FC] text-xs text-[#8A90A6]">
-        暂无采样数据
+        {t("暂无采样数据")}
       </div>
     );
   }
@@ -291,6 +293,7 @@ export function FloatingTerminal({
   mode?: WorkbenchMode;
   onModeChange?: (next: WorkbenchMode) => void;
 }) {
+  const { t: tr, tf } = useWebI18n();
   const { tenant, apiFetch, apps } = useConsole();
   const { sendGameCommand } = useServerShell(name);
   const { updateSpec } = useServerActions();
@@ -511,13 +514,13 @@ export function FloatingTerminal({
   // Custom Command Builder Sub-View state
   const [builderOpen, setBuilderOpen] = useState(false);
   const [customTitle, setCustomTitle] = useState("");
-  const [customGroup, setCustomGroup] = useState("常用指令");
+  const [customGroup, setCustomGroup] = useState(tr("常用指令"));
   const [customTemplate, setCustomTemplate] = useState("");
   const [customParamMeta, setCustomParamMeta] = useState<Record<string, { label: string; defaultValue: string }>>({
-    player: { label: "目标玩家", defaultValue: "" },
-    item: { label: "物品代码", defaultValue: "" },
-    count: { label: "数量", defaultValue: "1" },
-    msg: { label: "公告内容", defaultValue: "" },
+    player: { label: tr("目标玩家"), defaultValue: "" },
+    item: { label: tr("物品代码"), defaultValue: "" },
+    count: { label: tr("数量"), defaultValue: "1" },
+    msg: { label: tr("公告内容"), defaultValue: "" },
   });
   const customInputRef = useRef<HTMLInputElement>(null);
   const cursorPosRef = useRef<{ start: number; end: number } | null>(null);
@@ -525,11 +528,11 @@ export function FloatingTerminal({
   const categories = useMemo(() => {
     const groups: string[] = [];
     for (const a of mergedActions) {
-      const g = (a.group || "常用指令").trim();
+      const g = (a.group || tr("常用指令")).trim();
       if (g && !groups.includes(g)) groups.push(g);
     }
     return groups;
-  }, [mergedActions]);
+  }, [mergedActions, tr]);
 
   const filteredActions = useMemo(() => {
     const q = cmdSearch.trim().toLowerCase();
@@ -561,14 +564,14 @@ export function FloatingTerminal({
       const res = await sendGameCommand(payload, consoleDelivery);
       setSendingCmd(false);
       if (sentTimerRef.current) clearTimeout(sentTimerRef.current);
-      const targetPrefix = consoleTargets.length > 1 && activeTarget ? `[${activeTarget.label}] ` : "";
+      const targetPrefix = consoleTargets.length > 1 && activeTarget ? `[${tr(activeTarget.label)}] ` : "";
       setSentBadge({
-        text: res.ok ? `✓ 已发送 ${targetPrefix}${trimmed}` : `发送失败: ${res.output}`,
+        text: res.ok ? tf("✓ 已发送 {targetPrefix}{trimmed}", { targetPrefix, trimmed }) : tf("发送失败: {output}", { output: res.output }),
         ok: res.ok,
       });
       sentTimerRef.current = setTimeout(() => setSentBadge(null), 3000);
     },
-    [running, sendingCmd, activeTarget, consoleTargets.length, sendGameCommand, consoleDelivery],
+    [running, sendingCmd, activeTarget, consoleTargets.length, sendGameCommand, consoleDelivery, tr, tf],
   );
 
   const toggleStarAction = useCallback(
@@ -642,7 +645,7 @@ export function FloatingTerminal({
     const newAction: AppConsoleAction = {
       id: `custom-${Date.now()}`,
       title,
-      group: customGroup.trim() || "常用指令",
+      group: customGroup.trim() || tr("常用指令"),
       command: cmd,
       starred: true,
       params,
@@ -838,7 +841,7 @@ export function FloatingTerminal({
       {
         key: "metrics",
         icon: <Activity className="h-4 w-4" />,
-        title: "实时监控",
+        title: tr("实时监控"),
         active: stage === "panel" && activeMode === "metrics",
         onSelect: () => openTool("metrics"),
       },
@@ -848,14 +851,14 @@ export function FloatingTerminal({
         {
           key: "commands",
           icon: <Zap className="h-4 w-4" />,
-          title: "快捷指令",
+          title: tr("快捷指令"),
           active: stage === "panel" && activeMode === "commands",
           onSelect: () => openTool("commands"),
         },
         {
           key: "terminal",
           icon: <Terminal className="h-4 w-4" />,
-          title: "Web 终端",
+          title: tr("Web 终端"),
           active: stage === "panel" && activeMode === "terminal",
           onSelect: () => openTool("terminal"),
         },
@@ -863,35 +866,35 @@ export function FloatingTerminal({
     }
     return [
       {
-        title: "实例工具",
+        title: tr("实例工具"),
         badge: (
           <span className={cx("font-semibold", running ? "text-[#1F9D55]" : "text-[#8C93A8]")}>
-            {running ? "● 运行中" : "● 未运行"}
+            {running ? tr("● 运行中") : tr("● 未运行")}
           </span>
         ),
         items: serverItems,
       },
       {
-        title: "日志与审计",
+        title: tr("日志与审计"),
         items: [
           {
             key: "logs",
             icon: <LogIcon className="h-4 w-4" />,
-            title: "日志查询",
+            title: tr("日志查询"),
             active: stage === "panel" && activeMode === "logs",
             onSelect: () => openTool("logs"),
           },
           {
             key: "audits",
             icon: <Clock className="h-4 w-4" />,
-            title: "操作审计",
+            title: tr("操作审计"),
             active: stage === "panel" && activeMode === "audits",
             onSelect: () => openTool("audits"),
           },
         ],
       },
     ];
-  }, [canExec, running, stage, activeMode, setMode]);
+  }, [canExec, running, stage, activeMode, setMode, tr]);
 
   useEffect(() => {
     const onOpenToolbox = (ev: Event) => {
@@ -928,17 +931,17 @@ export function FloatingTerminal({
 
   const activeToolTitle =
     activeMode === "metrics"
-      ? "实时监控"
+      ? tr("实时监控")
       : activeMode === "commands"
-        ? "快捷指令"
+        ? tr("快捷指令")
         : activeMode === "terminal"
-          ? "Web 终端"
+          ? tr("Web 终端")
           : activeMode === "logs"
-            ? "日志查询"
-            : "操作审计";
+            ? tr("日志查询")
+            : tr("操作审计");
 
   const activeToolScope =
-    activeMode === "logs" || activeMode === "audits" ? tenant || "当前工作区" : name;
+    activeMode === "logs" || activeMode === "audits" ? tenant || tr("当前工作区") : name;
   const isWideModal = activeMode === "logs" || activeMode === "audits";
 
   return (
@@ -989,10 +992,10 @@ export function FloatingTerminal({
                     )}
                   >
                     <ArrowLeft className="h-3 w-3" />
-                    <span>返回指令</span>
+                    <span>{tr("返回指令")}</span>
                   </button>
                   <span className="h-4 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
-                  <span className="truncate text-[13px] font-semibold text-[#14161F]">添加自定义指令</span>
+                  <span className="truncate text-[13px] font-semibold text-[#14161F]">{tr("添加自定义指令")}</span>
                 </>
               ) : (
                 <>
@@ -1005,7 +1008,7 @@ export function FloatingTerminal({
                     )}
                   >
                     <ArrowLeft className="h-3 w-3" />
-                    <span>工具箱</span>
+                    <span>{tr("工具箱")}</span>
                   </button>
                   <span className="h-4 w-px shrink-0 bg-[#E3E6F2]" aria-hidden />
                   <span
@@ -1058,7 +1061,7 @@ export function FloatingTerminal({
                               : "text-[#5B6075]",
                         )}
                       >
-                        {termStatus === "connecting" ? "连接中" : termStatus === "error" ? "连接异常" : "已断开"}
+                        {termStatus === "connecting" ? tr("连接中") : termStatus === "error" ? tr("连接异常") : tr("已断开")}
                       </span>
                     )}
                 </>
@@ -1067,20 +1070,20 @@ export function FloatingTerminal({
 
             <div className="flex shrink-0 items-center gap-1.5">
               {activeMode === "metrics" && (
-                <Segmented size="sm" label="监控时间窗口" value={windowKey} onChange={setWindowKey} items={WINDOWS} />
+                <Segmented size="sm" label={tr("监控时间窗口")} value={windowKey} onChange={setWindowKey} items={WINDOWS} />
               )}
 
               {activeMode === "commands" && !builderOpen && (
                 <>
                   <Input
                     type="search"
-                    aria-label="搜索游戏指令"
+                    aria-label={tr("搜索游戏指令")}
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
                     value={cmdSearch}
                     onChange={(e) => setCmdSearch(e.target.value)}
-                    placeholder="搜索指令..."
+                    placeholder={tr("搜索指令...")}
                     className="h-[26px] w-28 rounded-[7px] border-[#E3E6F2] bg-white px-2 text-xs [&::-webkit-search-cancel-button]:hidden"
                   />
                   <Button
@@ -1095,7 +1098,7 @@ export function FloatingTerminal({
                     }}
                     className="!h-[26px] !gap-1 !rounded-[7px] !border-[#E3E6F2] !bg-white !px-2 !text-[11px] !font-medium !text-[#14161F] hover:!bg-[#EEF1FA]"
                   >
-                    自定义指令
+                    {tr("自定义指令")}
                   </Button>
                 </>
               )}
@@ -1110,27 +1113,27 @@ export function FloatingTerminal({
                       onClick={() => terminalRef.current?.reconnect()}
                       className="!h-[26px] !gap-1 !rounded-[7px] !border-[#C6D4FF] !bg-[#EEF1FF] !px-2 !text-[11px] !font-semibold !text-[#2B3AE8] hover:!bg-[#2B3AE8] hover:!text-white"
                     >
-                      重新连接
+                      {tr("重新连接")}
                     </Button>
                   )}
                   <button
                     type="button"
-                    title="清空屏幕 (Ctrl+L)"
+                    title={tr("清空屏幕 (Ctrl+L)")}
                     onClick={() => terminalRef.current?.clear()}
                     className={cx(
                       "inline-flex h-[26px] items-center rounded-[7px] border border-[#E3E6F2] bg-white px-2.5 text-[11px] font-medium text-[#14161F] transition-colors hover:bg-[#F2F4FA]",
                       focusRing,
                     )}
                   >
-                    清屏
+                    {tr("清屏")}
                   </button>
                 </>
               )}
 
               <button
                 type="button"
-                title="收起工具箱"
-                aria-label="收起工具箱"
+                title={tr("收起工具箱")}
+                aria-label={tr("收起工具箱")}
                 onClick={() => onOpenChange(false)}
                 className={cx(
                   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[#5B6075] transition-colors hover:bg-[#E8ECF5] hover:text-[#14161F]",
@@ -1149,12 +1152,12 @@ export function FloatingTerminal({
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F7F8FC] px-3.5 py-2">
                   <Segmented
                     size="sm"
-                    label="实例监控视图"
+                    label={tr("实例监控视图")}
                     value={metricsSubView}
                     onChange={setMetricsSubView}
                     items={[
-                      { value: "resources", label: "系统资源" },
-                      { value: "game", label: "游戏指标" },
+                      { value: "resources", label: tr("系统资源") },
+                      { value: "game", label: tr("游戏指标") },
                       ...(listBearingMetric
                         ? [
                             {
@@ -1169,13 +1172,13 @@ export function FloatingTerminal({
                   {metricsSubView === "items" && (
                     <Input
                       type="search"
-                      aria-label="搜索监控条目"
+                      aria-label={tr("搜索监控条目")}
                       autoCorrect="off"
                       autoCapitalize="none"
                       spellCheck={false}
                       value={itemSearch}
                       onChange={(e) => setItemSearch(e.target.value)}
-                      placeholder={`搜索${listBearingMetric?.label.replace(/^在线/, "") || "条目"}...`}
+                      placeholder={tf("搜索{v0}...", { v0: listBearingMetric?.label.replace(/^在线/, "") || tr("条目") })}
                       className="h-7 w-32 rounded-lg border-[#E3E6F2] px-2.5 text-xs sm:w-40 [&::-webkit-search-cancel-button]:hidden"
                     />
                   )}
@@ -1202,29 +1205,32 @@ export function FloatingTerminal({
                       const fmtStat = (v: number) =>
                         Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1)));
 
+                      const metricLabel = tr(m.label);
+                      const metricUnit = m.unit ? tr(m.unit) : "";
+
                       return (
                         <div key={m.id} className="rounded-2xl bg-[#F7F8FC] p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-baseline gap-2">
-                              <span className="text-xs font-medium text-[#5B6075]">{m.label}</span>
+                              <span className="text-xs font-medium text-[#5B6075]">{metricLabel}</span>
                               <span className="font-mono text-sm font-semibold text-[#14161F]">{m.display}</span>
                               {m.max ? (
                                 <span className="font-mono text-[11px] text-[#8A90A6]">
-                                  / {m.max} {m.unit || ""}
+                                  / {m.max} {metricUnit}
                                 </span>
-                              ) : m.unit ? (
-                                <span className="text-[11px] text-[#8A90A6]">{m.unit}</span>
+                              ) : metricUnit ? (
+                                <span className="text-[11px] text-[#8A90A6]">{metricUnit}</span>
                               ) : null}
                             </div>
                             <div className="flex items-center gap-1.5 text-[11px] text-[#5B6075]">
                               <span>
-                                均值 {fmtStat(avgVal)}
-                                {m.unit ? ` ${m.unit}` : ""}
+                                {tr("均值")} {fmtStat(avgVal)}
+                                {metricUnit ? ` ${metricUnit}` : ""}
                               </span>
                               <span className="text-[#C4C8D8]">·</span>
                               <span>
-                                峰值 {fmtStat(peakVal)}
-                                {m.unit ? ` ${m.unit}` : ""}
+                                {tr("峰值")} {fmtStat(peakVal)}
+                                {metricUnit ? ` ${metricUnit}` : ""}
                               </span>
                               {listBearingMetric?.id === m.id && (
                                 <Button
@@ -1233,7 +1239,7 @@ export function FloatingTerminal({
                                   onClick={() => setMetricsSubView("items")}
                                   className="ml-0.5 !h-6 !bg-[#EEF1FF] !px-2 !text-[10.5px] !font-semibold !text-[#2B3AE8] hover:!bg-[#E0E6FF]"
                                 >
-                                  查看列表 ▸
+                                  {tr("查看列表 ▸")}
                                 </Button>
                               )}
                             </div>
@@ -1244,7 +1250,7 @@ export function FloatingTerminal({
                             limit={limitNum}
                             color={color}
                             valueOf={(s) => s.customMetrics?.[m.id] ?? m.value ?? 0}
-                            formatValue={(v) => `${Number(v.toFixed(1))} ${m.unit || ""}`.trim()}
+                            formatValue={(v) => `${Number(v.toFixed(1))} ${metricUnit}`.trim()}
                           />
                         </div>
                       );
@@ -1276,7 +1282,7 @@ export function FloatingTerminal({
                       if (filtered.length === 0) {
                         return (
                           <div className="flex h-full flex-col items-center justify-center px-6 text-center text-xs text-[#8A90A6]">
-                            <p>{q ? "未找到匹配的在线玩家" : `当前暂无${listBearingMetric.label}`}</p>
+                            <p>{q ? tr("未找到匹配的在线玩家") : tf("当前暂无{label}", { label: tr(listBearingMetric.label) })}</p>
                           </div>
                         );
                       }
@@ -1332,7 +1338,7 @@ export function FloatingTerminal({
                                       }}
                                       className="!h-6 !px-2.5 !text-[11px]"
                                     >
-                                      {act.title}
+                                      {tr(act.title)}
                                     </Button>
                                   );
                                 })}
@@ -1366,7 +1372,7 @@ export function FloatingTerminal({
                                       }}
                                       className="!h-6 !px-2.5 !text-[11px]"
                                     >
-                                      {act.title}
+                                      {tr(act.title)}
                                     </Button>
                                   );
                                 })}
@@ -1398,7 +1404,7 @@ export function FloatingTerminal({
                                   }}
                                   className="!h-6 !bg-[#EEF1FF] !px-2.5 !text-[11px] !font-semibold !text-[#2B3AE8] hover:!bg-[#E0E6FF]"
                                 >
-                                  更多指令 ▸
+                                  {tr("更多指令 ▸")}
                                 </Button>
                               </div>
                             )}
@@ -1415,14 +1421,14 @@ export function FloatingTerminal({
                   <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-medium text-[#5B6075]">CPU 负载</span>
+                    <span className="text-xs font-medium text-[#5B6075]">{tr("CPU 负载")}</span>
                     <span className="text-sm font-semibold text-[#14161F]">{formatCores(curCpuMilli)}</span>
                     <span className="text-[11px] text-[#8A90A6]">/ {formatCores(cpuLimitMilli)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-[#5B6075]">
-                    <span>均值 {formatCores(cpuAvgMilli)}</span>
+                    <span>{tr("均值")} {formatCores(cpuAvgMilli)}</span>
                     <span className="text-[#C4C8D8]">·</span>
-                    <span>峰值 {formatCores(cpuPeakMilli)}</span>
+                    <span>{tr("峰值")} {formatCores(cpuPeakMilli)}</span>
                     <span className="rounded-md bg-[#EEF1FF] px-1.5 py-0.5 font-mono font-semibold text-[#2B3AE8]">
                       {cpuPct}%
                     </span>
@@ -1442,14 +1448,14 @@ export function FloatingTerminal({
               <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-medium text-[#5B6075]">内存占用</span>
+                    <span className="text-xs font-medium text-[#5B6075]">{tr("内存占用")}</span>
                     <span className="text-sm font-semibold text-[#14161F]">{formatBytes(curMemBytes)}</span>
                     <span className="text-[11px] text-[#8A90A6]">/ {formatBytes(memLimitBytes)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-[#5B6075]">
-                    <span>均值 {formatBytes(memAvgBytes)}</span>
+                    <span>{tr("均值")} {formatBytes(memAvgBytes)}</span>
                     <span className="text-[#C4C8D8]">·</span>
-                    <span>峰值 {formatBytes(memPeakBytes)}</span>
+                    <span>{tr("峰值")} {formatBytes(memPeakBytes)}</span>
                     <span className="rounded-md bg-[#E7F6EC] px-1.5 py-0.5 font-mono font-semibold text-[#1F7A45]">
                       {memPct}%
                     </span>
@@ -1469,14 +1475,14 @@ export function FloatingTerminal({
               <div className="rounded-2xl bg-[#F7F8FC] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-xs font-medium text-[#5B6075]">网络速率</span>
+                    <span className="text-xs font-medium text-[#5B6075]">{tr("网络速率")}</span>
                     <span className="text-sm font-semibold text-[#14161F] tabular-nums">
                       ↓ {formatRateBytes(curNetRx)} · ↑ {formatRateBytes(curNetTx)}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-[#5B6075] tabular-nums">
                     <span>
-                      峰值 ↓ {formatRateBytes(netRxPeak)} · ↑ {formatRateBytes(netTxPeak)}
+                      {tr("峰值 ↓")} {formatRateBytes(netRxPeak)} · ↑ {formatRateBytes(netTxPeak)}
                     </span>
                   </div>
                 </div>
@@ -1496,12 +1502,12 @@ export function FloatingTerminal({
               {/* Compact Storage Bar */}
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F7F8FC] px-3.5 py-2.5">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-xs font-medium text-[#5B6075]">存储空间</span>
+                  <span className="text-xs font-medium text-[#5B6075]">{tr("存储空间")}</span>
                   <span className="text-xs font-semibold text-[#14161F]">{formatBytes(curDiskBytes)}</span>
                   <span className="text-[11px] text-[#8A90A6]">/ {formatBytes(diskLimitBytes)}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Meter label="存储空间" used={curDiskBytes} max={diskLimitBytes} hideHeader className="w-28" />
+                  <Meter label={tr("存储空间")} used={curDiskBytes} max={diskLimitBytes} hideHeader className="w-28" />
                   <span className="font-mono text-[11px] font-medium text-[#5B6075]">{diskPct}%</span>
                 </div>
               </div>
@@ -1517,20 +1523,20 @@ export function FloatingTerminal({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.3fr_1fr]">
                     <div>
                       <label htmlFor={`ft-title-${name}`} className="mb-1 block text-[11.5px] font-semibold text-[#5B6075]">
-                        指令显示名称
+                        {tr("指令显示名称")}
                       </label>
                       <Input
                         id={`ft-title-${name}`}
                         type="text"
                         value={customTitle}
                         onChange={(e) => setCustomTitle(e.target.value)}
-                        placeholder="如：给指定玩家刷物品"
+                        placeholder={tr("如：给指定玩家刷物品")}
                         className="h-8.5 rounded-lg border-[#E3E6F2] px-3 text-xs"
                       />
                     </div>
                     <div>
                       <label htmlFor={`ft-group-${name}`} className="mb-1 block text-[11.5px] font-semibold text-[#5B6075]">
-                        归属分类
+                        {tr("归属分类")}
                       </label>
                       <Input
                         id={`ft-group-${name}`}
@@ -1538,7 +1544,7 @@ export function FloatingTerminal({
                         list={`custom-groups-${name}`}
                         value={customGroup}
                         onChange={(e) => setCustomGroup(e.target.value)}
-                        placeholder="如：玩家管理"
+                        placeholder={tr("如：玩家管理")}
                         className="h-8.5 rounded-lg border-[#E3E6F2] px-3 text-xs"
                       />
                       <datalist id={`custom-groups-${name}`}>
@@ -1551,7 +1557,7 @@ export function FloatingTerminal({
 
                   <div>
                     <label htmlFor={`ft-tpl-${name}`} className="mb-1 block text-[11.5px] font-semibold text-[#5B6075]">
-                      游戏内指令模板（支持在光标处插入 1 个或多个动态参数）
+                      {tr("游戏内指令模板（支持在光标处插入 1 个或多个动态参数）")}
                     </label>
                     <Input
                       id={`ft-tpl-${name}`}
@@ -1574,11 +1580,11 @@ export function FloatingTerminal({
                           end: e.currentTarget.selectionEnd ?? e.currentTarget.value.length,
                         };
                       }}
-                      placeholder='如：c_give("{{item}}", {{count}})'
+                      placeholder={tr("如：c_give(\"{{item}}\", {{count}})")}
                       className="h-9 rounded-lg border-[#E3E6F2] px-3 font-mono text-xs"
                     />
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-[#8A90A6]">光标处插入变量：</span>
+                      <span className="text-[11px] text-[#8A90A6]">{tr("光标处插入变量：")}</span>
                       {QUICK_VARS.map((v) => (
                         <button
                           key={v.name}
@@ -1590,7 +1596,7 @@ export function FloatingTerminal({
                             focusRing,
                           )}
                         >
-                          + {`{{${v.name}}}`} {v.label}
+                          + {`{{${v.name}}}`} {tr(v.label)}
                         </button>
                       ))}
                     </div>
@@ -1599,9 +1605,9 @@ export function FloatingTerminal({
                   {detectedCustomVars.length > 0 && (
                     <div className="rounded-xl bg-[#F7F8FC] p-3">
                       <div className="mb-2 grid grid-cols-[90px_1fr_1fr] gap-2 text-[11px] font-semibold text-[#5B6075]">
-                        <span>模板变量</span>
-                        <span>输入框中文标题</span>
-                        <span>默认初始值（选填）</span>
+                        <span>{tr("模板变量")}</span>
+                        <span>{tr("输入框中文标题")}</span>
+                        <span>{tr("默认初始值（选填）")}</span>
                       </div>
                       <div className="space-y-2">
                         {detectedCustomVars.map((v) => {
@@ -1613,7 +1619,7 @@ export function FloatingTerminal({
                               </code>
                               <Input
                                 type="text"
-                                aria-label={`${v} 参数中文标题`}
+                                aria-label={tf("{v} 参数中文标题", { v })}
                                 value={meta.label}
                                 onChange={(e) =>
                                   setCustomParamMeta((prev) => ({
@@ -1621,12 +1627,12 @@ export function FloatingTerminal({
                                     [v]: { ...meta, label: e.target.value },
                                   }))
                                 }
-                                placeholder="参数中文名称"
+                                placeholder={tr("参数中文名称")}
                                 className="h-7.5 rounded-lg border-[#E3E6F2] px-2.5 text-xs"
                               />
                               <Input
                                 type="text"
-                                aria-label={`${v} 默认初始值`}
+                                aria-label={tf("{v} 默认初始值", { v })}
                                 value={meta.defaultValue}
                                 onChange={(e) =>
                                   setCustomParamMeta((prev) => ({
@@ -1634,7 +1640,7 @@ export function FloatingTerminal({
                                     [v]: { ...meta, defaultValue: e.target.value },
                                   }))
                                 }
-                                placeholder="选填默认值"
+                                placeholder={tr("选填默认值")}
                                 className="h-7.5 rounded-lg border-[#E3E6F2] px-2.5 text-xs"
                               />
                             </div>
@@ -1652,7 +1658,7 @@ export function FloatingTerminal({
                     onClick={() => setBuilderOpen(false)}
                     className="!text-xs"
                   >
-                    取消
+                    {tr("取消")}
                   </Button>
                   <Button
                     variant="primary"
@@ -1661,7 +1667,7 @@ export function FloatingTerminal({
                     onClick={handleSaveCustomCommand}
                     className="!text-xs"
                   >
-                    保存自定义指令
+                    {tr("保存自定义指令")}
                   </Button>
                 </div>
               </div>
@@ -1672,25 +1678,25 @@ export function FloatingTerminal({
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#E3E6F2] bg-[#F7F8FC] px-3 py-2">
                   <Segmented
                     size="sm"
-                    label="游戏指令分类"
+                    label={tr("游戏指令分类")}
                     value={activeCategory}
                     onChange={setActiveCategory}
                     className="min-w-0 flex-1"
                     items={[
-                      { value: "all", label: "全部" },
-                      { value: "fav", label: "收藏" },
-                      ...categories.map((cat) => ({ value: cat, label: cat })),
+                      { value: "all", label: tr("全部") },
+                      { value: "fav", label: tr("收藏") },
+                      ...categories.map((cat) => ({ value: cat, label: tr(cat) })),
                     ]}
                   />
 
                   {consoleTargets.length > 1 && (
                     <Segmented
                       size="sm"
-                      label="指令投递世界"
+                      label={tr("指令投递世界")}
                       value={activeTarget?.id || consoleTargets[0]?.id || ""}
                       onChange={setActiveTargetId}
                       className="shrink-0"
-                      items={consoleTargets.map((target) => ({ value: target.id, label: target.label }))}
+                      items={consoleTargets.map((target) => ({ value: target.id, label: tr(target.label) }))}
                     />
                   )}
                 </div>
@@ -1699,14 +1705,14 @@ export function FloatingTerminal({
                 <div className="flex-1 divide-y divide-[#EEF0F6] overflow-y-auto">
                   {filteredActions.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center px-6 text-center text-xs text-[#8A90A6]">
-                      <p>当前分类下暂无匹配的游戏指令</p>
+                      <p>{tr("当前分类下暂无匹配的游戏指令")}</p>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setBuilderOpen(true)}
                         className="mt-2 !text-xs !font-semibold !text-[#2B3AE8]"
                       >
-                        + 添加第一条自定义指令
+                        {tr("+ 添加第一条自定义指令")}
                       </Button>
                     </div>
                   ) : (
@@ -1724,8 +1730,8 @@ export function FloatingTerminal({
                             <div className="flex min-w-0 items-center gap-2">
                               <button
                                 type="button"
-                                aria-label={action.starred ? "取消收藏" : "加入收藏"}
-                                title={action.starred ? "取消收藏" : "加入收藏"}
+                                aria-label={action.starred ? tr("取消收藏") : tr("加入收藏")}
+                                title={action.starred ? tr("取消收藏") : tr("加入收藏")}
                                 onClick={() => toggleStarAction(action)}
                                 className={cx(
                                   "shrink-0 rounded p-0.5 transition-colors",
@@ -1738,11 +1744,11 @@ export function FloatingTerminal({
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span className="truncate text-[12.5px] font-semibold text-[#14161F]">
-                                    {action.title}
+                                    {tr(action.title)}
                                   </span>
                                   {activeCategory === "all" && action.group && (
                                     <span className="shrink-0 rounded bg-[#F1F3F9] px-1.5 py-0.2 text-[10.5px] text-[#8A90A6]">
-                                      {action.group}
+                                      {tr(action.group)}
                                     </span>
                                   )}
                                 </div>
@@ -1759,13 +1765,13 @@ export function FloatingTerminal({
                                   onClick={() => void triggerSendGameCommand(action.command)}
                                   className="!h-7 !px-2.5 !text-xs"
                                 >
-                                  执行
+                                  {tr("执行")}
                                 </Button>
                               ) : isEnumSingle ? (
                                 (params[0].options?.length || 0) > 5 ? (
                                   <div className="flex items-center gap-1.5">
                                     <Select
-                                      aria-label={params[0].label || params[0].name}
+                                      aria-label={tr(params[0].label || params[0].name)}
                                       value={
                                         singleInputs[action.id] ??
                                         params[0].defaultValue ??
@@ -1780,7 +1786,7 @@ export function FloatingTerminal({
                                     >
                                       {(params[0].options || []).map((opt) => (
                                         <option key={opt.value} value={opt.value}>
-                                          {opt.label}
+                                          {tr(opt.label)}
                                         </option>
                                       ))}
                                     </Select>
@@ -1804,7 +1810,7 @@ export function FloatingTerminal({
                                       }}
                                       className="!h-7 !px-2.5 !text-xs"
                                     >
-                                      发送
+                                      {tr("发送")}
                                     </Button>
                                   </div>
                                 ) : (
@@ -1825,7 +1831,7 @@ export function FloatingTerminal({
                                             focusRing,
                                           )}
                                         >
-                                          {opt.label}
+                                          {tr(opt.label)}
                                         </button>
                                       );
                                     })}
@@ -1835,7 +1841,7 @@ export function FloatingTerminal({
                                 <div className="flex items-center gap-1.5">
                                   <Input
                                     type={params[0].type === "number" ? "number" : "text"}
-                                    aria-label={params[0].label || params[0].name}
+                                    aria-label={tr(params[0].label || params[0].name)}
                                     value={singleInputs[action.id] ?? params[0].defaultValue ?? ""}
                                     onChange={(e) =>
                                       setSingleInputs((prev) => ({ ...prev, [action.id]: e.target.value }))
@@ -1851,7 +1857,7 @@ export function FloatingTerminal({
                                         void triggerSendGameCommand(resolved);
                                       }
                                     }}
-                                    placeholder={params[0].label || params[0].name}
+                                    placeholder={tr(params[0].label || params[0].name)}
                                     className="h-7 w-32 rounded-lg border-[#E3E6F2] px-2 text-xs"
                                   />
                                   <Button
@@ -1869,7 +1875,7 @@ export function FloatingTerminal({
                                     }}
                                     className="!h-7 !px-2.5 !text-xs"
                                   >
-                                    发送
+                                    {tr("发送")}
                                   </Button>
                                 </div>
                               ) : (
@@ -1882,15 +1888,15 @@ export function FloatingTerminal({
                                     isExpanded && "!border-[#C6D4FF] !bg-[#EEF1FF] !text-[#2B3AE8]",
                                   )}
                                 >
-                                  <span>{params.length} 个参数</span>
+                                  <span>{params.length} {tr("个参数")}</span>
                                   {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                                 </Button>
                               )}
 
                               {isCustom && (
                                 <IconButton
-                                  label="删除自定义指令"
-                                  title="删除自定义指令"
+                                  label={tr("删除自定义指令")}
+                                  title={tr("删除自定义指令")}
                                   onClick={() => deleteCustomAction(action.id)}
                                   className="!h-7 !w-7 !bg-transparent text-[#8A90A6] hover:!bg-[#FDECEC] hover:!text-[#C83A2B]"
                                 >
@@ -1918,7 +1924,7 @@ export function FloatingTerminal({
                                         htmlFor={`ft-mp-${action.id}-${p.name}`}
                                         className="mb-1 block text-[11px] font-semibold text-[#5B6075]"
                                       >
-                                        {p.label || p.name}
+                                        {tr(p.label || p.name)}
                                       </label>
                                       {p.type === "select" && p.options?.length ? (
                                         <Select
@@ -1934,7 +1940,7 @@ export function FloatingTerminal({
                                         >
                                           {p.options.map((o) => (
                                             <option key={o.value} value={o.value}>
-                                              {o.label}
+                                              {tr(o.label)}
                                             </option>
                                           ))}
                                         </Select>
@@ -1967,7 +1973,7 @@ export function FloatingTerminal({
                                   onClick={() => void triggerSendGameCommand(resolveMultiActionCommand(action))}
                                   className="!h-7 shrink-0 !px-3 !text-xs"
                                 >
-                                  发送指令
+                                  {tr("发送指令")}
                                 </Button>
                               </div>
                             </div>
@@ -1991,14 +1997,14 @@ export function FloatingTerminal({
                   <span className="select-none font-mono text-xs text-[#8A90A6]">&gt;</span>
                   <Input
                     type="text"
-                    aria-label="原生游戏指令"
+                    aria-label={tr("原生游戏指令")}
                     autoCorrect="off"
                     autoCapitalize="none"
                     spellCheck={false}
                     value={rawGameCmd}
                     disabled={!running || sendingCmd}
                     onChange={(e) => setRawGameCmd(e.target.value)}
-                    placeholder={!running ? "服务器未运行" : "输入任意原生游戏指令回车发送..."}
+                    placeholder={!running ? tr("服务器未运行") : tr("输入任意原生游戏指令回车发送...")}
                     className="h-7.5 min-w-0 flex-1 rounded-lg border-[#E3E6F2] px-2.5 font-mono text-xs"
                   />
                   <Button
@@ -2008,7 +2014,7 @@ export function FloatingTerminal({
                     disabled={!running || sendingCmd || !rawGameCmd.trim()}
                     className="!h-7.5 !px-3 !text-xs"
                   >
-                    发送
+                    {tr("发送")}
                   </Button>
                 </form>
               </div>
@@ -2035,8 +2041,8 @@ export function FloatingTerminal({
       <div className="fixed bottom-6 right-6 z-40 hidden lg:block">
         <button
           type="button"
-          title={open ? "收起工具箱" : "打开工具箱"}
-          aria-label={open ? "收起工具箱" : "打开工具箱"}
+          title={open ? tr("收起工具箱") : tr("打开工具箱")}
+          aria-label={open ? tr("收起工具箱") : tr("打开工具箱")}
           aria-expanded={open}
           onClick={() => {
             if (open) {

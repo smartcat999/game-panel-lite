@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 import { Check } from "lucide-react";
 import { focusRing } from "../ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -18,8 +19,9 @@ export function Stepper({
   maxReached: number;
   onSelect: (index: number) => void;
 }) {
+  const { t } = useWebI18n();
   return (
-    <ol className="flex items-center gap-2 sm:gap-3" aria-label="创建步骤">
+    <ol className="flex items-center gap-2 sm:gap-3" aria-label={t("创建步骤")}>
       {steps.map((label, i) => {
         const done = i < current;
         const active = i === current;
@@ -50,7 +52,7 @@ export function Stepper({
                 >
                   {done ? <Check className="h-4 w-4" strokeWidth={2.5} /> : i + 1}
                 </span>
-                <span className={cx(active ? "inline" : "hidden sm:inline")}>{label}</span>
+                <span className={cx(active ? "inline" : "hidden sm:inline")}>{t(label)}</span>
               </button>
             </li>
           </Fragment>

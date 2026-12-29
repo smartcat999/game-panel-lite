@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { formatAppCategory } from "../../console/lib/presets";
 import LogoMark from "./LogoMark";
 import VoxelIsland from "./VoxelIsland";
+import { useWebI18n } from "@/app/lib/i18n";
 
 /*
  * Design tokens (Option A, "voxel island")
@@ -72,6 +73,7 @@ export default function LandingPage({
   onEnterConsole,
   onDeploy,
 }: LandingPageProps) {
+  const { t } = useWebI18n();
   const reduce = useReducedMotion();
   const primaryAction = () => (isAuthed ? onEnterConsole() : onLogin());
 
@@ -106,7 +108,7 @@ export default function LandingPage({
             onClick={primaryAction}
             className={`shrink-0 whitespace-nowrap rounded-full border border-[#14161F]/80 px-4 py-2 text-sm font-medium transition-colors hover:bg-[#14161F] hover:text-white active:scale-[0.98] sm:px-5 ${focusRing}`}
           >
-            {isAuthed ? "进入控制台" : "登录"}
+            {isAuthed ? t("进入控制台") : t("登录")}
           </button>
         </div>
       </header>
@@ -120,12 +122,12 @@ export default function LandingPage({
                 {...intro(0.15)}
                 className="text-[44px] font-bold leading-[1.1] tracking-tight sm:text-[56px] lg:text-[64px]"
               >
-                开一台游戏服，
+                {t("开一台游戏服，")}
                 <br />
-                只要十秒
+                {t("只要十秒")}
               </motion.h1>
               <motion.p {...intro(0.3)} className="mt-5 text-lg leading-relaxed text-[#3D4258]">
-                幻兽帕鲁、Minecraft、泰拉瑞亚等热门游戏一键开服，存档自动备份。
+                {t("幻兽帕鲁、Minecraft、泰拉瑞亚等热门游戏一键开服，存档自动备份。")}
               </motion.p>
               <motion.div {...intro(0.45)} className="mt-9">
                 <button
@@ -133,7 +135,7 @@ export default function LandingPage({
                   onClick={() => onDeploy(games[0]?.id)}
                   className={`rounded-full bg-[#2B3AE8] px-9 py-4 text-base font-semibold text-white shadow-[0_14px_30px_-12px_rgba(43,58,232,0.8)] transition-[transform,background-color] hover:-translate-y-0.5 hover:bg-[#2230D0] active:translate-y-0 active:scale-[0.98] ${focusRing}`}
                 >
-                  免费开服
+                  {t("免费开服")}
                 </button>
               </motion.div>
             </div>
@@ -146,15 +148,15 @@ export default function LandingPage({
 
         {/* --------------------------------------------------------- games */}
         <section id="games" className="mx-auto max-w-[1240px] scroll-mt-24 px-6 pb-28 pt-10">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">选一款游戏</h2>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("选一款游戏")}</h2>
           <p className="mt-3 max-w-[46ch] text-base text-[#5B6075]">
-            每款都预装好服务端和推荐配置，点一下就能开。
+            {t("每款都预装好服务端和推荐配置，点一下就能开。")}
           </p>
 
           <div className="-mx-6 mt-10 grid snap-x snap-mandatory auto-cols-[72%] grid-flow-col gap-5 overflow-x-auto px-6 pb-4 sm:auto-cols-[42%] lg:mx-0 lg:grid-flow-row lg:grid-cols-5 lg:overflow-visible lg:px-0">
             {games.map((game) => {
-              const title = game.name;
-              const players = game.tagline || formatAppCategory(game.category);
+              const title = t(game.name);
+              const players = game.tagline ? t(game.tagline) : formatAppCategory(game.category);
               const coverSrc = game.coverImage || `/landing/games/${game.id}.jpg`;
               return (
                 <button
@@ -175,7 +177,7 @@ export default function LandingPage({
                     <div className="text-xl font-bold">{title}</div>
                     <div className="mt-1 text-sm text-white/80">{players}</div>
                     <div className="mt-3 text-xs text-white/70">
-                      推荐 {game.cpu} 核 {formatMem(game.memory)}
+                      {t("推荐")} {game.cpu} {t("核")} {formatMem(game.memory)}
                     </div>
                   </div>
                 </button>
@@ -187,7 +189,7 @@ export default function LandingPage({
         {/* --------------------------------------------------------- steps */}
         <section className="border-y border-[#E3E6F2] bg-white">
           <div className="mx-auto max-w-[1240px] px-6 py-24">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">三步开服</h2>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("三步开服")}</h2>
             <ol className="relative mt-14 grid gap-12 md:grid-cols-3 md:gap-10">
               <div
                 aria-hidden="true"
@@ -198,8 +200,8 @@ export default function LandingPage({
                   <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-[#2B3AE8] text-lg font-bold text-white ring-8 ring-white">
                     {i + 1}
                   </div>
-                  <h3 className="mt-6 text-xl font-semibold">{step.title}</h3>
-                  <p className="mt-2 max-w-[34ch] text-[15px] leading-relaxed text-[#5B6075]">{step.body}</p>
+                  <h3 className="mt-6 text-xl font-semibold">{t(step.title)}</h3>
+                  <p className="mt-2 max-w-[34ch] text-[15px] leading-relaxed text-[#5B6075]">{t(step.body)}</p>
                 </li>
               ))}
             </ol>
@@ -208,20 +210,20 @@ export default function LandingPage({
 
         {/* ------------------------------------------------------ features */}
         <section className="mx-auto max-w-[1240px] px-6 py-28">
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">开完服，剩下的交给我们</h2>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("开完服，剩下的交给我们")}</h2>
 
           <div className="mt-12 grid gap-5 lg:grid-cols-12 lg:grid-rows-2">
             <article className="relative flex min-h-[420px] flex-col overflow-hidden rounded-[28px] bg-[#CDDAFD] lg:col-span-7 lg:row-span-2">
               <div className="relative z-10 p-8 sm:p-10">
-                <h3 className="text-2xl font-bold sm:text-[28px]">存档自动备份，误删也能找回</h3>
+                <h3 className="text-2xl font-bold sm:text-[28px]">{t("存档自动备份，误删也能找回")}</h3>
                 <p className="mt-3 max-w-[40ch] text-base leading-relaxed text-[#3D4258]">
-                  定时把世界存档备份到云端，想回到哪个时间点，一键就能恢复。
+                  {t("定时把世界存档备份到云端，想回到哪个时间点，一键就能恢复。")}
                 </p>
               </div>
               <div className="relative mt-auto h-[300px] sm:h-[380px]">
                 <Image
                   src="/landing/features/backup.jpg"
-                  alt="打开的宝箱和三个漂浮的存档方块"
+                  alt={t("打开的宝箱和三个漂浮的存档方块")}
                   fill
                   sizes="(min-width: 1024px) 680px, 100vw"
                   className="object-cover object-[50%_60%]"
@@ -233,16 +235,16 @@ export default function LandingPage({
               <div className="relative h-28 w-28 shrink-0 sm:h-36 sm:w-36">
                 <Image
                   src="/landing/features/console.jpg"
-                  alt="发着蓝光的小电脑"
+                  alt={t("发着蓝光的小电脑")}
                   fill
                   sizes="144px"
                   className="scale-[1.35] object-cover [mask-image:radial-gradient(closest-side,#000_62%,transparent)]"
                 />
               </div>
               <div>
-                <h3 className="text-xl font-bold">在浏览器里管理服务器</h3>
+                <h3 className="text-xl font-bold">{t("在浏览器里管理服务器")}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-[#3D4258]">
-                  看实时日志、输入控制台命令、在线改配置文件，不用装任何软件。
+                  {t("看实时日志、输入控制台命令、在线改配置文件，不用装任何软件。")}
                 </p>
               </div>
             </article>
@@ -251,16 +253,16 @@ export default function LandingPage({
               <div className="relative h-28 w-28 shrink-0 sm:h-36 sm:w-36">
                 <Image
                   src="/landing/features/connect.jpg"
-                  alt="两座被光桥连起来的小岛"
+                  alt={t("两座被光桥连起来的小岛")}
                   fill
                   sizes="144px"
                   className="scale-[1.25] object-cover [mask-image:radial-gradient(closest-side,#000_62%,transparent)]"
                 />
               </div>
               <div>
-                <h3 className="text-xl font-bold">专属地址，好友直连</h3>
+                <h3 className="text-xl font-bold">{t("专属地址，好友直连")}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-[#2E3450]">
-                  每台服务器都有独立的公网端口，延迟低，连接稳。
+                  {t("每台服务器都有独立的公网端口，延迟低，连接稳。")}
                 </p>
               </div>
             </article>
@@ -270,8 +272,8 @@ export default function LandingPage({
         {/* --------------------------------------------------------- plans */}
         <section className="bg-white border-t border-[#E3E6F2]">
           <div className="mx-auto max-w-[1240px] px-6 py-28">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">按人数选配置</h2>
-            <p className="mt-3 max-w-[46ch] text-base text-[#5B6075]">配置可以随时升级，存档不受影响。</p>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("按人数选配置")}</h2>
+            <p className="mt-3 max-w-[46ch] text-base text-[#5B6075]">{t("配置可以随时升级，存档不受影响。")}</p>
 
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {plans.map((plan) => {
@@ -288,14 +290,14 @@ export default function LandingPage({
                     <div className="flex items-center justify-between">
                       <span className="text-[15px] font-semibold">{plan.label}</span>
                       {recommended && (
-                        <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium">推荐</span>
+                        <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium">{t("推荐")}</span>
                       )}
                     </div>
                     <div className="mt-6 text-[34px] font-bold leading-none tabular-nums">
-                      {plan.cpu} 核 {formatMem(plan.memory)}
+                      {plan.cpu} {t("核")} {formatMem(plan.memory)}
                     </div>
                     <div className={`mt-2 text-sm ${recommended ? "text-white/75" : "text-[#5B6075]"}`}>
-                      {formatMem(plan.storage)} 存储空间
+                      {formatMem(plan.storage)} {t("存储空间")}
                     </div>
                     <p className={`mt-6 flex-1 text-[15px] leading-relaxed ${recommended ? "text-white/90" : "text-[#3D4258]"}`}>
                       {plan.desc.replace(/~/g, "–")}
@@ -309,7 +311,7 @@ export default function LandingPage({
                           : "border border-[#14161F]/15 bg-white hover:border-[#2B3AE8] hover:text-[#2B3AE8]"
                       }`}
                     >
-                      选择此配置
+                      {t("选择此配置")}
                     </button>
                   </div>
                 );

@@ -50,11 +50,12 @@ import {
   isTerminalBackupPhase,
   splitSubtreeDirs,
 } from "./backupUtils";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 function formatNextBackupHint(inst: InstanceItem): string {
   const policy = inst.spec.backupPolicy;
   if (!policy?.enabled) return "";
-  if (inst.status?.phase !== "Running") return "运行后自动执行";
+  if (inst.status?.phase !== "Running") return trWeb("运行后自动执行");
   const hours = policy.intervalHours && policy.intervalHours > 0 ? policy.intervalHours : 24;
   let lastMs = 0;
   for (const b of inst.status?.backups || []) {
@@ -71,9 +72,9 @@ function formatNextBackupHint(inst: InstanceItem): string {
     const t = new Date(inst.metadata.creationTimestamp).getTime();
     if (!Number.isNaN(t)) lastMs = t;
   }
-  if (!lastMs) return "即将执行";
+  if (!lastMs) return trWeb("即将执行");
   const nextMs = lastMs + hours * 3600 * 1000;
-  if (nextMs <= Date.now()) return "即将执行";
+  if (nextMs <= Date.now()) return trWeb("即将执行");
   const nextDate = new Date(nextMs);
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -87,9 +88,9 @@ function formatNextBackupHint(inst: InstanceItem): string {
     nextDate.getFullYear() === tomorrow.getFullYear() &&
     nextDate.getMonth() === tomorrow.getMonth() &&
     nextDate.getDate() === tomorrow.getDate();
-  if (isToday) return `下次今日 ${hm}`;
-  if (isTomorrow) return `下次明日 ${hm}`;
-  return `下次 ${pad(nextDate.getMonth() + 1)}-${pad(nextDate.getDate())} ${hm}`;
+  if (isToday) return trfWeb("下次今日 {hm}", { hm });
+  if (isTomorrow) return trfWeb("下次明日 {hm}", { hm });
+  return trfWeb("下次 {v0}-{v1} {hm}", { v0: pad(nextDate.getMonth() + 1), v1: pad(nextDate.getDate()), hm });
 }
 
 export function BackupTab({
@@ -103,6 +104,7 @@ export function BackupTab({
   running?: boolean;
   onOpenConsole?: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   const name = inst.metadata.name;
   const isRunning = running ?? inst.status?.phase === "Running";
   const { apiFetch, toast, reloadInstances, quota, token, tenant } = useConsole();
@@ -143,7 +145,7 @@ export function BackupTab({
     const nextRestore: Record<string, string> = {};
     for (const [oldPath, oldPhase] of Object.entries(prev)) {
       if (oldPhase === "Deleting" && !backups.some((item) => item.path === oldPath)) {
-        toast("success", `备份「${formatBackupDisplayName(oldPath, name)}」已删除`);
+        toast("success", tf("备份「{v0}」已删除", { v0: formatBackupDisplayName(oldPath, name) }));
       }
     }
     for (const b of backups) {
@@ -159,14 +161,14 @@ export function BackupTab({
         if (b.saveConfirmation?.status === "Unconfirmed") {
           toast(
             "info",
-            `备份「${displayName}」已归档${sizeText}，但存档落盘未确认：${b.saveConfirmation.warning || "请留意存档一致性"}`,
+            tf("备份「{displayName}」已归档{sizeText}，但存档落盘未确认：{v2}", { displayName, sizeText, v2: b.saveConfirmation.warning || t("请留意存档一致性") }),
           );
         } else {
           toast(
             "success",
             b.imported
-              ? `导入备份「${displayName}」解析完成，可随时恢复`
-              : `备份「${displayName}」创建成功${sizeText}`,
+              ? tf("导入备份「{displayName}」解析完成，可随时恢复", { displayName })
+              : tf("备份「{displayName}」创建成功{sizeText}", { displayName, sizeText }),
           );
         }
       } else if (
@@ -177,18 +179,18 @@ export function BackupTab({
       ) {
         toast(
           "error",
-          b.message || (phase === "InspectFailed" ? `导入备份「${displayName}」解析失败` : `备份「${displayName}」失败`),
+          b.message || (phase === "InspectFailed" ? tf("导入备份「{displayName}」解析失败", { displayName }) : tf("备份「{displayName}」失败", { displayName })),
         );
       }
       if (oldRestore === "Running" && restoreResult === "Succeeded") {
-        toast("success", `存档「${displayName}」恢复完成`);
+        toast("success", tf("存档「{displayName}」恢复完成", { displayName }));
       } else if (oldRestore === "Running" && restoreResult === "Failed") {
-        toast("error", b.lastRestoreMessage || b.message || `存档「${displayName}」恢复失败`);
+        toast("error", b.lastRestoreMessage || b.message || tf("存档「{displayName}」恢复失败", { displayName }));
       }
     }
     prevPhasesRef.current = next;
     prevRestoreRef.current = nextRestore;
-  }, [backups, name, toast]);
+  }, [backups, name, toast, tf, t]);
 
   function openPolicyModal() {
     setPolicyEnabled(Boolean(inst.spec.backupPolicy?.enabled));
@@ -216,7 +218,7 @@ export function BackupTab({
             retentionCount: Number(policyRetention) || 5,
           },
         },
-        policyEnabled ? "自动备份已开启" : "自动备份已关闭",
+        policyEnabled ? t("自动备份已开启") : t("自动备份已关闭"),
       );
       if (ok) setPolicyOpen(false);
     } finally {
@@ -234,15 +236,15 @@ export function BackupTab({
       toast(
         "success",
         mode === "backup"
-          ? `已提交备份请求「${displayName}」，正在后台打包上传`
-          : `已提交恢复请求「${displayName}」，正在后台下载并恢复`,
+          ? tf("已提交备份请求「{displayName}」，正在后台打包上传", { displayName })
+          : tf("已提交恢复请求「{displayName}」，正在后台下载并恢复", { displayName }),
       );
       setActionModalOpen(false);
       setBackupLabel("");
       setRestoreTargetPath(null);
       await reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : mode === "backup" ? "备份失败" : "恢复失败");
+      toast("error", err instanceof Error ? err.message : mode === "backup" ? t("备份失败") : t("恢复失败"));
     } finally {
       setBusy(null);
     }
@@ -259,10 +261,10 @@ export function BackupTab({
     setBusy("delete");
     try {
       await deleteBackup(path);
-      toast("success", "已提交删除请求");
+      toast("success", t("已提交删除请求"));
       await reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除备份失败");
+      toast("error", err instanceof Error ? err.message : t("删除备份失败"));
     } finally {
       setBusy(null);
       setConfirmDeleteTarget(null);
@@ -277,17 +279,17 @@ export function BackupTab({
         `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/tasks/${encodeURIComponent(taskId)}/state`,
         {
           method: "PUT",
-          body: JSON.stringify({ state: "Cancelled", reason: "用户手动取消" }),
+          body: JSON.stringify({ state: "Cancelled", reason: t("用户手动取消") }),
         },
       );
       if (!res.ok) {
         const text = await res.text();
-        throw new Error(text || "取消任务失败");
+        throw new Error(text || t("取消任务失败"));
       }
-      toast("success", "已发送取消请求");
+      toast("success", t("已发送取消请求"));
       await reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "取消任务失败");
+      toast("error", err instanceof Error ? err.message : t("取消任务失败"));
     } finally {
       setBusy(null);
     }
@@ -297,9 +299,9 @@ export function BackupTab({
     setBusy("download");
     try {
       await downloadBackup(targetPath, displayName);
-      toast("success", `正在下载「${displayName}」`);
+      toast("success", tf("正在下载「{displayName}」", { displayName }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "下载备份失败");
+      toast("error", err instanceof Error ? err.message : t("下载备份失败"));
     } finally {
       setBusy(null);
     }
@@ -324,11 +326,11 @@ export function BackupTab({
       );
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string };
-        throw new Error(body.message || `存入云存档失败 (HTTP ${res.status})`);
+        throw new Error(body.message || tf("存入云存档失败 (HTTP {status})", { status: res.status }));
       }
-      toast("success", `已存入云存档「${cloudSaveTitle}」`);
+      toast("success", tf("已存入云存档「{cloudSaveTitle}」", { cloudSaveTitle }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "存入云存档失败");
+      toast("error", err instanceof Error ? err.message : t("存入云存档失败"));
     } finally {
       setBusy(null);
     }
@@ -342,7 +344,7 @@ export function BackupTab({
     }
     if (!/\.(tar\.gz|tgz|zip)$/i.test(file.name)) {
       if (importFileInputRef.current) importFileInputRef.current.value = "";
-      toast("error", "请选择 .tar.gz / .tgz / .zip 格式的备份文件");
+      toast("error", t("请选择 .tar.gz / .tgz / .zip 格式的备份文件"));
       return;
     }
     setImportFile(file);
@@ -365,7 +367,7 @@ export function BackupTab({
   async function handleImportArchive(e: FormEvent) {
     e.preventDefault();
     if (!importFile) {
-      toast("error", "请先选择要导入的 .tar.gz / .zip 备份文件");
+      toast("error", t("请先选择要导入的 .tar.gz / .zip 备份文件"));
       return;
     }
     setBusy("import");
@@ -373,17 +375,17 @@ export function BackupTab({
     try {
       const ext: ".tar.gz" | ".zip" = /\.zip$/i.test(importFile.name) ? ".zip" : ".tar.gz";
       const fallbackLabel = importFile.name.replace(/\.(tar\.gz|tgz|zip)$/i, "").trim();
-      const label = importLabel.trim() || fallbackLabel || "本地导入存档";
+      const label = importLabel.trim() || fallbackLabel || t("本地导入存档");
       const out = await uploadArchive(buildArchivePath(name, label, ext), importFile, (pct) => setImportUploadPct(pct));
       const displayName = formatBackupDisplayName(out.path, name);
-      toast("success", `已上传「${displayName}」（${formatBytes(out.sizeBytes || importFile.size)}），正在后台解析归档结构`);
+      toast("success", tf("已上传「{displayName}」（{v1}），正在后台解析归档结构", { displayName, v1: formatBytes(out.sizeBytes || importFile.size) }));
       setActionModalOpen(false);
       if (importFileInputRef.current) importFileInputRef.current.value = "";
       setImportFile(null);
       setImportLabel("");
       await reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "导入本地备份失败");
+      toast("error", err instanceof Error ? err.message : t("导入本地备份失败"));
     } finally {
       setImportUploadPct(null);
       setBusy(null);
@@ -392,24 +394,24 @@ export function BackupTab({
 
   const addonNoun = addonBindingMeta(app?.addonBinding).noun;
   const subtreeSummary =
-    splitSubtreeDirs(inst.spec.backupPolicy?.subtree || app?.storagePolicy?.backupSubtree).join(", ") || "工作区目录";
+    splitSubtreeDirs(inst.spec.backupPolicy?.subtree || app?.storagePolicy?.backupSubtree).join(", ") || t("工作区目录");
   const configFieldCount = app?.configSchema?.length || 0;
   const configSummary =
     configFieldCount > 0
-      ? `${configFieldCount} 项配置`
+      ? tf("{configFieldCount} 项配置", { configFieldCount })
       : (inst.spec.files?.length || 0) > 0
-        ? `${inst.spec.files!.length} 个配置文件`
-        : "实例配置";
+        ? tf("{length} 个配置文件", { length: inst.spec.files!.length })
+        : t("实例配置");
   const hasAddonBinding = Boolean(app?.addonBinding);
-  const thirdCellLabel = hasAddonBinding ? `${addonNoun}记录` : "服务端版本";
+  const thirdCellLabel = hasAddonBinding ? tf("{addonNoun}记录", { addonNoun }) : t("服务端版本");
   const serverVersionText =
     inst.spec.serverArtifact?.version ||
     inst.metadata.annotations?.["core.gamepanel.io/app-version"] ||
-    "跟随实例";
+    t("跟随实例");
   const thirdCellValue = hasAddonBinding
     ? (inst.spec.addons?.length || 0) > 0
-      ? `${inst.spec.addons!.length} 个${addonNoun}`
-      : `无${addonNoun}`
+      ? tf("{length} 个{addonNoun}", { length: inst.spec.addons!.length, addonNoun })
+      : tf("无{addonNoun}", { addonNoun })
     : serverVersionText;
 
   const detailRecord = detailTargetPath ? backups.find((b) => b.path === detailTargetPath) ?? null : null;
@@ -417,14 +419,14 @@ export function BackupTab({
 
   const nextHint = formatNextBackupHint(inst);
   const backupsLabel = quota.backups.unlimited
-    ? `备份 ${quota.backups.used} 份`
-    : `备份 ${quota.backups.used}/${quota.backups.max} 份`;
+    ? tf("备份 {used} 份", { used: quota.backups.used })
+    : tf("备份 {used}/{max} 份", { used: quota.backups.used, max: quota.backups.max });
   const backupStorageLabel = quota.backupStorage.unlimited
-    ? `已用 ${quota.backupStorage.used} GB`
-    : `已用 ${quota.backupStorage.used}/${quota.backupStorage.max} GB`;
+    ? tf("已用 {used} GB", { used: quota.backupStorage.used })
+    : tf("已用 {used}/{max} GB", { used: quota.backupStorage.used, max: quota.backupStorage.max });
   const quotaSummary = `${backupsLabel} · ${backupStorageLabel}`;
   const cardDescription = curPolicy?.enabled
-    ? `${quotaSummary} · 每 ${curPolicy.intervalHours || 24} 小时自动备份（保留 ${curPolicy.retentionCount || 5} 份）${nextHint ? ` · ${nextHint}` : ""}`
+    ? tf("{quotaSummary} · 每 {v1} 小时自动备份（保留 {v2} 份）{v3}", { quotaSummary, v1: curPolicy.intervalHours || 24, v2: curPolicy.retentionCount || 5, v3: nextHint ? ` · ${nextHint}` : "" })
     : quotaSummary;
 
   const liveLogTarget = logTarget ? backups.find((b) => b.path === logTarget.path) ?? logTarget : null;
@@ -451,7 +453,7 @@ export function BackupTab({
         return `${formatTaskByteValue(logDoneBytes || 0)} / ${formatTaskByteValue(logTotalBytes)}`;
       }
       if (logDoneBytes && logDoneBytes > 0) {
-        return `已处理 ${formatTaskByteValue(logDoneBytes)}`;
+        return tf("已处理 {v0}", { v0: formatTaskByteValue(logDoneBytes) });
       }
       return undefined;
     }
@@ -465,15 +467,15 @@ export function BackupTab({
       liveLogTarget.lastRestoreResult === "Cancelled" || liveLogTarget.phase === "Cancelled";
     const defs = logIsRestoring
       ? [
-          { id: "Downloading", label: "下载云端存档" },
-          { id: "Extracting", label: "校验并恢复文件" },
-          { id: "Completed", label: "完成存档恢复" },
+          { id: "Downloading", label: t("下载云端存档") },
+          { id: "Extracting", label: t("校验并恢复文件") },
+          { id: "Completed", label: t("完成存档恢复") },
         ]
       : [
-          { id: "Quota", label: "配额校验与调度" },
-          { id: "Archiving", label: "打包实例存档" },
-          { id: "Uploading", label: "上传至对象存储" },
-          { id: "Settling", label: "结算空间配额" },
+          { id: "Quota", label: t("配额校验与调度") },
+          { id: "Archiving", label: t("打包实例存档") },
+          { id: "Uploading", label: t("上传至对象存储") },
+          { id: "Settling", label: t("结算空间配额") },
         ];
     if (!logIsActive && !logIsFailed && !isCancelled) {
       return defs.map((d) => ({ ...d, status: "done" }));
@@ -496,18 +498,18 @@ export function BackupTab({
             : "pending",
       detail: i === idx ? (logIsFailed ? liveLogTarget.lastRestoreMessage || liveLogTarget.message : liveLogTarget.message) : undefined,
     }));
-  }, [liveLogTarget, logIsRestoring, logIsActive, logIsFailed]);
+  }, [liveLogTarget, logIsRestoring, logIsActive, logIsFailed, t]);
 
   return (
     <>
       <Card>
         <CardHeader
-          title="备份与恢复"
+          title={t("备份与恢复")}
           description={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>{cardDescription}</span>
               {curPolicy?.enabled && (
-                <span className="text-xs font-medium text-[#2B3AE8] sm:hidden">· 自动备份已开</span>
+                <span className="text-xs font-medium text-[#2B3AE8] sm:hidden">{t("· 自动备份已开")}</span>
               )}
             </span>
           }
@@ -525,20 +527,20 @@ export function BackupTab({
                     setActionModalOpen(true);
                   }}
                 >
-                  新建备份
+                  {t("新建备份")}
                 </Button>
                 <MoreMenu
-                  label="更多备份操作"
+                  label={t("更多备份操作")}
                   className="h-8 w-8"
                   items={[
                     {
-                      label: curPolicy?.enabled ? "自动备份（已开启）" : "自动备份设置",
+                      label: curPolicy?.enabled ? t("自动备份（已开启）") : t("自动备份设置"),
                       icon: <Clock className="h-4 w-4" />,
                       disabled: busy !== null,
                       onSelect: openPolicyModal,
                     },
                     {
-                      label: "上传本地备份",
+                      label: t("上传本地备份"),
                       icon: <Upload className="h-4 w-4" />,
                       disabled: busy !== null || hasActiveBackupWork,
                       onSelect: () => {
@@ -562,7 +564,7 @@ export function BackupTab({
                   disabled={busy !== null}
                   onClick={openPolicyModal}
                 >
-                  {curPolicy?.enabled ? "自动备份：已开启" : "自动备份"}
+                  {curPolicy?.enabled ? t("自动备份：已开启") : t("自动备份")}
                 </Button>
                 <Button
                   size="sm"
@@ -577,7 +579,7 @@ export function BackupTab({
                     setActionModalOpen(true);
                   }}
                 >
-                  上传本地备份
+                  {t("上传本地备份")}
                 </Button>
                 <Button
                   size="sm"
@@ -589,7 +591,7 @@ export function BackupTab({
                     setActionModalOpen(true);
                   }}
                 >
-                  新建备份
+                  {t("新建备份")}
                 </Button>
               </div>
             </>
@@ -598,7 +600,7 @@ export function BackupTab({
 
         <ListSurface>
           {backups.length === 0 ? (
-            <EmptyState image={null} title="还没有备份" body="支持云端即时快照，或上传本地 .tar.gz / .zip 备份文件。" />
+            <EmptyState image={null} title={t("还没有备份")} body={t("支持云端即时快照，或上传本地 .tar.gz / .zip 备份文件。")} />
           ) : (
             <ul className="divide-y divide-[#EEF0F7]">
             {backups.map((b) => {
@@ -627,23 +629,23 @@ export function BackupTab({
                       ? "accent"
                       : null;
               const badgeLabel = isDeleting
-                ? "删除中"
+                ? t("删除中")
                 : isRestoring
-                  ? "恢复中"
+                  ? t("恢复中")
                   : isInspecting
-                    ? "解析中"
+                    ? t("解析中")
                     : isBackingUp
                       ? b.imported
-                        ? "上传中"
-                        : "备份中"
+                        ? t("上传中")
+                        : t("备份中")
                       : isInspectFailed
-                        ? "解析失败"
+                        ? t("解析失败")
                         : isFailed
-                          ? "备份失败"
+                          ? t("备份失败")
                           : isRestoreFailed
-                            ? "恢复失败"
+                            ? t("恢复失败")
                             : isSaveUnconfirmed
-                              ? saveConfirmSummary?.label || "已归档，存档未确认"
+                              ? saveConfirmSummary?.label || t("已归档，存档未确认")
                               : null;
 
               const activeProgress = b.progress;
@@ -651,12 +653,12 @@ export function BackupTab({
                 b.message ||
                 formatBackupStageLabel(b.stage, isRestoring) ||
                 (isRestoring
-                  ? "正在下载并恢复存档"
+                  ? t("正在下载并恢复存档")
                   : isDeleting
-                    ? "正在清理备份文件"
+                    ? t("正在清理备份文件")
                     : isInspecting
-                      ? "正在解析归档目录与游戏配置"
-                      : "正在打包上传");
+                      ? t("正在解析归档目录与游戏配置")
+                      : t("正在打包上传"));
               const activeDone = b.processedBytes;
               const activeTotal = b.totalBytes;
               const activeSpeed = b.speedBytesPerSec;
@@ -685,13 +687,13 @@ export function BackupTab({
               const overflowItems: MenuItem[] = [];
               if (isReady || isInspectFailed) {
                 overflowItems.push({
-                  label: "存入云存档",
+                  label: t("存入云存档"),
                   icon: <CloudUpload className="h-4 w-4" />,
                   disabled: busy !== null,
                   onSelect: () => void runPromoteToCloudSave(b.path, displayName),
                 });
                 overflowItems.push({
-                  label: "下载备份",
+                  label: t("下载备份"),
                   icon: <Download className="h-4 w-4" />,
                   disabled: busy !== null,
                   onSelect: () => void runDownload(b.path, displayName),
@@ -699,13 +701,13 @@ export function BackupTab({
               }
               if (activeTaskId) {
                 overflowItems.push({
-                  label: "查看日志",
+                  label: t("查看日志"),
                   icon: <LogIcon className="h-4 w-4" />,
                   onSelect: () => setLogTarget(b),
                 });
               }
               overflowItems.push({
-                label: "删除备份",
+                label: t("删除备份"),
                 icon: <Trash2 className="h-4 w-4" />,
                 danger: true,
                 disabled: busy !== null || isDeleting || isRestoring || (b.phase === "Uploading" && !b.imported),
@@ -741,7 +743,7 @@ export function BackupTab({
                       ) : b.imported ? (
                         <span className="shrink-0">
                           <Badge tone={isDesktopSyncedBackup(b.path) ? "accent" : "neutral"}>
-                            {isDesktopSyncedBackup(b.path) ? "桌面端" : "导入"}
+                            {isDesktopSyncedBackup(b.path) ? t("桌面端") : t("导入")}
                           </Badge>
                         </span>
                       ) : null}
@@ -756,7 +758,7 @@ export function BackupTab({
                               ? `${progressMeta}${typeof activeProgress === "number" && activeProgress > 0 ? ` · ${activeProgress}%` : ""}`
                               : typeof activeProgress === "number" && activeProgress > 0
                                 ? `${activeProgress}%`
-                                : "处理中"}
+                                : t("处理中")}
                           </span>
                         </div>
                         <progress
@@ -796,7 +798,7 @@ export function BackupTab({
                           disabled={busy !== null}
                           onClick={() => setDetailTargetPath(b.path)}
                         >
-                          详情
+                          {t("详情")}
                         </Button>
                         <Button
                           size="sm"
@@ -805,12 +807,12 @@ export function BackupTab({
                           disabled={busy !== null || hasActiveBackupWork}
                           onClick={() => setRestoreTargetPath(b.path)}
                         >
-                          恢复
+                          {t("恢复")}
                         </Button>
                       </>
                     )}
                     <MoreMenu
-                      label={`更多操作 (${displayName})`}
+                      label={tf("更多操作 ({displayName})", { displayName })}
                       className="h-8 w-8 bg-transparent"
                       items={overflowItems}
                     />
@@ -828,7 +830,7 @@ export function BackupTab({
         onClose={() => {
           if (busy !== "backup" && busy !== "import") setActionModalOpen(false);
         }}
-        title={actionMode === "create" ? "新建备份" : "上传本地备份"}
+        title={actionMode === "create" ? t("新建备份") : t("上传本地备份")}
         footer={
           <>
             <Button
@@ -836,7 +838,7 @@ export function BackupTab({
               disabled={busy === "backup" || busy === "import"}
               onClick={() => setActionModalOpen(false)}
             >
-              取消
+              {t("取消")}
             </Button>
             {actionMode === "create" ? (
               <Button
@@ -844,7 +846,7 @@ export function BackupTab({
                 loading={busy === "backup"}
                 onClick={(e) => void handleCreateSubmit(e as unknown as FormEvent)}
               >
-                创建备份
+                {t("创建备份")}
               </Button>
             ) : (
               <Button
@@ -853,7 +855,7 @@ export function BackupTab({
                 disabled={!importFile || busy === "import"}
                 onClick={(e) => void handleImportArchive(e as unknown as FormEvent)}
               >
-                上传并导入
+                {t("上传并导入")}
               </Button>
             )}
           </>
@@ -861,12 +863,12 @@ export function BackupTab({
       >
         <div className="space-y-4">
           <Segmented
-            label="备份方式"
+            label={t("备份方式")}
             value={actionMode}
             onChange={(v) => setActionMode(v)}
             items={[
-              { value: "create", label: "创建云端备份" },
-              { value: "import", label: "上传本地备份" },
+              { value: "create", label: t("创建云端备份") },
+              { value: "import", label: t("上传本地备份") },
             ]}
           />
 
@@ -885,7 +887,7 @@ export function BackupTab({
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF8EB] px-3.5 py-2.5 text-xs text-[#7A4F01]">
                   <span className="flex min-w-0 items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-[#B76E00]" aria-hidden />
-                    <span className="font-medium text-[#5C3A00]">实例运行中 · 仅归档已落盘存档</span>
+                    <span className="font-medium text-[#5C3A00]">{t("实例运行中 · 仅归档已落盘存档")}</span>
                   </span>
                   {onOpenConsole && (
                     <button
@@ -896,7 +898,7 @@ export function BackupTab({
                       }}
                       className={`shrink-0 rounded font-medium text-[#B54708] hover:underline ${focusRing}`}
                     >
-                      前往控制台
+                      {t("前往控制台")}
                     </button>
                   )}
                 </div>
@@ -904,13 +906,13 @@ export function BackupTab({
 
               <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl bg-[#EEF0F7] sm:grid-cols-3">
                 <div className="bg-[#F7F8FC] px-3.5 py-2.5" title={subtreeSummary}>
-                  <div className="text-[11px] text-[#8A90A6]">存档目录</div>
+                  <div className="text-[11px] text-[#8A90A6]">{t("存档目录")}</div>
                   <Mono className="mt-0.5 block truncate text-xs font-medium text-[#14161F]">
                     {subtreeSummary}
                   </Mono>
                 </div>
                 <div className="bg-[#F7F8FC] px-3.5 py-2.5">
-                  <div className="text-[11px] text-[#8A90A6]">配置快照</div>
+                  <div className="text-[11px] text-[#8A90A6]">{t("配置快照")}</div>
                   <div className="mt-0.5 truncate text-xs font-medium text-[#14161F] tabular-nums">{configSummary}</div>
                 </div>
                 <div className="bg-[#F7F8FC] px-3.5 py-2.5">
@@ -921,10 +923,10 @@ export function BackupTab({
                 </div>
               </div>
 
-              <Field label="备份备注" htmlFor="backup-label">
+              <Field label={t("备份备注")} htmlFor="backup-label">
                 <Input
                   id="backup-label"
-                  placeholder="选填，留空按时间命名"
+                  placeholder={t("选填，留空按时间命名")}
                   value={backupLabel}
                   onChange={(e) => setBackupLabel(e.target.value)}
                 />
@@ -977,7 +979,7 @@ export function BackupTab({
                         </>
                       ) : (
                         <>
-                          <div className="text-sm font-medium text-[#14161F]">选择或拖入本地备份包</div>
+                          <div className="text-sm font-medium text-[#14161F]">{t("选择或拖入本地备份包")}</div>
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#8A90A6]">
                             <Mono>.tar.gz</Mono>
                             <span aria-hidden>·</span>
@@ -988,13 +990,13 @@ export function BackupTab({
                     </div>
                   </div>
                   <span className="shrink-0 text-xs font-medium text-[#2B3AE8]">
-                    {importFile ? "更换" : "浏览"}
+                    {importFile ? t("更换") : t("浏览")}
                   </span>
                 </button>
                 {importUploadPct !== null && (
                   <div className="mt-2 space-y-1">
                     <div className="flex justify-between text-xs text-[#5B6075]">
-                      <span>正在上传备份文件</span>
+                      <span>{t("正在上传备份文件")}</span>
                       <span className="tabular-nums">{importUploadPct}%</span>
                     </div>
                     <progress className="gp-progress h-1.5 w-full" value={importUploadPct} max={100} />
@@ -1002,10 +1004,10 @@ export function BackupTab({
                 )}
               </div>
 
-              <Field label="显示名称" htmlFor="import-backup-label">
+              <Field label={t("显示名称")} htmlFor="import-backup-label">
                 <Input
                   id="import-backup-label"
-                  placeholder="选填，留空使用文件名"
+                  placeholder={t("选填，留空使用文件名")}
                   value={importLabel}
                   onChange={(e) => setImportLabel(e.target.value)}
                 />
@@ -1020,11 +1022,11 @@ export function BackupTab({
         onClose={() => {
           if (busy !== "policy") setPolicyOpen(false);
         }}
-        title="自动备份"
+        title={t("自动备份")}
         footer={
           <>
             <Button variant="ghost" disabled={busy === "policy"} onClick={() => setPolicyOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -1032,41 +1034,41 @@ export function BackupTab({
               disabled={!policyDirty || busy === "policy"}
               onClick={(e) => void handleSavePolicy(e as unknown as FormEvent)}
             >
-              保存
+              {t("保存")}
             </Button>
           </>
         }
       >
         <form className="space-y-4" onSubmit={(e) => void handleSavePolicy(e)}>
           <div className="flex items-center justify-between rounded-xl border border-[#E4E7F0] bg-[#F7F8FC] px-4 py-3">
-            <span className="text-sm font-medium text-[#14161F]">启用自动备份</span>
-            <Switch checked={policyEnabled} onChange={setPolicyEnabled} label="启用自动备份" />
+            <span className="text-sm font-medium text-[#14161F]">{t("启用自动备份")}</span>
+            <Switch checked={policyEnabled} onChange={setPolicyEnabled} label={t("启用自动备份")} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="备份周期" htmlFor="policy-interval">
+            <Field label={t("备份周期")} htmlFor="policy-interval">
               <Select
                 id="policy-interval"
                 value={policyInterval}
                 disabled={!policyEnabled}
                 onChange={(e) => setPolicyInterval(e.target.value)}
               >
-                <option value="6">每 6 小时</option>
-                <option value="12">每 12 小时</option>
-                <option value="24">每 24 小时</option>
-                <option value="72">每 3 天</option>
+                <option value="6">{t("每 6 小时")}</option>
+                <option value="12">{t("每 12 小时")}</option>
+                <option value="24">{t("每 24 小时")}</option>
+                <option value="72">{t("每 3 天")}</option>
               </Select>
             </Field>
-            <Field label="保留份数" htmlFor="policy-retention">
+            <Field label={t("保留份数")} htmlFor="policy-retention">
               <Select
                 id="policy-retention"
                 value={policyRetention}
                 disabled={!policyEnabled}
                 onChange={(e) => setPolicyRetention(e.target.value)}
               >
-                <option value="3">最近 3 份</option>
-                <option value="5">最近 5 份</option>
-                <option value="7">最近 7 份</option>
-                <option value="10">最近 10 份</option>
+                <option value="3">{t("最近 3 份")}</option>
+                <option value="5">{t("最近 5 份")}</option>
+                <option value="7">{t("最近 7 份")}</option>
+                <option value="10">{t("最近 10 份")}</option>
               </Select>
             </Field>
           </div>
@@ -1107,9 +1109,9 @@ export function BackupTab({
 
       <ConfirmDialog
         open={!!confirmDeleteTarget}
-        title="确认删除此备份？"
-        body={`将永久删除备份「${formatBackupDisplayName(confirmDeleteTarget || "", name)}」。`}
-        confirmLabel="删除"
+        title={t("确认删除此备份？")}
+        body={tf("将永久删除备份「{v0}」。", { v0: formatBackupDisplayName(confirmDeleteTarget || "", name) })}
+        confirmLabel={t("删除")}
         danger
         loading={busy === "delete"}
         onConfirm={() => {
@@ -1127,7 +1129,7 @@ export function BackupTab({
             : ""
         }
         token={token}
-        title={liveLogTarget ? formatBackupDisplayName(liveLogTarget.path, name) : "备份任务"}
+        title={liveLogTarget ? formatBackupDisplayName(liveLogTarget.path, name) : t("备份任务")}
         taskId={logTaskId || undefined}
         badgeTone={
           logIsFailed
@@ -1140,30 +1142,30 @@ export function BackupTab({
         }
         badgeLabel={
           logIsFailed
-            ? "失败"
+            ? t("失败")
             : liveLogTarget?.lastRestoreResult === "Cancelled" || liveLogTarget?.phase === "Cancelled"
-              ? "已取消"
+              ? t("已取消")
               : logIsRestoring
-                ? "恢复中"
+                ? t("恢复中")
                 : logIsActive
                   ? liveLogTarget?.stage === "Inspecting"
-                    ? "解析中"
+                    ? t("解析中")
                     : liveLogTarget?.stage === "Uploading"
-                      ? "上传中"
+                      ? t("上传中")
                       : liveLogTarget?.stage === "Archiving" || liveLogTarget?.stage === "PreHook"
-                        ? "打包中"
-                        : "进行中"
-                  : "已完成"
+                        ? t("打包中")
+                        : t("进行中")
+                  : t("已完成")
         }
         message={
           logIsFailed
             ? liveLogTarget?.lastRestoreMessage || liveLogTarget?.message
             : liveLogTarget?.lastRestoreResult === "Cancelled"
-              ? liveLogTarget?.lastRestoreMessage || "存档恢复已取消"
+              ? liveLogTarget?.lastRestoreMessage || t("存档恢复已取消")
               : logIsActive
                 ? liveLogTarget?.message || formatBackupStageLabel(liveLogTarget?.stage, logIsRestoring)
                 : liveLogTarget?.completedAt
-                  ? `完成于 ${relativeTime(liveLogTarget.completedAt)}`
+                  ? tf("完成于 {v0}", { v0: relativeTime(liveLogTarget.completedAt) })
                   : undefined
         }
         errorDetail={logIsFailed ? liveLogTarget?.lastRestoreMessage || liveLogTarget?.message : undefined}

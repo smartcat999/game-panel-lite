@@ -17,6 +17,7 @@ import {
   summarizeUserAgent,
 } from "../../console/lib/observability";
 import { Badge, CopyButton, focusRing, Modal, Mono } from "./ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 function renderBreakablePath(uri: string) {
   const parts = uri.split("/");
@@ -40,20 +41,21 @@ export function AuditDetailModal({
   onClose: () => void;
   onTraceLogs?: (requestId: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   if (!event) {
-    return <Modal open={false} onClose={onClose} title="操作审计详情" width="max-w-[480px]" />;
+    return <Modal open={false} onClose={onClose} title={t("操作审计详情")} width="max-w-[480px]" />;
   }
 
   const code = event.statusCode || 200;
   const tone = code >= 500 ? "danger" : code >= 400 ? "warning" : "success";
   const statusLabel =
     code === 403
-      ? "403 拒绝"
+      ? t("403 拒绝")
       : code === 401
-        ? "401 未授权"
+        ? t("401 未授权")
         : code >= 400
-          ? `${code} 异常`
-          : `${code} 成功`;
+          ? tf("{code} 异常", { code })
+          : tf("{code} 成功", { code });
 
   const methodPath = describeAuditMethodPath(event);
   const spaceIdx = methodPath.indexOf(" ");
@@ -79,7 +81,7 @@ export function AuditDetailModal({
       <div className="pb-1">
         <dl className="divide-y divide-[#EEF0F7] text-[13px]">
           <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-            <dt className="text-[#5B6075]">目标资源</dt>
+            <dt className="text-[#5B6075]">{t("目标资源")}</dt>
             <dd className="flex min-w-0 items-center gap-2 font-medium text-[#14161F]">
               <Mono className="truncate">{targetBase}</Mono>
               {roleLabel && <Badge tone="accent">{roleLabel}</Badge>}
@@ -88,7 +90,7 @@ export function AuditDetailModal({
 
           {filePath && (
             <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-              <dt className="text-[#5B6075]">文件路径</dt>
+              <dt className="text-[#5B6075]">{t("文件路径")}</dt>
               <dd className="min-w-0">
                 <Mono className="block truncate text-xs text-[#3D4258]">{filePath}</Mono>
               </dd>
@@ -96,7 +98,7 @@ export function AuditDetailModal({
           )}
 
           <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-            <dt className="text-[#5B6075]">操作主体</dt>
+            <dt className="text-[#5B6075]">{t("操作主体")}</dt>
             <dd className="flex min-w-0 items-center gap-2">
               <span className="truncate font-medium text-[#14161F]">{formatAuditActor(event.actor)}</span>
               <span className="text-[#8A90A6]">·</span>
@@ -105,21 +107,21 @@ export function AuditDetailModal({
           </div>
 
           <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-            <dt className="text-[#5B6075]">发生时间</dt>
+            <dt className="text-[#5B6075]">{t("发生时间")}</dt>
             <dd className="font-mono text-[#14161F]">
               {formatDateTime(event.timestamp || event.metadata.creationTimestamp)}
             </dd>
           </div>
 
           <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-            <dt className="text-[#5B6075]">客户端</dt>
+            <dt className="text-[#5B6075]">{t("客户端")}</dt>
             <dd className="truncate text-[#14161F]" title={rawUa}>
               {summarizeUserAgent(rawUa)}
             </dd>
           </div>
 
           <div className="grid grid-cols-[76px_1fr] items-center gap-3 py-2.5">
-            <dt className="text-[#5B6075]">请求 ID</dt>
+            <dt className="text-[#5B6075]">{t("请求 ID")}</dt>
             <dd className="flex min-w-0 items-center justify-between gap-2">
               <Mono className="truncate text-xs text-[#3D4258]">{reqId}</Mono>
               <div className="flex shrink-0 items-center gap-1">
@@ -130,17 +132,17 @@ export function AuditDetailModal({
                     className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-[#2B3AE8] transition-colors hover:bg-[#EEF1FF] ${focusRing}`}
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
-                    追踪日志
+                    {t("追踪日志")}
                   </button>
                 )}
-                <CopyButton text={reqId} label="复制请求 ID" />
+                <CopyButton text={reqId} label={t("复制请求 ID")} />
               </div>
             </dd>
           </div>
         </dl>
 
         <div className="mt-4">
-          <div className="mb-1.5 text-xs text-[#5B6075]">请求接口</div>
+          <div className="mb-1.5 text-xs text-[#5B6075]">{t("请求接口")}</div>
           <div className="flex items-baseline gap-2.5 rounded-xl bg-[#F7F8FC] px-3.5 py-2.5 font-mono text-xs leading-relaxed">
             <span className="shrink-0 font-semibold text-[#2B3AE8]">{httpMethod}</span>
             <span className="min-w-0 break-words text-[#3D4258]">{renderBreakablePath(httpUri)}</span>
@@ -149,7 +151,7 @@ export function AuditDetailModal({
 
         {hasDiff && (
           <div className="mt-3.5">
-            <div className="mb-1.5 text-xs text-[#5B6075]">变更内容</div>
+            <div className="mb-1.5 text-xs text-[#5B6075]">{t("变更内容")}</div>
             <div className="space-y-1.5 font-mono text-xs leading-relaxed">
               {event.attributes?.diffBefore && (
                 <div className="break-words rounded-xl bg-[#FDECEC]/80 px-3.5 py-2 text-[#B42318]">
@@ -176,6 +178,7 @@ export function NotificationDetailModal({
   delivery: NotificationDeliveryRecord | null;
   onClose: () => void;
 }) {
+  const { t, tf } = useWebI18n();
   useEffect(() => {
     if (!delivery) return;
     const onKey = (e: KeyboardEvent) => {
@@ -197,10 +200,10 @@ export function NotificationDetailModal({
         : "danger";
   const statusLabel =
     delivery.status === "delivered"
-      ? "已送达"
+      ? t("已送达")
       : delivery.status === "retrying"
-        ? "重试中"
-        : "发送失败";
+        ? t("重试中")
+        : t("发送失败");
 
   return createPortal(
     <div
@@ -210,7 +213,7 @@ export function NotificationDetailModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`${delivery.channelName} 通知详情`}
+        aria-label={tf("{channelName} 通知详情", { channelName: delivery.channelName })}
         onClick={(e) => e.stopPropagation()}
         className="gp-drawer-in flex h-full w-[min(460px,100vw)] flex-col border-l border-[#E3E6F2] bg-[#FAFBFD] shadow-2xl"
       >
@@ -225,7 +228,7 @@ export function NotificationDetailModal({
           </div>
           <button
             type="button"
-            aria-label="关闭通知详情"
+            aria-label={t("关闭通知详情")}
             onClick={onClose}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]"
           >
@@ -236,42 +239,42 @@ export function NotificationDetailModal({
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#EEF0F7] bg-white p-4 tabular-nums">
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">渠道类型</div>
+              <div className="text-[#8A90A6]">{t("渠道类型")}</div>
               <div className="mt-0.5 truncate font-medium text-[#14161F]">
                 {describeChannelType(delivery.channelType)}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="text-[#8A90A6]">投递尝试</div>
+              <div className="text-[#8A90A6]">{t("投递尝试")}</div>
               <div className="mt-0.5 truncate font-mono text-[#14161F]">
-                共 {delivery.attempts} 次
+                {t("共")} {delivery.attempts} {t("次")}
               </div>
             </div>
             <div className="col-span-2 border-t border-[#F1F3F9] pt-2.5">
-              <div className="text-[#8A90A6]">发送时间</div>
+              <div className="text-[#8A90A6]">{t("发送时间")}</div>
               <div className="mt-0.5 font-mono text-[#3D4258]">
                 {formatDateTime(delivery.timestamp)}
               </div>
             </div>
             {delivery.nextRetryAt && (
               <div className="col-span-2 border-t border-[#F1F3F9] pt-2.5">
-                <div className="text-[#8A90A6]">下次重试</div>
+                <div className="text-[#8A90A6]">{t("下次重试")}</div>
                 <div className="mt-0.5 font-mono text-[#B54708]">
                   {formatDateTime(delivery.nextRetryAt)}
                 </div>
               </div>
             )}
             <div className="col-span-2 border-t border-[#F1F3F9] pt-2.5">
-              <div className="text-[#8A90A6]">记录 ID</div>
+              <div className="text-[#8A90A6]">{t("记录 ID")}</div>
               <div className="mt-0.5 flex items-center justify-between gap-2">
                 <Mono className="truncate text-[#3D4258]">{delivery.deliveryId}</Mono>
-                <CopyButton text={delivery.deliveryId} label="复制记录 ID" />
+                <CopyButton text={delivery.deliveryId} label={t("复制记录 ID")} />
               </div>
             </div>
           </div>
 
           <div className="rounded-xl border border-[#EEF0F7] bg-white p-4">
-            <div className="mb-1.5 font-medium text-[#3D4258]">推送内容</div>
+            <div className="mb-1.5 font-medium text-[#3D4258]">{t("推送内容")}</div>
             <div className="space-y-1.5">
               <div className="text-[13px] font-medium text-[#14161F]">{delivery.title}</div>
               {delivery.message && (
@@ -284,7 +287,7 @@ export function NotificationDetailModal({
 
           {delivery.error && (
             <div className="rounded-xl border border-[#FECDCA] bg-[#FEF3F2]/70 p-4">
-              <div className="mb-1.5 font-medium text-[#B42318]">错误响应</div>
+              <div className="mb-1.5 font-medium text-[#B42318]">{t("错误响应")}</div>
               <div className="break-words font-mono leading-relaxed text-[#B42318]">
                 {delivery.error}
               </div>

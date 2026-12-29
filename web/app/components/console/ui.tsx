@@ -29,6 +29,7 @@ import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { AlertTriangle, Check, Copy, Eye, EyeOff, Info, Loader2, MoreHorizontal, X } from "lucide-react";
 import { phaseLabel } from "../../console/lib/format";
+import { useWebI18n, trWeb } from "@/app/lib/i18n";
 
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-white";
@@ -416,6 +417,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { className, type, variant = "default", ...rest },
   ref,
 ) {
+  const { t } = useWebI18n();
   const [revealed, setRevealed] = useState(false);
   const isPassword = type === "password";
   if (!isPassword) {
@@ -445,8 +447,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <button
         type="button"
         tabIndex={-1}
-        aria-label={revealed ? "隐藏内容" : "查看内容"}
-        title={revealed ? "隐藏内容" : "查看内容"}
+        aria-label={revealed ? t("隐藏内容") : t("查看内容")}
+        title={revealed ? t("隐藏内容") : t("查看内容")}
         onClick={() => setRevealed((v) => !v)}
         className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#8A90A6] transition hover:bg-[#F2F4FB] hover:text-[#14161F]"
       >
@@ -815,19 +817,20 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 
 export function CopyButton({
   text,
-  label = "复制",
+  label = trWeb("复制"),
   className,
 }: {
   text: string;
   label?: string;
   className?: string;
 }) {
+  const { t } = useWebI18n();
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
-      aria-label={done ? "已复制" : label}
-      title={done ? "已复制" : label}
+      aria-label={done ? t("已复制") : label}
+      title={done ? t("已复制") : label}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -943,6 +946,7 @@ export function Modal({
   footer?: ReactNode;
   width?: string;
 }) {
+  const { t } = useWebI18n();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -985,7 +989,7 @@ export function Modal({
             </h2>
             {description && <p className="mt-0.5 text-xs text-[#5B6075] [overflow-wrap:anywhere]">{description}</p>}
           </div>
-          <IconButton label="关闭" onClick={onClose} data-close className="bg-transparent">
+          <IconButton label={t("关闭")} onClick={onClose} data-close className="bg-transparent">
             <X className="h-4 w-4" />
           </IconButton>
         </div>
@@ -1029,6 +1033,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const { t } = useWebI18n();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -1088,7 +1093,7 @@ export function ConfirmDialog({
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2 sm:mt-6 sm:gap-2.5">
           <Button variant="secondary" disabled={loading} onClick={onClose}>
-            取消
+            {t("取消")}
           </Button>
           <Button
             variant={danger ? "danger-solid" : "primary"}
@@ -1115,7 +1120,7 @@ export interface MenuItem {
 /** Three-dot overflow menu rendered via a portal so overflow-x-auto / overflow-hidden tables never clip it. */
 export function MoreMenu({
   items,
-  label = "更多操作",
+  label = trWeb("更多操作"),
   align = "right",
   disabled,
   className,

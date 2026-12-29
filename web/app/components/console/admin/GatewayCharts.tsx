@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
 import { formatRateBytes } from "../../../console/lib/format";
 import type {
   GatewayItem,
@@ -22,12 +23,12 @@ export function resolveGatewayStatusMeta(gw: GatewayItem): {
   title?: string;
 } {
   if (gw.disabled) {
-    return { label: "已停用", tone: "neutral" };
+    return { label: trWeb("已停用"), tone: "neutral" };
   }
   const rt = gw.runtime;
   if (rt?.state === "Degraded" || Boolean(rt?.lastSyncError)) {
     return {
-      label: gw.provider === "envoy" ? "同步异常" : "映射异常",
+      label: gw.provider === "envoy" ? trWeb("同步异常") : trWeb("映射异常"),
       tone: "danger",
       title: rt?.lastSyncError || undefined,
     };
@@ -35,17 +36,20 @@ export function resolveGatewayStatusMeta(gw: GatewayItem): {
   if (gw.provider === "envoy") {
     if (rt?.state === "Connected" || (rt?.connectedReplicas ?? 0) > 0) {
       return {
-        label: "正常",
+        label: trWeb("正常"),
         tone: "success",
-        title: rt?.connectedPeers?.length ? `在线副本：${rt.connectedPeers.join(", ")}` : undefined,
+        title: rt?.connectedPeers?.length
+          ? trfWeb("在线副本：{peers}", { peers: rt.connectedPeers.join(", ") })
+          : undefined,
       };
     }
-    return { label: "待连接", tone: "warning", title: "等待转发节点建立 xDS 长连接" };
+    return { label: trWeb("待连接"), tone: "warning", title: trWeb("等待转发节点建立 xDS 长连接") };
   }
-  return { label: "正常", tone: "success" };
+  return { label: trWeb("正常"), tone: "success" };
 }
 
 export function GatewayStatusBadge({ gw }: { gw: GatewayItem }) {
+  useWebI18n();
   const meta = resolveGatewayStatusMeta(gw);
   return (
     <span title={meta.title}>
@@ -87,7 +91,10 @@ export const readGwAnomalies = (s: GatewayMetricSample) =>
 export const formatGwSessionSample = (s: GatewayMetricSample) =>
   `TCP ${s.activeTcpConnections || 0} · UDP ${s.activeUdpSessions || 0}`;
 export const formatGwAnomalySample = (s: GatewayMetricSample) =>
-  `丢包 ${s.udpDroppedDatagrams || 0} · 失败 ${s.upstreamConnectFailures || 0}`;
+  trfWeb("丢包 {drops} · 失败 {fails}", {
+    drops: s.udpDroppedDatagrams || 0,
+    fails: s.upstreamConnectFailures || 0,
+  });
 
 export function MetricSparkline<T extends { timestamp: string }>({
   samples,
@@ -108,6 +115,7 @@ export function MetricSparkline<T extends { timestamp: string }>({
   warnRatio?: number;
   className?: string;
 }) {
+  const { t } = useWebI18n();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const gradId = useId().replace(/:/g, "");
   const valueOfRef = useRef(valueOf);
@@ -149,7 +157,7 @@ export function MetricSparkline<T extends { timestamp: string }>({
       <div
         className={`flex h-[72px] w-full items-center justify-center rounded-lg bg-[#F7F8FC] text-xs text-[#8A90A6] ${className}`}
       >
-        暂无采样数据
+        {t("暂无采样数据")}
       </div>
     );
   }
@@ -281,6 +289,7 @@ export function GatewaySparklineGrid({
   compact?: boolean;
   paddingClass?: string;
 }) {
+  const { t, tf } = useWebI18n();
   const latest = samples[samples.length - 1];
   const rt = gw.runtime;
   const rx = rt?.networkRxBytesPerSec ?? latest?.networkRxBytesPerSec ?? 0;
@@ -299,7 +308,7 @@ export function GatewaySparklineGrid({
     <div className={compact ? "space-y-4" : `grid grid-cols-1 gap-6 ${paddingClass} sm:grid-cols-2 lg:grid-cols-4`}>
       <div className={compact ? "" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">入向吞吐</span>
+          <span className="font-medium text-[#14161F]">{t("入向吞吐")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">{formatRateBytes(rx)}</span>
         </div>
         <GatewaySparkline
@@ -314,7 +323,7 @@ export function GatewaySparklineGrid({
 
       <div className={compact ? "border-t border-[#E6E9F4] pt-3" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">出向吞吐</span>
+          <span className="font-medium text-[#14161F]">{t("出向吞吐")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">{formatRateBytes(tx)}</span>
         </div>
         <GatewaySparkline
@@ -329,7 +338,7 @@ export function GatewaySparklineGrid({
 
       <div className={compact ? "border-t border-[#E6E9F4] pt-3" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">活跃连接</span>
+          <span className="font-medium text-[#14161F]">{t("活跃连接")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">
             TCP {activeTcp} · UDP {activeUdp}
           </span>
@@ -340,18 +349,18 @@ export function GatewaySparklineGrid({
           maxVal={sessMax}
           color="#0EA5E9"
           valueOf={readGwSessions}
-          formatValue={(v) => `${Math.round(v)} 个`}
+          formatValue={(v) => tf("{count} 个", { count: Math.round(v) })}
           formatSample={formatGwSessionSample}
         />
       </div>
 
       <div className={compact ? "border-t border-[#E6E9F4] pt-3" : "flex flex-col"}>
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">转发异常</span>
+          <span className="font-medium text-[#14161F]">{t("转发异常")}</span>
           <span
             className={`font-mono tabular-nums ${drops + fails > 0 ? "font-medium text-[#B42318]" : "text-[#5B6075]"}`}
           >
-            丢包 {drops} · 失败 {fails}
+            {tf("丢包 {drops} · 失败 {fails}", { drops, fails })}
           </span>
         </div>
         <GatewaySparkline
@@ -360,7 +369,7 @@ export function GatewaySparklineGrid({
           maxVal={errMax}
           color={drops + fails > 0 ? "#D92D20" : "#D97706"}
           valueOf={readGwAnomalies}
-          formatValue={(v) => `${Math.round(v)} 次`}
+          formatValue={(v) => tf("{count} 次", { count: Math.round(v) })}
           formatSample={formatGwAnomalySample}
         />
       </div>
@@ -381,6 +390,7 @@ export function GatewayP2PSparklineGrid({
   p2pMetrics: GatewayP2PMetricsResponse | null;
   paddingClass?: string;
 }) {
+  const { t, tf } = useWebI18n();
   const samples = p2pMetrics?.samples ?? [];
   const bw = p2pMetrics?.forwardedBytesPerSec ?? 0;
   const limitBps =
@@ -398,7 +408,7 @@ export function GatewayP2PSparklineGrid({
     <div className={`grid grid-cols-1 gap-6 ${paddingClass} sm:grid-cols-2 lg:grid-cols-4`}>
       <div className="flex flex-col">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">中继带宽</span>
+          <span className="font-medium text-[#14161F]">{t("中继带宽")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">
             {formatRateBytes(bw)} / {formatRateBytes(limitBps)}
           </span>
@@ -416,9 +426,9 @@ export function GatewayP2PSparklineGrid({
 
       <div className="flex flex-col">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">直连率</span>
+          <span className="font-medium text-[#14161F]">{t("直连率")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">
-            {onlinePeers > 0 ? `${directRate.toFixed(1)}%` : "空闲"}
+            {onlinePeers > 0 ? `${directRate.toFixed(1)}%` : t("空闲")}
           </span>
         </div>
         <MetricSparkline<P2PSignalSample>
@@ -433,8 +443,8 @@ export function GatewayP2PSparklineGrid({
 
       <div className="flex flex-col">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">活跃房间</span>
-          <span className="font-mono text-[#5B6075] tabular-nums">{rooms} 房</span>
+          <span className="font-medium text-[#14161F]">{t("活跃房间")}</span>
+          <span className="font-mono text-[#5B6075] tabular-nums">{tf("{count} 房", { count: rooms })}</span>
         </div>
         <MetricSparkline<P2PSignalSample>
           className="mt-auto"
@@ -442,17 +452,17 @@ export function GatewayP2PSparklineGrid({
           maxVal={roomsMax}
           color="#0EA5E9"
           valueOf={readP2PRooms}
-          formatValue={(v) => `${Math.round(v)} 房`}
+          formatValue={(v) => tf("{count} 房", { count: Math.round(v) })}
         />
       </div>
 
       <div className="flex flex-col">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-[#14161F]">队列拥塞</span>
+          <span className="font-medium text-[#14161F]">{t("队列拥塞")}</span>
           <span
             className={`font-mono tabular-nums ${queueFull > 0 ? "font-medium text-[#B42318]" : "text-[#5B6075]"}`}
           >
-            {queueFull} 次
+            {tf("{count} 次", { count: queueFull })}
           </span>
         </div>
         <MetricSparkline<P2PSignalSample>
@@ -461,7 +471,7 @@ export function GatewayP2PSparklineGrid({
           maxVal={Math.max(4, queueFull)}
           color={queueFull > 0 ? "#D92D20" : "#D97706"}
           valueOf={readQueue}
-          formatValue={(v) => `${Math.round(v)} 次`}
+          formatValue={(v) => tf("{count} 次", { count: Math.round(v) })}
         />
       </div>
     </div>
@@ -487,27 +497,32 @@ export function GatewayMetricsCard({
   showP2P?: boolean;
   p2pMetrics?: GatewayP2PMetricsResponse | null;
 }) {
+  const { t, tf } = useWebI18n();
+  const metricWindowItems = useMemo(
+    () => GATEWAY_METRIC_WINDOWS.map((item) => ({ ...item, label: t(item.label) })),
+    [t],
+  );
   const sampleCount = showForwarding ? samples.length : (p2pMetrics?.samples?.length ?? 0);
   const dualRows = showForwarding && showP2P;
 
   return (
     <>
       <CardHeader
-        title="实时监控"
-        description={`共 ${sampleCount} 个采样点${loading ? " · 刷新中…" : ""}`}
+        title={t("实时监控")}
+        description={`${tf("共 {count} 个采样点", { count: sampleCount })}${loading ? ` · ${t("刷新中…")}` : ""}`}
         actions={
           <Segmented
-            label="监控时间范围"
+            label={t("监控时间范围")}
             value={windowValue}
             onChange={onWindowChange}
-            items={GATEWAY_METRIC_WINDOWS}
+            items={metricWindowItems}
           />
         }
       />
       {showForwarding && (
         <div>
           {dualRows && (
-            <div className="px-6 pt-4 text-xs font-medium text-[#8A90A6]">转发</div>
+            <div className="px-6 pt-4 text-xs font-medium text-[#8A90A6]">{t("转发")}</div>
           )}
           <GatewaySparklineGrid
             gw={gw}
@@ -547,19 +562,29 @@ export function GatewayMetricsModal({
   onWindowChange: (w: "15m" | "1h" | "6h") => void;
   onClose: () => void;
 }) {
+  const { t, tf } = useWebI18n();
+  const metricWindowItems = useMemo(
+    () => GATEWAY_METRIC_WINDOWS.map((item) => ({ ...item, label: t(item.label) })),
+    [t],
+  );
   return (
-    <Modal open={Boolean(gw)} onClose={onClose} title={`接入监控 · ${gw?.metadata.name ?? ""}`} width="max-w-2xl">
+    <Modal
+      open={Boolean(gw)}
+      onClose={onClose}
+      title={tf("接入监控 · {name}", { name: gw?.metadata.name ?? "" })}
+      width="max-w-2xl"
+    >
       {gw && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B6075]">
             <Segmented
-              label="监控时间范围"
+              label={t("监控时间范围")}
               value={windowValue}
               onChange={onWindowChange}
-              items={GATEWAY_METRIC_WINDOWS}
+              items={metricWindowItems}
             />
             <span className="tabular-nums">
-              {loading ? "加载中…" : `共 ${samples.length} 个采样点`}
+              {loading ? t("加载中…") : tf("共 {count} 个采样点", { count: samples.length })}
             </span>
           </div>
           <div className="rounded-xl bg-[#F7F8FC] p-4">

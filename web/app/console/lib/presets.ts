@@ -1,3 +1,4 @@
+import { getWebLocale, trWeb } from "@/app/lib/i18n";
 import type { AppConfigField, AppItem, ArtifactRef, InstanceFile, InstancePort } from "./types";
 
 export function resolveRichApp(id?: string | null, apiApps?: AppItem[]): AppItem | undefined {
@@ -41,8 +42,8 @@ export const APP_CATEGORY_ORDER = ["sandbox", "survival", "fps", "simulation", "
 
 export function formatAppCategory(raw?: string | null): string {
   const key = (raw || "").trim();
-  if (!key) return APP_CATEGORY_LABELS.survival;
-  return APP_CATEGORY_LABELS[key.toLowerCase()] || key;
+  if (!key) return trWeb(APP_CATEGORY_LABELS.survival);
+  return trWeb(APP_CATEGORY_LABELS[key.toLowerCase()] || key);
 }
 
 export function sortAppCategories(categories: Iterable<string>): string[] {
@@ -53,7 +54,7 @@ export function sortAppCategories(categories: Iterable<string>): string[] {
     if (ai !== -1 && bi !== -1) return ai - bi;
     if (ai !== -1) return -1;
     if (bi !== -1) return 1;
-    return formatAppCategory(a).localeCompare(formatAppCategory(b), "zh-CN");
+    return formatAppCategory(a).localeCompare(formatAppCategory(b), getWebLocale() === "en" ? "en-US" : "zh-CN");
   });
 }
 
@@ -89,11 +90,11 @@ export function gameCover(gameId: string, customCover?: string): string {
 export function compressCoverImageFile(file: File, maxWidth = 800, maxHeight = 1000, quality = 0.86): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("读取图片文件失败"));
+    reader.onerror = () => reject(new Error(trWeb("读取图片文件失败")));
     reader.onload = () => {
       const dataUrl = String(reader.result || "");
       const img = new Image();
-      img.onerror = () => reject(new Error("解析图片格式失败"));
+      img.onerror = () => reject(new Error(trWeb("解析图片格式失败")));
       img.onload = () => {
         let width = img.naturalWidth || img.width || 600;
         let height = img.naturalHeight || img.height || 750;

@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { errorMessage } from "../../console/lib/session";
 import { Button, Input, Modal } from "./ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 interface ChangeEmailModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function ChangeEmailModal({
   onClose,
   onChanged,
 }: ChangeEmailModalProps) {
+  const { t, tf } = useWebI18n();
   const [step, setStep] = useState<1 | 2>(1);
   const [password, setPassword] = useState("");
   const [pwdError, setPwdError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function ChangeEmailModal({
   async function handleVerifyPassword(e: FormEvent) {
     e.preventDefault();
     if (!password) {
-      setPwdError("请输入当前登录密码");
+      setPwdError(t("请输入当前登录密码"));
       return;
     }
     setPwdError(null);
@@ -81,18 +83,18 @@ export function ChangeEmailModal({
         }),
       });
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "当前密码不正确"));
+        throw new Error(await errorMessage(res, t("当前密码不正确")));
       }
       const data = await res.json().catch(() => ({}));
       const token = typeof data?.reauthToken === "string" ? data.reauthToken : "";
-      if (!token) throw new Error("身份验证凭证无效，请重试");
+      if (!token) throw new Error(t("身份验证凭证无效，请重试"));
       setReauthToken(token);
       if (typeof data?.mailConfigured === "boolean") {
         setMailConfigured(data.mailConfigured);
       }
       setStep(2);
     } catch (err) {
-      setPwdError(err instanceof Error ? err.message : "密码验证失败");
+      setPwdError(err instanceof Error ? err.message : t("密码验证失败"));
     } finally {
       setVerifyingPwd(false);
     }
@@ -101,11 +103,11 @@ export function ChangeEmailModal({
   async function handleSendCode() {
     const trimmed = newEmail.trim();
     if (!trimmed || !EMAIL_RE.test(trimmed)) {
-      setStep2Error("请输入有效的新邮箱地址");
+      setStep2Error(t("请输入有效的新邮箱地址"));
       return;
     }
     if (currentEmail && trimmed.toLowerCase() === currentEmail.trim().toLowerCase()) {
-      setStep2Error("新邮箱不能与当前邮箱相同");
+      setStep2Error(t("新邮箱不能与当前邮箱相同"));
       return;
     }
     setStep2Error(null);
@@ -122,14 +124,14 @@ export function ChangeEmailModal({
         }),
       });
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "发送验证码失败"));
+        throw new Error(await errorMessage(res, t("发送验证码失败")));
       }
       const data = await res.json().catch(() => ({}));
       const cd = typeof data?.cooldownSeconds === "number" && data.cooldownSeconds > 0 ? data.cooldownSeconds : 60;
       setCooldown(cd);
-      setCodeHint(`验证码已发送至 ${trimmed}，10 分钟内有效`);
+      setCodeHint(tf("验证码已发送至 {trimmed}，10 分钟内有效", { trimmed }));
     } catch (err) {
-      setStep2Error(err instanceof Error ? err.message : "发送验证码失败");
+      setStep2Error(err instanceof Error ? err.message : t("发送验证码失败"));
     } finally {
       setSendingCode(false);
     }
@@ -139,15 +141,15 @@ export function ChangeEmailModal({
     e.preventDefault();
     const trimmed = newEmail.trim();
     if (!trimmed || !EMAIL_RE.test(trimmed)) {
-      setStep2Error("请输入有效的新邮箱地址");
+      setStep2Error(t("请输入有效的新邮箱地址"));
       return;
     }
     if (currentEmail && trimmed.toLowerCase() === currentEmail.trim().toLowerCase()) {
-      setStep2Error("新邮箱不能与当前邮箱相同");
+      setStep2Error(t("新邮箱不能与当前邮箱相同"));
       return;
     }
     if (mailConfigured && code.trim().length < 6) {
-      setStep2Error("请输入 6 位数字验证码");
+      setStep2Error(t("请输入 6 位数字验证码"));
       return;
     }
     setStep2Error(null);
@@ -165,18 +167,18 @@ export function ChangeEmailModal({
         body: JSON.stringify({ spec }),
       });
       if (!res.ok) {
-        throw new Error(await errorMessage(res, "更换邮箱失败"));
+        throw new Error(await errorMessage(res, t("更换邮箱失败")));
       }
       await onChanged(trimmed);
       onClose();
     } catch (err) {
-      setStep2Error(err instanceof Error ? err.message : "更换邮箱失败");
+      setStep2Error(err instanceof Error ? err.message : t("更换邮箱失败"));
     } finally {
       setSubmitting(false);
     }
   }
 
-  const titleLabel = currentEmail ? "更换绑定邮箱" : "绑定邮箱";
+  const titleLabel = currentEmail ? t("更换绑定邮箱") : t("绑定邮箱");
 
   return (
     <Modal
@@ -185,7 +187,7 @@ export function ChangeEmailModal({
       title={
         <div className="flex items-center gap-2">
           <span>{titleLabel}</span>
-          <span className="text-xs font-normal text-[#8A90A6]">第 {step} 步 / 共 2 步</span>
+          <span className="text-xs font-normal text-[#8A90A6]">{t("第")} {step} {t("步 / 共 2 步")}</span>
         </div>
       }
       width="max-w-[420px]"
@@ -206,17 +208,17 @@ export function ChangeEmailModal({
           <form onSubmit={(e) => void handleVerifyPassword(e)} noValidate className="flex flex-1 flex-col justify-between">
             <div className="space-y-3.5">
               <p className="text-xs leading-relaxed text-[#5B6075]">
-                先验证当前登录密码确认本人操作，通过后再进入新邮箱绑定（密码错误不会发送邮件）。
+                {t("先验证当前登录密码确认本人操作，通过后再进入新邮箱绑定（密码错误不会发送邮件）。")}
               </p>
               <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FC] px-3.5 py-2.5 text-xs">
-                <span className="shrink-0 text-[#8A90A6]">当前邮箱</span>
+                <span className="shrink-0 text-[#8A90A6]">{t("当前邮箱")}</span>
                 <span className="min-w-0 truncate font-mono font-medium text-[#14161F]">
-                  {currentEmail || "未绑定"}
+                  {currentEmail || t("未绑定")}
                 </span>
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="change-email-pwd" className="block text-xs font-medium text-[#3D4258]">
-                  当前登录密码
+                  {t("当前登录密码")}
                 </label>
                 <Input
                   id="change-email-pwd"
@@ -227,7 +229,7 @@ export function ChangeEmailModal({
                     setPassword(e.target.value);
                     if (pwdError) setPwdError(null);
                   }}
-                  placeholder="输入当前登录密码"
+                  placeholder={t("输入当前登录密码")}
                 />
                 <p
                   role={pwdError ? "alert" : undefined}
@@ -241,10 +243,10 @@ export function ChangeEmailModal({
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={onClose} disabled={verifyingPwd}>
-                取消
+                {t("取消")}
               </Button>
               <Button type="submit" variant="primary" loading={verifyingPwd} disabled={!password || verifyingPwd}>
-                下一步
+                {t("下一步")}
               </Button>
             </div>
           </form>
@@ -254,7 +256,7 @@ export function ChangeEmailModal({
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#067647]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#1F9D55]" aria-hidden />
-                  密码已验证
+                  {t("密码已验证")}
                 </span>
                 <button
                   type="button"
@@ -264,12 +266,12 @@ export function ChangeEmailModal({
                   }}
                   className="text-[#5B6075] transition-colors hover:text-[#14161F]"
                 >
-                  返回上一步
+                  {t("返回上一步")}
                 </button>
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="change-email-next" className="block text-xs font-medium text-[#3D4258]">
-                  新邮箱地址
+                  {t("新邮箱地址")}
                 </label>
                 <Input
                   id="change-email-next"
@@ -287,7 +289,7 @@ export function ChangeEmailModal({
               {mailConfigured ? (
                 <div className="space-y-1.5">
                   <label htmlFor="change-email-code" className="block text-xs font-medium text-[#3D4258]">
-                    新邮箱验证码
+                    {t("新邮箱验证码")}
                   </label>
                   <div className="flex items-center gap-2">
                     <Input
@@ -300,7 +302,7 @@ export function ChangeEmailModal({
                         setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
                         if (step2Error) setStep2Error(null);
                       }}
-                      placeholder="6 位数字验证码"
+                      placeholder={t("6 位数字验证码")}
                       className="min-w-0 flex-1 font-mono tracking-widest"
                     />
                     <Button
@@ -311,7 +313,7 @@ export function ChangeEmailModal({
                       onClick={() => void handleSendCode()}
                       className="shrink-0"
                     >
-                      {cooldown > 0 ? `${cooldown}s 后重发` : "发送验证码"}
+                      {cooldown > 0 ? tf("{cooldown}s 后重发", { cooldown }) : t("发送验证码")}
                     </Button>
                   </div>
                   <p
@@ -324,13 +326,13 @@ export function ChangeEmailModal({
                           : "text-[#8A90A6]"
                     }`}
                   >
-                    {step2Error || codeHint || "验证码仅发送至新邮箱，10 分钟内有效。"}
+                    {step2Error || codeHint || t("验证码仅发送至新邮箱，10 分钟内有效。")}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-1.5">
                   <div className="rounded-xl border border-[#E3E6F2] bg-[#FAFBFD] px-3.5 py-2.5 text-xs leading-relaxed text-[#5B6075]">
-                    当前实例未配置邮件发信服务，验证密码后即可直接更新邮箱。
+                    {t("当前实例未配置邮件发信服务，验证密码后即可直接更新邮箱。")}
                   </div>
                   <p
                     role={step2Error ? "alert" : undefined}
@@ -345,7 +347,7 @@ export function ChangeEmailModal({
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
-                取消
+                {t("取消")}
               </Button>
               <Button
                 type="submit"
@@ -353,7 +355,7 @@ export function ChangeEmailModal({
                 loading={submitting}
                 disabled={submitting || !newEmail.trim() || (mailConfigured && code.trim().length < 6)}
               >
-                确认更换
+                {t("确认更换")}
               </Button>
             </div>
           </form>

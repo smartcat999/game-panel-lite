@@ -36,10 +36,11 @@ const (
 	lockTTL           = 3 * time.Second
 	lockWait          = 2 * time.Second
 
-	resetSentMessage       = "如果该邮箱已注册，验证码已发送至收件箱"
-	registerSentMessage    = "验证码已发送，请查收邮箱"
-	changeEmailSentMessage = "验证码已发送，请查收新邮箱"
-	reauthVerifiedMessage  = "身份验证通过"
+	resetSentMessage            = "If this email is registered, a verification code has been sent"
+	registerSentMessage         = "Verification code sent to your email"
+	changeEmailSentMessage      = "Verification code sent to your new email"
+	reauthVerifiedMessage       = "Identity verified"
+	passwordResetSuccessMessage = "Password reset successfully, please sign in with your new password"
 )
 
 type storedCode struct {
@@ -104,7 +105,7 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 	}
 	cfg := config.Get()
 	if !cfg.Mail.IsConfigured() {
-		return nil, fmt.Errorf("%w: 邮件服务尚未配置，暂不支持发送邮箱验证码", models.ErrBadRequest)
+		return nil, fmt.Errorf("%w: mail service is not configured", models.ErrBadRequest)
 	}
 	email := normalizeEmail(in.Email)
 	if purpose == iamv1.VerificationPurposeChangeEmail {
@@ -112,7 +113,7 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 	}
 	if purpose == iamv1.VerificationPurposeRegister &&
 		(strings.EqualFold(strings.TrimSpace(cfg.Edition), config.EditionLite) || !cfg.Mail.AllowSelfRegister) {
-		return nil, fmt.Errorf("%w: 当前站点未开放自助注册", models.ErrForbidden)
+		return nil, usermodel.ErrSelfRegisterDisabled
 	}
 	if err := o.enforceSendRateLimits(ctx, purpose, email, clientIP); err != nil {
 		return nil, err
@@ -139,10 +140,10 @@ func (o *operator) issueReauthToken(ctx context.Context, currentPassword, client
 	}
 	user, err := o.userDB.Get(ctx, userName)
 	if err != nil || user == nil {
-		return nil, fmt.Errorf("%w: 账号不存在", models.ErrNotFound)
+		return nil, fmt.Errorf("%w: account not found", models.ErrNotFound)
 	}
 	if !usermodel.VerifyPassword(user.Spec.PasswordHash, currentPassword) {
-		return nil, fmt.Errorf("%w: 当前密码不正确", models.ErrBadRequest)
+		return nil, fmt.Errorf("%w: current password is incorrect", models.ErrBadRequest)
 	}
 	token, err := generateRandomToken()
 	if err != nil {
@@ -172,14 +173,14 @@ func (o *operator) sendChangeEmailCode(ctx context.Context, mailCfg *config.Mail
 	if o.userDB != nil {
 		if current, err := o.userDB.Get(ctx, userName); err == nil && current != nil {
 			if strings.EqualFold(strings.TrimSpace(current.Spec.Email), email) {
-				return nil, fmt.Errorf("%w: 新邮箱不能与当前邮箱相同", models.ErrBadRequest)
+				return nil, fmt.Errorf("%w: new email must differ from current email", models.ErrBadRequest)
 			}
 		}
 	}
 	if existing, err := o.findUserByEmail(ctx, email); err != nil {
 		return nil, err
 	} else if existing != nil && existing.Metadata.Name != userName {
-		return nil, fmt.Errorf("%w: 该邮箱已被其他账号使用", models.ErrConflict)
+		return nil, fmt.Errorf("%w: email is already used by another account", models.ErrConflict)
 	}
 	if err := o.enforceSendRateLimits(ctx, iamv1.VerificationPurposeChangeEmail, email, clientIP); err != nil {
 		return nil, err
@@ -194,11 +195,11 @@ func (o *operator) VerifyReauth(ctx context.Context, userName, token string) err
 	userName = strings.TrimSpace(userName)
 	token = strings.TrimSpace(token)
 	if userName == "" || token == "" {
-		return fmt.Errorf("%w: 请先验证当前登录密码", models.ErrBadRequest)
+		return fmt.Errorf("%w: current password verification required", models.ErrBadRequest)
 	}
 	exists, err := o.cache.Exists(ctx, reauthCacheKey(userName, token))
 	if err != nil || !exists {
-		return fmt.Errorf("%w: 身份验证已过期，请重新验证当前密码", models.ErrBadRequest)
+		return fmt.Errorf("%w: password verification expired, verify again", models.ErrBadRequest)
 	}
 	return nil
 }
@@ -217,7 +218,7 @@ func (o *operator) checkAccountExists(ctx context.Context, purpose, email string
 	}
 	if purpose == iamv1.VerificationPurposeRegister {
 		if existing != nil {
-			return false, fmt.Errorf("%w: 该邮箱已被注册", models.ErrConflict)
+			return false, fmt.Errorf("%w: email is already registered", models.ErrConflict)
 		}
 		return false, nil
 	}
@@ -233,17 +234,17 @@ func (o *operator) issueAndSendCode(ctx context.Context, mailCfg *config.MailCon
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
 	}
-	actionLabel, replyMsg := "账号注册", registerSentMessage
+	replyMsg := registerSentMessage
 	switch purpose {
 	case iamv1.VerificationPurposeResetPassword:
-		actionLabel, replyMsg = "重置密码", resetSentMessage
+		replyMsg = resetSentMessage
 	case iamv1.VerificationPurposeChangeEmail:
-		actionLabel, replyMsg = "更换绑定邮箱", changeEmailSentMessage
+		replyMsg = changeEmailSentMessage
 	}
-	msg := mail.BuildVerificationEmail(mailCfg.FromName, actionLabel, code, int(codeTTL/time.Minute))
+	msg := mail.BuildVerificationEmailLocalized(mailCfg.FromName, purpose, code, int(codeTTL/time.Minute), mail.LocaleFromContext(ctx))
 	msg.To = email
 	if err := sender.Send(ctx, msg); err != nil {
-		return nil, fmt.Errorf("%w: 验证码邮件发送失败：%v", models.ErrBadGateway, err)
+		return nil, fmt.Errorf("%w: failed to send verification email: %v", models.ErrBadGateway, err)
 	}
 	raw, err := json.Marshal(storedCode{
 		Hash:      hashString(code),
@@ -268,28 +269,28 @@ func (o *operator) VerifyAndConsume(ctx context.Context, purpose, email, code st
 	email = normalizeEmail(email)
 	code = strings.TrimSpace(code)
 	if email == "" || code == "" {
-		return fmt.Errorf("%w: 请输入 6 位邮箱验证码", models.ErrBadRequest)
+		return fmt.Errorf("%w: verification code must be 6 digits", models.ErrBadRequest)
 	}
 	key := codeCacheKey(purpose, email)
 	unlock, ok := cache.LockOn(ctx, o.cache, key+":lock", lockTTL, lockWait)
 	if !ok {
-		return fmt.Errorf("%w: 验证请求过于频繁，请稍后重试", models.ErrTooManyRequests)
+		return fmt.Errorf("%w: too many verification attempts, try again later", models.ErrTooManyRequests)
 	}
 	defer unlock()
 
 	raw, err := o.cache.Get(ctx, key)
 	if err != nil {
-		return fmt.Errorf("%w: 验证码错误或已过期", models.ErrBadRequest)
+		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
 	}
 	var rec storedCode
 	if json.Unmarshal([]byte(raw), &rec) != nil || time.Now().After(rec.ExpiresAt) {
 		_ = o.cache.Delete(ctx, key)
-		return fmt.Errorf("%w: 验证码错误或已过期", models.ErrBadRequest)
+		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
 	}
 	gotHash := hashString(code)
 	if subtle.ConstantTimeCompare([]byte(rec.Hash), []byte(gotHash)) != 1 {
 		o.recordFailedAttempt(ctx, key, rec)
-		return fmt.Errorf("%w: 验证码错误或已过期", models.ErrBadRequest)
+		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
 	}
 	_ = o.cache.Delete(ctx, key)
 	return nil
@@ -330,7 +331,7 @@ func (o *operator) ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (
 		return nil, err
 	}
 	if u == nil {
-		return nil, fmt.Errorf("%w: 验证码错误或已过期", models.ErrBadRequest)
+		return nil, fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
 	}
 	if err := o.userOp.ResetPassword(ctx, u.Metadata.Name, in.NewPassword); err != nil {
 		return nil, err
@@ -339,13 +340,13 @@ func (o *operator) ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (
 		TypeMeta: metav1.TypeMeta{APIVersion: iamv1.GroupVersion, Kind: iamv1.KindPasswordReset},
 		Email:    email,
 		Reset:    true,
-		Message:  "密码已重置，请使用新密码登录",
+		Message:  passwordResetSuccessMessage,
 	}, nil
 }
 
 func (o *operator) enforceSendRateLimits(ctx context.Context, purpose, email, clientIP string) error {
 	if exists, err := o.cache.Exists(ctx, cooldownCacheKey(purpose, email)); err == nil && exists {
-		return fmt.Errorf("%w: 发送过于频繁，请 60 秒后再试", models.ErrTooManyRequests)
+		return fmt.Errorf("%w: verification code requested too frequently, wait 60 seconds", models.ErrTooManyRequests)
 	}
 	if err := o.incrementWindow(ctx, hourlyEmailKey(purpose, email), maxHourlyPerEmail); err != nil {
 		return err
@@ -361,7 +362,7 @@ func (o *operator) enforceSendRateLimits(ctx context.Context, purpose, email, cl
 func (o *operator) incrementWindow(ctx context.Context, key string, limit int) error {
 	unlock, ok := cache.LockOn(ctx, o.cache, key+":lock", lockTTL, lockWait)
 	if !ok {
-		return fmt.Errorf("%w: 请求过于频繁，请稍后再试", models.ErrTooManyRequests)
+		return fmt.Errorf("%w: too many requests, try again later", models.ErrTooManyRequests)
 	}
 	defer unlock()
 
@@ -374,7 +375,7 @@ func (o *operator) incrementWindow(ctx context.Context, key string, limit int) e
 		}
 	}
 	if rc.Count >= limit {
-		return fmt.Errorf("%w: 验证码发送次数已达上限，请稍后再试", models.ErrTooManyRequests)
+		return fmt.Errorf("%w: too many verification code requests, try again later", models.ErrTooManyRequests)
 	}
 	rc.Count++
 	ttl := time.Until(rc.ResetAt)
@@ -450,7 +451,7 @@ func hourlyEmailKey(purpose, email string) string {
 func resolveAuthenticatedUser(ctx context.Context) (string, error) {
 	u, ok := iamv1.UserFrom(ctx)
 	if !ok || u.IsAnonymous() {
-		return "", fmt.Errorf("%w: 请先登录后再进行操作", models.ErrUnauthorized)
+		return "", fmt.Errorf("%w: authentication required", models.ErrUnauthorized)
 	}
 	switch u.Kind {
 	case iamv1.SubjectKindUser:
@@ -462,16 +463,16 @@ func resolveAuthenticatedUser(ctx context.Context) (string, error) {
 			return owner, nil
 		}
 	}
-	return "", fmt.Errorf("%w: 当前身份不支持此操作", models.ErrForbidden)
+	return "", fmt.Errorf("%w: current identity does not support this operation", models.ErrForbidden)
 }
 
 func (o *operator) enforceReauthRateLimits(ctx context.Context, userName, clientIP string) error {
 	if err := o.incrementWindow(ctx, reauthUserHourlyKey(userName), maxHourlyPerIP); err != nil {
-		return fmt.Errorf("%w: 密码验证尝试过于频繁，请稍后再试", models.ErrTooManyRequests)
+		return fmt.Errorf("%w: too many password verification attempts, try again later", models.ErrTooManyRequests)
 	}
 	if ip := strings.TrimSpace(clientIP); ip != "" {
 		if err := o.incrementWindow(ctx, reauthIPHourlyKey(ip), maxHourlyPerIP); err != nil {
-			return fmt.Errorf("%w: 密码验证尝试过于频繁，请稍后再试", models.ErrTooManyRequests)
+			return fmt.Errorf("%w: too many password verification attempts, try again later", models.ErrTooManyRequests)
 		}
 	}
 	return nil

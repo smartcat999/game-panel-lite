@@ -49,6 +49,7 @@ import {
   StatusPill,
   focusRing,
 } from "../../../../components/console/ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 const trimNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const bytesToGiB = (bytes: number | undefined) => {
@@ -58,7 +59,7 @@ const bytesToGiB = (bytes: number | undefined) => {
 };
 const formatRelaySpeed = (bps: number | undefined) => {
   const v = Number(bps ?? 0);
-  if (!Number.isFinite(v) || v <= 0) return "标准";
+  if (!Number.isFinite(v) || v <= 0) return trWeb("标准");
   if (v >= 1024 * 1024) {
     const mb = v / (1024 * 1024);
     return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB/s`;
@@ -128,7 +129,7 @@ function buildTopSegments(
   if (rest.length > 0) {
     const restSum = rest.reduce((acc, r) => acc + r.value, 0);
     segments.push({
-      name: `其他 ${rest.length} 台`,
+      name: trfWeb("其他 {length} 台", { length: rest.length }),
       value: restSum,
       label: `${trimNum(restSum)} ${unit}`,
       tooltip: rest.map((r) => `${r.name}: ${trimNum(r.value)} ${unit}`).join(" · "),
@@ -152,11 +153,12 @@ function resolveMeteringGameInfo(
     : gameCover(inst.game || "custom", matchedApp?.coverImage);
   const gameTitle = liveGame
     ? liveGame.title
-    : matchedApp?.displayName || inst.game || "自定义镜像";
+    : matchedApp?.displayName || inst.game || trWeb("自定义镜像");
   return { coverSrc, gameTitle };
 }
 
 export default function UsagePage() {
+  const { t: tr, tf } = useWebI18n();
   const { quota, instances, apps, loading, tenant, tenantObj, canManageTenant, apiFetch } = useConsole();
   const showSkeleton = loading && instances.length === 0;
 
@@ -264,7 +266,7 @@ export default function UsagePage() {
   }, [tab, loadChanges]);
 
   const computeInstances = useMemo(() => instances.filter(instanceHoldsCompute), [instances]);
-  const cpuSegments = useMemo(() => buildTopSegments(computeInstances, "cpu", "核"), [computeInstances]);
+  const cpuSegments = useMemo(() => buildTopSegments(computeInstances, "cpu", tr("核")), [computeInstances, tr]);
   const memSegments = useMemo(() => buildTopSegments(computeInstances, "memory", "GB"), [computeInstances]);
   const diskSegments = useMemo(() => buildTopSegments(instances, "storage", "GB"), [instances]);
 
@@ -360,23 +362,23 @@ export default function UsagePage() {
     if (relayQuota && (relayQuota.limitBytes > 0 || relayQuota.trafficUnlimited)) {
       const speedText =
         relayQuota.bandwidthUnlimited || relayQuota.maxBandwidthBps <= 0
-          ? "不限速"
+          ? tr("不限速")
           : formatRelaySpeed(relayQuota.maxBandwidthBps);
       const roomText = relayQuota.roomsUnlimited
-        ? "不限房间数"
-        : `同时 ${relayQuota.maxLeases} 个房间`;
-      const p2pText = relayQuota.p2pEnabled ? " · 含智能 P2P" : "";
+        ? tr("不限房间数")
+        : tf("同时 {maxLeases} 个房间", { maxLeases: relayQuota.maxLeases });
+      const p2pText = relayQuota.p2pEnabled ? tr(" · 含智能 P2P") : "";
       rows.push({
         key: "relayTraffic",
         icon: <Globe className="h-4 w-4" aria-hidden />,
-        label: "公网中继流量",
+        label: tr("公网中继流量"),
         used: bytesToGiB(relayQuota.usedBytes),
         max: relayQuota.trafficUnlimited ? 0 : bytesToGiB(relayQuota.limitBytes),
         unlimited: Boolean(relayQuota.trafficUnlimited),
         unit: "GB",
         breakdownText: relayQuota.exhausted ? (
           <span>
-            单路限速 {speedText} · {roomText}
+            {tr("单路限速")} {speedText} · {roomText}
             {p2pText} ·{" "}
             <button
               type="button"
@@ -386,11 +388,11 @@ export default function UsagePage() {
               }}
               className="font-medium text-[#2B3AE8] hover:underline"
             >
-              前往套餐订阅扩容 →
+              {tr("前往套餐订阅扩容 →")}
             </button>
           </span>
         ) : (
-          `单路限速 ${speedText} · ${roomText}${p2pText} · 每月 1 日重置`
+          tf("单路限速 {speedText} · {roomText}{p2pText} · 每月 1 日重置", { speedText, roomText, p2pText })
         ),
       });
     }
@@ -398,17 +400,17 @@ export default function UsagePage() {
       {
         key: "cpu",
         icon: <Cpu className="h-4 w-4" aria-hidden />,
-        label: "CPU（运行中）",
+        label: tr("CPU（运行中）"),
         used: quota.cpu.used,
         reserved: quota.cpu.reserved,
         max: quota.cpu.max,
-        unit: "核",
+        unit: tr("核"),
         segments: cpuSegments,
       },
       {
         key: "memory",
         icon: <Layers className="h-4 w-4" aria-hidden />,
-        label: "内存（运行中）",
+        label: tr("内存（运行中）"),
         used: quota.memory.used,
         reserved: quota.memory.reserved,
         max: quota.memory.max,
@@ -418,7 +420,7 @@ export default function UsagePage() {
       {
         key: "storage",
         icon: <HardDrive className="h-4 w-4" aria-hidden />,
-        label: "存储（已分配）",
+        label: tr("存储（已分配）"),
         used: quota.storage.used,
         reserved: quota.storage.reserved,
         max: quota.storage.max,
@@ -428,65 +430,65 @@ export default function UsagePage() {
       {
         key: "instances",
         icon: <Server className="h-4 w-4" aria-hidden />,
-        label: "服务器数量（已创建）",
+        label: tr("服务器数量（已创建）"),
         used: quota.instances.used,
         reserved: quota.instances.reserved,
         max: quota.instances.max,
-        unit: "台",
+        unit: tr("台"),
         breakdownText:
           instances.length > 0
-            ? `运行中 ${runningCount} 台 · 已停止 ${stoppedCount} 台`
-            : "暂无服务器",
+            ? tf("运行中 {runningCount} 台 · 已停止 {stoppedCount} 台", { runningCount, stoppedCount })
+            : tr("暂无服务器"),
       },
       {
         key: "backups",
         icon: <Archive className="h-4 w-4" aria-hidden />,
-        label: "备份数量",
+        label: tr("备份数量"),
         used: quota.backups.used,
         max: quota.backups.max,
-        unit: "份",
+        unit: tr("份"),
         breakdownText:
-          quota.backups.used > 0 ? `已创建 ${trimNum(quota.backups.used)} 份备份` : "暂无备份",
+          quota.backups.used > 0 ? tf("已创建 {v0} 份备份", { v0: trimNum(quota.backups.used) }) : tr("暂无备份"),
       },
       {
         key: "backupStorage",
         icon: <StorageIcon className="h-4 w-4" aria-hidden />,
-        label: "备份存储",
+        label: tr("备份存储"),
         used: quota.backupStorage.used,
         max: quota.backupStorage.max,
         unit: "GB",
         breakdownText:
           quota.backupStorage.used > 0
-            ? `已使用 ${trimNum(quota.backupStorage.used)} GB`
-            : "暂无备份",
+            ? tf("已使用 {v0} GB", { v0: trimNum(quota.backupStorage.used) })
+            : tr("暂无备份"),
       },
     );
     return rows;
-  }, [quota, relayQuota, cpuSegments, memSegments, diskSegments, instances.length, runningCount, stoppedCount]);
+  }, [quota, relayQuota, cpuSegments, memSegments, diskSegments, instances.length, runningCount, stoppedCount, tr, tf]);
 
   return (
     <div>
       <PageHeader
-        title="用量配额"
+        title={tr("用量配额")}
         description={
           instances.length > 0 ? (
             <span className="inline-flex flex-wrap items-center gap-x-3.5 gap-y-1 tabular-nums">
               <span>
-                服务器 <strong className="font-semibold text-[#14161F]">{instances.length}</strong> 台
+                {tr("服务器")} <strong className="font-semibold text-[#14161F]">{instances.length}</strong> {tr("台")}
               </span>
               <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden />
               <span>
-                运行中 <strong className="font-semibold text-[#14161F]">{runningCount}</strong> 台
+                {tr("运行中")} <strong className="font-semibold text-[#14161F]">{runningCount}</strong> {tr("台")}
               </span>
             </span>
           ) : (
-            "暂无服务器"
+            tr("暂无服务器")
           )
         }
         actions={
           canManageTenant ? (
             <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
-              新建服务器
+              {tr("新建服务器")}
             </LinkButton>
           ) : undefined
         }
@@ -495,7 +497,7 @@ export default function UsagePage() {
       {/* Page Navigation Tabs + Contextual Filter Bar */}
       <PageTabs<UsageTab>
         className="mb-6"
-        label="视图"
+        label={tr("视图")}
         value={tab}
         onChange={(v) => {
           setTab(v);
@@ -506,17 +508,17 @@ export default function UsagePage() {
           });
         }}
         items={[
-          { value: "quota", label: "配额使用" },
-          { value: "subscription", label: "套餐订阅" },
-          { value: "instances", label: "服务器明细" },
-          { value: "metering", label: "用量计量" },
-          { value: "changes", label: "变更记录" },
+          { value: "quota", label: tr("配额使用") },
+          { value: "subscription", label: tr("套餐订阅") },
+          { value: "instances", label: tr("服务器明细") },
+          { value: "metering", label: tr("用量计量") },
+          { value: "changes", label: tr("变更记录") },
         ]}
         actions={
           tab === "instances" ? (
             <div className="grid w-full grid-cols-[112px_1fr] items-center gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap">
               <Select
-                aria-label="按运行状态筛选"
+                aria-label={tr("按运行状态筛选")}
                 value={stateFilter}
                 onChange={(e) => {
                   const next = e.target.value as "all" | "running" | "stopped";
@@ -526,9 +528,9 @@ export default function UsagePage() {
                 }}
                 className="w-full sm:w-32"
               >
-                <option value="all">全部状态</option>
-                <option value="running">运行中</option>
-                <option value="stopped">已停止</option>
+                <option value="all">{tr("全部状态")}</option>
+                <option value="running">{tr("运行中")}</option>
+                <option value="stopped">{tr("已停止")}</option>
               </Select>
               <div className="relative min-w-0 sm:w-56">
                 <Search
@@ -537,13 +539,13 @@ export default function UsagePage() {
                 />
                 <Input
                   type="search"
-                  aria-label="搜索服务器或游戏"
+                  aria-label={tr("搜索服务器或游戏")}
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="搜索服务器或游戏..."
+                  placeholder={tr("搜索服务器或游戏...")}
                   className="pl-9"
                 />
               </div>
@@ -551,7 +553,7 @@ export default function UsagePage() {
           ) : tab === "metering" ? (
             <div className="grid w-full grid-cols-[112px_1fr] items-center gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap">
               <Select
-                aria-label="统计周期"
+                aria-label={tr("统计周期")}
                 value={windowPeriod}
                 onChange={(e) => {
                   const w = e.target.value as "30d" | "7d" | "24h";
@@ -560,9 +562,9 @@ export default function UsagePage() {
                 }}
                 className="w-full sm:w-32"
               >
-                <option value="30d">近 30 天</option>
-                <option value="7d">近 7 天</option>
-                <option value="24h">近 24 小时</option>
+                <option value="30d">{tr("近 30 天")}</option>
+                <option value="7d">{tr("近 7 天")}</option>
+                <option value="24h">{tr("近 24 小时")}</option>
               </Select>
               <div className="relative min-w-0 sm:w-56">
                 <Search
@@ -571,10 +573,10 @@ export default function UsagePage() {
                 />
                 <Input
                   type="search"
-                  aria-label="搜索服务器或游戏"
+                  aria-label={tr("搜索服务器或游戏")}
                   value={meteringQuery}
                   onChange={(e) => setMeteringQuery(e.target.value)}
-                  placeholder="搜索服务器或游戏..."
+                  placeholder={tr("搜索服务器或游戏...")}
                   className="pl-9"
                 />
               </div>
@@ -616,30 +618,30 @@ export default function UsagePage() {
                           <div className="text-right tabular-nums">
                             <span className="text-sm font-semibold text-[#14161F]">{trimNum(row.used)}</span>
                             <span className="ml-1 text-xs text-[#8A90A6]">
-                              {row.unlimited ? `/ 不限` : `/ ${trimNum(row.max)} ${row.unit}`}
+                              {row.unlimited ? tr("/ 不限") : `/ ${trimNum(row.max)} ${row.unit}`}
                             </span>
                           </div>
                         </div>
                         {!row.unlimited && <Meter label={row.label} used={clampedUsed} max={safeMax || 1} />}
                         <div className="flex items-center justify-between text-xs">
-                          <span className={pctToneClass}>{row.unlimited ? "不限流量" : `已使用 ${pct}%`}</span>
+                          <span className={pctToneClass}>{row.unlimited ? tr("不限流量") : tf("已使用 {pct}%", { pct })}</span>
                           <span className="text-[#5B6075] tabular-nums">
-                            {row.unlimited ? "剩余 不限" : `剩余 ${trimNum(remain)} ${row.unit}`}
+                            {row.unlimited ? tr("剩余 不限") : tf("剩余 {v0} {unit}", { v0: trimNum(remain), unit: row.unit })}
                           </span>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-                <div tabIndex={0} role="region" aria-label="配额使用" className="hidden overflow-x-auto md:block">
+                <div tabIndex={0} role="region" aria-label={tr("配额使用")} className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[760px] text-sm">
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-left text-[13px] text-[#5B6075]">
-                      <th scope="col" className="px-6 py-3.5 font-medium">项目</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">已用 / 配额</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">使用率</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">剩余可用</th>
-                      <th scope="col" className="px-6 py-3.5 font-medium">使用明细</th>
+                      <th scope="col" className="px-6 py-3.5 font-medium">{tr("项目")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("已用 / 配额")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("使用率")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("剩余可用")}</th>
+                      <th scope="col" className="px-6 py-3.5 font-medium">{tr("使用明细")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF0F7]">
@@ -669,12 +671,12 @@ export default function UsagePage() {
                             <div>
                               <span className="font-semibold text-[#14161F]">{trimNum(row.used)}</span>
                               <span className="ml-1 text-xs text-[#8A90A6]">
-                                {row.unlimited ? `${row.unit} / 不限` : `/ ${trimNum(row.max)} ${row.unit}`}
+                                {row.unlimited ? tf("{unit} / 不限", { unit: row.unit }) : `/ ${trimNum(row.max)} ${row.unit}`}
                               </span>
                             </div>
                             {terminatingHeld > 0 && (
                               <div className="mt-0.5 text-xs text-[#B54708]">
-                                释放中 {trimNum(terminatingHeld)} {row.unit}
+                                {tr("释放中")} {trimNum(terminatingHeld)} {row.unit}
                               </div>
                             )}
                           </td>
@@ -724,7 +726,7 @@ export default function UsagePage() {
                           </td>
                           <td className="px-4 py-4 tabular-nums">
                             {row.unlimited ? (
-                              <span className="font-medium text-[#14161F]">不限</span>
+                              <span className="font-medium text-[#14161F]">{tr("不限")}</span>
                             ) : (
                               <>
                                 <span className="font-medium text-[#14161F]">{trimNum(remain)}</span>
@@ -751,8 +753,8 @@ export default function UsagePage() {
                               ) : (
                                 <span className="text-xs text-[#8A90A6]">
                                   {instances.length > 0 && (row.key === "cpu" || row.key === "memory")
-                                    ? "暂无运行中服务器（已停止不占算力）"
-                                    : "暂无服务器"}
+                                    ? tr("暂无运行中服务器（已停止不占算力）")
+                                    : tr("暂无服务器")}
                                 </span>
                               )
                             ) : (
@@ -773,19 +775,19 @@ export default function UsagePage() {
             {/* Mobile 3-Column KPI Strip (zero wrapping or trailing pipes) */}
             <div className="grid grid-cols-3 divide-x divide-[#EEF0F7] border-b border-[#EEF0F7] bg-[#FAFBFD] py-3 text-center tabular-nums sm:hidden">
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">运行中 CPU</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("运行中 CPU")}</div>
                 <div className="mt-0.5 text-xs text-[#5B6075]">
-                  <strong className="font-semibold text-[#14161F]">{trimNum(quota.cpu.used)}</strong>/{trimNum(quota.cpu.max)} 核
+                  <strong className="font-semibold text-[#14161F]">{trimNum(quota.cpu.used)}</strong>/{trimNum(quota.cpu.max)} {tr("核")}
                 </div>
               </div>
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">运行中内存</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("运行中内存")}</div>
                 <div className="mt-0.5 text-xs text-[#5B6075]">
                   <strong className="font-semibold text-[#14161F]">{trimNum(quota.memory.used)}</strong>/{trimNum(quota.memory.max)} GB
                 </div>
               </div>
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">已分配存储</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("已分配存储")}</div>
                 <div className="mt-0.5 text-xs text-[#5B6075]">
                   <strong className="font-semibold text-[#14161F]">{trimNum(quota.storage.used)}</strong>/{trimNum(quota.storage.max)} GB
                 </div>
@@ -795,19 +797,19 @@ export default function UsagePage() {
             {/* Desktop Horizontal Summary Strip */}
             <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#EEF0F7] px-6 py-3.5 text-[13px] tabular-nums sm:flex">
               <span className="text-[#8A90A6]">
-                运行中 CPU{" "}
+                {tr("运行中 CPU")}{" "}
                 <strong className="ml-0.5 font-semibold text-[#14161F]">{trimNum(quota.cpu.used)}</strong>/
-                {trimNum(quota.cpu.max)} 核
+                {trimNum(quota.cpu.max)} {tr("核")}
               </span>
               <span className="h-3 w-px bg-[#E6E9F4]" aria-hidden />
               <span className="text-[#8A90A6]">
-                内存{" "}
+                {tr("内存")}{" "}
                 <strong className="ml-0.5 font-semibold text-[#14161F]">{trimNum(quota.memory.used)}</strong>/
                 {trimNum(quota.memory.max)} GB
               </span>
               <span className="h-3 w-px bg-[#E6E9F4]" aria-hidden />
               <span className="text-[#8A90A6]">
-                已分配存储{" "}
+                {tr("已分配存储")}{" "}
                 <strong className="ml-0.5 font-semibold text-[#14161F]">{trimNum(quota.storage.used)}</strong>/
                 {trimNum(quota.storage.max)} GB
               </span>
@@ -822,19 +824,19 @@ export default function UsagePage() {
             ) : instances.length === 0 ? (
               <EmptyState
                 image="/landing/features/console.jpg"
-                title="还没有服务器"
-                body="创建第一台服务器后，这里会显示它占用的 CPU、内存和存储。"
+                title={tr("还没有服务器")}
+                body={tr("创建第一台服务器后，这里会显示它占用的 CPU、内存和存储。")}
                 action={
                   canManageTenant ? (
                     <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
-                      新建服务器
+                      {tr("新建服务器")}
                     </LinkButton>
                   ) : undefined
                 }
               />
             ) : filteredInstances.length === 0 ? (
               <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">
-                没有匹配的服务器，请尝试调整筛选条件或搜索关键词。
+                {tr("没有匹配的服务器，请尝试调整筛选条件或搜索关键词。")}
               </div>
             ) : (
               <>
@@ -884,7 +886,7 @@ export default function UsagePage() {
                             />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] text-[#8A90A6]">内存</div>
+                            <div className="text-[11px] text-[#8A90A6]">{tr("内存")}</div>
                             <ShareMetric
                               text={mem ? formatGB(mem) : "—"}
                               value={parseNumericQuantity(mem)}
@@ -892,7 +894,7 @@ export default function UsagePage() {
                             />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] text-[#8A90A6]">存储</div>
+                            <div className="text-[11px] text-[#8A90A6]">{tr("存储")}</div>
                             <ShareMetric
                               text={disk ? formatGB(disk) : "—"}
                               value={parseNumericQuantity(disk)}
@@ -906,19 +908,19 @@ export default function UsagePage() {
                 </div>
 
                 {/* Desktop 5-Column Instance Table */}
-                <div tabIndex={0} role="region" aria-label="服务器明细" className="hidden overflow-x-auto md:block">
+                <div tabIndex={0} role="region" aria-label={tr("服务器明细")} className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[720px] text-sm">
                     <thead>
                       <tr className="border-b border-[#EEF0F7] text-left text-[13px] text-[#5B6075]">
                         <SortableTh
-                          label="服务器"
+                          label={tr("服务器")}
                           active={sortField === "name"}
                           dir={sortDir}
                           onClick={() => toggleSort("name")}
                           className="px-6"
                         />
                         <th scope="col" className="px-4 py-3.5 text-left text-[13px] font-medium text-[#5B6075]">
-                          状态
+                          {tr("状态")}
                         </th>
                         <SortableTh
                           label="CPU"
@@ -927,13 +929,13 @@ export default function UsagePage() {
                           onClick={() => toggleSort("cpu")}
                         />
                         <SortableTh
-                          label="内存"
+                          label={tr("内存")}
                           active={sortField === "memory"}
                           dir={sortDir}
                           onClick={() => toggleSort("memory")}
                         />
                         <SortableTh
-                          label="存储"
+                          label={tr("存储")}
                           active={sortField === "storage"}
                           dir={sortDir}
                           onClick={() => toggleSort("storage")}
@@ -1007,7 +1009,7 @@ export default function UsagePage() {
                 {totalPages > 1 && (
                   <div className="flex flex-col items-center justify-between gap-2 border-t border-[#EEF0F7] bg-[#F9FAFE] px-4 py-3 text-xs text-[#5B6075] sm:flex-row sm:px-6">
                     <span>
-                      显示第 {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredInstances.length)} 台，共 {filteredInstances.length} 台
+                      {tr("显示第")} {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredInstances.length)} {tr("台，共")} {filteredInstances.length} {tr("台")}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <Button
@@ -1017,7 +1019,7 @@ export default function UsagePage() {
                         icon={<ChevronLeft className="h-3.5 w-3.5" />}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                       >
-                        上一页
+                        {tr("上一页")}
                       </Button>
                       <span className="px-2 font-medium tabular-nums text-[#14161F]">
                         {currentPage} / {totalPages}
@@ -1028,7 +1030,7 @@ export default function UsagePage() {
                         disabled={currentPage >= totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       >
-                        下一页
+                        {tr("下一页")}
                         <ChevronRight className="ml-1 h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -1042,19 +1044,19 @@ export default function UsagePage() {
             {/* Mobile 3-Column Metering KPI Strip */}
             <div className="grid grid-cols-3 divide-x divide-[#EEF0F7] border-b border-[#EEF0F7] bg-[#FAFBFD] py-3 text-center tabular-nums sm:hidden">
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">CPU 核时</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("CPU 核时")}</div>
                 <div className="mt-0.5 truncate text-xs font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.cpuCoreHours)}
                 </div>
               </div>
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">内存 GiB·h</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("内存 GiB·h")}</div>
                 <div className="mt-0.5 truncate text-xs font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.memoryGiBHours)}
                 </div>
               </div>
               <div className="px-2">
-                <div className="text-[11px] text-[#8A90A6]">存储 GiB·h</div>
+                <div className="text-[11px] text-[#8A90A6]">{tr("存储 GiB·h")}</div>
                 <div className="mt-0.5 truncate text-xs font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.storageGiBHours)}
                 </div>
@@ -1068,11 +1070,11 @@ export default function UsagePage() {
                 <strong className="ml-0.5 font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.cpuCoreHours)}
                 </strong>{" "}
-                核时
+                {tr("核时")}
               </span>
               <span className="h-3 w-px bg-[#E6E9F4]" aria-hidden />
               <span className="text-[#8A90A6]">
-                内存{" "}
+                {tr("内存")}{" "}
                 <strong className="ml-0.5 font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.memoryGiBHours)}
                 </strong>{" "}
@@ -1080,7 +1082,7 @@ export default function UsagePage() {
               </span>
               <span className="h-3 w-px bg-[#E6E9F4]" aria-hidden />
               <span className="text-[#8A90A6]">
-                存储{" "}
+                {tr("存储")}{" "}
                 <strong className="ml-0.5 font-semibold text-[#14161F]">
                   {formatMeteringNum(metering?.storageGiBHours)}
                 </strong>{" "}
@@ -1097,11 +1099,11 @@ export default function UsagePage() {
             ) : !metering?.instances?.length ? (
               <EmptyState
                 image="/landing/features/console.jpg"
-                title="暂无计量记录"
-                body="创建并运行服务器后，这里会实时统计每台服务器的 CPU 核时、内存与存储消耗。"
+                title={tr("暂无计量记录")}
+                body={tr("创建并运行服务器后，这里会实时统计每台服务器的 CPU 核时、内存与存储消耗。")}
               />
             ) : filteredMeteringInstances.length === 0 ? (
-              <EmptyState image={null} size="sm" title="没有匹配的服务器" body="请尝试更换搜索关键词。" />
+              <EmptyState image={null} size="sm" title={tr("没有匹配的服务器")} body={tr("请尝试更换搜索关键词。")} />
             ) : (
               <>
                 {/* Mobile Uniform Metering Cards */}
@@ -1150,27 +1152,27 @@ export default function UsagePage() {
                             }
                           >
                             {inst.phase === "Running"
-                              ? "运行中"
+                              ? tr("运行中")
                               : inst.phase === "Deleted"
-                                ? "已删除"
-                                : "已停止"}
+                                ? tr("已删除")
+                                : tr("已停止")}
                           </Badge>
                         </div>
                         <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#F7F8FC] px-3 py-2 text-xs tabular-nums">
                           <div className="min-w-0">
-                            <div className="text-[11px] text-[#8A90A6]">CPU 核时</div>
+                            <div className="text-[11px] text-[#8A90A6]">{tr("CPU 核时")}</div>
                             <Mono className="block truncate font-semibold text-[#14161F]">
                               {formatMeteringNum(inst.cpuCoreHours)}
                             </Mono>
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] text-[#8A90A6]">内存 GiB·h</div>
+                            <div className="text-[11px] text-[#8A90A6]">{tr("内存 GiB·h")}</div>
                             <Mono className="block truncate font-semibold text-[#14161F]">
                               {formatMeteringNum(inst.memoryGiBHours)}
                             </Mono>
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] text-[#8A90A6]">存储 GiB·h</div>
+                            <div className="text-[11px] text-[#8A90A6]">{tr("存储 GiB·h")}</div>
                             <Mono className="block truncate font-semibold text-[#14161F]">
                               {formatMeteringNum(inst.storageGiBHours)}
                             </Mono>
@@ -1182,15 +1184,15 @@ export default function UsagePage() {
                 </div>
 
                 {/* Desktop 5-Column Metering Table */}
-                <div tabIndex={0} role="region" aria-label="用量明细" className="hidden overflow-x-auto md:block">
+                <div tabIndex={0} role="region" aria-label={tr("用量明细")} className="hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[720px] text-sm">
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-left text-[13px] text-[#5B6075]">
-                      <th scope="col" className="px-6 py-3.5 font-medium">服务器</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">CPU 核时</th>
-                      <th scope="col" className="px-4 py-3.5 font-medium">内存计量</th>
-                      <th scope="col" className="px-6 py-3.5 font-medium">存储计量</th>
+                      <th scope="col" className="px-6 py-3.5 font-medium">{tr("服务器")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("状态")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("CPU 核时")}</th>
+                      <th scope="col" className="px-4 py-3.5 font-medium">{tr("内存计量")}</th>
+                      <th scope="col" className="px-6 py-3.5 font-medium">{tr("存储计量")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF0F7]">
@@ -1239,15 +1241,15 @@ export default function UsagePage() {
                               }
                             >
                               {inst.phase === "Running"
-                                ? "运行中"
+                                ? tr("运行中")
                                 : inst.phase === "Deleted"
-                                  ? "已删除"
-                                  : "已停止"}
+                                  ? tr("已删除")
+                                  : tr("已停止")}
                             </Badge>
                           </td>
                           <td className="px-4 py-4 tabular-nums">
                             <Mono className="font-semibold text-[#14161F]">{formatMeteringNum(inst.cpuCoreHours)}</Mono>
-                            <span className="ml-1 text-[12px] text-[#8A90A6]">核时</span>
+                            <span className="ml-1 text-[12px] text-[#8A90A6]">{tr("核时")}</span>
                           </td>
                           <td className="px-4 py-4 tabular-nums">
                             <Mono className="font-semibold text-[#14161F]">{formatMeteringNum(inst.memoryGiBHours)}</Mono>

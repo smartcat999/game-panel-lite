@@ -26,6 +26,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
+import { trWeb, trfWeb, useWebI18n } from "../../../lib/i18n";
 import { ResourceAlertBellButton } from "../../../components/console/AlertSnoozePopover";
 import { ArtifactLogModal } from "../../../components/console/admin/ArtifactLogModal";
 import { NodePrewarmSection, type NodePrewarmRow } from "../../../components/console/admin/NodePrewarmSection";
@@ -99,37 +100,37 @@ type StatusFilter = "all" | "ready" | "paused";
 function gatewayProviderLabel(provider?: string): string {
   switch (provider) {
     case "direct":
-      return "节点直连";
+      return trWeb("节点直连");
     case "envoy":
-      return "Envoy 边缘转发";
+      return trWeb("Envoy 边缘转发");
     case "tencent-clb":
-      return "腾讯云负载均衡";
+      return trWeb("腾讯云负载均衡");
     case "aliyun-nlb":
-      return "阿里云负载均衡";
+      return trWeb("阿里云负载均衡");
     default:
-      return provider || "网络接入";
+      return provider || trWeb("网络接入");
   }
 }
 
 function humanizePrewarmError(raw?: string): string {
   const s = (raw || "").toLowerCase();
-  if (!s.trim()) return "节点预热缓存失败，请检查镜像站配置与节点网络";
+  if (!s.trim()) return trWeb("节点预热缓存失败，请检查镜像站配置与节点网络");
   if (s.includes("timeout") || s.includes("deadline")) {
-    return "节点下载超时，请在镜像站检查上游代理后重试";
+    return trWeb("节点下载超时，请在镜像站检查上游代理后重试");
   }
   if (s.includes("404") || s.includes("not found")) {
-    return "镜像站中尚未缓存该资源，请先在镜像站完成同步";
+    return trWeb("镜像站中尚未缓存该资源，请先在镜像站完成同步");
   }
   if (s.includes("pull image") || s.includes("docker")) {
-    return "基础运行环境拉取失败，请检查节点网络连通性";
+    return trWeb("基础运行环境拉取失败，请检查节点网络连通性");
   }
   if (s.includes("steamcmd")) {
-    return "游戏安装包或模组拉取失败，请检查镜像站代理设置";
+    return trWeb("游戏安装包或模组拉取失败，请检查镜像站代理设置");
   }
   if (s.includes("proxy") || s.includes("connection refused")) {
-    return "节点暂时无法连接镜像站，请检查节点网络状态";
+    return trWeb("节点暂时无法连接镜像站，请检查节点网络状态");
   }
-  return "节点预热缓存失败，请检查镜像站配置与节点网络";
+  return trWeb("节点预热缓存失败，请检查镜像站配置与节点网络");
 }
 type NodeDetailTab = "overview" | "cache" | "instances" | "settings";
 type NodeCacheSubTab = "jobs" | "artifacts" | "images";
@@ -180,7 +181,7 @@ function resolvePrewarmLogArtifact(
         ...base.status,
         phase: "Failed",
         stage: "Failed",
-        message: msg || "节点预热失败",
+        message: msg || trWeb("节点预热失败"),
       },
     };
   }
@@ -194,7 +195,7 @@ function resolvePrewarmLogArtifact(
         progress: 0,
         processedBytes: 0,
         speedBytesPerSec: 0,
-        message: msg || "节点正在从镜像站拉取并解压制品...",
+        message: msg || trWeb("节点正在从镜像站拉取并解压制品..."),
       },
     };
   }
@@ -207,7 +208,7 @@ function resolvePrewarmLogArtifact(
       progress: 0,
       processedBytes: 0,
       speedBytesPerSec: 0,
-      message: msg || "镜像站已就绪，等待当前节点前序预热任务完成后开始拉取...",
+      message: msg || trWeb("镜像站已就绪，等待当前节点前序预热任务完成后开始拉取..."),
     },
   };
 }
@@ -281,6 +282,7 @@ function NodeScopePopoverButton({
   variant?: "toolbar" | "link";
   onSave: (node: NodeItem, nextAllowedApps: string[]) => Promise<boolean>;
 }) {
+  const { t, tf } = useWebI18n();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -420,7 +422,7 @@ function NodeScopePopoverButton({
           onClick={handleToggleOpen}
           className={`rounded text-xs font-medium text-[#2B3AE8] hover:underline ${focusRing}`}
         >
-          配置范围
+          {t("配置范围")}
         </button>
       ) : (
         <button
@@ -435,7 +437,7 @@ function NodeScopePopoverButton({
           } ${focusRing}`}
         >
           <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#5B6075]" aria-hidden />
-          <span>配置游戏范围</span>
+          <span>{t("配置游戏范围")}</span>
           <span className="font-mono text-[#5B6075] tabular-nums">
             {activeCount}/{allIds.length}
           </span>
@@ -449,7 +451,7 @@ function NodeScopePopoverButton({
           <div
             ref={panelRef}
             role="dialog"
-            aria-label={`配置游戏范围 · ${node.metadata.name}`}
+            aria-label={tf("配置游戏范围 · {name}", { name: node.metadata.name })}
             style={{
               ...(coords.top !== undefined ? { top: coords.top } : {}),
               ...(coords.bottom !== undefined ? { bottom: coords.bottom } : {}),
@@ -460,7 +462,7 @@ function NodeScopePopoverButton({
             className="fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white shadow-[0_20px_48px_-16px_rgba(20,22,31,0.22)]"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF0F7] px-4 py-3">
-              <span className="text-[13px] font-semibold text-[#14161F]">可调度与预热游戏</span>
+              <span className="text-[13px] font-semibold text-[#14161F]">{t("可调度与预热游戏")}</span>
               <span className="font-mono text-xs text-[#5B6075] tabular-nums">
                 {estimatedBytes > 0 ? formatBytesCompact(estimatedBytes) : "0 MB"}
                 {freeDiskBytes > 0 ? ` / ${formatBytesCompact(freeDiskBytes)}` : ""}
@@ -469,7 +471,7 @@ function NodeScopePopoverButton({
 
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2 text-xs">
               <span className="text-[#5B6075] tabular-nums">
-                已选 {selected.length} / {sortedInfos.length}
+                {tf("已选 {selected} / {total}", { selected: selected.length, total: sortedInfos.length })}
               </span>
               <div className="flex items-center gap-2.5">
                 <button
@@ -477,27 +479,27 @@ function NodeScopePopoverButton({
                   onClick={() => setSelected(allIds)}
                   className="font-medium text-[#2B3AE8] hover:underline"
                 >
-                  全选
+                  {t("全选")}
                 </button>
                 <button
                   type="button"
                   disabled={lightIds.length === 0}
                   title={
                     lightIds.length === 0
-                      ? "镜像站同步游戏包大小后可用"
-                      : "仅选择 2 GB 以内轻量游戏"
+                      ? t("镜像站同步游戏包大小后可用")
+                      : t("仅选择 2 GB 以内轻量游戏")
                   }
                   onClick={() => setSelected(lightIds)}
                   className="font-medium text-[#2B3AE8] hover:underline disabled:cursor-not-allowed disabled:text-[#A3A8BC] disabled:no-underline"
                 >
-                  轻量
+                  {t("轻量")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelected([])}
                   className="text-[#5B6075] hover:text-[#14161F]"
                 >
-                  清空
+                  {t("清空")}
                 </button>
               </div>
             </div>
@@ -528,16 +530,16 @@ function NodeScopePopoverButton({
                           checked ? "font-medium text-[#14161F]" : "text-[#5B6075]"
                         }`}
                       >
-                        {app.displayName || app.metadata.name}
+                        {app.displayName ? t(app.displayName) : app.metadata.name}
                       </span>
                       {cached && (
                         <span className="shrink-0 rounded bg-[#E7F6EC] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#1F7A45]">
-                          已缓存
+                          {t("已缓存")}
                         </span>
                       )}
                     </span>
                     <span className="shrink-0 font-mono text-[11px] text-[#8A90A6] tabular-nums">
-                      {sizeBytes > 0 ? formatBytesCompact(sizeBytes) : "待同步"}
+                      {sizeBytes > 0 ? formatBytesCompact(sizeBytes) : t("待同步")}
                     </span>
                   </button>
                 );
@@ -546,7 +548,7 @@ function NodeScopePopoverButton({
 
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#EEF0F7] bg-white px-4 py-2.5">
               {selected.length === 0 ? (
-                <span className="text-xs text-[#B42318]">请至少选择 1 款游戏</span>
+                <span className="text-xs text-[#B42318]">{t("请至少选择 1 款游戏")}</span>
               ) : (
                 <span />
               )}
@@ -557,7 +559,7 @@ function NodeScopePopoverButton({
                   disabled={saving}
                   onClick={() => setOpen(false)}
                 >
-                  取消
+                  {t("取消")}
                 </Button>
                 <Button
                   size="sm"
@@ -566,7 +568,7 @@ function NodeScopePopoverButton({
                   disabled={!dirty || saving || selected.length === 0}
                   onClick={() => void handleConfirm()}
                 >
-                  保存
+                  {t("保存")}
                 </Button>
               </div>
             </div>
@@ -606,7 +608,8 @@ function formatSampleClock(iso: string): string {
   });
 }
 
-const formatCpuCoresSample = (cores: number) => `${Math.max(0, cores).toFixed(2)} 核`;
+const formatCpuCoresSample = (cores: number) =>
+  trfWeb("{cores} 核", { cores: Math.max(0, cores).toFixed(2) });
 const readNodeCpuCores = (s: NodeMetricSample) => (s.cpuMillicores || 0) / 1000;
 const readNodeMemBytes = (s: NodeMetricSample) => s.memoryBytes || 0;
 const readNodeDiskBytes = (s: NodeMetricSample) => s.storageBytes || 0;
@@ -631,6 +634,7 @@ function NodeSparkline({
   formatSample?: (s: NodeMetricSample) => string;
   className?: string;
 }) {
+  const { t } = useWebI18n();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const gradId = useId().replace(/:/g, "");
   const valueOfRef = useRef(valueOf);
@@ -672,7 +676,7 @@ function NodeSparkline({
       <div
         className={`flex h-[72px] w-full items-center justify-center rounded-lg bg-[#F7F8FC] text-xs text-[#8A90A6] ${className}`}
       >
-        暂无采样数据
+        {t("暂无采样数据")}
       </div>
     );
   }
@@ -813,6 +817,7 @@ function NodeStatus({
   paused?: boolean;
   conditions?: NonNullable<NodeItem["status"]>["conditions"];
 }) {
+  const { t } = useWebI18n();
   const ready = (phase || "") === "Ready";
   const clockCond = !ready
     ? conditions?.find((c) => c.type === "ClockSynced" && c.status === "False")
@@ -820,11 +825,11 @@ function NodeStatus({
   const tone = !ready ? "danger" : paused ? "warning" : "success";
   const label = !ready
     ? clockCond
-      ? "离线 · 时钟偏差"
-      : "离线"
+      ? t("离线 · 时钟偏差")
+      : t("离线")
     : paused
-      ? "暂停调度"
-      : "在线";
+      ? t("暂停调度")
+      : t("在线");
   return (
     <span title={clockCond?.message}>
       <Badge tone={tone}>{label}</Badge>
@@ -859,7 +864,7 @@ interface NodeResourceBudget {
 
 function formatCoresValue(cores: number): string {
   const rounded = Math.round(Math.max(0, cores) * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} 核`;
+  return trfWeb("{cores} 核", { cores: Number.isInteger(rounded) ? rounded : rounded.toFixed(1) });
 }
 
 function formatGBValue(gib: number): string {
@@ -908,9 +913,13 @@ function computeNodeResourceBudget(
 
 function formatBudgetSubline(budget: NodeResourceBudget): string {
   if (budget.capVal <= 0 || (budget.reservedVal <= 0 && budget.sysVal <= 0.01)) return "";
-  return `分配 ${budget.reservedText} / ${budget.allocText}${
-    budget.sysVal > 0.01 ? ` · 预留 ${budget.sysText}` : ""
-  }`;
+  const base = trfWeb("分配 {reserved} / {alloc}", {
+    reserved: budget.reservedText,
+    alloc: budget.allocText,
+  });
+  return budget.sysVal > 0.01
+    ? `${base} · ${trfWeb("预留 {sys}", { sys: budget.sysText })}`
+    : base;
 }
 
 function NodeResourceBudgetStat({
@@ -922,6 +931,7 @@ function NodeResourceBudgetStat({
   usedText: string | null;
   budget: NodeResourceBudget;
 }) {
+  const { tf } = useWebI18n();
   if (budget.capVal <= 0) {
     return <Stat label={label}>-</Stat>;
   }
@@ -929,7 +939,15 @@ function NodeResourceBudgetStat({
   return (
     <div
       className="min-w-0"
-      title={`实例已分配 ${budget.reservedText} / 可分配上限 ${budget.allocText} · 可调度余量 ${budget.remainText} · 系统预留 ${budget.sysText}`}
+      title={tf(
+        "实例已分配 {reserved} / 可分配上限 {alloc} · 可调度余量 {remain} · 系统预留 {sys}",
+        {
+          reserved: budget.reservedText,
+          alloc: budget.allocText,
+          remain: budget.remainText,
+          sys: budget.sysText,
+        },
+      )}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="truncate text-[13px] text-[#8A90A6]">{label}</span>
@@ -938,7 +956,7 @@ function NodeResourceBudgetStat({
             budget.tight ? "font-medium text-[#D97706]" : "text-[#8A90A6]"
           }`}
         >
-          余 {budget.remainText}
+          {tf("余 {remain}", { remain: budget.remainText })}
         </span>
       </div>
       <div className="mt-0.5 truncate text-sm font-semibold text-[#14161F] tabular-nums">
@@ -965,9 +983,12 @@ function NodeResourceBudgetStat({
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 text-xs text-[#8A90A6] tabular-nums">
         <span className="truncate">
-          分配 {budget.reservedText} / {budget.allocText}
+          {tf("分配 {reserved} / {alloc}", {
+            reserved: budget.reservedText,
+            alloc: budget.allocText,
+          })}
         </span>
-        <span className="shrink-0">预留 {budget.sysText}</span>
+        <span className="shrink-0">{tf("预留 {sys}", { sys: budget.sysText })}</span>
       </div>
     </div>
   );
@@ -987,6 +1008,7 @@ function InfoList({ rows }: { rows: Array<[string, ReactNode]> }) {
 }
 
 function NodeLiveMeters({ node }: { node: NodeItem }) {
+  const { t } = useWebI18n();
   const cap = node.status?.capacity || {};
   const usage = node.status?.usage;
   const ready = (node.status?.phase || "") === "Ready";
@@ -1023,7 +1045,7 @@ function NodeLiveMeters({ node }: { node: NodeItem }) {
       {items.map((it) => (
         <Meter
           key={it.key}
-          label={it.key === "cpu" ? "CPU 使用率" : "内存使用率"}
+          label={it.key === "cpu" ? t("CPU 使用率") : t("内存使用率")}
           used={it.pct}
           max={100}
           className="min-w-0"
@@ -1042,6 +1064,7 @@ function NodeLiveMeters({ node }: { node: NodeItem }) {
 }
 
 export default function AdminNodesPage() {
+  const { t, tf } = useWebI18n();
   const {
     nodes: ctxNodes,
     gateways: ctxGateways,
@@ -1333,6 +1356,11 @@ export default function AdminNodesPage() {
     void loadNodeAlerts();
   }, [loadNodeAlerts, platformCarrier?.metadata.resourceVersion]);
 
+  const metricWindowItems = useMemo(
+    () => NODE_METRIC_WINDOWS.map((w) => ({ ...w, label: t(w.label) })),
+    [t],
+  );
+
   const toggleNodeSilence = async (nodeName: string, hours: 1 | 4 | 24 | 0) => {
     if (!platformCarrier) return;
     setSavingNodeSnooze(true);
@@ -1349,7 +1377,7 @@ export default function AdminNodesPage() {
           scope: "platform",
           targetKind: "nodes",
           targetName: nodeName,
-          reason: "计算节点详情页暂停通知",
+          reason: t("计算节点详情页暂停通知"),
           createdBy: userName || undefined,
           startsAt: now.toISOString(),
           expiresAt: new Date(now.getTime() + hours * 3600 * 1000).toISOString(),
@@ -1373,17 +1401,17 @@ export default function AdminNodesPage() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "更新节点通知免打扰失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("更新节点通知免打扰失败")));
       await reload();
       await loadNodeAlerts();
       toast(
         "success",
         hours === 0
-          ? "已恢复当前节点的告警通知"
-          : `已暂停通知 ${hours} 小时，到期或恢复正常后自动解除`,
+          ? t("已恢复当前节点的告警通知")
+          : tf("已暂停通知 {hours} 小时，到期或恢复正常后自动解除", { hours }),
       );
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "操作失败");
+      toast("error", err instanceof Error ? err.message : t("操作失败"));
     } finally {
       setSavingNodeSnooze(false);
     }
@@ -1488,7 +1516,7 @@ export default function AdminNodesPage() {
     return () => window.clearInterval(id);
   }, [activeMetricsNodeName, metricsWindow, loadNodeMetrics]);
 
-  const nodeNameError = validateName(newNodeName, "节点名称");
+  const nodeNameError = validateName(newNodeName, t("节点名称"));
 
   function openCreateModal() {
     setNewNodeName("");
@@ -1573,12 +1601,12 @@ export default function AdminNodesPage() {
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "保存游戏调度范围失败"));
-      toast("success", `节点 ${target.metadata.name} 的游戏调度与预热范围已更新`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存游戏调度范围失败")));
+      toast("success", tf("节点 {name} 的游戏调度与预热范围已更新", { name: target.metadata.name }));
       await Promise.all([reload(), loadClusterSnapshots()]);
       return true;
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存游戏调度范围失败");
+      toast("error", err instanceof Error ? err.message : t("保存游戏调度范围失败"));
       return false;
     }
   }
@@ -1662,7 +1690,7 @@ export default function AdminNodesPage() {
       const spec: PrewarmJobItem["spec"] = { nodeNames: [prewarmNodeName] };
       if (prewarmMode === "app") {
         if (!targetApp?.serverBinding?.repository || !targetApp?.serverBinding?.package) {
-          throw new Error("所选游戏暂无可预热的游戏安装包");
+          throw new Error(t("所选游戏暂无可预热的游戏安装包"));
         }
         spec.artifacts = [
           {
@@ -1674,7 +1702,7 @@ export default function AdminNodesPage() {
         if (targetApp.image) spec.images = [targetApp.image];
       } else {
         const img = prewarmImage.trim();
-        if (!img) throw new Error("请填写基础运行环境地址");
+        if (!img) throw new Error(t("请填写基础运行环境地址"));
         spec.images = [img];
       }
       const jobName = `prewarm-${prewarmNodeName}-${Date.now().toString(36)}`.slice(0, 63);
@@ -1692,12 +1720,12 @@ export default function AdminNodesPage() {
           spec,
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "下发预热任务失败"));
-      toast("success", `已向节点 ${prewarmNodeName} 下发预热任务`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("下发预热任务失败")));
+      toast("success", tf("已向节点 {name} 下发预热任务", { name: prewarmNodeName }));
       setPrewarmOpen(false);
       await loadClusterSnapshots();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "下发预热任务失败");
+      toast("error", err instanceof Error ? err.message : t("下发预热任务失败"));
     } finally {
       setPrewarmBusy(false);
     }
@@ -1710,13 +1738,13 @@ export default function AdminNodesPage() {
       if (!line) continue;
       const eqIdx = line.indexOf("=");
       if (eqIdx <= 0) {
-        toast("error", `标签格式错误：「${line}」，请使用 key=value 格式`);
+        toast("error", tf("标签格式错误：「{line}」，请使用 key=value 格式", { line }));
         return;
       }
       const k = line.slice(0, eqIdx).trim();
       const v = line.slice(eqIdx + 1).trim();
       if (!k) {
-        toast("error", `标签键不能为空：「${line}」`);
+        toast("error", tf("标签键不能为空：「{line}」", { line }));
         return;
       }
       nextLabels[k] = v;
@@ -1751,12 +1779,12 @@ export default function AdminNodesPage() {
           },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "保存节点配置失败"));
-      toast("success", `节点 ${latest.metadata.name} 配置已更新`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存节点配置失败")));
+      toast("success", tf("节点 {name} 配置已更新", { name: latest.metadata.name }));
       if (closeModalAfter) setEditTarget(null);
       await Promise.all([reload(), loadClusterSnapshots()]);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存节点配置失败");
+      toast("error", err instanceof Error ? err.message : t("保存节点配置失败"));
     } finally {
       setSavingEdit(false);
     }
@@ -1812,7 +1840,7 @@ export default function AdminNodesPage() {
           }),
         });
         if (!createRes.ok && createRes.status !== 409) {
-          throw new Error(await errorMessage(createRes, "添加节点失败，请稍后重试"));
+          throw new Error(await errorMessage(createRes, t("添加节点失败，请稍后重试")));
         }
       }
       const tokenRes = await apiFetch("/apis/iam.gamepanel.io/v1/sessions", {
@@ -1824,17 +1852,17 @@ export default function AdminNodesPage() {
         }),
       });
       if (!tokenRes.ok) {
-        throw new Error(await errorMessage(tokenRes, "签发节点接入凭证失败，请稍后重试"));
+        throw new Error(await errorMessage(tokenRes, t("签发节点接入凭证失败，请稍后重试")));
       }
       const body = await tokenRes.json().catch(() => ({}));
       const token: string = body?.token || "";
-      if (!token) throw new Error("服务端未返回节点接入凭证");
+      if (!token) throw new Error(t("服务端未返回节点接入凭证"));
       setCreateOpen(false);
       await reload();
       setIssued({ node: nodeName, token });
-      toast("success", `节点 ${nodeName} 已添加并签发接入凭证`);
+      toast("success", tf("节点 {name} 已添加并签发接入凭证", { name: nodeName }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "添加节点失败");
+      toast("error", err instanceof Error ? err.message : t("添加节点失败"));
     } finally {
       setCreatingNode(false);
     }
@@ -1863,14 +1891,14 @@ export default function AdminNodesPage() {
           identifier: nodeName,
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "签发接入凭证失败，请稍后重试"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("签发接入凭证失败，请稍后重试")));
       const body = await res.json().catch(() => ({}));
       const token: string = body?.token || "";
-      if (!token) throw new Error("服务端未返回凭证，请稍后重试");
+      if (!token) throw new Error(t("服务端未返回凭证，请稍后重试"));
       setIssued({ node: nodeName, token });
-      toast("success", "已生成新的节点接入凭证");
+      toast("success", t("已生成新的节点接入凭证"));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "签发接入凭证失败");
+      toast("error", err instanceof Error ? err.message : t("签发接入凭证失败"));
     } finally {
       setTokenBusy(null);
     }
@@ -1886,12 +1914,17 @@ export default function AdminNodesPage() {
         method: "PUT",
         body: JSON.stringify({ ...node, spec: { ...node.spec, unschedulable: next } }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "更新节点调度状态失败，请稍后重试"));
-      toast("success", `节点 ${node.metadata.name} 已${next ? "暂停调度" : "恢复调度"}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("更新节点调度状态失败，请稍后重试")));
+      toast(
+        "success",
+        next
+          ? tf("节点 {name} 已暂停调度", { name: node.metadata.name })
+          : tf("节点 {name} 已恢复调度", { name: node.metadata.name }),
+      );
       setToggleTarget(null);
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "更新节点调度状态失败");
+      toast("error", err instanceof Error ? err.message : t("更新节点调度状态失败"));
     } finally {
       setToggleBusy(false);
     }
@@ -1905,13 +1938,13 @@ export default function AdminNodesPage() {
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/nodes/${encodeURIComponent(nodeName)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "移除节点失败"));
-      toast("success", `节点 ${nodeName} 已移除`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("移除节点失败")));
+      toast("success", tf("节点 {name} 已移除", { name: nodeName }));
       setDeleteTarget(null);
       if (selectedNodeName === nodeName) setSelectedNodeName(null);
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "移除节点失败");
+      toast("error", err instanceof Error ? err.message : t("移除节点失败"));
     } finally {
       setDeleting(false);
     }
@@ -1930,12 +1963,12 @@ export default function AdminNodesPage() {
       {!selectedNode ? (
         <>
           <PageHeader
-            title={hasGateways ? "节点网络" : "计算节点"}
-            description={`${readyCount} 台可调度 · 共 ${nodes.length} 台计算节点`}
+            title={hasGateways ? t("节点网络") : t("计算节点")}
+            description={tf("{ready} 台可调度 · 共 {total} 台计算节点", { ready: readyCount, total: nodes.length })}
             actions={
               !isLite ? (
                 <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
-                  添加节点
+                  {t("添加节点")}
                 </Button>
               ) : undefined
             }
@@ -1944,14 +1977,14 @@ export default function AdminNodesPage() {
           {hasGateways && (
             <PageTabs<"nodes" | "gateways">
               className="mb-5"
-              label="节点网络模块"
+              label={t("节点网络模块")}
               value="nodes"
               onChange={(next) => {
                 if (next === "gateways") router.push("/console/admin/gateways");
               }}
               items={[
-                { value: "nodes", label: "计算节点" },
-                { value: "gateways", label: "网络接入" },
+                { value: "nodes", label: t("计算节点") },
+                { value: "gateways", label: t("网络接入") },
               ]}
             />
           )}
@@ -1961,13 +1994,13 @@ export default function AdminNodesPage() {
             <div className="mb-5 flex flex-wrap items-center gap-2.5 sm:mb-6 sm:gap-3">
               <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
                 <Segmented<StatusFilter>
-                  label="按状态筛选"
+                  label={t("按状态筛选")}
                   value={statusFilter}
                   onChange={changeStatusFilter}
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "ready", label: "可调度" },
-                    { value: "paused", label: "暂停调度" },
+                    { value: "all", label: t("全部") },
+                    { value: "ready", label: t("可调度") },
+                    { value: "paused", label: t("暂停调度") },
                   ]}
                 />
               </div>
@@ -1982,16 +2015,16 @@ export default function AdminNodesPage() {
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="搜索节点名称或 IP 地址"
-                    aria-label="搜索计算节点"
+                    placeholder={t("搜索节点名称或 IP 地址")}
+                    aria-label={t("搜索计算节点")}
                     className="pl-9"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => changeView(view === "cards" ? "table" : "cards")}
-                  aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
-                  title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                  aria-label={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
+                  title={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
                   className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
                 >
                   {view === "cards" ? (
@@ -2004,7 +2037,7 @@ export default function AdminNodesPage() {
 
               <div className="hidden sm:order-3 sm:block">
                 <Segmented<ViewMode>
-                  label="显示方式"
+                  label={t("显示方式")}
                   value={view}
                   onChange={changeView}
                   items={[
@@ -2013,7 +2046,7 @@ export default function AdminNodesPage() {
                       label: (
                         <>
                           <LayoutGrid className="h-4 w-4" aria-hidden />
-                          <span className="sr-only">卡片视图</span>
+                          <span className="sr-only">{t("卡片视图")}</span>
                         </>
                       ),
                     },
@@ -2022,7 +2055,7 @@ export default function AdminNodesPage() {
                       label: (
                         <>
                           <List className="h-4 w-4" aria-hidden />
-                          <span className="sr-only">列表视图</span>
+                          <span className="sr-only">{t("列表视图")}</span>
                         </>
                       ),
                     },
@@ -2062,16 +2095,16 @@ export default function AdminNodesPage() {
             <Card>
               <EmptyState
                 image="/landing/features/connect.jpg"
-                title="还没有计算节点"
+                title={t("还没有计算节点")}
                 body={
                   isLite
-                    ? "正在等待本机计算节点上报状态，请稍候片刻后刷新查看。"
-                    : "点击右上角「添加节点」签发接入凭证，在物理机启动节点服务后即可自动上线。"
+                    ? t("正在等待本机计算节点上报状态，请稍候片刻后刷新查看。")
+                    : t("点击右上角「添加节点」签发接入凭证，在物理机启动节点服务后即可自动上线。")
                 }
                 action={
                   !isLite ? (
                     <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
-                      添加节点
+                      {t("添加节点")}
                     </Button>
                   ) : undefined
                 }
@@ -2084,8 +2117,8 @@ export default function AdminNodesPage() {
                 <Card>
                   <EmptyState
                     image={null}
-                    title="没有符合条件的计算节点"
-                    body="换个关键词，或者切回「全部」看看。"
+                    title={t("没有符合条件的计算节点")}
+                    body={t("换个关键词，或者切回「全部」看看。")}
                   />
                 </Card>
               ) : view === "cards" ? (
@@ -2101,7 +2134,9 @@ export default function AdminNodesPage() {
                     const paused = !!n.spec?.unschedulable;
                     const hb = relativeTime(n.status?.lastHeartbeatTime);
                     const cpuUsedCores =
-                      usage?.cpuMillicores !== undefined ? `${(usage.cpuMillicores / 1000).toFixed(2)} 核` : null;
+                      usage?.cpuMillicores !== undefined
+                        ? tf("{cores} 核", { cores: (usage.cpuMillicores / 1000).toFixed(2) })
+                        : null;
                     const memUsedStr =
                       usage?.memoryBytes !== undefined && usage.memoryBytes > 0
                         ? formatBytes(usage.memoryBytes)
@@ -2145,10 +2180,14 @@ export default function AdminNodesPage() {
                                   conditions={n.status?.conditions}
                                 />
                                 <span>
-                                  {instances.filter((i) => i.spec?.nodeName === n.metadata.name).length} 台服务器
+                                  {tf("{count} 台服务器", {
+                                    count: instances.filter((i) => i.spec?.nodeName === n.metadata.name).length,
+                                  })}
                                 </span>
                                 {n.spec?.allowedApps && n.spec.allowedApps.length > 0 && (
-                                  <span className="text-[#2B3AE8]">· 限定 {n.spec.allowedApps.length} 款游戏</span>
+                                  <span className="text-[#2B3AE8]">
+                                    {tf("· 限定 {count} 款游戏", { count: n.spec.allowedApps.length })}
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -2156,14 +2195,14 @@ export default function AdminNodesPage() {
                           <div className="flex flex-wrap items-center gap-3 text-xs text-[#8A90A6]">
                             <span className="inline-flex items-center gap-1.5">
                               <span className="inline-block h-2 w-2 rounded-sm bg-[#2B3AE8]" aria-hidden />
-                              实例已分配
+                              {t("实例已分配")}
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                               <span
                                 className="inline-block h-2 w-2 rounded-sm border border-[#D5DAE8] bg-[#EEF0F7]"
                                 aria-hidden
                               />
-                              可调度余量
+                              {t("可调度余量")}
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                               <span
@@ -2174,7 +2213,7 @@ export default function AdminNodesPage() {
                                 }}
                                 aria-hidden
                               />
-                              系统预留
+                              {t("系统预留")}
                             </span>
                           </div>
                         </div>
@@ -2185,29 +2224,29 @@ export default function AdminNodesPage() {
                           onClick={() => openNodeDetail(n, "overview")}
                           className="grid cursor-pointer grid-cols-1 gap-x-6 gap-y-4 px-4 py-4 sm:grid-cols-2 sm:px-6 sm:py-5"
                         >
-                          <Stat label="内网地址">{internal ? <Mono>{internal}</Mono> : "-"}</Stat>
-                          <Stat label="公网地址">{external ? <Mono>{external}</Mono> : "-"}</Stat>
+                          <Stat label={t("内网地址")}>{internal ? <Mono>{internal}</Mono> : "-"}</Stat>
+                          <Stat label={t("公网地址")}>{external ? <Mono>{external}</Mono> : "-"}</Stat>
                           <NodeResourceBudgetStat
-                            label="CPU（已用 / 总量）"
+                            label={t("CPU（已用 / 总量）")}
                             usedText={cpuUsedCores}
                             budget={cpuBudget}
                           />
                           <NodeResourceBudgetStat
-                            label="内存（已用 / 总量）"
+                            label={t("内存（已用 / 总量）")}
                             usedText={memUsedStr}
                             budget={memBudget}
                           />
                           <NodeResourceBudgetStat
-                            label="存储（已用 / 总量）"
+                            label={t("存储（已用 / 总量）")}
                             usedText={diskUsedStr}
                             budget={diskBudget}
                           />
-                          <Stat label="最近心跳">{hb ? `${hb}上报` : "等待首次上报"}</Stat>
+                          <Stat label={t("最近心跳")}>{hb ? tf("{time}上报", { time: hb }) : t("等待首次上报")}</Stat>
                         </div>
 
                         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF0F7] px-6 py-3.5">
                           <IconButton
-                            label={`移除节点 ${n.metadata.name}`}
+                            label={tf("移除节点 {name}", { name: n.metadata.name })}
                             onClick={() => setDeleteTarget(n)}
                             className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                           >
@@ -2215,25 +2254,29 @@ export default function AdminNodesPage() {
                           </IconButton>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <IconButton
-                              label={`编辑节点配置 ${n.metadata.name}`}
+                              label={tf("编辑节点配置 {name}", { name: n.metadata.name })}
                               onClick={() => openEditModal(n)}
                             >
                               <Pencil className="h-4 w-4" aria-hidden />
                             </IconButton>
                             <IconButton
-                              label={`打开节点终端 ${n.metadata.name}`}
+                              label={tf("打开节点终端 {name}", { name: n.metadata.name })}
                               onClick={() => openFloatingToolbox({ tool: "terminal", node: n.metadata.name })}
                             >
                               <Terminal className="h-4 w-4" aria-hidden />
                             </IconButton>
                             <IconButton
-                              label={`查看节点监控 ${n.metadata.name}`}
+                              label={tf("查看节点监控 {name}", { name: n.metadata.name })}
                               onClick={() => setMetricsNode(n)}
                             >
                               <Activity className="h-4 w-4" aria-hidden />
                             </IconButton>
                             <IconButton
-                              label={`${paused ? "恢复调度" : "暂停调度"} ${n.metadata.name}`}
+                              label={
+                                paused
+                                  ? tf("恢复调度 {name}", { name: n.metadata.name })
+                                  : tf("暂停调度 {name}", { name: n.metadata.name })
+                              }
                               onClick={() => setToggleTarget(n)}
                             >
                               {paused ? (
@@ -2244,7 +2287,11 @@ export default function AdminNodesPage() {
                             </IconButton>
                             {!isLite && (
                               <IconButton
-                                label={`${isNodeConnected(n) ? "重置接入凭证" : "签发接入凭证"} ${n.metadata.name}`}
+                                label={
+                                  isNodeConnected(n)
+                                    ? tf("重置接入凭证 {name}", { name: n.metadata.name })
+                                    : tf("签发接入凭证 {name}", { name: n.metadata.name })
+                                }
                                 disabled={tokenBusy === n.metadata.name}
                                 onClick={() => requestNodeToken(n)}
                               >
@@ -2260,15 +2307,15 @@ export default function AdminNodesPage() {
               ) : (
                 /* Table View (matching ServerTable in ServerViews.tsx) */
                 <Card className="overflow-visible">
-                  <div tabIndex={0} role="region" aria-label="计算节点列表" className="overflow-x-auto">
+                  <div tabIndex={0} role="region" aria-label={t("计算节点列表")} className="overflow-x-auto">
                     <table className="w-full min-w-[720px] text-left text-sm">
                       <thead>
                         <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                          <th scope="col" className="px-6 py-3.5 font-medium">节点名称</th>
-                          <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                          <th scope="col" className="px-4 py-3.5 font-medium">节点地址</th>
-                          <th scope="col" className="w-80 min-w-[280px] px-4 py-3.5 font-medium">资源使用</th>
-                          <th scope="col" className="px-6 py-3.5 text-right font-medium">操作</th>
+                          <th scope="col" className="px-6 py-3.5 font-medium">{t("节点名称")}</th>
+                          <th scope="col" className="px-4 py-3.5 font-medium">{t("状态")}</th>
+                          <th scope="col" className="px-4 py-3.5 font-medium">{t("节点地址")}</th>
+                          <th scope="col" className="w-80 min-w-[280px] px-4 py-3.5 font-medium">{t("资源使用")}</th>
+                          <th scope="col" className="px-6 py-3.5 text-right font-medium">{t("操作")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2299,7 +2346,7 @@ export default function AdminNodesPage() {
                                   {n.metadata.name}
                                 </button>
                                 <div className="mt-0.5 text-xs text-[#8A90A6]">
-                                  运行 {hostedCount} 台服务器
+                                  {tf("运行 {count} 台服务器", { count: hostedCount })}
                                 </div>
                               </td>
                               <td className="px-4 py-4">
@@ -2313,7 +2360,7 @@ export default function AdminNodesPage() {
                                 {addr ? (
                                   <span className="inline-flex items-center gap-0.5">
                                     <Mono className="text-[#14161F]">{addr}</Mono>
-                                    <CopyButton text={addr} label="复制节点地址" />
+                                    <CopyButton text={addr} label={t("复制节点地址")} />
                                   </span>
                                 ) : (
                                   <span className="text-[#8A90A6]">-</span>
@@ -2326,7 +2373,7 @@ export default function AdminNodesPage() {
                                 <div className="inline-flex items-center justify-end gap-1.5">
                                   {!isLite && !isNodeConnected(n) && (
                                     <IconButton
-                                      label={`签发接入凭证 ${n.metadata.name}`}
+                                      label={tf("签发接入凭证 {name}", { name: n.metadata.name })}
                                       disabled={tokenBusy === n.metadata.name}
                                       onClick={() => void issueToken(n.metadata.name)}
                                     >
@@ -2334,26 +2381,26 @@ export default function AdminNodesPage() {
                                     </IconButton>
                                   )}
                                   <MoreMenu
-                                    label={`更多操作 (${n.metadata.name})`}
+                                    label={tf("更多操作 ({name})", { name: n.metadata.name })}
                                     items={[
                                       {
-                                        label: "节点终端",
+                                        label: t("节点终端"),
                                         icon: <Terminal className="h-4 w-4" aria-hidden />,
                                         onSelect: () =>
                                           openFloatingToolbox({ tool: "terminal", node: n.metadata.name }),
                                       },
                                       {
-                                        label: "查看监控",
+                                        label: t("查看监控"),
                                         icon: <Activity className="h-4 w-4" aria-hidden />,
                                         onSelect: () => setMetricsNode(n),
                                       },
                                       {
-                                        label: "编辑配置",
+                                        label: t("编辑配置"),
                                         icon: <Pencil className="h-4 w-4" aria-hidden />,
                                         onSelect: () => openEditModal(n),
                                       },
                                       {
-                                        label: paused ? "恢复调度" : "暂停调度",
+                                        label: paused ? t("恢复调度") : t("暂停调度"),
                                         icon: paused ? (
                                           <PlayCircle className="h-4 w-4 text-[#2B3AE8]" aria-hidden />
                                         ) : (
@@ -2364,7 +2411,7 @@ export default function AdminNodesPage() {
                                       ...(!isLite && isNodeConnected(n)
                                         ? [
                                             {
-                                              label: "重置接入凭证",
+                                              label: t("重置接入凭证"),
                                               icon: <KeyRound className="h-4 w-4" aria-hidden />,
                                               onSelect: () => setRotateTarget(n),
                                             },
@@ -2373,7 +2420,7 @@ export default function AdminNodesPage() {
                                       ...(!isLite
                                         ? [
                                             {
-                                              label: "移除节点",
+                                              label: t("移除节点"),
                                               icon: <Trash2 className="h-4 w-4" aria-hidden />,
                                               danger: true,
                                               onSelect: () => setDeleteTarget(n),
@@ -2459,23 +2506,23 @@ export default function AdminNodesPage() {
                     method: "PUT",
                     body: JSON.stringify({
                       state: "Cancelled",
-                      cancelReason: "管理员取消节点预热任务",
+                      cancelReason: t("管理员取消节点预热任务"),
                     }),
                   },
                 );
-                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
-                toast("success", "已发送取消指令，节点将立即停止预热");
+                if (!res.ok) throw new Error(await errorMessage(res, t("取消预热任务失败")));
+                toast("success", t("已发送取消指令，节点将立即停止预热"));
               } else if ((job.status?.nodes?.length ?? 0) <= 1) {
                 const res = await apiFetch(
                   `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}`,
                   { method: "DELETE" },
                 );
-                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
-                toast("success", "已取消并移除排队中的预热任务");
+                if (!res.ok) throw new Error(await errorMessage(res, t("取消预热任务失败")));
+                toast("success", t("已取消并移除排队中的预热任务"));
               } else {
                 const nextNodes = (job.status?.nodes || []).map((ns) =>
                   ns.nodeName === nodeName
-                    ? { ...ns, phase: "Failed", message: "任务已取消" }
+                    ? { ...ns, phase: "Failed", message: t("任务已取消") }
                     : ns,
                 );
                 const res = await apiFetch(
@@ -2494,12 +2541,12 @@ export default function AdminNodesPage() {
                     }),
                   },
                 );
-                if (!res.ok) throw new Error(await errorMessage(res, "取消预热任务失败"));
-                toast("success", "已取消当前节点的预热任务");
+                if (!res.ok) throw new Error(await errorMessage(res, t("取消预热任务失败")));
+                toast("success", t("已取消当前节点的预热任务"));
               }
               await loadClusterSnapshots();
             } catch (err) {
-              toast("error", err instanceof Error ? err.message : "取消预热任务失败");
+              toast("error", err instanceof Error ? err.message : t("取消预热任务失败"));
             } finally {
               setPrewarmActionJob(null);
             }
@@ -2536,11 +2583,11 @@ export default function AdminNodesPage() {
                   }),
                 },
               );
-              if (!res.ok) throw new Error(await errorMessage(res, "重新触发节点预热失败"));
-              toast("success", "已重新下发节点预热任务");
+              if (!res.ok) throw new Error(await errorMessage(res, t("重新触发节点预热失败")));
+              toast("success", t("已重新下发节点预热任务"));
               await loadClusterSnapshots();
             } catch (err) {
-              toast("error", err instanceof Error ? err.message : "重新预热失败");
+              toast("error", err instanceof Error ? err.message : t("重新预热失败"));
             } finally {
               setPrewarmActionJob(null);
             }
@@ -2553,11 +2600,11 @@ export default function AdminNodesPage() {
                 `/apis/core.gamepanel.io/v1/prewarmjobs/${encodeURIComponent(job.metadata.name)}`,
                 { method: "DELETE" },
               );
-              if (!res.ok) throw new Error(await errorMessage(res, "删除预热任务失败"));
-              toast("success", "预热任务记录已删除");
+              if (!res.ok) throw new Error(await errorMessage(res, t("删除预热任务失败")));
+              toast("success", t("预热任务记录已删除"));
               await loadClusterSnapshots();
             } catch (err) {
-              toast("error", err instanceof Error ? err.message : "删除预热任务失败");
+              toast("error", err instanceof Error ? err.message : t("删除预热任务失败"));
             } finally {
               setPrewarmActionJob(null);
             }
@@ -2575,13 +2622,13 @@ export default function AdminNodesPage() {
                   spec: { nodeNames: [nodeName], images: [img] },
                 }),
               });
-              if (!res.ok) throw new Error(await errorMessage(res, "下发镜像预热任务失败"));
-              toast("success", `已向节点 ${nodeName} 下发运行环境镜像预热任务`);
+              if (!res.ok) throw new Error(await errorMessage(res, t("下发镜像预热任务失败")));
+              toast("success", tf("已向节点 {name} 下发运行环境镜像预热任务", { name: nodeName }));
               setCacheSubTab("jobs");
               syncNodeUrl(nodeName, "cache", "jobs");
               await loadClusterSnapshots();
             } catch (err) {
-              toast("error", err instanceof Error ? err.message : "下发镜像预热任务失败");
+              toast("error", err instanceof Error ? err.message : t("下发镜像预热任务失败"));
             }
           }
 
@@ -2622,14 +2669,14 @@ export default function AdminNodesPage() {
                     },
                   );
                   if (!res.ok) {
-                    throw new Error(await errorMessage(res, "重新触发节点预热失败"));
+                    throw new Error(await errorMessage(res, t("重新触发节点预热失败")));
                   }
                 }),
               );
-              toast("success", "已重新下发节点预热任务");
+              toast("success", t("已重新下发节点预热任务"));
               await loadClusterSnapshots();
             } catch (err) {
-              toast("error", err instanceof Error ? err.message : "重试预热失败");
+              toast("error", err instanceof Error ? err.message : t("重试预热失败"));
             } finally {
               setRetryingPrewarm(false);
             }
@@ -2668,7 +2715,7 @@ export default function AdminNodesPage() {
                 className={`mb-5 inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-[#5B6075] hover:text-[#2B3AE8] ${focusRing}`}
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden />
-                计算节点
+                {t("计算节点")}
               </button>
 
               <PageHeader
@@ -2685,15 +2732,15 @@ export default function AdminNodesPage() {
                 }
                 description={
                   <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span>内网：{internal ? <Mono>{internal}</Mono> : "-"}</span>
+                    <span>{t("内网：")}{internal ? <Mono>{internal}</Mono> : "-"}</span>
                     <span className="text-[#CBD0E0]">|</span>
-                    <span>公网：{external ? <Mono>{external}</Mono> : "未配置"}</span>
+                    <span>{t("公网：")}{external ? <Mono>{external}</Mono> : t("未配置")}</span>
                     <span className="text-[#CBD0E0]">|</span>
                     <span>
-                      最近心跳：
+                      {t("最近心跳：")}
                       {selectedNode.status?.lastHeartbeatTime
-                        ? `${relativeTime(selectedNode.status.lastHeartbeatTime)}上报`
-                        : "等待首次上报"}
+                        ? tf("{time}上报", { time: relativeTime(selectedNode.status.lastHeartbeatTime) })
+                        : t("等待首次上报")}
                     </span>
                   </span>
                 }
@@ -2709,7 +2756,7 @@ export default function AdminNodesPage() {
                           loading={tokenBusy === selectedNode.metadata.name}
                           onClick={() => void issueToken(selectedNode.metadata.name)}
                         >
-                          签发凭证
+                          {t("签发凭证")}
                         </Button>
                       ) : (
                         <Button
@@ -2718,7 +2765,7 @@ export default function AdminNodesPage() {
                           icon={paused ? <PlayCircle className="h-4 w-4" aria-hidden /> : <PauseCircle className="h-4 w-4" aria-hidden />}
                           onClick={() => setToggleTarget(selectedNode)}
                         >
-                          {paused ? "恢复调度" : "暂停调度"}
+                          {paused ? t("恢复调度") : t("暂停调度")}
                         </Button>
                       )}
                       <Button
@@ -2729,7 +2776,7 @@ export default function AdminNodesPage() {
                           openFloatingToolbox({ tool: "terminal", node: selectedNode.metadata.name })
                         }
                       >
-                        节点终端
+                        {t("节点终端")}
                       </Button>
                       {activeNodeAlerts.length > 0 && (
                         <ResourceAlertBellButton
@@ -2745,13 +2792,13 @@ export default function AdminNodesPage() {
                       )}
                       {!isLite && (
                         <MoreMenu
-                          label="更多节点操作"
+                          label={t("更多节点操作")}
                           className="h-9 w-9 shrink-0 rounded-lg border border-[#D5DAEE] bg-white hover:bg-[#F5F7FD]"
                           items={
                             !isNodeConnected(selectedNode)
                               ? [
                                   {
-                                    label: paused ? "恢复调度" : "暂停调度",
+                                    label: paused ? t("恢复调度") : t("暂停调度"),
                                     icon: paused ? (
                                       <PlayCircle className="h-4 w-4" aria-hidden />
                                     ) : (
@@ -2762,7 +2809,7 @@ export default function AdminNodesPage() {
                                 ]
                               : [
                                   {
-                                    label: "重置接入凭证",
+                                    label: t("重置接入凭证"),
                                     icon: <KeyRound className="h-4 w-4" aria-hidden />,
                                     disabled: tokenBusy === selectedNode.metadata.name,
                                     onSelect: () => setRotateTarget(selectedNode),
@@ -2781,14 +2828,14 @@ export default function AdminNodesPage() {
                           openFloatingToolbox({ tool: "terminal", node: selectedNode.metadata.name })
                         }
                       >
-                        节点终端
+                        {t("节点终端")}
                       </Button>
                       <Button
                         variant="secondary"
                         icon={paused ? <PlayCircle className="h-4 w-4" aria-hidden /> : <PauseCircle className="h-4 w-4" aria-hidden />}
                         onClick={() => setToggleTarget(selectedNode)}
                       >
-                        {paused ? "恢复调度" : "暂停调度"}
+                        {paused ? t("恢复调度") : t("暂停调度")}
                       </Button>
                       {!isLite &&
                         (isNodeConnected(selectedNode) ? (
@@ -2798,7 +2845,7 @@ export default function AdminNodesPage() {
                             loading={tokenBusy === selectedNode.metadata.name}
                             onClick={() => setRotateTarget(selectedNode)}
                           >
-                            重置接入凭证
+                            {t("重置接入凭证")}
                           </Button>
                         ) : (
                           <Button
@@ -2807,7 +2854,7 @@ export default function AdminNodesPage() {
                             loading={tokenBusy === selectedNode.metadata.name}
                             onClick={() => void issueToken(selectedNode.metadata.name)}
                           >
-                            签发接入凭证
+                            {t("签发接入凭证")}
                           </Button>
                         ))}
                       {activeNodeAlerts.length > 0 && (
@@ -2829,17 +2876,17 @@ export default function AdminNodesPage() {
 
               <PageTabs<NodeDetailTab>
                 className="mb-6"
-                label="节点详情"
+                label={t("节点详情")}
                 value={!hasPrewarm && detailTab === "cache" ? "overview" : detailTab}
-                onChange={(t) => {
-                  setDetailTab(t);
-                  syncNodeUrl(selectedNode.metadata.name, t);
+                onChange={(nextTab) => {
+                  setDetailTab(nextTab);
+                  syncNodeUrl(selectedNode.metadata.name, nextTab);
                 }}
                 items={[
-                  { value: "overview", label: "概览" },
-                  ...(hasPrewarm ? [{ value: "cache" as const, label: "节点预热" }] : []),
-                  { value: "instances", label: "服务器" },
-                  { value: "settings", label: "设置" },
+                  { value: "overview", label: t("概览") },
+                  ...(hasPrewarm ? [{ value: "cache" as const, label: t("节点预热") }] : []),
+                  { value: "instances", label: t("服务器") },
+                  { value: "settings", label: t("设置") },
                 ]}
               />
 
@@ -2891,16 +2938,18 @@ export default function AdminNodesPage() {
                   return (
                     <Card>
                       <CardHeader
-                        title="节点监控"
-                        description={`共 ${metricsSamples.length} 个采样点${
-                          metricsLoading ? " · 刷新中…" : ""
-                        }`}
+                        title={t("节点监控")}
+                        description={
+                          metricsLoading
+                            ? tf("共 {count} 个采样点 · 刷新中…", { count: metricsSamples.length })
+                            : tf("共 {count} 个采样点", { count: metricsSamples.length })
+                        }
                         actions={
                           <Segmented
-                            label="监控时间范围"
+                            label={t("监控时间范围")}
                             value={metricsWindow}
                             onChange={setMetricsWindow}
-                            items={NODE_METRIC_WINDOWS}
+                            items={metricWindowItems}
                           />
                         }
                       />
@@ -2910,9 +2959,10 @@ export default function AdminNodesPage() {
                             <div
                               className={`${anyBudgetLine ? "mb-1" : "mb-1.5"} flex items-center justify-between text-xs`}
                             >
-                              <span className="font-medium text-[#14161F]">CPU 负载</span>
+                              <span className="font-medium text-[#14161F]">{t("CPU 负载")}</span>
                               <span className="font-mono text-[#5B6075] tabular-nums">
-                                {ready || latest ? `${cpuUsed.toFixed(2)} 核` : "-"} / {formatCpu(cap.cpu)}
+                                {ready || latest ? tf("{cores} 核", { cores: cpuUsed.toFixed(2) }) : "-"} /{" "}
+                                {formatCpu(cap.cpu)}
                               </span>
                             </div>
                             {anyBudgetLine && (
@@ -2937,7 +2987,7 @@ export default function AdminNodesPage() {
                             <div
                               className={`${anyBudgetLine ? "mb-1" : "mb-1.5"} flex items-center justify-between text-xs`}
                             >
-                              <span className="font-medium text-[#14161F]">内存占用</span>
+                              <span className="font-medium text-[#14161F]">{t("内存占用")}</span>
                               <span className="font-mono text-[#5B6075] tabular-nums">
                                 {ready || latest ? formatBytes(memUsed) : "-"} / {formatGB(cap.memory)}
                               </span>
@@ -2964,7 +3014,7 @@ export default function AdminNodesPage() {
                             <div
                               className={`${anyBudgetLine ? "mb-1" : "mb-1.5"} flex items-center justify-between text-xs`}
                             >
-                              <span className="font-medium text-[#14161F]">存储空间</span>
+                              <span className="font-medium text-[#14161F]">{t("存储空间")}</span>
                               <span className="font-mono text-[#5B6075] tabular-nums">
                                 {ready || latest ? formatBytes(diskUsed) : "-"} / {formatGB(cap.storage)}
                               </span>
@@ -2991,7 +3041,7 @@ export default function AdminNodesPage() {
                             <div
                               className={`${anyBudgetLine ? "mb-1" : "mb-1.5"} flex items-center justify-between gap-2 text-xs`}
                             >
-                              <span className="whitespace-nowrap font-medium text-[#14161F]">网络速率</span>
+                              <span className="whitespace-nowrap font-medium text-[#14161F]">{t("网络速率")}</span>
                               <span className="whitespace-nowrap font-mono text-[#5B6075] tabular-nums">
                                 {ready || latest
                                   ? `↓ ${formatRateBytes(netRx)} · ↑ ${formatRateBytes(netTx)}`
@@ -3000,7 +3050,7 @@ export default function AdminNodesPage() {
                             </div>
                             {anyBudgetLine && (
                               <div className="mb-1.5 h-4 text-[11px] leading-4 text-[#8A90A6] tabular-nums">
-                                {netPeakRate > 0 ? `峰值 ${formatRateBytes(netPeakRate)}` : ""}
+                                {netPeakRate > 0 ? tf("峰值 {rate}", { rate: formatRateBytes(netPeakRate) }) : ""}
                               </div>
                             )}
                             <NodeSparkline
@@ -3016,36 +3066,36 @@ export default function AdminNodesPage() {
                         </div>
 
                         <div>
-                          <div className="px-6 pt-5 pb-1 text-xs font-medium text-[#8A90A6]">基本信息</div>
+                          <div className="px-6 pt-5 pb-1 text-xs font-medium text-[#8A90A6]">{t("基本信息")}</div>
                           <InfoList
                             rows={[
-                          ["节点名称", <Mono key="name">{selectedNode.metadata.name}</Mono>],
+                          [t("节点名称"), <Mono key="name">{selectedNode.metadata.name}</Mono>],
                           [
-                            "内网地址",
+                            t("内网地址"),
                             internal ? (
                               <span key="int" className="inline-flex items-center gap-0.5">
                                 <Mono>{internal}</Mono>
-                                <CopyButton text={internal} label="复制内网地址" />
+                                <CopyButton text={internal} label={t("复制内网地址")} />
                               </span>
                             ) : (
                               "-"
                             ),
                           ],
                           [
-                            "公网地址",
+                            t("公网地址"),
                             external ? (
                               <span key="ext" className="inline-flex items-center gap-0.5">
                                 <Mono>{external}</Mono>
-                                <CopyButton text={external} label="复制公网地址" />
+                                <CopyButton text={external} label={t("复制公网地址")} />
                               </span>
                             ) : (
                               <span key="ext-empty" className="text-[#8A90A6]">
-                                未配置（可在「设置」中指定）
+                                {t("未配置（可在「设置」中指定）")}
                               </span>
                             ),
                           ],
                           [
-                            "网络接入",
+                            t("网络接入"),
                             selectedNode.spec?.gatewayName ? (
                               <span key="gw" className="inline-flex items-center gap-2">
                                 <Link
@@ -3056,22 +3106,25 @@ export default function AdminNodesPage() {
                                 </Link>
                               </span>
                             ) : (
-                              <span key="gw-direct" className="text-[#5B6075]">节点直连（默认）</span>
+                              <span key="gw-direct" className="text-[#5B6075]">{t("节点直连（默认）")}</span>
                             ),
                           ],
-                          ["节点运行时", <Mono key="rt">{runtimes}</Mono>],
+                          [t("节点运行时"), <Mono key="rt">{runtimes}</Mono>],
                           [
-                            "可调度游戏",
+                            t("可调度游戏"),
                             <div key="allowed" className="flex flex-wrap items-center gap-2">
                               {selectedNode.spec?.allowedApps && selectedNode.spec.allowedApps.length > 0 ? (
                                 <span className="text-xs text-[#14161F]">
                                   {selectedNode.spec.allowedApps
-                                    .map((id) => apps.find((a) => a.metadata.name === id)?.displayName || id)
+                                    .map((id) => {
+                                      const found = apps.find((a) => a.metadata.name === id);
+                                      return found?.displayName ? t(found.displayName) : id;
+                                    })
                                     .join(" · ")}
                                 </span>
                               ) : (
                                 <span className="text-xs text-[#5B6075]">
-                                  全部已发布游戏（默认）
+                                  {t("全部已发布游戏（默认）")}
                                 </span>
                               )}
                               <NodeScopePopoverButton
@@ -3085,21 +3138,21 @@ export default function AdminNodesPage() {
                             </div>,
                           ],
                           [
-                            "时钟同步",
+                            t("时钟同步"),
                             clockCond?.status === "False" ? (
                               <span key="clock" className="text-xs font-medium text-[#B42318]">
-                                时钟偏差异常：
+                                {t("时钟偏差异常：")}
                                 {clockCond.message ||
-                                  "节点与平台时钟偏差超过 30 秒，请执行 timedatectl set-ntp true 同步时钟"}
+                                  t("节点与平台时钟偏差超过 30 秒，请执行 timedatectl set-ntp true 同步时钟")}
                               </span>
                             ) : (
                               <span key="clock" className="text-xs font-medium text-[#027A48]">
-                                已同步
+                                {t("已同步")}
                               </span>
                             ),
                           ],
                           [
-                            "节点预热",
+                            t("节点预热"),
                             <div key="cache" className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
@@ -3110,13 +3163,15 @@ export default function AdminNodesPage() {
                                 className={`text-left text-sm font-medium text-[#2B3AE8] hover:underline ${focusRing} rounded`}
                               >
                                 {cachedCount > 0
-                                  ? `已就绪 ${cachedCount} 项（查看）`
-                                  : "未预热（查看）"}
+                                  ? tf("已就绪 {count} 项（查看）", { count: cachedCount })
+                                  : t("未预热（查看）")}
                               </button>
                               {failedPrewarmEntries.length > 0 && (
                                 <>
                                   <span className="text-xs text-[#B42318]">
-                                    预热异常：{humanizePrewarmError(failedPrewarmEntries[0].entry.message)}
+                                    {tf("预热异常：{message}", {
+                                      message: humanizePrewarmError(failedPrewarmEntries[0].entry.message),
+                                    })}
                                   </span>
                                   <Button
                                     type="button"
@@ -3126,17 +3181,19 @@ export default function AdminNodesPage() {
                                     loading={retryingPrewarm}
                                     onClick={() => void retryFailedPrewarmJobs()}
                                   >
-                                    重试预热
+                                    {t("重试预热")}
                                   </Button>
                                 </>
                               )}
                               {failedPrewarmEntries.length === 0 && runningPrewarmCount > 0 && (
-                                <Badge tone="accent">后台预热中 ({runningPrewarmCount})</Badge>
+                                <Badge tone="accent">
+                                  {tf("后台预热中 ({count})", { count: runningPrewarmCount })}
+                                </Badge>
                               )}
                             </div>,
                           ],
                           [
-                            "调度标签",
+                            t("调度标签"),
                             Object.keys(labels).length > 0 ? (
                               <div key="lbls" className="flex flex-wrap gap-1.5">
                                 {Object.entries(labels).map(([k, v]) => (
@@ -3169,18 +3226,21 @@ export default function AdminNodesPage() {
                   return (
                     <Card className="overflow-hidden">
                       <CardHeader
-                        title="预热资源"
+                        title={t("预热资源")}
                         description={[
                           nodePrewarmEntries.length > 0
-                            ? `预热任务 ${nodePrewarmEntries.length} 项`
+                            ? tf("预热任务 {count} 项", { count: nodePrewarmEntries.length })
                             : "",
                           cachedCount > 0
-                            ? `游戏与模组 ${cachedList.length} 项 · 运行环境 ${warmImages.length} 项`
+                            ? tf("游戏与模组 {artifacts} 项 · 运行环境 {images} 项", {
+                                artifacts: cachedList.length,
+                                images: warmImages.length,
+                              })
                             : nodePrewarmEntries.length === 0
-                              ? "尚未预热游戏或运行环境"
+                              ? t("尚未预热游戏或运行环境")
                               : "",
                           freeDiskBytes > 0
-                            ? `节点可用磁盘 ${formatBytesCompact(freeDiskBytes)}`
+                            ? tf("节点可用磁盘 {size}", { size: formatBytesCompact(freeDiskBytes) })
                             : "",
                         ]
                           .filter(Boolean)
@@ -3195,11 +3255,11 @@ export default function AdminNodesPage() {
                                 loading={retryingPrewarm}
                                 onClick={() => void retryFailedPrewarmJobs()}
                               >
-                                重试失败任务
+                                {t("重试失败任务")}
                               </Button>
                             )}
                             <LinkButton href="/console/admin/registry" variant="secondary" size="sm">
-                              前往镜像站
+                              {t("前往镜像站")}
                             </LinkButton>
                             <Button
                               variant="primary"
@@ -3207,24 +3267,24 @@ export default function AdminNodesPage() {
                               icon={<HardDriveDownload className="h-3.5 w-3.5" aria-hidden />}
                               onClick={() => openPrewarmModal(selectedNode.metadata.name)}
                             >
-                              节点预热
+                              {t("节点预热")}
                             </Button>
                           </>
                         }
                       />
 
                       <CardTabs<NodeCacheSubTab>
-                        label="预热资源视图"
+                        label={t("预热资源视图")}
                         value={cacheSubTab}
-                        onChange={(t) => {
+                        onChange={(nextSubTab) => {
                           cacheSubTabTouchedRef.current = true;
-                          setCacheSubTab(t);
-                          syncNodeUrl(selectedNode.metadata.name, "cache", t);
+                          setCacheSubTab(nextSubTab);
+                          syncNodeUrl(selectedNode.metadata.name, "cache", nextSubTab);
                         }}
                         items={[
-                          { value: "jobs", label: "预热任务" },
-                          { value: "artifacts", label: "游戏与模组" },
-                          { value: "images", label: "运行环境" },
+                          { value: "jobs", label: t("预热任务") },
+                          { value: "artifacts", label: t("游戏与模组") },
+                          { value: "images", label: t("运行环境") },
                         ]}
                         actions={
                           <NodeScopePopoverButton
@@ -3268,12 +3328,12 @@ export default function AdminNodesPage() {
 
               {detailTab === "instances" && (
                 <Card>
-                  <CardHeader title="服务器" />
+                  <CardHeader title={t("服务器")} />
                   {nodeInstances.length === 0 ? (
                     <EmptyState
                       image={null}
-                      title="暂无服务器"
-                      body="当前节点上还没有调度任何游戏服务器。"
+                      title={t("暂无服务器")}
+                      body={t("当前节点上还没有调度任何游戏服务器。")}
                     />
                   ) : (
                     <>
@@ -3286,12 +3346,16 @@ export default function AdminNodesPage() {
                           const phase = phaseOf(inst);
                           const phaseMeta =
                             phase === "Running"
-                              ? { label: "运行中", text: "text-[#067647]", dot: "bg-[#1F9D55]" }
+                              ? { label: t("运行中"), text: "text-[#067647]", dot: "bg-[#1F9D55]" }
                               : phase === "Failed"
-                                ? { label: "异常", text: "text-[#B42318]", dot: "bg-[#D92D20]" }
+                                ? { label: t("异常"), text: "text-[#B42318]", dot: "bg-[#D92D20]" }
                                 : phase === "Starting" || phase === "Pending" || phase === "Stopping"
-                                  ? { label: phase === "Stopping" ? "停止中" : "启动中", text: "text-[#B54708]", dot: "bg-[#F59E0B]" }
-                                  : { label: "已停止", text: "text-[#5B6075]", dot: "bg-[#9CA3AF]" };
+                                  ? {
+                                      label: phase === "Stopping" ? t("停止中") : t("启动中"),
+                                      text: "text-[#B54708]",
+                                      dot: "bg-[#F59E0B]",
+                                    }
+                                  : { label: t("已停止"), text: "text-[#5B6075]", dot: "bg-[#9CA3AF]" };
                           return (
                             <div
                               key={`${inst.metadata.tenant}/${inst.metadata.name}-m`}
@@ -3313,7 +3377,7 @@ export default function AdminNodesPage() {
                                     {inst.metadata.name}
                                   </Link>
                                   <div className="mt-0.5 truncate text-[11px] text-[#8A90A6]">
-                                    {game.title} · 工作区 {inst.metadata.tenant || "default"}
+                                    {game.title} · {tf("工作区 {tenant}", { tenant: inst.metadata.tenant || "default" })}
                                   </div>
                                 </div>
                                 <span
@@ -3325,14 +3389,14 @@ export default function AdminNodesPage() {
                               </div>
                               <dl className="divide-y divide-[#EEF0F7]/80 border-t border-[#EEF0F7] text-xs">
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                  <dt className="shrink-0 text-[#8A90A6]">连接地址</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("连接地址")}</dt>
                                   <dd className="flex min-w-0 items-center gap-1 font-mono text-[#14161F]">
                                     {ep ? (
                                       <>
                                         <span className="truncate">
                                           <Mono>{ep}</Mono>
                                         </span>
-                                        <CopyButton text={ep} label="复制连接地址" />
+                                        <CopyButton text={ep} label={t("复制连接地址")} />
                                       </>
                                     ) : (
                                       <span className="text-[#8A90A6]">—</span>
@@ -3340,7 +3404,7 @@ export default function AdminNodesPage() {
                                   </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 pt-2 pb-0.5">
-                                  <dt className="shrink-0 text-[#8A90A6]">资源配置</dt>
+                                  <dt className="shrink-0 text-[#8A90A6]">{t("资源配置")}</dt>
                                   <dd className="min-w-0 truncate text-right font-mono tabular-nums text-[#5B6075]">
                                     {formatCpu(lim.cpu)} · {formatGB(lim.memory)} · {formatGB(lim.storage)}
                                   </dd>
@@ -3351,15 +3415,15 @@ export default function AdminNodesPage() {
                         })}
                       </div>
 
-                      <div tabIndex={0} role="region" aria-label="节点服务器列表" className="hidden overflow-x-auto md:block">
+                      <div tabIndex={0} role="region" aria-label={t("节点服务器列表")} className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[680px] text-left text-sm">
                         <thead>
                           <tr className="border-b border-[#EEF0F7] text-[13px] text-[#8A90A6]">
-                            <th scope="col" className="px-6 py-3.5 font-medium">服务器名称</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">游戏</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">状态</th>
-                            <th scope="col" className="px-4 py-3.5 font-medium">连接地址</th>
-                            <th scope="col" className="px-6 py-3.5 font-medium">配置</th>
+                            <th scope="col" className="px-6 py-3.5 font-medium">{t("服务器名称")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("游戏")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("状态")}</th>
+                            <th scope="col" className="px-4 py-3.5 font-medium">{t("连接地址")}</th>
+                            <th scope="col" className="px-6 py-3.5 font-medium">{t("配置")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3387,7 +3451,7 @@ export default function AdminNodesPage() {
                                     {inst.metadata.name}
                                   </Link>
                                   <div className="mt-0.5 text-xs text-[#8A90A6]">
-                                    工作区：{inst.metadata.tenant || "default"}
+                                    {tf("工作区：{tenant}", { tenant: inst.metadata.tenant || "default" })}
                                   </div>
                                 </td>
                                 <td className="px-4 py-4 text-[#5B6075]">{game.title}</td>
@@ -3398,7 +3462,7 @@ export default function AdminNodesPage() {
                                   {ep ? (
                                     <span className="inline-flex items-center gap-0.5">
                                       <Mono className="text-[#14161F]">{ep}</Mono>
-                                      <CopyButton text={ep} label="复制连接地址" />
+                                      <CopyButton text={ep} label={t("复制连接地址")} />
                                     </span>
                                   ) : (
                                     <span className="text-[#8A90A6]">-</span>
@@ -3421,96 +3485,106 @@ export default function AdminNodesPage() {
 
               {detailTab === "settings" && (
                 <Card>
-                  <CardHeader title="节点配置与状态管理" />
+                  <CardHeader title={t("节点配置与状态管理")} />
                   <div className="divide-y divide-[#EEF0F7]">
                     <form
                       onSubmit={(e) => void handleSaveDetailSettings(e)}
                       noValidate
                       className="space-y-4 p-6"
                     >
-                      <Field label="网络接入（选填）" htmlFor="detail-node-gateway">
+                      <Field label={t("网络接入（选填）")} htmlFor="detail-node-gateway">
                         <Select
                           id="detail-node-gateway"
                           value={editGatewayName}
                           onChange={(e) => setEditGatewayName(e.target.value)}
                         >
-                          <option value="">节点直连（默认）</option>
+                          <option value="">{t("节点直连（默认）")}</option>
                           {editGatewayName && !gateways.some((g) => g.metadata.name === editGatewayName) && (
                             <option value={editGatewayName}>{editGatewayName}</option>
                           )}
                           {gateways.map((g) => (
                             <option key={g.metadata.name} value={g.metadata.name}>
-                              {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                              {g.disabled
+                                ? tf("{name}（{provider} · {address} · 已停用）", {
+                                    name: g.metadata.name,
+                                    provider: gatewayProviderLabel(g.provider),
+                                    address: g.address,
+                                  })
+                                : tf("{name}（{provider} · {address}）", {
+                                    name: g.metadata.name,
+                                    provider: gatewayProviderLabel(g.provider),
+                                    address: g.address,
+                                  })}
                             </option>
                           ))}
                         </Select>
                       </Field>
-                      <Field label="内网通信地址（选填）" htmlFor="detail-node-int-ip">
+                      <Field label={t("内网通信地址（选填）")} htmlFor="detail-node-int-ip">
                         <Input
                           id="detail-node-int-ip"
                           value={editInternalIP}
                           onChange={(e) => setEditInternalIP(e.target.value)}
                           placeholder={
                             addressOf(selectedNode, "InternalIP")
-                              ? `留空自动（当前 ${addressOf(selectedNode, "InternalIP")}）`
-                              : "节点互通 IP，如 10.0.0.10"
+                              ? tf("留空自动（当前 {ip}）", { ip: addressOf(selectedNode, "InternalIP") })
+                              : t("节点互通 IP，如 10.0.0.10")
                           }
                           autoComplete="off"
                           className="font-mono"
                         />
                       </Field>
-                      <Field label="公网连接地址（选填）" htmlFor="detail-node-ext-ip">
+                      <Field label={t("公网连接地址（选填）")} htmlFor="detail-node-ext-ip">
                         <Input
                           id="detail-node-ext-ip"
                           value={editExternalIP}
                           onChange={(e) => setEditExternalIP(e.target.value)}
-                          placeholder="留空自动探测，如 play.example.com 或 203.0.113.10"
+                          placeholder={t("留空自动探测，如 play.example.com 或 203.0.113.10")}
                           autoComplete="off"
                           className="font-mono"
                         />
                       </Field>
                       <Field
-                        label="系统预留资源（选填，留空沿用节点默认）"
+                        label={t("系统预留资源（选填，留空沿用节点默认）")}
                         htmlFor="detail-node-reserved-cpu"
-                        hint="从物理总量中扣除不参与调度，支持填 0 取消预留；修改后立即生效。"
+                        hint={t("从物理总量中扣除不参与调度，支持填 0 取消预留；修改后立即生效。")}
                       >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           <div>
-                            <div className="mb-1 text-xs text-[#6B7280]">预留 CPU（核 / m）</div>
+                            <div className="mb-1 text-xs text-[#6B7280]">{t("预留 CPU（核 / m）")}</div>
                             <Input
                               id="detail-node-reserved-cpu"
                               value={editReservedCPU}
                               onChange={(e) => setEditReservedCPU(e.target.value)}
-                              placeholder="如 1、500m 或 0"
+                              placeholder={t("如 1、500m 或 0")}
                               autoComplete="off"
                               className="font-mono"
                             />
                           </div>
                           <div>
-                            <div className="mb-1 text-xs text-[#6B7280]">预留内存（Gi / Mi）</div>
+                            <div className="mb-1 text-xs text-[#6B7280]">{t("预留内存（Gi / Mi）")}</div>
                             <Input
                               id="detail-node-reserved-memory"
                               value={editReservedMemory}
                               onChange={(e) => setEditReservedMemory(e.target.value)}
-                              placeholder="如 2Gi、512Mi 或 0"
+                              placeholder={t("如 2Gi、512Mi 或 0")}
                               autoComplete="off"
                               className="font-mono"
                             />
                           </div>
                           <div>
-                            <div className="mb-1 text-xs text-[#6B7280]">预留存储（Gi）</div>
+                            <div className="mb-1 text-xs text-[#6B7280]">{t("预留存储（Gi）")}</div>
                             <Input
                               id="detail-node-reserved-storage"
                               value={editReservedStorage}
                               onChange={(e) => setEditReservedStorage(e.target.value)}
-                              placeholder="如 5Gi 或 0"
+                              placeholder={t("如 5Gi 或 0")}
                               autoComplete="off"
                               className="font-mono"
                             />
                           </div>
                         </div>
                       </Field>
-                      <Field label="节点调度标签（每行一个 key=value）" htmlFor="detail-node-labels">
+                      <Field label={t("节点调度标签（每行一个 key=value）")} htmlFor="detail-node-labels">
                         <Textarea
                           id="detail-node-labels"
                           rows={4}
@@ -3527,7 +3601,7 @@ export default function AdminNodesPage() {
                           loading={savingEdit}
                           disabled={!isNodeSettingsDirty(selectedNode) || savingEdit}
                         >
-                          保存配置
+                          {t("保存配置")}
                         </Button>
                       </div>
                     </form>
@@ -3535,10 +3609,10 @@ export default function AdminNodesPage() {
                     <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
                       <div>
                         <div className="text-sm font-medium text-[#14161F]">
-                          {paused ? "恢复节点调度" : "暂停节点调度"}
+                          {paused ? t("恢复节点调度") : t("暂停节点调度")}
                         </div>
                         <div className="mt-0.5 text-xs text-[#8A90A6]">
-                          暂停后新创建的服务器将不再调度到该节点，已在运行的服务器不受影响。
+                          {t("暂停后新创建的服务器将不再调度到该节点，已在运行的服务器不受影响。")}
                         </div>
                       </div>
                       <Button
@@ -3552,16 +3626,16 @@ export default function AdminNodesPage() {
                         }
                         onClick={() => setToggleTarget(selectedNode)}
                       >
-                        {paused ? "恢复调度" : "暂停调度"}
+                        {paused ? t("恢复调度") : t("暂停调度")}
                       </Button>
                     </div>
 
                     {!isLite && (
                       <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
                         <div>
-                          <div className="text-sm font-medium text-[#B42318]">移除计算节点</div>
+                          <div className="text-sm font-medium text-[#B42318]">{t("移除计算节点")}</div>
                           <div className="mt-0.5 text-xs text-[#8A90A6]">
-                            仅当节点上没有任何服务器时才能移除。
+                            {t("仅当节点上没有任何服务器时才能移除。")}
                           </div>
                         </div>
                         <Button
@@ -3569,7 +3643,7 @@ export default function AdminNodesPage() {
                           icon={<Trash2 className="h-4 w-4" aria-hidden />}
                           onClick={() => setDeleteTarget(selectedNode)}
                         >
-                          移除节点
+                          {t("移除节点")}
                         </Button>
                       </div>
                     )}
@@ -3584,24 +3658,24 @@ export default function AdminNodesPage() {
       <Modal
         open={createOpen}
         onClose={() => !creatingNode && setCreateOpen(false)}
-        title="添加计算节点"
+        title={t("添加计算节点")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={creatingNode}>
-              取消
+              {t("取消")}
             </Button>
             <Button variant="primary" type="submit" form="create-node-form" loading={creatingNode}>
-              添加并签发凭证
+              {t("添加并签发凭证")}
             </Button>
           </>
         }
       >
         <form id="create-node-form" onSubmit={(e) => void handleCreateNode(e)} noValidate className="space-y-4">
           <Field
-            label="节点名称"
+            label={t("节点名称")}
             htmlFor="node-name"
             error={createTouched ? nodeNameError : undefined}
-            hint="小写字母、数字和短横线，需与节点服务配置一致"
+            hint={t("小写字母、数字和短横线，需与节点服务配置一致")}
           >
             <Input
               id="node-name"
@@ -3612,36 +3686,46 @@ export default function AdminNodesPage() {
               autoFocus
             />
           </Field>
-          <Field label="网络接入（选填）" htmlFor="node-gateway">
+          <Field label={t("网络接入（选填）")} htmlFor="node-gateway">
             <Select
               id="node-gateway"
               value={newGatewayName}
               onChange={(e) => setNewGatewayName(e.target.value)}
             >
-              <option value="">节点直连（默认）</option>
+              <option value="">{t("节点直连（默认）")}</option>
               {gateways.map((g) => (
                 <option key={g.metadata.name} value={g.metadata.name}>
-                  {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                  {g.disabled
+                    ? tf("{name}（{provider} · {address} · 已停用）", {
+                        name: g.metadata.name,
+                        provider: gatewayProviderLabel(g.provider),
+                        address: g.address,
+                      })
+                    : tf("{name}（{provider} · {address}）", {
+                        name: g.metadata.name,
+                        provider: gatewayProviderLabel(g.provider),
+                        address: g.address,
+                      })}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="内网通信地址（选填）" htmlFor="node-int-ip">
+          <Field label={t("内网通信地址（选填）")} htmlFor="node-int-ip">
             <Input
               id="node-int-ip"
               value={newInternalIP}
               onChange={(e) => setNewInternalIP(e.target.value)}
-              placeholder="留空自动探测，如 10.0.0.10"
+              placeholder={t("留空自动探测，如 10.0.0.10")}
               autoComplete="off"
               className="font-mono"
             />
           </Field>
-          <Field label="公网连接地址（选填）" htmlFor="node-ext-ip">
+          <Field label={t("公网连接地址（选填）")} htmlFor="node-ext-ip">
             <Input
               id="node-ext-ip"
               value={newExternalIP}
               onChange={(e) => setNewExternalIP(e.target.value)}
-              placeholder="留空自动探测，如 203.0.113.10"
+              placeholder={t("留空自动探测，如 203.0.113.10")}
               autoComplete="off"
               className="font-mono"
             />
@@ -3652,11 +3736,11 @@ export default function AdminNodesPage() {
       <Modal
         open={!!editTarget}
         onClose={() => !savingEdit && setEditTarget(null)}
-        title={`编辑节点配置 · ${editTarget?.metadata.name ?? ""}`}
+        title={tf("编辑节点配置 · {name}", { name: editTarget?.metadata.name ?? "" })}
         footer={
           <>
             <Button variant="ghost" onClick={() => setEditTarget(null)} disabled={savingEdit}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -3665,61 +3749,71 @@ export default function AdminNodesPage() {
               loading={savingEdit}
               disabled={!isNodeSettingsDirty(editTarget) || savingEdit}
             >
-              保存配置
+              {t("保存配置")}
             </Button>
           </>
         }
       >
         <form id="edit-node-form" onSubmit={(e) => void handleSaveNodeEdit(e)} noValidate className="space-y-4">
-          <Field label="网络接入（选填）" htmlFor="edit-node-gateway">
+          <Field label={t("网络接入（选填）")} htmlFor="edit-node-gateway">
             <Select
               id="edit-node-gateway"
               value={editGatewayName}
               onChange={(e) => setEditGatewayName(e.target.value)}
             >
-              <option value="">节点直连（默认）</option>
+              <option value="">{t("节点直连（默认）")}</option>
               {editGatewayName && !gateways.some((g) => g.metadata.name === editGatewayName) && (
                 <option value={editGatewayName}>{editGatewayName}</option>
               )}
               {gateways.map((g) => (
                 <option key={g.metadata.name} value={g.metadata.name}>
-                  {g.metadata.name}（{gatewayProviderLabel(g.provider)} · {g.address}{g.disabled ? " · 已停用" : ""}）
+                  {g.disabled
+                    ? tf("{name}（{provider} · {address} · 已停用）", {
+                        name: g.metadata.name,
+                        provider: gatewayProviderLabel(g.provider),
+                        address: g.address,
+                      })
+                    : tf("{name}（{provider} · {address}）", {
+                        name: g.metadata.name,
+                        provider: gatewayProviderLabel(g.provider),
+                        address: g.address,
+                      })}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="内网通信地址（选填）" htmlFor="edit-node-int-ip">
+          <Field label={t("内网通信地址（选填）")} htmlFor="edit-node-int-ip">
             <Input
               id="edit-node-int-ip"
               value={editInternalIP}
               onChange={(e) => setEditInternalIP(e.target.value)}
               placeholder={
                 editTarget && addressOf(editTarget, "InternalIP")
-                  ? `留空自动（当前 ${addressOf(editTarget, "InternalIP")}）`
-                  : "节点互通 IP，如 10.0.0.10"
+                  ? tf("留空自动（当前 {ip}）", { ip: addressOf(editTarget, "InternalIP") })
+                  : t("节点互通 IP，如 10.0.0.10")
               }
               autoComplete="off"
               className="font-mono"
             />
           </Field>
-          <Field label="公网连接地址（选填）" htmlFor="edit-node-ext-ip">
+          <Field label={t("公网连接地址（选填）")} htmlFor="edit-node-ext-ip">
             <Input
               id="edit-node-ext-ip"
               value={editExternalIP}
               onChange={(e) => setEditExternalIP(e.target.value)}
-              placeholder="留空自动探测，如 play.example.com 或 203.0.113.10"
+              placeholder={t("留空自动探测，如 play.example.com 或 203.0.113.10")}
               autoComplete="off"
               className="font-mono"
             />
           </Field>
           <Field
-            label="系统预留资源（选填，留空沿用节点默认）"
+            label={t("系统预留资源（选填，留空沿用节点默认）")}
             htmlFor="edit-node-reserved-cpu"
-            hint="从物理总量中扣除不参与调度，支持填 0 取消预留。"
+            hint={t("从物理总量中扣除不参与调度，支持填 0 取消预留。")}
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <div className="mb-1 text-xs text-[#6B7280]">预留 CPU</div>
+                <div className="mb-1 text-xs text-[#6B7280]">{t("预留 CPU")}</div>
                 <Input
                   id="edit-node-reserved-cpu"
                   value={editReservedCPU}
@@ -3730,7 +3824,7 @@ export default function AdminNodesPage() {
                 />
               </div>
               <div>
-                <div className="mb-1 text-xs text-[#6B7280]">预留内存</div>
+                <div className="mb-1 text-xs text-[#6B7280]">{t("预留内存")}</div>
                 <Input
                   id="edit-node-reserved-memory"
                   value={editReservedMemory}
@@ -3741,7 +3835,7 @@ export default function AdminNodesPage() {
                 />
               </div>
               <div>
-                <div className="mb-1 text-xs text-[#6B7280]">预留存储</div>
+                <div className="mb-1 text-xs text-[#6B7280]">{t("预留存储")}</div>
                 <Input
                   id="edit-node-reserved-storage"
                   value={editReservedStorage}
@@ -3753,7 +3847,7 @@ export default function AdminNodesPage() {
               </div>
             </div>
           </Field>
-          <Field label="节点调度标签（每行一个 key=value）" htmlFor="edit-node-labels">
+          <Field label={t("节点调度标签（每行一个 key=value）")} htmlFor="edit-node-labels">
             <Textarea
               id="edit-node-labels"
               rows={4}
@@ -3770,15 +3864,15 @@ export default function AdminNodesPage() {
         open={!!toggleTarget}
         title={
           pausing
-            ? `暂停调度节点 ${toggleTarget?.metadata.name ?? ""}？`
-            : `恢复调度节点 ${toggleTarget?.metadata.name ?? ""}？`
+            ? tf("暂停调度节点 {name}？", { name: toggleTarget?.metadata.name ?? "" })
+            : tf("恢复调度节点 {name}？", { name: toggleTarget?.metadata.name ?? "" })
         }
         body={
           pausing
-            ? "暂停后新创建的服务器将不再调度到该节点，已在运行的服务器不受影响。"
-            : "恢复后新创建的服务器可正常调度到该节点。"
+            ? t("暂停后新创建的服务器将不再调度到该节点，已在运行的服务器不受影响。")
+            : t("恢复后新创建的服务器可正常调度到该节点。")
         }
-        confirmLabel={pausing ? "暂停调度" : "恢复调度"}
+        confirmLabel={pausing ? t("暂停调度") : t("恢复调度")}
         danger={pausing}
         loading={toggleBusy}
         onConfirm={() => void toggleSchedulable()}
@@ -3787,9 +3881,9 @@ export default function AdminNodesPage() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title={`移除节点 ${deleteTarget?.metadata.name ?? ""}？`}
-        body="仅当节点上没有任何服务器时才能移除。如果该节点的接入服务仍在运行，可能会重新上报注册。"
-        confirmLabel="移除节点"
+        title={tf("移除节点 {name}？", { name: deleteTarget?.metadata.name ?? "" })}
+        body={t("仅当节点上没有任何服务器时才能移除。如果该节点的接入服务仍在运行，可能会重新上报注册。")}
+        confirmLabel={t("移除节点")}
         danger
         loading={deleting}
         onConfirm={() => void confirmDeleteNode()}
@@ -3798,9 +3892,9 @@ export default function AdminNodesPage() {
 
       <ConfirmDialog
         open={!!rotateTarget}
-        title={`重置节点 ${rotateTarget?.metadata.name ?? ""} 的接入凭证？`}
-        body="重置后将生成新的一次性接入凭证，原凭证会立即失效。使用独立凭证启动的物理机节点需更新凭证并重启服务。"
-        confirmLabel="重置凭证"
+        title={tf("重置节点 {name} 的接入凭证？", { name: rotateTarget?.metadata.name ?? "" })}
+        body={t("重置后将生成新的一次性接入凭证，原凭证会立即失效。使用独立凭证启动的物理机节点需更新凭证并重启服务。")}
+        confirmLabel={t("重置凭证")}
         danger
         loading={!!rotateTarget && tokenBusy === rotateTarget.metadata.name}
         onConfirm={async () => {
@@ -3815,31 +3909,31 @@ export default function AdminNodesPage() {
       <Modal
         open={!!issued}
         onClose={() => setIssued(null)}
-        title={`节点 ${issued?.node ?? ""} 的接入凭证`}
+        title={tf("节点 {name} 的接入凭证", { name: issued?.node ?? "" })}
         width="max-w-xl"
         footer={
           <Button variant="primary" onClick={() => setIssued(null)}>
-            我已保存
+            {t("我已保存")}
           </Button>
         }
       >
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">节点接入凭证</div>
+            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">{t("节点接入凭证")}</div>
             <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
               <Mono className="min-w-0 flex-1 break-all text-[13px] text-[#14161F]">{issued?.token}</Mono>
-              <CopyButton text={issued?.token || ""} label="复制凭证" />
+              <CopyButton text={issued?.token || ""} label={t("复制凭证")} />
             </div>
           </div>
           <div>
-            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">物理机启动命令示例</div>
+            <div className="mb-1.5 text-xs font-medium text-[#5B6075]">{t("物理机启动命令示例")}</div>
             <div className="flex items-start gap-2 rounded-xl bg-[#F7F8FC] p-3.5">
               <Mono className="min-w-0 flex-1 break-all text-[12px] text-[#14161F]">{agentStartupCmd}</Mono>
-              <CopyButton text={agentStartupCmd} label="复制启动命令" />
+              <CopyButton text={agentStartupCmd} label={t("复制启动命令")} />
             </div>
           </div>
           <p className="text-[13px] text-[#B54708]">
-            凭证只显示这一次，关闭后无法再次查看，请立即复制并妥善保存。
+            {t("凭证只显示这一次，关闭后无法再次查看，请立即复制并妥善保存。")}
           </p>
         </div>
       </Modal>
@@ -3847,21 +3941,22 @@ export default function AdminNodesPage() {
       <Modal
         open={!!metricsNode}
         onClose={() => setMetricsNode(null)}
-        title={`节点监控 · ${metricsNode?.metadata.name ?? ""}`}
+        title={tf("节点监控 · {name}", { name: metricsNode?.metadata.name ?? "" })}
         width="max-w-2xl"
       >
         {metricsNode && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs text-[#5B6075]">
-                共 {metricsSamples.length} 个采样点
-                {metricsLoading ? " · 刷新中…" : ""}
+                {metricsLoading
+                  ? tf("共 {count} 个采样点 · 刷新中…", { count: metricsSamples.length })
+                  : tf("共 {count} 个采样点", { count: metricsSamples.length })}
               </div>
               <Segmented
-                label="监控时间范围"
+                label={t("监控时间范围")}
                 value={metricsWindow}
                 onChange={setMetricsWindow}
-                items={NODE_METRIC_WINDOWS}
+                items={metricWindowItems}
               />
             </div>
 
@@ -3887,9 +3982,9 @@ export default function AdminNodesPage() {
                 <div className="space-y-3 rounded-2xl bg-[#F7F8FC] p-4">
                   <div>
                     <div className="mb-1.5 flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#14161F]">CPU 负载</span>
+                      <span className="font-medium text-[#14161F]">{t("CPU 负载")}</span>
                       <span className="font-mono text-[#5B6075] tabular-nums">
-                        {latest ? `${(latest.cpuMillicores / 1000).toFixed(2)} 核` : "-"} /{" "}
+                        {latest ? tf("{cores} 核", { cores: (latest.cpuMillicores / 1000).toFixed(2) }) : "-"} /{" "}
                         {formatCpu(metricsNode.status?.capacity?.cpu)}
                       </span>
                     </div>
@@ -3904,7 +3999,7 @@ export default function AdminNodesPage() {
 
                   <div className="border-t border-[#E6E9F4] pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#14161F]">内存占用</span>
+                      <span className="font-medium text-[#14161F]">{t("内存占用")}</span>
                       <span className="font-mono text-[#5B6075] tabular-nums">
                         {latest ? formatBytes(latest.memoryBytes ?? 0) : "-"} /{" "}
                         {formatGB(metricsNode.status?.capacity?.memory)}
@@ -3921,7 +4016,7 @@ export default function AdminNodesPage() {
 
                   <div className="border-t border-[#E6E9F4] pt-3">
                     <div className="mb-1.5 flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#14161F]">网络速率</span>
+                      <span className="font-medium text-[#14161F]">{t("网络速率")}</span>
                       <span className="font-mono text-[#5B6075] tabular-nums">
                         {latest || nodeUsage
                           ? `↓ ${formatRateBytes(netRx)} · ↑ ${formatRateBytes(netTx)}`
@@ -3940,7 +4035,7 @@ export default function AdminNodesPage() {
 
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E3E6F2] bg-white px-3.5 py-2.5">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-xs font-medium text-[#5B6075]">存储空间</span>
+                      <span className="text-xs font-medium text-[#5B6075]">{t("存储空间")}</span>
                       <span className="text-xs font-semibold text-[#14161F] tabular-nums">
                         {latest || nodeUsage ? formatBytes(uStorage) : "-"}
                       </span>
@@ -3949,7 +4044,7 @@ export default function AdminNodesPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Meter label="存储空间" used={uStorage} max={capDiskBytes} hideHeader className="w-28" />
+                      <Meter label={t("存储空间")} used={uStorage} max={capDiskBytes} hideHeader className="w-28" />
                       <span className="font-mono text-[11px] font-medium text-[#5B6075] tabular-nums">
                         {storagePct}%
                       </span>
@@ -3965,28 +4060,28 @@ export default function AdminNodesPage() {
       <Modal
         open={prewarmOpen}
         onClose={() => !prewarmBusy && setPrewarmOpen(false)}
-        title={`节点预热 · ${prewarmNodeName ?? ""}`}
-        description="提前同步游戏或运行环境至当前节点"
+        title={tf("节点预热 · {name}", { name: prewarmNodeName ?? "" })}
+        description={t("提前同步游戏或运行环境至当前节点")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setPrewarmOpen(false)} disabled={prewarmBusy}>
-              取消
+              {t("取消")}
             </Button>
             <Button variant="primary" type="submit" form="prewarm-node-form" loading={prewarmBusy}>
-              开始预热
+              {t("开始预热")}
             </Button>
           </>
         }
       >
         <form id="prewarm-node-form" onSubmit={(e) => void handleTriggerPrewarm(e)} className="space-y-4">
-          <Field label="预热类型">
+          <Field label={t("预热类型")}>
             <Segmented<"app" | "image">
-              label="预热类型"
+              label={t("预热类型")}
               value={prewarmMode}
               onChange={setPrewarmMode}
               items={[
-                { value: "app", label: "游戏" },
-                { value: "image", label: "运行环境" },
+                { value: "app", label: t("游戏") },
+                { value: "image", label: t("运行环境") },
               ]}
             />
           </Field>
@@ -3997,7 +4092,7 @@ export default function AdminNodesPage() {
                 prewarmMode === "app" ? "" : "pointer-events-none invisible"
               }`}
             >
-              <Field label="选择游戏" htmlFor="prewarm-app">
+              <Field label={t("选择游戏")} htmlFor="prewarm-app">
                 <Select
                   id="prewarm-app"
                   value={prewarmAppName}
@@ -4015,13 +4110,13 @@ export default function AdminNodesPage() {
                     const list = allowed && allowed.length > 0 ? apps.filter((a) => allowed.includes(a.metadata.name)) : apps;
                     return list.map((a) => (
                       <option key={a.metadata.name} value={a.metadata.name}>
-                        {a.displayName || a.metadata.name}
+                        {a.displayName ? t(a.displayName) : a.metadata.name}
                       </option>
                     ));
                   })()}
                 </Select>
               </Field>
-              <Field label="游戏版本" htmlFor="prewarm-version">
+              <Field label={t("游戏版本")} htmlFor="prewarm-version">
                 {(() => {
                   const selectedApp = apps.find((a) => a.metadata.name === prewarmAppName);
                   const versions = selectedApp?.versions || [];
@@ -4055,12 +4150,12 @@ export default function AdminNodesPage() {
                 prewarmMode === "image" ? "" : "pointer-events-none invisible"
               }`}
             >
-              <Field label="运行环境地址" htmlFor="prewarm-image" hint="例如游戏中用到的基础系统运行环境地址">
+              <Field label={t("运行环境地址")} htmlFor="prewarm-image" hint={t("例如游戏中用到的基础系统运行环境地址")}>
                 <Input
                   id="prewarm-image"
                   value={prewarmImage}
                   onChange={(e) => setPrewarmImage(e.target.value)}
-                  placeholder="例如 steamcmd:latest"
+                  placeholder={t("例如 steamcmd:latest")}
                   className="font-mono"
                 />
               </Field>

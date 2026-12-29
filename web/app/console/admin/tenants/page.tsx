@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, Building2, ChevronDown, Download, Gift, Pencil, Plus, Search, Ticket, Trash2 } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
+import { useWebI18n, trWeb } from "../../../lib/i18n";
 import { formatCpu, formatGB, isSameDisplayIdentifier, parseNumericQuantity } from "../../lib/format";
 import { errorMessage } from "../../lib/session";
 import { patchUrlParams } from "../../lib/urlState";
@@ -149,11 +150,11 @@ const QUOTA_PRESETS: Array<{
 
 function validate(f: FormState): Partial<Record<keyof FormState, string>> {
   const errs: Partial<Record<keyof FormState, string>> = {
-    name: validateName(f.name, "标识"),
-    owner: f.owner.trim() ? "" : "请填写所有者用户名",
+    name: validateName(f.name, trWeb("标识")),
+    owner: f.owner.trim() ? "" : trWeb("请填写所有者用户名"),
     ...(f.billingMode === "Manual"
       ? {
-          cpu: validateQuantity(f.cpu, "8 或 500m"),
+          cpu: validateQuantity(f.cpu, trWeb("8 或 500m")),
           memory: validateQuantity(ensureGi(f.memory), "16"),
           storage: validateQuantity(ensureGi(f.storage), "100"),
           instances: validatePositiveInt(f.instances),
@@ -168,19 +169,20 @@ function validate(f: FormState): Partial<Record<keyof FormState, string>> {
 
 function TenantsInner() {
   const { tenants, users, userName, loading, apiFetch, toast, reload } = useConsole();
+  const { t, tf } = useWebI18n();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
 
   const [activeView, setActiveView] = useState<"tenants" | "past-grace" | "metering">(() => {
-    const t = searchParams.get("tab");
-    if (t === "metering") return "metering";
-    if (t === "past-grace") return "past-grace";
+    const tab = searchParams.get("tab");
+    if (tab === "metering") return "metering";
+    if (tab === "past-grace") return "past-grace";
     return "tenants";
   });
   const [tenantTypeFilter, setTenantTypeFilter] = useState<"all" | "Organization" | "Personal">(() => {
-    const t = searchParams.get("type");
-    return t === "Organization" || t === "Personal" ? t : "all";
+    const type = searchParams.get("type");
+    return type === "Organization" || type === "Personal" ? type : "all";
   });
   const [tenantSearch, setTenantSearch] = useState("");
   const [windowPeriod, setWindowPeriod] = useState<"30d" | "7d" | "24h">(() => {
@@ -244,27 +246,27 @@ function TenantsInner() {
   const filteredTenants = useMemo(() => {
     const q = tenantSearch.trim().toLowerCase();
     const nowMs = Date.now();
-    return tenants.filter((t) => {
+    return tenants.filter((tenant) => {
       if (activeView === "past-grace") {
-        if (t.spec?.billingMode !== "Subscription" || t.status?.subscription?.state !== "Suspended") {
+        if (tenant.spec?.billingMode !== "Subscription" || tenant.status?.subscription?.state !== "Suspended") {
           return false;
         }
-        const graceUntil = t.status.subscription.graceUntil;
+        const graceUntil = tenant.status.subscription.graceUntil;
         if (graceUntil && new Date(graceUntil).getTime() > nowMs) return false;
       }
-      const tType = t.spec?.type === "Personal" ? "Personal" : "Organization";
+      const tType = tenant.spec?.type === "Personal" ? "Personal" : "Organization";
       if (tenantTypeFilter !== "all" && tType !== tenantTypeFilter) return false;
       if (!q) return true;
       return (
-        t.metadata.name.toLowerCase().includes(q) ||
-        (t.spec?.displayName || "").toLowerCase().includes(q) ||
-        (t.spec?.owner || "").toLowerCase().includes(q)
+        tenant.metadata.name.toLowerCase().includes(q) ||
+        (tenant.spec?.displayName || "").toLowerCase().includes(q) ||
+        (tenant.spec?.owner || "").toLowerCase().includes(q)
       );
     });
   }, [tenants, activeView, tenantTypeFilter, tenantSearch]);
 
   const orgCount = useMemo(
-    () => tenants.filter((t) => t.spec?.type !== "Personal").length,
+    () => tenants.filter((tenant) => tenant.spec?.type !== "Personal").length,
     [tenants],
   );
   const personalCount = tenants.length - orgCount;
@@ -316,17 +318,17 @@ function TenantsInner() {
     setOpen(true);
   }
 
-  function openEdit(t: Tenant) {
-    const q = t.spec?.quota || {};
-    const mode: TenantBillingMode = t.spec?.billingMode === "Subscription" ? "Subscription" : "Manual";
+  function openEdit(tenant: Tenant) {
+    const q = tenant.spec?.quota || {};
+    const mode: TenantBillingMode = tenant.spec?.billingMode === "Subscription" ? "Subscription" : "Manual";
     const fb = mode === "Subscription" ? "0" : undefined;
-    setEditingTenant(t);
+    setEditingTenant(tenant);
     setForm({
-      name: t.metadata.name,
-      displayName: t.spec?.displayName || t.metadata.name,
-      type: t.spec?.type === "Personal" ? "Personal" : "Organization",
+      name: tenant.metadata.name,
+      displayName: tenant.spec?.displayName || tenant.metadata.name,
+      type: tenant.spec?.type === "Personal" ? "Personal" : "Organization",
       billingMode: mode,
-      owner: t.spec?.owner || userName,
+      owner: tenant.spec?.owner || userName,
       cpu: String(parseNumericQuantity(String(q.cpu || fb || "8")) || (mode === "Subscription" ? 0 : 8)),
       memory: stripGi(q.memory, fb || "16"),
       storage: stripGi(q.storage, fb || "50"),
@@ -404,16 +406,26 @@ function TenantsInner() {
         },
       );
       if (!res.ok) {
-        throw new Error(await errorMessage(res, editingTenant ? "更新工作区配额失败，请稍后重试" : "创建工作区失败，请检查填写内容后重试"));
+        throw new Error(
+          await errorMessage(
+            res,
+            editingTenant ? t("更新工作区配额失败，请稍后重试") : t("创建工作区失败，请检查填写内容后重试"),
+          ),
+        );
       }
-      toast("success", `工作区 ${form.displayName.trim() || name} 已${editingTenant ? "更新" : "创建"}`);
+      toast(
+        "success",
+        editingTenant
+          ? tf("工作区 {name} 已更新", { name: form.displayName.trim() || name })
+          : tf("工作区 {name} 已创建", { name: form.displayName.trim() || name }),
+      );
       setBusy(false);
       setOpen(false);
       setEditingTenant(null);
       if (searchParams.get("new")) router.replace(pathname || "/console/admin/tenants");
       await reload();
     } catch (e2) {
-      toast("error", e2 instanceof Error ? e2.message : editingTenant ? "更新工作区失败" : "创建工作区失败");
+      toast("error", e2 instanceof Error ? e2.message : editingTenant ? t("更新工作区失败") : t("创建工作区失败"));
       setBusy(false);
     }
   }
@@ -424,12 +436,12 @@ function TenantsInner() {
     setDeleting(true);
     try {
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(name)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除工作区失败，请稍后重试"));
-      toast("success", `工作区 ${deleteTarget.spec?.displayName || name} 已删除`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("删除工作区失败，请稍后重试")));
+      toast("success", tf("工作区 {name} 已删除", { name: deleteTarget.spec?.displayName || name }));
       setDeleteTarget(null);
       await reload();
     } catch (e2) {
-      toast("error", e2 instanceof Error ? e2.message : "删除工作区失败");
+      toast("error", e2 instanceof Error ? e2.message : t("删除工作区失败"));
     } finally {
       setDeleting(false);
     }
@@ -441,13 +453,13 @@ function TenantsInner() {
     setReclaiming(true);
     try {
       const res = await apiFetch(`/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(name)}/reclaim`, { method: "POST" });
-      if (!res.ok) throw new Error(await errorMessage(res, "回收过期实例失败，请稍后重试"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("回收过期实例失败，请稍后重试")));
       const data = (await res.json()) as ReclaimTenantResponse;
-      toast("success", `已触发回收 ${data.reclaimedCount ?? 0} 台过期实例`);
+      toast("success", tf("已触发回收 {count} 台过期实例", { count: data.reclaimedCount ?? 0 }));
       setReclaimTarget(null);
       await reload();
     } catch (e2) {
-      toast("error", e2 instanceof Error ? e2.message : "回收过期实例失败");
+      toast("error", e2 instanceof Error ? e2.message : t("回收过期实例失败"));
     } finally {
       setReclaiming(false);
     }
@@ -457,21 +469,25 @@ function TenantsInner() {
     <div>
       <PageHeader
         mobileStackActions={activeView !== "metering"}
-        title="用户与组织"
-        description={`共 ${tenants.length} 个工作区（${orgCount} 个团队 · ${personalCount} 个个人）`}
+        title={t("用户与组织")}
+        description={tf("共 {total} 个工作区（{org} 个团队 · {personal} 个个人）", {
+          total: tenants.length,
+          org: orgCount,
+          personal: personalCount,
+        })}
         actions={
           activeView !== "metering" ? (
             <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="secondary" icon={<Ticket className="h-4 w-4" />} onClick={() => setRedeemModalOpen(true)}>
-                生成兑换码
+                {t("生成兑换码")}
               </Button>
               <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                新建工作区
+                {t("新建工作区")}
               </Button>
             </div>
           ) : (
             <Button variant="secondary" icon={<Download className="h-4 w-4" />} onClick={exportMeteringCsv}>
-              导出 CSV
+              {t("导出 CSV")}
             </Button>
           )
         }
@@ -479,7 +495,7 @@ function TenantsInner() {
 
       <PageTabs<"users" | "roles" | "tenants" | "metering">
         className="mb-5"
-        label="用户与组织视图切换"
+        label={t("用户与组织视图切换")}
         value={activeView === "metering" ? "metering" : "tenants"}
         onChange={(v) => {
           if (v === "users") {
@@ -497,43 +513,43 @@ function TenantsInner() {
           });
         }}
         items={[
-          { value: "users", label: "平台用户" },
-          { value: "roles", label: "全局角色" },
-          { value: "tenants", label: "工作区" },
-          { value: "metering", label: "用量计量" },
+          { value: "users", label: t("平台用户") },
+          { value: "roles", label: t("全局角色") },
+          { value: "tenants", label: t("工作区") },
+          { value: "metering", label: t("用量计量") },
         ]}
       />
 
-      <search aria-label="工作区筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
+      <search aria-label={t("工作区筛选")} className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
         {activeView !== "metering" ? (
           <>
             <Segmented<"tenants" | "past-grace">
-              label="工作区状态筛选"
+              label={t("工作区状态筛选")}
               value={activeView === "past-grace" ? "past-grace" : "tenants"}
               onChange={(v) => {
                 setActiveView(v);
                 updateTenantsUrl({ tab: v === "tenants" ? null : v, window: null });
               }}
               items={[
-                { value: "tenants", label: "全部" },
-                { value: "past-grace", label: "已过宽限期" },
+                { value: "tenants", label: t("全部") },
+                { value: "past-grace", label: t("已过宽限期") },
               ]}
             />
             {tenants.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="w-36 shrink-0">
                   <Select
-                    aria-label="工作区类型筛选"
+                    aria-label={t("工作区类型筛选")}
                     value={tenantTypeFilter}
                     onChange={(e) => {
-                      const t = e.target.value as "all" | "Organization" | "Personal";
-                      setTenantTypeFilter(t);
-                      updateTenantsUrl({ type: t === "all" ? null : t });
+                      const nextType = e.target.value as "all" | "Organization" | "Personal";
+                      setTenantTypeFilter(nextType);
+                      updateTenantsUrl({ type: nextType === "all" ? null : nextType });
                     }}
                   >
-                    <option value="all">全部类型</option>
-                    <option value="Organization">团队工作区</option>
-                    <option value="Personal">个人工作区</option>
+                    <option value="all">{t("全部类型")}</option>
+                    <option value="Organization">{t("团队工作区")}</option>
+                    <option value="Personal">{t("个人工作区")}</option>
                   </Select>
                 </div>
                 <div className="relative w-60 shrink-0">
@@ -541,7 +557,7 @@ function TenantsInner() {
                   <Input
                     value={tenantSearch}
                     onChange={(e) => setTenantSearch(e.target.value)}
-                    placeholder="搜索工作区或所有者..."
+                    placeholder={t("搜索工作区或所有者...")}
                     className="pl-10"
                   />
                 </div>
@@ -551,22 +567,22 @@ function TenantsInner() {
         ) : (
           <>
             <Segmented<"30d" | "7d" | "24h">
-              label="统计周期"
+              label={t("统计周期")}
               value={windowPeriod}
               onChange={(w) => {
                 setWindowPeriod(w);
                 updateTenantsUrl({ window: w === "30d" ? null : w });
               }}
               items={[
-                { value: "30d", label: "近 30 天" },
-                { value: "7d", label: "近 7 天" },
-                { value: "24h", label: "近 24 小时" },
+                { value: "30d", label: t("近 30 天") },
+                { value: "7d", label: t("近 7 天") },
+                { value: "24h", label: t("近 24 小时") },
               ]}
             />
             <div className="relative w-64 shrink-0">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
               <Input
-                placeholder="搜索工作区名称或所有者…"
+                placeholder={t("搜索工作区名称或所有者…")}
                 value={meteringSearch}
                 onChange={(e) => setMeteringSearch(e.target.value)}
                 className="pl-10"
@@ -587,8 +603,8 @@ function TenantsInner() {
             ) : filteredMetering.length === 0 ? (
               <EmptyState
                 image="/landing/features/console.jpg"
-                title="暂无计量记录"
-                body="当前统计周期内没有匹配的工作区资源计量数据。"
+                title={t("暂无计量记录")}
+                body={t("当前统计周期内没有匹配的工作区资源计量数据。")}
               />
             ) : (
               <ul className="divide-y divide-[#EEF0F7]">
@@ -609,41 +625,41 @@ function TenantsInner() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="truncate font-semibold text-[#14161F]">{display}</span>
-                              <Badge tone="success">计量中</Badge>
+                              <Badge tone="success">{t("计量中")}</Badge>
                             </div>
                             <div className="mt-0.5 truncate text-[13px] text-[#8A90A6]">
-                              标识 {m.metadata.name} · 所有者 {m.owner || "—"}
+                              {tf("标识 {name} · 所有者 {owner}", { name: m.metadata.name, owner: m.owner || "—" })}
                             </div>
                           </div>
                         </div>
 
                         <dl className="grid w-full grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:w-[360px] sm:shrink-0 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-1">
                           <div>
-                            <dt className="text-[#8A90A6]">CPU 核时</dt>
+                            <dt className="text-[#8A90A6]">{t("CPU 核时")}</dt>
                             <dd className="tabular-nums text-[#14161F]">
                               <span className="font-semibold">{(m.cpuCoreHours ?? 0).toFixed(1)}</span>
-                              <span className="text-[#8A90A6]"> 核时</span>
+                              <span className="text-[#8A90A6]"> {t("核时")}</span>
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#8A90A6]">内存计量</dt>
+                            <dt className="text-[#8A90A6]">{t("内存计量")}</dt>
                             <dd className="tabular-nums text-[#14161F]">
                               <span className="font-semibold">{(m.memoryGiBHours ?? 0).toFixed(1)}</span>
                               <span className="text-[#8A90A6]"> GiB·h</span>
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#8A90A6]">存储计量</dt>
+                            <dt className="text-[#8A90A6]">{t("存储计量")}</dt>
                             <dd className="tabular-nums text-[#14161F]">
                               <span className="font-semibold">{(m.storageGiBHours ?? 0).toFixed(1)}</span>
                               <span className="text-[#8A90A6]"> GiB·h</span>
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#8A90A6]">服务器（运行 / 总数）</dt>
+                            <dt className="text-[#8A90A6]">{t("服务器（运行 / 总数）")}</dt>
                             <dd className="tabular-nums text-[#14161F]">
                               <span className="font-semibold">{m.activeInstances ?? 0}</span>
-                              <span className="text-[#8A90A6]"> / {m.totalInstances ?? 0} 台</span>
+                              <span className="text-[#8A90A6]"> / {tf("{count} 台", { count: m.totalInstances ?? 0 })}</span>
                             </dd>
                           </div>
                         </dl>
@@ -657,24 +673,26 @@ function TenantsInner() {
                         <div className="bg-[#F7F8FC] px-6 py-4">
                           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#5B6075]">
                             <Segmented
-                              label="计量详情与开源流水线格式切换"
+                              label={t("计量详情与开源流水线格式切换")}
                               value={expandTab}
                               onChange={(v) => setExpandTab(v as "instances" | "openmeter" | "lago")}
                               items={[
-                                { value: "instances", label: "服务器明细" },
-                                { value: "openmeter", label: "OpenMeter 格式" },
-                                { value: "lago", label: "Lago 格式" },
+                                { value: "instances", label: t("服务器明细") },
+                                { value: "openmeter", label: t("OpenMeter 格式") },
+                                { value: "lago", label: t("Lago 格式") },
                               ]}
                             />
                             <Mono>
-                              billing.v1.metering · CloudEvents {m.cloudEventsCount ?? 0} 条 · 备份存储{" "}
-                              {((m.backupStorageBytes ?? 0) / (1024 * 1024 * 1024)).toFixed(2)} GiB
+                              {tf("billing.v1.metering · CloudEvents {count} 条 · 备份存储 {gib} GiB", {
+                                count: m.cloudEventsCount ?? 0,
+                                gib: ((m.backupStorageBytes ?? 0) / (1024 * 1024 * 1024)).toFixed(2),
+                              })}
                             </Mono>
                           </div>
 
                           {expandTab === "instances" ? (
                             insts.length === 0 ? (
-                              <p className="text-[13px] text-[#8A90A6]">该工作区暂无游戏服务器。</p>
+                              <p className="text-[13px] text-[#8A90A6]">{t("该工作区暂无游戏服务器。")}</p>
                             ) : (
                               <dl className="divide-y divide-[#E7EAF5] text-[13px]">
                                 {insts.map((inst) => (
@@ -686,29 +704,30 @@ function TenantsInner() {
                                       <Mono className="font-semibold text-[#14161F]">{inst.name}</Mono>
                                       <div className="text-[11px] text-[#8A90A6]">
                                         {inst.game || "custom"}
-                                        {inst.phase === "Deleted" ? " · 已删除" : inst.phase === "Running" ? " · 运行中" : " · 已停止"}
+                                        {" · "}
+                                        {inst.phase === "Deleted" ? t("已删除") : inst.phase === "Running" ? t("运行中") : t("已停止")}
                                       </div>
                                     </div>
                                     <div>
-                                      <span className="text-[#8A90A6]">规格：</span>
+                                      <span className="text-[#8A90A6]">{t("规格：")}</span>
                                       <span className="font-medium text-[#14161F]">
                                         {formatCpu(inst.cpu)} / {formatGB(inst.memory)}
                                       </span>
                                     </div>
                                     <div>
-                                      <span className="text-[#8A90A6]">CPU：</span>
+                                      <span className="text-[#8A90A6]">{t("CPU：")}</span>
                                       <span className="font-semibold tabular-nums text-[#14161F]">
-                                        {inst.cpuCoreHours.toFixed(1)} 核时
+                                        {tf("{value} 核时", { value: inst.cpuCoreHours.toFixed(1) })}
                                       </span>
                                     </div>
                                     <div>
-                                      <span className="text-[#8A90A6]">内存：</span>
+                                      <span className="text-[#8A90A6]">{t("内存：")}</span>
                                       <span className="font-semibold tabular-nums text-[#14161F]">
                                         {inst.memoryGiBHours.toFixed(1)} GiB·h
                                       </span>
                                     </div>
                                     <div>
-                                      <span className="text-[#8A90A6]">存储：</span>
+                                      <span className="text-[#8A90A6]">{t("存储：")}</span>
                                       <span className="font-semibold tabular-nums text-[#14161F]">
                                         {inst.storageGiBHours.toFixed(1)} GiB·h
                                       </span>
@@ -721,11 +740,15 @@ function TenantsInner() {
                             <div className="space-y-2.5 text-xs">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[#5B6075]">
                                 <span>
-                                  CNCF CloudEvents 1.0 格式（<Mono>application/cloudevents-batch+json</Mono>），可直接推送至 OpenMeter <Mono>POST /api/v1/events</Mono>：
+                                  {t("CNCF CloudEvents 1.0 格式（")}
+                                  <Mono>application/cloudevents-batch+json</Mono>
+                                  {t("），可直接推送至 OpenMeter ")}
+                                  <Mono>POST /api/v1/events</Mono>
+                                  {t("：")}
                                 </span>
                                 <CopyButton
                                   text={`curl -s "${typeof window !== "undefined" ? window.location.origin : "https://your-panel.example.com"}/apis/core.gamepanel.io/v1/tenants/${m.metadata.name}/metering?window=${m.window || windowPeriod}&format=openmeter" -H "Authorization: Bearer $TOKEN"`}
-                                  label="复制 API 拉取命令"
+                                  label={t("复制 API 拉取命令")}
                                 />
                               </div>
                               <pre className="max-h-56 overflow-x-auto rounded-xl bg-[#14161F] p-3.5 font-mono text-[11px] leading-relaxed text-[#E4E7F5]">
@@ -770,11 +793,13 @@ function TenantsInner() {
                             <div className="space-y-2.5 text-xs">
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[#5B6075]">
                                 <span>
-                                  Lago Events Batch 格式，可直接推送至 Lago <Mono>POST /api/v1/events/batch</Mono>：
+                                  {t("Lago Events Batch 格式，可直接推送至 Lago ")}
+                                  <Mono>POST /api/v1/events/batch</Mono>
+                                  {t("：")}
                                 </span>
                                 <CopyButton
                                   text={`curl -s "http://127.0.0.1:8080/apis/core.gamepanel.io/v1/tenants/${m.metadata.name}/metering?window=${m.window || windowPeriod}&format=lago" -H "Authorization: Bearer $TOKEN"`}
-                                  label="复制 API 拉取命令"
+                                  label={t("复制 API 拉取命令")}
                                 />
                               </div>
                               <pre className="max-h-56 overflow-x-auto rounded-xl bg-[#14161F] p-3.5 font-mono text-[11px] leading-relaxed text-[#E4E7F5]">
@@ -828,34 +853,35 @@ function TenantsInner() {
         ) : tenants.length === 0 ? (
           <EmptyState
             image="/landing/features/console.jpg"
-            title="还没有工作区"
-            body="创建一个工作区，为用户或团队分配资源配额。"
+            title={t("还没有工作区")}
+            body={t("创建一个工作区，为用户或团队分配资源配额。")}
             action={
               <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                新建工作区
+                {t("新建工作区")}
               </Button>
             }
           />
         ) : filteredTenants.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-[#8A90A6]">
             {activeView === "past-grace"
-              ? "当前没有超过订阅宽限期的工作区。"
-              : "没有匹配的工作区，请尝试调整筛选条件或搜索关键词。"}
+              ? t("当前没有超过订阅宽限期的工作区。")
+              : t("没有匹配的工作区，请尝试调整筛选条件或搜索关键词。")}
           </div>
         ) : (
           <ul className="divide-y divide-[#EEF0F7]">
-            {filteredTenants.map((t) => {
-              const q = t.spec?.quota || {};
-              const u = t.status?.usage || {};
-              const r = t.status?.reserved || {};
+            {filteredTenants.map((tenant) => {
+              const q = tenant.spec?.quota || {};
+              const u = tenant.status?.usage || {};
+              const r = tenant.status?.reserved || {};
               const hasHeldReservation = Boolean(r.instances && r.instances !== u.instances && r.instances !== "0");
-              const phase = PHASE[t.status?.phase || "Active"] ?? { label: t.status?.phase || "—", tone: "neutral" as const };
-              const rawDisplay = t.spec?.displayName || t.metadata.name;
+              const phase = PHASE[tenant.status?.phase || "Active"] ?? { label: tenant.status?.phase || "—", tone: "neutral" as const };
+              const rawDisplay = tenant.spec?.displayName || tenant.metadata.name;
               const display =
-                t.spec?.type === "Personal" ? rawDisplay.replace(/\s+personal$/i, "").trim() || rawDisplay : rawDisplay;
-              const isBuiltInAdminTenant = t.metadata.name === "admin";
+                tenant.spec?.type === "Personal" ? rawDisplay.replace(/\s+personal$/i, "").trim() || rawDisplay : rawDisplay;
+              const isBuiltInAdminTenant = tenant.metadata.name === "admin";
+              const subStateLabel = SUBSCRIPTION_STATE_META[tenant.status?.subscription?.state || ""]?.label;
               return (
-                <li key={t.metadata.name} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 hover:bg-[#FAFBFE] sm:px-6">
+                <li key={tenant.metadata.name} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 hover:bg-[#FAFBFE] sm:px-6">
                   <div className="flex min-w-[200px] flex-1 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
                       <Building2 className="h-5 w-5" />
@@ -863,24 +889,25 @@ function TenantsInner() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-semibold text-[#14161F]">{display}</span>
-                        <Badge tone={phase.tone}>{phase.label}</Badge>
+                        <Badge tone={phase.tone}>{t(phase.label)}</Badge>
                       </div>
                       <div className="mt-0.5 text-[13px] text-[#8A90A6] sm:truncate">
-                        {t.spec?.type === "Personal" ? "个人工作区" : "团队工作区"} ·{" "}
-                        {t.spec?.billingMode === "Subscription" ? "订阅制" : "手动配额"}
-                        {!isSameDisplayIdentifier(display, t.metadata.name) && <> · {t.metadata.name}</>}
-                        {!(t.spec?.type === "Personal" && isSameDisplayIdentifier(display, t.spec?.owner)) && (
-                          <> · 所有者 {t.spec?.owner || "—"}</>
+                        {tenant.spec?.type === "Personal" ? t("个人工作区") : t("团队工作区")} ·{" "}
+                        {tenant.spec?.billingMode === "Subscription" ? t("订阅制") : t("手动配额")}
+                        {!isSameDisplayIdentifier(display, tenant.metadata.name) && <> · {tenant.metadata.name}</>}
+                        {!(tenant.spec?.type === "Personal" && isSameDisplayIdentifier(display, tenant.spec?.owner)) && (
+                          <> · {tf("所有者 {owner}", { owner: tenant.spec?.owner || "—" })}</>
                         )}
-                        {t.spec?.billingMode === "Subscription" && t.status?.subscription?.planName && (
+                        {tenant.spec?.billingMode === "Subscription" && tenant.status?.subscription?.planName && (
                           <>
-                            {" "}· 套餐 {t.status.subscription.planDisplayName || t.status.subscription.planName} (
-                            {SUBSCRIPTION_STATE_META[t.status.subscription.state || ""]?.label ||
-                              t.status.subscription.state}
-                            )
+                            {" "}·{" "}
+                            {tf("套餐 {plan} ({state})", {
+                              plan: tenant.status.subscription.planDisplayName || tenant.status.subscription.planName,
+                              state: subStateLabel ? t(subStateLabel) : tenant.status.subscription.state || "",
+                            })}
                           </>
                         )}
-                        {hasHeldReservation && <> · 预留占用 {r.instances} 台</>}
+                        {hasHeldReservation && <> · {tf("预留占用 {count} 台", { count: r.instances || "0" })}</>}
                       </div>
                     </div>
                   </div>
@@ -893,47 +920,47 @@ function TenantsInner() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#8A90A6]">内存</dt>
+                      <dt className="text-[#8A90A6]">{t("内存")}</dt>
                       <dd className="tabular-nums text-[#14161F]">
                         <span className="font-semibold">{formatGB(u.memory || "0").replace(" GB", "")}</span>
                         <span className="text-[#8A90A6]"> / {q.memory ? formatGB(q.memory) : "—"}</span>
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#8A90A6]">存储</dt>
+                      <dt className="text-[#8A90A6]">{t("存储")}</dt>
                       <dd className="tabular-nums text-[#14161F]">
                         <span className="font-semibold">{formatGB(u.storage || "0").replace(" GB", "")}</span>
                         <span className="text-[#8A90A6]"> / {q.storage ? formatGB(q.storage) : "—"}</span>
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#8A90A6]">服务器</dt>
+                      <dt className="text-[#8A90A6]">{t("服务器")}</dt>
                       <dd className="tabular-nums text-[#14161F]">
                         <span className="font-semibold">{u.instances || "0"}</span>
-                        <span className="text-[#8A90A6]"> / {q.instances ? `${q.instances} 台` : "—"}</span>
+                        <span className="text-[#8A90A6]"> / {q.instances ? tf("{count} 台", { count: q.instances }) : "—"}</span>
                       </dd>
                     </div>
                   </dl>
                   <div className="ml-auto flex w-full shrink-0 items-center justify-end gap-1 sm:w-[140px]">
-                    {t.spec?.billingMode === "Subscription" && (
-                      <IconButton label={`管理权益订单 ${display}`} onClick={() => setOrdersTarget(t)}>
+                    {tenant.spec?.billingMode === "Subscription" && (
+                      <IconButton label={tf("管理权益订单 {name}", { name: display })} onClick={() => setOrdersTarget(tenant)}>
                         <Gift className="h-4 w-4" />
                       </IconButton>
                     )}
-                    {t.spec?.billingMode === "Subscription" && t.status?.subscription?.state === "Suspended" && (
+                    {tenant.spec?.billingMode === "Subscription" && tenant.status?.subscription?.state === "Suspended" && (
                       <IconButton
-                        label={`回收过期实例 ${display}`}
-                        onClick={() => setReclaimTarget(t)}
+                        label={tf("回收过期实例 {name}", { name: display })}
+                        onClick={() => setReclaimTarget(tenant)}
                         className="hover:!bg-[#FFFAEB] hover:!text-[#B54708]"
                       >
                         <Archive className="h-4 w-4" />
                       </IconButton>
                     )}
-                    <IconButton label={`编辑工作区 ${display}`} onClick={() => openEdit(t)}>
+                    <IconButton label={tf("编辑工作区 {name}", { name: display })} onClick={() => openEdit(tenant)}>
                       <Pencil className="h-4 w-4" />
                     </IconButton>
-                    {!isBuiltInAdminTenant && t.spec?.type !== "Personal" && (
-                      <IconButton label={`删除工作区 ${display}`} onClick={() => setDeleteTarget(t)} className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]">
+                    {!isBuiltInAdminTenant && tenant.spec?.type !== "Personal" && (
+                      <IconButton label={tf("删除工作区 {name}", { name: display })} onClick={() => setDeleteTarget(tenant)} className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]">
                         <Trash2 className="h-4 w-4" />
                       </IconButton>
                     )}
@@ -949,12 +976,16 @@ function TenantsInner() {
       <Modal
         open={open}
         onClose={close}
-        title={editingTenant ? `编辑工作区 · ${editingTenant.spec?.displayName || editingTenant.metadata.name}` : "新建团队工作区"}
+        title={
+          editingTenant
+            ? tf("编辑工作区 · {name}", { name: editingTenant.spec?.displayName || editingTenant.metadata.name })
+            : t("新建团队工作区")
+        }
         width="max-w-2xl"
         footer={
           <>
             <Button variant="ghost" onClick={close}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -963,7 +994,7 @@ function TenantsInner() {
               loading={busy}
               disabled={busy || !tenantDirty}
             >
-              {editingTenant ? "保存修改" : "创建工作区"}
+              {editingTenant ? t("保存修改") : t("创建工作区")}
             </Button>
           </>
         }
@@ -974,17 +1005,17 @@ function TenantsInner() {
               {/* Compact Identity Summary Strip */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F7F8FC] px-4 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[#5B6075]">工作区标识</span>
+                  <span className="text-[#5B6075]">{t("工作区标识")}</span>
                   <Mono className="font-semibold text-[#14161F]">
                     {editingTenant.metadata.name}
                   </Mono>
                   <Badge tone="neutral">
-                    {editingTenant.spec?.type === "Personal" ? "个人工作区" : "团队工作区"}
+                    {editingTenant.spec?.type === "Personal" ? t("个人工作区") : t("团队工作区")}
                   </Badge>
                 </div>
                 {editingTenant.spec?.type === "Personal" && (
                   <div className="text-[#5B6075]">
-                    所属账号：<span className="font-semibold text-[#14161F]">{form.owner}</span>
+                    {t("所属账号：")}<span className="font-semibold text-[#14161F]">{form.owner}</span>
                   </div>
                 )}
               </div>
@@ -996,7 +1027,7 @@ function TenantsInner() {
                     : "grid gap-4 sm:grid-cols-2"
                 }
               >
-                <Field label="显示名称" htmlFor="t-display">
+                <Field label={t("显示名称")} htmlFor="t-display">
                   <Input
                     id="t-display"
                     value={form.displayName}
@@ -1005,7 +1036,7 @@ function TenantsInner() {
                   />
                 </Field>
                 {editingTenant.spec?.type !== "Personal" && (
-                  <Field label="工作区所有者" htmlFor="t-owner" error={err("owner")}>
+                  <Field label={t("工作区所有者")} htmlFor="t-owner" error={err("owner")}>
                     <Input
                       id="t-owner"
                       list="t-owner-users"
@@ -1019,7 +1050,7 @@ function TenantsInner() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="工作区标识" htmlFor="t-name" error={err("name")} hint="小写字母、数字和短横线">
+              <Field label={t("工作区标识")} htmlFor="t-name" error={err("name")} hint={t("小写字母、数字和短横线")}>
                 <Input
                   id="t-name"
                   value={form.name}
@@ -1028,15 +1059,15 @@ function TenantsInner() {
                   autoComplete="off"
                 />
               </Field>
-              <Field label="显示名称" htmlFor="t-display">
+              <Field label={t("显示名称")} htmlFor="t-display">
                 <Input
                   id="t-display"
                   value={form.displayName}
                   onChange={(e) => set("displayName", e.target.value)}
-                  placeholder="Alpha 战队"
+                  placeholder={t("Alpha 战队")}
                 />
               </Field>
-              <Field label="所有者账号" htmlFor="t-owner" error={err("owner")}>
+              <Field label={t("所有者账号")} htmlFor="t-owner" error={err("owner")}>
                 <Input
                   id="t-owner"
                   list="t-owner-users"
@@ -1054,7 +1085,15 @@ function TenantsInner() {
             ))}
           </datalist>
 
-          <Field label="计费模式" htmlFor="t-billing-mode" hint={form.billingMode === "Subscription" ? "订阅制工作区由套餐订单与兑换码自动收敛配额，不允许手动篡改。" : "手动配额模式由管理员直接设置资源配额上限。"}>
+          <Field
+            label={t("计费模式")}
+            htmlFor="t-billing-mode"
+            hint={
+              form.billingMode === "Subscription"
+                ? t("订阅制工作区由套餐订单与兑换码自动收敛配额，不允许手动篡改。")
+                : t("手动配额模式由管理员直接设置资源配额上限。")
+            }
+          >
             <Select
               id="t-billing-mode"
               value={form.billingMode}
@@ -1067,19 +1106,19 @@ function TenantsInner() {
                 }
               }}
             >
-              <option value="Subscription">订阅制（Subscription · 订单与兑换码驱动）</option>
-              <option value="Manual">手动配额（Manual · 管理员静态配置）</option>
+              <option value="Subscription">{t("订阅制（Subscription · 订单与兑换码驱动）")}</option>
+              <option value="Manual">{t("手动配额（Manual · 管理员静态配置）")}</option>
             </Select>
           </Field>
 
           {form.billingMode === "Subscription" ? (
             <div className="rounded-2xl border border-[#DCE1EE] bg-[#F7F8FC] p-4 text-[13px] text-[#5B6075]">
-              当前选择订阅制：新建组织工作区将从 0 配额起步；编辑时请通过「权益订单管理」或兑换码调整配额，此处已锁定直接编辑。
+              {t("当前选择订阅制：新建组织工作区将从 0 配额起步；编辑时请通过「权益订单管理」或兑换码调整配额，此处已锁定直接编辑。")}
             </div>
           ) : (
           <div className="rounded-2xl bg-[#F7F8FC] p-4">
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF0F7] pb-3">
-              <h3 className="text-[13.5px] font-semibold text-[#14161F]">资源配额上限</h3>
+              <h3 className="text-[13.5px] font-semibold text-[#14161F]">{t("资源配额上限")}</h3>
               <div className="flex flex-wrap items-center gap-1.5">
                 {QUOTA_PRESETS.map((p) => {
                   const isMatch =
@@ -1108,8 +1147,8 @@ function TenantsInner() {
                           : "border-[#DCE1EE] bg-white text-[#3D4258] hover:border-[#B8C4E0] hover:text-[#14161F]"
                       }`}
                     >
-                      <span>{p.label}</span>
-                      <span className="ml-1 font-mono text-[10.5px] opacity-75">{p.summary}</span>
+                      <span>{t(p.label)}</span>
+                      <span className="ml-1 font-mono text-[10.5px] opacity-75">{t(p.summary)}</span>
                     </button>
                   );
                 })}
@@ -1130,54 +1169,54 @@ function TenantsInner() {
                 {
                   key: "cpu",
                   id: "t-cpu",
-                  label: "CPU 算力",
-                  unit: "核",
-                  usedLabel: editingTenant ? `已用 ${formatCpu(u.cpu || "0")}` : undefined,
+                  label: t("CPU 算力"),
+                  unit: t("核"),
+                  usedLabel: editingTenant ? tf("已用 {value}", { value: formatCpu(u.cpu || "0") }) : undefined,
                   step: 2,
                   min: 1,
                 },
                 {
                   key: "memory",
                   id: "t-mem",
-                  label: "运行内存",
+                  label: t("运行内存"),
                   unit: "GB",
-                  usedLabel: editingTenant ? `已用 ${formatGB(u.memory || "0")}` : undefined,
+                  usedLabel: editingTenant ? tf("已用 {value}", { value: formatGB(u.memory || "0") }) : undefined,
                   step: 4,
                   min: 1,
                 },
                 {
                   key: "storage",
                   id: "t-storage",
-                  label: "服务器存储空间",
+                  label: t("服务器存储空间"),
                   unit: "GB",
-                  usedLabel: editingTenant ? `已用 ${formatGB(u.storage || "0")}` : undefined,
+                  usedLabel: editingTenant ? tf("已用 {value}", { value: formatGB(u.storage || "0") }) : undefined,
                   step: 10,
                   min: 5,
                 },
                 {
                   key: "instances",
                   id: "t-inst",
-                  label: "服务器数量上限",
-                  unit: "台",
-                  usedLabel: editingTenant ? `已创建 ${u.instances || "0"} 台` : undefined,
+                  label: t("服务器数量上限"),
+                  unit: t("台"),
+                  usedLabel: editingTenant ? tf("已创建 {count} 台", { count: u.instances || "0" }) : undefined,
                   step: 1,
                   min: 1,
                 },
                 {
                   key: "backups",
                   id: "t-backups",
-                  label: "备份快照数量",
-                  unit: "份",
-                  usedLabel: editingTenant ? `已存 ${u.backups || "0"} 份` : undefined,
+                  label: t("备份快照数量"),
+                  unit: t("份"),
+                  usedLabel: editingTenant ? tf("已存 {count} 份", { count: u.backups || "0" }) : undefined,
                   step: 5,
                   min: 1,
                 },
                 {
                   key: "backupStorage",
                   id: "t-bstorage",
-                  label: "备份归档存储",
+                  label: t("备份归档存储"),
                   unit: "GB",
-                  usedLabel: editingTenant ? `已用 ${formatGB(u.backupStorage || "0")}` : undefined,
+                  usedLabel: editingTenant ? tf("已用 {value}", { value: formatGB(u.backupStorage || "0") }) : undefined,
                   step: 10,
                   min: 5,
                 },
@@ -1237,28 +1276,28 @@ function TenantsInner() {
 
       <ConfirmDialog
         open={!!reclaimTarget}
-        title={`回收工作区 ${
-          (reclaimTarget?.spec?.displayName || reclaimTarget?.metadata.name || "").replace(/\s+personal$/i, "").trim()
-        } 的过期实例？`}
-        body="该工作区已超过订阅宽限期，确认后将销毁工作区内所有冻结的服务器实例，并释放节点端口与存储配额。"
-        confirmLabel="确认回收实例"
+        title={tf("回收工作区 {name} 的过期实例？", {
+          name: (reclaimTarget?.spec?.displayName || reclaimTarget?.metadata.name || "").replace(/\s+personal$/i, "").trim(),
+        })}
+        body={t("该工作区已超过订阅宽限期，确认后将销毁工作区内所有冻结的服务器实例，并释放节点端口与存储配额。")}
+        confirmLabel={t("确认回收实例")}
         danger
         loading={reclaiming}
         onConfirm={() => void confirmReclaim()}
         onClose={() => !reclaiming && setReclaimTarget(null)}
       >
         <div className="rounded-xl bg-[#FAFBFD] px-3 py-2 text-xs text-[#5B6075] ring-1 ring-[#EEF0F7]">
-          工作区账号与历史订单记录将完整保留。
+          {t("工作区账号与历史订单记录将完整保留。")}
         </div>
       </ConfirmDialog>
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title={`删除工作区 ${
-          (deleteTarget?.spec?.displayName || deleteTarget?.metadata.name || "").replace(/\s+personal$/i, "").trim()
-        }？`}
-        body="工作区内的服务器、文件和备份都会被永久删除，且无法恢复。"
-        confirmLabel="删除工作区"
+        title={tf("删除工作区 {name}？", {
+          name: (deleteTarget?.spec?.displayName || deleteTarget?.metadata.name || "").replace(/\s+personal$/i, "").trim(),
+        })}
+        body={t("工作区内的服务器、文件和备份都会被永久删除，且无法恢复。")}
+        confirmLabel={t("删除工作区")}
         danger
         loading={deleting}
         onConfirm={() => void confirmDelete()}

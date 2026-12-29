@@ -17,7 +17,6 @@ import {
   Gauge,
   Globe,
   Info,
-  Languages,
   Laptop,
   LayoutGrid,
   LogOut,
@@ -45,7 +44,7 @@ import { parseTenantSubpath, tenantRoute, tenantServerRoute } from "../../consol
 import type { PlatformFeatureFlags, Tenant, UserMessageItem } from "../../console/lib/types";
 import { TaskActivityMenu } from "./TaskActivityMenu";
 import { Input, Segmented, focusRing } from "./ui";
-import { useWebI18n } from "../../lib/i18n";
+import { trWeb, useWebI18n } from "../../lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -89,7 +88,7 @@ export function Avatar({ name, size = 28, round }: { name: string; size?: number
 
 /** Strips redundant trailing "Personal" when a personal workspace already shows the "个人" badge. */
 function cleanWorkspaceName(t?: Tenant, fallback?: string): string {
-  const raw = (t?.spec.displayName || t?.metadata.name || fallback || "选择工作区").trim();
+  const raw = (t?.spec.displayName || t?.metadata.name || fallback || trWeb("选择工作区")).trim();
   if (t?.spec.type !== "Organization" && /\s+personal$/i.test(raw)) {
     return raw.replace(/\s+personal$/i, "").trim() || raw;
   }
@@ -269,25 +268,25 @@ function WorkspaceSwitcher() {
                   spellCheck={false}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="搜索工作区"
-                  aria-label="搜索工作区"
+                  placeholder={t("搜索工作区")}
+                  aria-label={t("搜索工作区")}
                   className="h-8 bg-[#F5F7FD] pl-8 text-xs focus:bg-white [&::-webkit-search-cancel-button]:hidden"
                 />
               </div>
             </div>
           )}
-          <div role="listbox" aria-label="工作区" className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
-            {list.map((t) => {
-              const active = !inAdmin && t.metadata.name === tenant;
-              const name = cleanWorkspaceName(t, t.metadata.name);
-              const org = t.spec.type === "Organization";
+          <div role="listbox" aria-label={t("工作区")} className="max-h-72 overflow-y-auto overscroll-contain p-1.5">
+            {list.map((ws) => {
+              const active = !inAdmin && ws.metadata.name === tenant;
+              const name = cleanWorkspaceName(ws, ws.metadata.name);
+              const org = ws.spec.type === "Organization";
               return (
                 <button
-                  key={t.metadata.name}
+                  key={ws.metadata.name}
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onClick={() => pickWorkspace(t.metadata.name)}
+                  onClick={() => pickWorkspace(ws.metadata.name)}
                   className={cx(
                     "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#F5F7FD]",
                     active && "bg-[#EEF1FF]",
@@ -305,15 +304,15 @@ function WorkspaceSwitcher() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-[#14161F]">{name}</span>
                     <span className="block truncate text-xs text-[#8A90A6]">
-                      {org ? "团队工作区" : "个人工作区"}
-                      {!isSameDisplayIdentifier(name, t.metadata.name) && ` · ${t.metadata.name}`}
+                      {org ? t("团队工作区") : t("个人工作区")}
+                      {!isSameDisplayIdentifier(name, ws.metadata.name) && ` · ${ws.metadata.name}`}
                     </span>
                   </span>
                   {active && <Check className="h-4 w-4 shrink-0 text-[#2B3AE8]" />}
                 </button>
               );
             })}
-            {!list.length && <p className="px-3 py-6 text-center text-sm text-[#8A90A6]">没有匹配的工作区</p>}
+            {!list.length && <p className="px-3 py-6 text-center text-sm text-[#8A90A6]">{t("没有匹配的工作区")}</p>}
           </div>
           {isOrg && !inAdmin && (
             <div className="border-t border-[#EEF0F7] p-1.5">
@@ -328,7 +327,7 @@ function WorkspaceSwitcher() {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F1F3FB] text-[#5B6075]">
                   <Users className="h-4 w-4" />
                 </span>
-                管理成员
+                {t("管理成员")}
               </Link>
             </div>
           )}
@@ -345,7 +344,7 @@ function WorkspaceSwitcher() {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-[#B8C0E6] text-[#2B3AE8]">
                   <Plus className="h-4 w-4" />
                 </span>
-                新建工作区
+                {t("新建工作区")}
               </Link>
             </div>
           )}
@@ -369,6 +368,7 @@ interface Command {
 function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
   const { instances, isAdmin, canManageTenant, tenantObj, tenant, capabilities } = useConsole();
+  const { t, tf } = useWebI18n();
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -384,39 +384,40 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
   const commands = useMemo<Command[]>(() => {
     const ws = cleanWorkspaceName(tenantObj, tenant);
     const { features } = capabilities;
+    const wsGroup = tf("工作区 {name}", { name: ws });
     const list: Command[] = [
-      { id: "servers", group: `工作区 ${ws}`, label: "我的服务器", icon: <Server className="h-4 w-4" />, href: tenantRoute(tenant) },
-      { id: "saves", group: `工作区 ${ws}`, label: "云存档", icon: <Cloud className="h-4 w-4" />, href: tenantRoute(tenant, "/saves") },
+      { id: "servers", group: wsGroup, label: t("我的服务器"), icon: <Server className="h-4 w-4" />, href: tenantRoute(tenant) },
+      { id: "saves", group: wsGroup, label: t("云存档"), icon: <Cloud className="h-4 w-4" />, href: tenantRoute(tenant, "/saves") },
       ...(features.edgeNodes
-        ? [{ id: "devices", group: `工作区 ${ws}`, label: "我的设备", icon: <Laptop className="h-4 w-4" />, href: tenantRoute(tenant, "/devices") }]
+        ? [{ id: "devices", group: wsGroup, label: t("我的设备"), icon: <Laptop className="h-4 w-4" />, href: tenantRoute(tenant, "/devices") }]
         : []),
       ...(features.billing
-        ? [{ id: "usage", group: `工作区 ${ws}`, label: "用量配额", icon: <Gauge className="h-4 w-4" />, href: tenantRoute(tenant, "/usage") }]
+        ? [{ id: "usage", group: wsGroup, label: t("用量配额"), icon: <Gauge className="h-4 w-4" />, href: tenantRoute(tenant, "/usage") }]
         : []),
       ...(features.alerts
-        ? [{ id: "events", group: `工作区 ${ws}`, label: "审计告警", icon: <Bell className="h-4 w-4" />, href: tenantRoute(tenant, "/events") }]
+        ? [{ id: "events", group: wsGroup, label: t("审计告警"), icon: <Bell className="h-4 w-4" />, href: tenantRoute(tenant, "/events") }]
         : []),
       ...(features.multiTenant && tenantObj?.spec.type === "Organization"
-        ? [{ id: "members", group: `工作区 ${ws}`, label: "成员", icon: <Users className="h-4 w-4" />, href: tenantRoute(tenant, "/members") }]
+        ? [{ id: "members", group: wsGroup, label: t("成员"), icon: <Users className="h-4 w-4" />, href: tenantRoute(tenant, "/members") }]
         : []),
       ...(canManageTenant
-        ? [{ id: "new", group: "快捷操作", label: "新建服务器", icon: <Plus className="h-4 w-4" />, href: tenantRoute(tenant, "/new") }]
+        ? [{ id: "new", group: t("快捷操作"), label: t("新建服务器"), icon: <Plus className="h-4 w-4" />, href: tenantRoute(tenant, "/new") }]
         : []),
       ...(isAdmin && features.multiTenant
         ? [
             {
               id: "new-ws",
-              group: "快捷操作",
-              label: "新建工作区",
+              group: t("快捷操作"),
+              label: t("新建工作区"),
               icon: <Building2 className="h-4 w-4" />,
               href: "/console/admin/tenants?new=1",
             },
           ]
         : []),
-      { id: "settings", group: "快捷操作", label: "个人设置", icon: <Settings className="h-4 w-4" />, href: "/console/settings" },
+      { id: "settings", group: t("快捷操作"), label: t("个人设置"), icon: <Settings className="h-4 w-4" />, href: "/console/settings" },
       ...instances.map((i) => ({
         id: `srv-${i.metadata.name}`,
-        group: "跳转到服务器",
+        group: t("跳转到服务器"),
         label: i.metadata.name,
         hint: phaseLabel(phaseOf(i)),
         icon: <Box className="h-4 w-4" />,
@@ -424,31 +425,32 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
       })),
     ];
     if (isAdmin) {
+      const adminGroup = t("平台管理");
       list.push(
-        { id: "a-nodes", group: "平台管理", label: "计算节点", icon: <Cpu className="h-4 w-4" />, href: "/console/admin/nodes" },
+        { id: "a-nodes", group: adminGroup, label: t("计算节点"), icon: <Cpu className="h-4 w-4" />, href: "/console/admin/nodes" },
         ...(features.gateways
-          ? [{ id: "a-gateways", group: "平台管理", label: "网络接入", icon: <Network className="h-4 w-4" />, href: "/console/admin/gateways" }]
+          ? [{ id: "a-gateways", group: adminGroup, label: t("网络接入"), icon: <Network className="h-4 w-4" />, href: "/console/admin/gateways" }]
           : []),
-        { id: "a-registry", group: "平台管理", label: "镜像站", icon: <Globe className="h-4 w-4" />, href: "/console/admin/registry" },
-        { id: "a-rt", group: "平台管理", label: "应用市场", icon: <LayoutGrid className="h-4 w-4" />, href: "/console/admin/runtimes" },
+        { id: "a-registry", group: adminGroup, label: t("镜像站"), icon: <Globe className="h-4 w-4" />, href: "/console/admin/registry" },
+        { id: "a-rt", group: adminGroup, label: t("应用市场"), icon: <LayoutGrid className="h-4 w-4" />, href: "/console/admin/runtimes" },
         ...(features.multiTenant
-          ? [{ id: "a-ws", group: "平台管理", label: "工作区管理", icon: <Building2 className="h-4 w-4" />, href: "/console/admin/tenants" }]
+          ? [{ id: "a-ws", group: adminGroup, label: t("工作区管理"), icon: <Building2 className="h-4 w-4" />, href: "/console/admin/tenants" }]
           : []),
-        { id: "a-users", group: "平台管理", label: "用户权限", icon: <Users className="h-4 w-4" />, href: "/console/admin/users" },
+        { id: "a-users", group: adminGroup, label: t("用户权限"), icon: <Users className="h-4 w-4" />, href: "/console/admin/users" },
         ...(features.alerts
           ? [
-              { id: "a-obs-alerts", group: "平台管理", label: "观测中心 · 监控告警", icon: <Bell className="h-4 w-4" />, href: "/console/admin/observability?tab=alerts" },
-              { id: "a-obs-channels", group: "平台管理", label: "观测中心 · 通知渠道", icon: <Send className="h-4 w-4" />, href: "/console/admin/observability?tab=channels" },
+              { id: "a-obs-alerts", group: adminGroup, label: t("观测中心 · 监控告警"), icon: <Bell className="h-4 w-4" />, href: "/console/admin/observability?tab=alerts" },
+              { id: "a-obs-channels", group: adminGroup, label: t("观测中心 · 通知渠道"), icon: <Send className="h-4 w-4" />, href: "/console/admin/observability?tab=channels" },
             ]
           : []),
-        { id: "a-settings", group: "平台管理", label: "系统设置", icon: <Settings className="h-4 w-4" />, href: "/console/admin/settings" },
+        { id: "a-settings", group: adminGroup, label: t("系统设置"), icon: <Settings className="h-4 w-4" />, href: "/console/admin/settings" },
         ...(features.cloudBinding
-          ? [{ id: "a-cloud", group: "平台管理", label: "系统设置 · 云端连接", icon: <Cloud className="h-4 w-4" />, href: "/console/admin/settings?tab=cloud" }]
+          ? [{ id: "a-cloud", group: adminGroup, label: t("系统设置 · 云端连接"), icon: <Cloud className="h-4 w-4" />, href: "/console/admin/settings?tab=cloud" }]
           : []),
       );
     }
     return list;
-  }, [instances, isAdmin, canManageTenant, tenantObj, tenant, capabilities]);
+  }, [instances, isAdmin, canManageTenant, tenantObj, tenant, capabilities, t, tf]);
 
   const filtered = commands.filter((c) => {
     const s = q.trim().toLowerCase();
@@ -469,7 +471,7 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="搜索"
+        aria-label={t("搜索")}
         className="gp-modal-in relative w-full max-w-[560px] overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-30px_rgba(20,22,31,0.5)]"
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
@@ -498,8 +500,8 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
               setQ(e.target.value);
               setCursor(0);
             }}
-            placeholder="搜索页面、服务器或操作"
-            aria-label="搜索"
+            placeholder={t("搜索页面、服务器或操作")}
+            aria-label={t("搜索")}
             className="h-14 w-full text-[15px] [&::-webkit-search-cancel-button]:hidden"
           />
           <kbd className="rounded-md border border-[#E3E6F2] px-1.5 py-0.5 text-[11px] text-[#8A90A6]">Esc</kbd>
@@ -527,7 +529,11 @@ function CommandMenu({ open, onClose }: { open: boolean; onClose: () => void }) 
               </div>
             );
           })}
-          {!filtered.length && <p className="px-3 py-10 text-center text-sm text-[#8A90A6]">没有找到「{q}」</p>}
+          {!filtered.length && (
+            <p className="px-3 py-10 text-center text-sm text-[#8A90A6]">
+              {tf("没有找到「{query}」", { query: q })}
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -583,6 +589,7 @@ function messageCategoryMeta(category: string, title?: string) {
 
 function NotificationMenu() {
   const { userName, tenant, setTenant, apiFetch } = useConsole();
+  const { t, tf } = useWebI18n();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<UserMessageItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -709,7 +716,7 @@ function NotificationMenu() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        aria-label="消息通知"
+        aria-label={t("消息通知")}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -738,7 +745,7 @@ function NotificationMenu() {
       {open && (
         <div
           role="dialog"
-          aria-label="消息通知"
+          aria-label={t("消息通知")}
           className="gp-popover-in fixed inset-x-3 top-[60px] z-50 flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-2xl border border-[#E3E6F2] bg-white whitespace-normal shadow-[0_24px_60px_-24px_rgba(20,22,31,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:max-h-none sm:w-[384px]"
         >
           {activeMessage ? (
@@ -749,7 +756,7 @@ function NotificationMenu() {
                   onClick={() => setActiveId(null)}
                   className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#5B6075] hover:text-[#14161F]"
                 >
-                  ← 返回消息列表
+                  {t("← 返回消息列表")}
                 </button>
                 <span
                   className={cx(
@@ -757,7 +764,7 @@ function NotificationMenu() {
                     messageCategoryMeta(activeMessage.category, activeMessage.title).pill,
                   )}
                 >
-                  {messageCategoryMeta(activeMessage.category, activeMessage.title).label}
+                  {t(messageCategoryMeta(activeMessage.category, activeMessage.title).label)}
                 </span>
               </div>
               <div className="min-w-0 space-y-3 px-4 py-4">
@@ -770,7 +777,7 @@ function NotificationMenu() {
                     {activeMessage.workspace && (
                       <>
                         <span>·</span>
-                        <span className="min-w-0 truncate">工作区 {activeMessage.workspace}</span>
+                        <span className="min-w-0 truncate">{tf("工作区 {name}", { name: activeMessage.workspace })}</span>
                       </>
                     )}
                   </div>
@@ -791,7 +798,7 @@ function NotificationMenu() {
                       focusRing,
                     )}
                   >
-                    {activeMessage.actionLabel || "前往查看"}
+                    {activeMessage.actionLabel ? t(activeMessage.actionLabel) : t("前往查看")}
                   </Link>
                 )}
               </div>
@@ -800,7 +807,7 @@ function NotificationMenu() {
             <>
               <div className="flex items-center justify-between border-b border-[#EEF0F7] px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-[#14161F]">消息通知</span>
+                  <span className="text-sm font-semibold text-[#14161F]">{t("消息通知")}</span>
                   {hasUnread && (
                     <span
                       className={cx(
@@ -808,7 +815,7 @@ function NotificationMenu() {
                         hasUnreadFiringAlert ? "bg-[#FEF2F2] text-[#B42318]" : "bg-[#EEF1FF] text-[#2B3AE8]",
                       )}
                     >
-                      {unreadCount} 未读
+                      {tf("{count} 未读", { count: unreadCount })}
                     </span>
                   )}
                 </div>
@@ -818,7 +825,7 @@ function NotificationMenu() {
                     onClick={() => void markAllRead()}
                     className="text-xs font-medium text-[#2B3AE8] hover:underline"
                   >
-                    全部标为已读
+                    {t("全部标为已读")}
                   </button>
                 )}
               </div>
@@ -826,16 +833,16 @@ function NotificationMenu() {
               <div className="border-b border-[#EEF0F7] bg-[#FAFBFD] px-3 py-2">
                 <Segmented
                   size="sm"
-                  label="消息分类筛选"
+                  label={t("消息分类筛选")}
                   value={filter}
                   onChange={setFilter}
                   className="w-full"
                   items={[
-                    { value: "all", label: "全部" },
-                    { value: "unread", label: "未读" },
-                    { value: "alert", label: "监控告警" },
-                    { value: "member", label: "成员系统" },
-                    { value: "task", label: "任务配额" },
+                    { value: "all", label: t("全部") },
+                    { value: "unread", label: t("未读") },
+                    { value: "alert", label: t("监控告警") },
+                    { value: "member", label: t("成员系统") },
+                    { value: "task", label: t("任务配额") },
                   ]}
                 />
               </div>
@@ -873,10 +880,12 @@ function NotificationMenu() {
                           <div className="mt-0.5 truncate text-xs text-[#8A90A6]">{n.content}</div>
                           <div className="mt-1.5 flex items-center gap-1.5">
                             <span className={cx("rounded px-1.5 py-0.5 text-[10px] font-medium", cat.pill)}>
-                              {cat.label}
+                              {t(cat.label)}
                             </span>
                             {n.workspace && (
-                              <span className="truncate text-[11px] text-[#8A90A6]">工作区 {n.workspace}</span>
+                              <span className="truncate text-[11px] text-[#8A90A6]">
+                                {tf("工作区 {name}", { name: n.workspace })}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -886,24 +895,24 @@ function NotificationMenu() {
                 ) : (
                   <div className="px-4 py-10 text-center text-xs text-[#8A90A6]">
                     {loading
-                      ? "正在加载消息..."
+                      ? t("正在加载消息...")
                       : filter === "unread"
-                        ? "暂无未读消息"
+                        ? t("暂无未读消息")
                         : filter === "alert"
-                          ? "暂无监控告警通知"
-                          : "暂无消息通知"}
+                          ? t("暂无监控告警通知")
+                          : t("暂无消息通知")}
                   </div>
                 )}
               </div>
 
               <div className="flex items-center justify-between border-t border-[#EEF0F7] bg-[#FAFBFD] px-4 py-2 text-[11px] text-[#8A90A6]">
-                <span>共 {messages.length} 条消息</span>
+                <span>{tf("共 {count} 条消息", { count: messages.length })}</span>
                 <button
                   type="button"
                   onClick={() => void loadMessages()}
                   className="font-medium text-[#5B6075] hover:text-[#14161F]"
                 >
-                  {loading ? "刷新中..." : "刷新"}
+                  {loading ? t("刷新中...") : t("刷新")}
                 </button>
               </div>
             </>
@@ -1003,7 +1012,7 @@ export default function TopBar() {
   const pathname = usePathname() || "";
   const { tenant, tenantObj, toast, capabilities, isLite } = useConsole();
   const { showWinterHat, triggerConfetti } = useAppearance();
-  const { locale, toggleLocale, t } = useWebI18n();
+  const { t } = useWebI18n();
   const logoClicksRef = useRef(0);
   const [cmdOpen, setCmdOpen] = useState(false);
   const inAdmin = pathname.startsWith("/console/admin");
@@ -1161,7 +1170,7 @@ export default function TopBar() {
               if (logoClicksRef.current >= 5) {
                 logoClicksRef.current = 0;
                 triggerConfetti(52);
-                toast("success", "彩蛋触发！祝开服大吉");
+                toast("success", t("彩蛋触发！祝开服大吉"));
               }
             }}
             className={cx("flex shrink-0 items-center gap-2 rounded-lg pr-0.5 transition-transform active:scale-[0.98]", focusRing)}
@@ -1263,19 +1272,6 @@ export default function TopBar() {
 
             <button
               type="button"
-              aria-label={t("切换语言")}
-              title={locale === "zh" ? t("切换为 English") : t("切换为 简体中文")}
-              onClick={toggleLocale}
-              className={cx(
-                "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F]",
-                focusRing,
-              )}
-            >
-              <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
               aria-label={t("打开工具箱")}
               title={t("打开工具箱")}
               onClick={() => openFloatingToolbox({ menu: true })}
@@ -1298,7 +1294,7 @@ export default function TopBar() {
 
       {/* Mobile Bottom TabBar (< lg) */}
       <nav
-        aria-label={inAdmin ? "移动端平台管理导航" : "移动端工作区导航"}
+        aria-label={inAdmin ? t("移动端平台管理导航") : t("移动端工作区导航")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E3E6F2] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <div
@@ -1346,14 +1342,14 @@ export default function TopBar() {
           <div className="absolute inset-0 bg-[#14161F]/30 backdrop-blur-[2px]" onClick={() => setMoreNavOpen(false)} />
           <div
             role="dialog"
-            aria-label="更多导航"
+            aria-label={t("更多导航")}
             className="gp-modal-in fixed inset-x-0 bottom-0 rounded-t-2xl border-t border-[#E3E6F2] bg-white px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-16px_40px_-16px_rgba(20,22,31,0.3)]"
           >
             <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#14161F]">更多页面</span>
+              <span className="text-sm font-semibold text-[#14161F]">{t("更多页面")}</span>
               <button
                 type="button"
-                aria-label="关闭"
+                aria-label={t("关闭")}
                 onClick={() => setMoreNavOpen(false)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#5B6075] hover:bg-[#F2F4FA]"
               >
@@ -1375,7 +1371,7 @@ export default function TopBar() {
                   )}
                 >
                   {item.icon}
-                  <span className="truncate">{item.fullLabel}</span>
+                  <span className="truncate">{t(item.fullLabel)}</span>
                 </Link>
               ))}
             </div>

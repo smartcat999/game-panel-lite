@@ -1,3 +1,5 @@
+import { getWebLocale, trWeb, trfWeb } from "@/app/lib/i18n";
+
 export const TOKEN_STORAGE_KEY = "gp_session_token";
 export const USER_STORAGE_KEY = "gp_session_user";
 export const SESSION_STORAGE_KEY = "gp_session_name";
@@ -78,79 +80,184 @@ export function clearSession() {
   localStorage.removeItem(SESSION_STORAGE_KEY);
 }
 
+const BILINGUAL_BACKEND_MESSAGES: Array<[RegExp, { zh: string; en: string }]> = [
+  [
+    /mail service is not configured|邮件服务尚未配置，暂不支持发送邮箱验证码/i,
+    { zh: "邮件服务尚未配置，暂不支持发送邮箱验证码", en: "Mail service is not configured" },
+  ],
+  [
+    /invalid or expired verification code|验证码错误或已过期/i,
+    { zh: "验证码错误或已过期", en: "Invalid or expired verification code" },
+  ],
+  [
+    /verification code must be 6 digits|请输入\s*6\s*位邮箱验证码/i,
+    { zh: "请输入 6 位邮箱验证码", en: "Verification code must be 6 digits" },
+  ],
+  [
+    /too many verification code requests,?\s*try again later|验证码发送次数已达上限，请稍后再试/i,
+    { zh: "验证码发送次数已达上限，请稍后再试", en: "Too many requests. Try again later." },
+  ],
+  [
+    /too many verification attempts,?\s*try again later|验证请求过于频繁，请稍后重试/i,
+    { zh: "验证请求过于频繁，请稍后重试", en: "Too many verification attempts. Try again later." },
+  ],
+  [
+    /too many password verification attempts,?\s*try again later|密码验证尝试过于频繁，请稍后再试/i,
+    { zh: "密码验证尝试过于频繁，请稍后再试", en: "Too many password attempts. Try again later." },
+  ],
+  [
+    /sending too frequently|wait 60 seconds|发送过于频繁，请\s*60\s*秒后再试/i,
+    { zh: "发送过于频繁，请 60 秒后再试", en: "Too many requests. Wait 60 seconds and try again." },
+  ],
+  [
+    /too many requests,?\s*try again later|请求过于频繁，请稍后再试/i,
+    { zh: "请求过于频繁，请稍后再试", en: "Too many requests. Try again later." },
+  ],
+  [
+    /email is already registered|该邮箱已被注册/i,
+    { zh: "该邮箱已被注册", en: "This email is already registered" },
+  ],
+  [
+    /new email must differ from current email|新邮箱不能与当前邮箱相同/i,
+    { zh: "新邮箱不能与当前邮箱相同", en: "New email must be different from your current email" },
+  ],
+  [
+    /email is already used by another account|该邮箱已被其他账号使用/i,
+    { zh: "该邮箱已被其他账号使用", en: "This email is already linked to another account" },
+  ],
+  [
+    /current password verification required|请先验证当前登录密码/i,
+    { zh: "请先验证当前登录密码", en: "Verify your current password first" },
+  ],
+  [
+    /password verification expired,?\s*verify again|身份验证已过期，请重新验证当前密码/i,
+    { zh: "身份验证已过期，请重新验证当前密码", en: "Verification expired. Verify your password again." },
+  ],
+  [
+    /current password is incorrect|当前密码不正确/i,
+    { zh: "当前密码不正确", en: "Current password is incorrect" },
+  ],
+  [
+    /self[- ]registration is disabled|当前站点未开放自助注册/i,
+    { zh: "当前站点未开放自助注册", en: "Self-registration is disabled on this site" },
+  ],
+  [
+    /account not found|^账号不存在$/i,
+    { zh: "账号不存在", en: "Account not found" },
+  ],
+  [
+    /(?:sign in|authentication) required|请先登录后再进行操作/i,
+    { zh: "请先登录后再进行操作", en: "Sign in to continue" },
+  ],
+  [
+    /operation not allowed for current identity|当前身份不支持此操作/i,
+    { zh: "当前身份不支持此操作", en: "This operation is not supported for your account type" },
+  ],
+  [
+    /failed to send verification email|验证码邮件发送失败/i,
+    { zh: "验证码邮件发送失败，请稍后重试", en: "Failed to send verification email. Try again later." },
+  ],
+  [
+    /if this email is registered,\s*a verification code has been sent|如果该邮箱已注册，验证码已发送至收件箱/i,
+    { zh: "如果该邮箱已注册，验证码已发送至收件箱", en: "If this email is registered, a verification code has been sent" },
+  ],
+  [
+    /verification code sent to your new email|验证码已发送，请查收新邮箱/i,
+    { zh: "验证码已发送，请查收新邮箱", en: "Verification code sent to your new email" },
+  ],
+  [
+    /verification code sent to your email|验证码已发送，请查收邮箱/i,
+    { zh: "验证码已发送，请查收邮箱", en: "Verification code sent to your email" },
+  ],
+];
+
+export function matchBilingualBackendMessage(raw: string): string | null {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return null;
+  const locale = getWebLocale();
+  for (const [re, pair] of BILINGUAL_BACKEND_MESSAGES) {
+    if (re.test(trimmed)) {
+      return locale === "en" ? pair.en : pair.zh;
+    }
+  }
+  return null;
+}
+
 const ERROR_PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
-  [/user "([^"]+)" not found/i, (m) => `找不到平台账号「${m[1]}」，请确认对方已在平台注册且用户名拼写正确`],
-  [/email "([^"]+)" is already registered to another user/i, (m) => `邮箱「${m[1]}」已被其他账号使用，请更换邮箱`],
-  [/user spec\.email must be a valid email address/i, () => "请输入有效的邮箱地址"],
-  [/tenant not found:\s*(.+)/i, (m) => `工作区「${m[1].trim()}」不存在`],
-  [/tenant (\S+) is terminating/i, (m) => `工作区「${m[1]}」正在删除中，无法执行该操作`],
-  [/tenant resource quota exceeded/i, () => "已超出当前工作区的资源配额上限"],
-  [/tenant backup count quota exceeded/i, () => "已达到当前工作区的备份数量上限，请先删除旧备份"],
-  [/tenant backup storage quota exceeded/i, () => "已超出当前工作区的备份存储空间配额"],
-  [/another backup "([^"]+)" is already in progress/i, () => "当前已有另一个备份正在执行中，请等待其完成后再试"],
-  [/cannot start backup while a restore is in progress/i, () => "当前正在恢复备份，请等待恢复完成后再创建新备份"],
-  [/another restore is already in progress/i, () => "当前已有备份恢复正在执行中，请等待其完成后再试"],
-  [/cannot restore while a backup archive is in progress/i, () => "当前正在打包备份，请等待备份完成后再执行恢复"],
-  [/cannot delete backup while restore is in progress/i, () => "该备份正在恢复中，无法删除"],
-  [/cannot delete built-in administrator user "([^"]+)"/i, (m) => `系统内置管理员「${m[1]}」不可删除`],
-  [/cannot disable built-in administrator user "([^"]+)"/i, (m) => `系统内置管理员「${m[1]}」不可禁用`],
-  [/cannot delete built-in globalrole "([^"]+)"/i, (m) => `系统内置全局角色「${m[1]}」不可删除`],
-  [/cannot delete built-in globalrolebinding "([^"]+)"/i, (m) => `系统内置全局角色绑定「${m[1]}」不可删除`],
-  [/cannot delete built-in tenantrole "([^"]+)"/i, (m) => `系统内置角色「${m[1]}」不可删除`],
-  [/cannot delete built-in owner binding "([^"]+)"/i, () => "不能移除工作区所有者的管理员权限"],
-  [/personal workspace "([^"]+)" does not support inviting members/i, (m) => `个人工作区「${m[1]}」不支持邀请其他成员，请切换到团队工作区后再试`],
-  [/cannot delete personal workspace "([^"]+)" while owner user "([^"]+)" exists/i, (m) => `个人工作区「${m[1]}」与账号「${m[2]}」绑定，无法单独删除`],
-  [/cannot delete built-in administrator tenant "([^"]+)"/i, (m) => `系统内置工作区「${m[1]}」不可删除`],
-  [/cannot delete built-in runtimeclass "([^"]+)"/i, (m) => `系统内置运行环境「${m[1]}」不可删除`],
-  [/still referenced by globalrolebinding "([^"]+)"/i, (m) => `该角色仍被绑定「${m[1]}」使用中，无法删除`],
-  [/still referenced by tenantrolebinding "([^"]+)"/i, (m) => `该角色仍被成员绑定「${m[1]}」使用中，无法删除`],
-  [/cannot delete tenant "([^"]+)" because it still contains (\d+) instance/i, (m) => `工作区「${m[1]}」下还有 ${m[2]} 台服务器，请先删除所有服务器`],
-  [/cannot delete user "([^"]+)" because personal workspace "([^"]+)" still contains (\d+) instance/i, (m) => `用户「${m[1]}」的个人工作区下还有 ${m[3]} 台服务器，请先删除所有服务器`],
-  [/cannot delete node "([^"]+)" because it still hosts (\d+) instance/i, (m) => `节点「${m[1]}」上仍托管着 ${m[2]} 台服务器，请先删除所有服务器`],
-  [/runtimeclass "([^"]+)" is (?:still )?used by (\d+) instance/i, (m) => `运行环境「${m[1]}」仍被 ${m[2]} 台服务器使用中，无法删除`],
-  [/runtimeclass "([^"]+)" is in use by (\d+) instance/i, (m) => `运行环境「${m[1]}」仍被 ${m[2]} 台服务器使用中，无法删除`],
-  [/only platform administrators may modify user state/i, () => "只有平台管理员可以修改账号状态"],
-  [/newPassword must be at least (\d+) characters/i, (m) => `密码长度至少为 ${m[1]} 位`],
-  [/invalid user metadata\.name .*disallowed character/i, () => "用户名只能包含字母、数字和 . _ -"],
-  [/username already taken/i, () => "该用户名已被注册，请换一个，或切换到「已有账号」登录"],
-  [/already exists/i, () => "同名资源已存在，请换一个名称"],
-  [/RBAC: access denied/i, () => "当前账号没有执行该操作的权限"],
-  [/forbidden/i, () => "当前账号没有执行该操作的权限"],
-  [/config field "([^"]+)" \(([^)]+)\) must be a valid number/i, (m) => `参数「${m[2]}」需填写有效数字`],
-  [/config field "([^"]+)" \(([^)]+)\) is required/i, (m) => `请填写必填参数「${m[2]}」`],
-  [/config schema validation failed:\s*(.+)/i, (m) => `游戏参数校验未通过：${m[1]}`],
-  [/target path already exists/i, () => "同名文件或文件夹已存在，请换一个名称"],
-  [/source file not found/i, () => "原文件或文件夹不存在，请刷新后重试"],
-  [/^resource version conflict$/i, () => "服务器状态刚刚更新，请重试"],
-  [/invalid credentials/i, () => "用户名或密码错误"],
-  [/mod\.io api key is not configured/i, () => "尚未配置 mod.io API 密钥，请联系管理员在镜像设置中填写或使用 Thunderstore 模组源"],
-  [/factorio mod portal credentials are not configured/i, () => "尚未配置 Factorio Mod 门户账号凭据，请联系管理员在镜像设置中填写 username:token 后下载"],
-  [/steamcmd account login required/i, () => "该游戏服务端或创意工坊不支持 Steam 匿名下载，请联系管理员在 registry-worker 配置拥有该游戏的 Steam 账号凭据"],
-  [/bad gateway:.*(?:api\.steampowered\.com|steamcommunity\.com)/i, () => "连接 Steam 创意工坊失败，请检查节点网络或代理配置后重试"],
-  [/bad gateway:.*modrinth/i, () => "连接 Modrinth 模组/插件源失败，请稍后重试"],
-  [/bad gateway:.*thunderstore/i, () => "连接 Thunderstore 模组源失败，请稍后重试"],
-  [/bad gateway:.*umod/i, () => "连接 uMod 插件源失败，请稍后重试"],
-  [/bad gateway:.*ficsit/i, () => "连接 ficsit.app 模组源失败，请稍后重试"],
-  [/bad gateway:.*(?:api\.mod\.io|modio)/i, () => "连接 mod.io 模组源失败，请稍后重试"],
-  [/bad gateway:.*mods\.factorio\.com/i, () => "连接 Factorio Mod 门户失败，请稍后重试"],
-  [/bad gateway:.*mods\.vintagestory\.at/i, () => "连接 Vintage Story 官方 Mod DB 失败，请稍后重试"],
-  [/bad gateway:.*(?:github|sourcemm|alliedmods|cs2plugins|sevendaysmods)/i, () => "连接 GitHub 模组/插件源失败，请稍后重试"],
-  [/bad gateway:.*(?:upstream .* request failed|upstream status \d+|EOF|timeout|deadline exceeded|connection refused|tls)/i, () => "上游软件源连接中断或响应超时，请稍后重试"],
+  [/user "([^"]+)" not found/i, (m) => trfWeb("找不到平台账号「{name}」，请确认对方已在平台注册且用户名拼写正确", { name: m[1] })],
+  [/email "([^"]+)" is already registered to another user/i, (m) => trfWeb("邮箱「{email}」已被其他账号使用，请更换邮箱", { email: m[1] })],
+  [/user spec\.email must be a valid email address/i, () => trWeb("请输入有效的邮箱地址")],
+  [/tenant not found:\s*(.+)/i, (m) => trfWeb("工作区「{name}」不存在", { name: m[1].trim() })],
+  [/tenant (\S+) is terminating/i, (m) => trfWeb("工作区「{name}」正在删除中，无法执行该操作", { name: m[1] })],
+  [/tenant resource quota exceeded/i, () => trWeb("已超出当前工作区的资源配额上限")],
+  [/tenant backup count quota exceeded/i, () => trWeb("已达到当前工作区的备份数量上限，请先删除旧备份")],
+  [/tenant backup storage quota exceeded/i, () => trWeb("已超出当前工作区的备份存储空间配额")],
+  [/another backup "([^"]+)" is already in progress/i, () => trWeb("当前已有另一个备份正在执行中，请等待其完成后再试")],
+  [/cannot start backup while a restore is in progress/i, () => trWeb("当前正在恢复备份，请等待恢复完成后再创建新备份")],
+  [/another restore is already in progress/i, () => trWeb("当前已有备份恢复正在执行中，请等待其完成后再试")],
+  [/cannot restore while a backup archive is in progress/i, () => trWeb("当前正在打包备份，请等待备份完成后再执行恢复")],
+  [/cannot delete backup while restore is in progress/i, () => trWeb("该备份正在恢复中，无法删除")],
+  [/cannot delete built-in administrator user "([^"]+)"/i, (m) => trfWeb("系统内置管理员「{name}」不可删除", { name: m[1] })],
+  [/cannot disable built-in administrator user "([^"]+)"/i, (m) => trfWeb("系统内置管理员「{name}」不可禁用", { name: m[1] })],
+  [/cannot delete built-in globalrole "([^"]+)"/i, (m) => trfWeb("系统内置全局角色「{name}」不可删除", { name: m[1] })],
+  [/cannot delete built-in globalrolebinding "([^"]+)"/i, (m) => trfWeb("系统内置全局角色绑定「{name}」不可删除", { name: m[1] })],
+  [/cannot delete built-in tenantrole "([^"]+)"/i, (m) => trfWeb("系统内置角色「{name}」不可删除", { name: m[1] })],
+  [/cannot delete built-in owner binding "([^"]+)"/i, () => trWeb("不能移除工作区所有者的管理员权限")],
+  [/personal workspace "([^"]+)" does not support inviting members/i, (m) => trfWeb("个人工作区「{name}」不支持邀请其他成员，请切换到团队工作区后再试", { name: m[1] })],
+  [/cannot delete personal workspace "([^"]+)" while owner user "([^"]+)" exists/i, (m) => trfWeb("个人工作区「{workspace}」与账号「{user}」绑定，无法单独删除", { workspace: m[1], user: m[2] })],
+  [/cannot delete built-in administrator tenant "([^"]+)"/i, (m) => trfWeb("系统内置工作区「{name}」不可删除", { name: m[1] })],
+  [/cannot delete built-in runtimeclass "([^"]+)"/i, (m) => trfWeb("系统内置运行环境「{name}」不可删除", { name: m[1] })],
+  [/still referenced by globalrolebinding "([^"]+)"/i, (m) => trfWeb("该角色仍被绑定「{name}」使用中，无法删除", { name: m[1] })],
+  [/still referenced by tenantrolebinding "([^"]+)"/i, (m) => trfWeb("该角色仍被成员绑定「{name}」使用中，无法删除", { name: m[1] })],
+  [/cannot delete tenant "([^"]+)" because it still contains (\d+) instance/i, (m) => trfWeb("工作区「{name}」下还有 {count} 台服务器，请先删除所有服务器", { name: m[1], count: m[2] })],
+  [/cannot delete user "([^"]+)" because personal workspace "([^"]+)" still contains (\d+) instance/i, (m) => trfWeb("用户「{name}」的个人工作区下还有 {count} 台服务器，请先删除所有服务器", { name: m[1], count: m[3] })],
+  [/cannot delete node "([^"]+)" because it still hosts (\d+) instance/i, (m) => trfWeb("节点「{name}」上仍托管着 {count} 台服务器，请先删除所有服务器", { name: m[1], count: m[2] })],
+  [/runtimeclass "([^"]+)" is (?:still )?used by (\d+) instance/i, (m) => trfWeb("运行环境「{name}」仍被 {count} 台服务器使用中，无法删除", { name: m[1], count: m[2] })],
+  [/runtimeclass "([^"]+)" is in use by (\d+) instance/i, (m) => trfWeb("运行环境「{name}」仍被 {count} 台服务器使用中，无法删除", { name: m[1], count: m[2] })],
+  [/only platform administrators may modify user state/i, () => trWeb("只有平台管理员可以修改账号状态")],
+  [/newPassword must be at least (\d+) characters/i, (m) => trfWeb("密码长度至少为 {count} 位", { count: m[1] })],
+  [/invalid user metadata\.name .*disallowed character/i, () => trWeb("用户名只能包含字母、数字和 . _ -")],
+  [/username already taken/i, () => trWeb("该用户名已被注册，请换一个，或切换到「已有账号」登录")],
+  [/already exists/i, () => trWeb("同名资源已存在，请换一个名称")],
+  [/RBAC: access denied/i, () => trWeb("当前账号没有执行该操作的权限")],
+  [/forbidden/i, () => trWeb("当前账号没有执行该操作的权限")],
+  [/config field "([^"]+)" \(([^)]+)\) must be a valid number/i, (m) => trfWeb("参数「{field}」需填写有效数字", { field: m[2] })],
+  [/config field "([^"]+)" \(([^)]+)\) is required/i, (m) => trfWeb("请填写必填参数「{field}」", { field: m[2] })],
+  [/config schema validation failed:\s*(.+)/i, (m) => trfWeb("游戏参数校验未通过：{reason}", { reason: m[1] })],
+  [/target path already exists/i, () => trWeb("同名文件或文件夹已存在，请换一个名称")],
+  [/source file not found/i, () => trWeb("原文件或文件夹不存在，请刷新后重试")],
+  [/^resource version conflict$/i, () => trWeb("服务器状态刚刚更新，请重试")],
+  [/invalid credentials/i, () => trWeb("用户名或密码错误")],
+  [/mod\.io api key is not configured/i, () => trWeb("尚未配置 mod.io API 密钥，请联系管理员在镜像设置中填写或使用 Thunderstore 模组源")],
+  [/factorio mod portal credentials are not configured/i, () => trWeb("尚未配置 Factorio Mod 门户账号凭据，请联系管理员在镜像设置中填写 username:token 后下载")],
+  [/steamcmd account login required/i, () => trWeb("该游戏服务端或创意工坊不支持 Steam 匿名下载，请联系管理员在 registry-worker 配置拥有该游戏的 Steam 账号凭据")],
+  [/bad gateway:.*(?:api\.steampowered\.com|steamcommunity\.com)/i, () => trWeb("连接 Steam 创意工坊失败，请检查节点网络或代理配置后重试")],
+  [/bad gateway:.*modrinth/i, () => trWeb("连接 Modrinth 模组/插件源失败，请稍后重试")],
+  [/bad gateway:.*thunderstore/i, () => trWeb("连接 Thunderstore 模组源失败，请稍后重试")],
+  [/bad gateway:.*umod/i, () => trWeb("连接 uMod 插件源失败，请稍后重试")],
+  [/bad gateway:.*ficsit/i, () => trWeb("连接 ficsit.app 模组源失败，请稍后重试")],
+  [/bad gateway:.*(?:api\.mod\.io|modio)/i, () => trWeb("连接 mod.io 模组源失败，请稍后重试")],
+  [/bad gateway:.*mods\.factorio\.com/i, () => trWeb("连接 Factorio Mod 门户失败，请稍后重试")],
+  [/bad gateway:.*mods\.vintagestory\.at/i, () => trWeb("连接 Vintage Story 官方 Mod DB 失败，请稍后重试")],
+  [/bad gateway:.*(?:github|sourcemm|alliedmods|cs2plugins|sevendaysmods)/i, () => trWeb("连接 GitHub 模组/插件源失败，请稍后重试")],
+  [/bad gateway:.*(?:upstream .* request failed|upstream status \d+|EOF|timeout|deadline exceeded|connection refused|tls)/i, () => trWeb("上游软件源连接中断或响应超时，请稍后重试")],
 ];
 
 export function localizeApiError(raw: string, status?: number, fallback?: string): string {
   const trimmed = (raw || "").trim();
+  const bilingual = matchBilingualBackendMessage(trimmed);
+  if (bilingual) return bilingual;
   for (const [re, fn] of ERROR_PATTERNS) {
     const m = trimmed.match(re);
     if (m) return fn(m);
   }
-  if (status === 403) return "当前账号没有执行该操作的权限";
+  if (status === 403) return trWeb("当前账号没有执行该操作的权限");
   const cleaned = trimmed
     .replace(/^resource not found:\s*/i, "")
     .replace(/^resource version conflict:\s*/i, "")
     .replace(/^bad request:\s*/i, "")
     .replace(/^bad gateway:\s*/i, "");
-  return cleaned || (fallback ? `${fallback}${status ? ` (${status})` : ""}` : "操作失败");
+  return cleaned || (fallback ? `${trWeb(fallback)}${status ? ` (${status})` : ""}` : trWeb("操作失败"));
 }
 
 /** Extracts a human readable message from an apiserver error body. */

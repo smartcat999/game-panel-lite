@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { focusRing } from "./ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 export interface HistogramDatum {
   timestamp?: string;
@@ -140,6 +141,7 @@ export function TimelineHistogram({
   bucketCount?: number;
   className?: string;
 }) {
+  const { t, tf } = useWebI18n();
   const model = useMemo(() => {
     if (serverBuckets && serverBuckets.length > 0) {
       const startMs = Date.parse(serverBuckets[0].startTime);
@@ -219,10 +221,10 @@ export function TimelineHistogram({
                   focusRing,
                 )}
               >
-                {onlyErrors ? `仅看异常 ${model.errorTotal} 条 ×` : `异常 ${model.errorTotal} 条`}
+                {onlyErrors ? tf("仅看异常 {errorTotal} 条 ×", { errorTotal: model.errorTotal }) : tf("异常 {errorTotal} 条", { errorTotal: model.errorTotal })}
               </button>
             ) : (
-              <span className="font-mono text-[#B42318]">异常 {model.errorTotal} 条</span>
+              <span className="font-mono text-[#B42318]">{t("异常")} {model.errorTotal} {t("条")}</span>
             ))}
         </div>
         {selectedBucket !== null ? (
@@ -237,17 +239,17 @@ export function TimelineHistogram({
             <span>
               {formatBucketClock(activeStartMs, longSpan, showSeconds)} - {formatBucketClock(activeEndMs, longSpan, showSeconds)}
             </span>
-            <span>清除 ×</span>
+            <span>{t("清除 ×")}</span>
           </button>
         ) : (
           <div className="flex items-center gap-3 text-[11px] text-[#8A90A6]">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-xs bg-[var(--gp-accent)] opacity-50" aria-hidden />
-              常规
+              {t("常规")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-xs bg-[#DC2626]/80" aria-hidden />
-              含异常
+              {t("含异常")}
             </span>
           </div>
         )}
@@ -264,7 +266,7 @@ export function TimelineHistogram({
               <div
                 key={idx}
                 className="flex h-full flex-1 flex-col justify-end"
-                title={`${startLabel} - ${endLabel}：0 条`}
+                title={tf("{startLabel} - {endLabel}：0 条", { startLabel, endLabel })}
               >
                 <div className="h-[2px] w-full rounded-full bg-[#E6E9F4]" />
               </div>
@@ -281,8 +283,8 @@ export function TimelineHistogram({
               key={idx}
               type="button"
               onClick={() => onSelectBucket(isSel ? null : idx)}
-              title={`${startLabel} - ${endLabel}：共 ${bucket.total} 条${hasErrors ? `（含异常 ${bucket.errors} 条）` : ""}`}
-              aria-label={`时段 ${startLabel} 到 ${endLabel}，共 ${bucket.total} 条`}
+              title={tf("{startLabel} - {endLabel}：共 {total} 条{v3}", { startLabel, endLabel, total: bucket.total, v3: hasErrors ? tf("（含异常 {errors} 条）", { errors: bucket.errors }) : "" })}
+              aria-label={tf("时段 {startLabel} 到 {endLabel}，共 {total} 条", { startLabel, endLabel, total: bucket.total })}
               aria-pressed={isSel}
               className={cx(
                 "group flex h-full flex-1 cursor-pointer flex-col justify-end rounded-xs px-[1px] transition-opacity duration-200",

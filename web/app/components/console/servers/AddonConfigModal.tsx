@@ -26,6 +26,7 @@ import {
   Textarea,
 } from "../ui";
 import { useServerFiles } from "./api";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const CONFIG_EXT_RE = /\.(ya?ml|json|toml|properties|conf|cfg|ini|xml)$/i;
 
@@ -134,6 +135,7 @@ export function AddonConfigModal({
   onSaveSchemaConfig,
   savingSchema,
 }: AddonConfigModalProps) {
+  const { t, tf } = useWebI18n();
   const { toast } = useConsole();
   const { list: listFiles, read: readFile, write: writeFile, mkdir: mkdirPath } = useServerFiles(instName);
 
@@ -147,7 +149,7 @@ export function AddonConfigModal({
     return pkgMeta?.modIds ?? [];
   }, [artifact?.status?.modIds, pkgMeta?.modIds]);
 
-  const displayTitle = pkgMeta?.title || addon?.title || addon?.package || `${noun}配置`;
+  const displayTitle = pkgMeta?.title || addon?.title || addon?.package || tf("{noun}配置", { noun });
   const installMode = addon?.installMode || "";
   const isTMod = installMode === "tmod_latest";
   const isBepInEx = installMode === "bepinex";
@@ -301,7 +303,7 @@ export function AddonConfigModal({
           }
           if (hits.length === 0 && allJson.length > 0) {
             hits = allJson;
-            setFuzzyNotice("未获取到模组内部标识，已列出 SaveData/ModConfigs 目录中的配置文件。");
+            setFuzzyNotice(t("未获取到模组内部标识，已列出 SaveData/ModConfigs 目录中的配置文件。"));
           }
         }
         const paths = hits.map((name) => `SaveData/ModConfigs/${name}`);
@@ -328,7 +330,7 @@ export function AddonConfigModal({
         });
         if (hits.length === 0 && allCfgs.length > 0) {
           hits = allCfgs;
-          setFuzzyNotice(`未精确匹配到单一配置文件，已列出 ${configDir} 目录中的全部配置文件。`);
+          setFuzzyNotice(tf("未精确匹配到单一配置文件，已列出 {configDir} 目录中的全部配置文件。", { configDir }));
         }
         const paths = hits.map((name) => `${configDir}/${name}`);
         setMatchedFiles(paths);
@@ -352,7 +354,7 @@ export function AddonConfigModal({
         });
         if (hits.length === 0 && allCfgs.length > 0) {
           hits = allCfgs;
-          setFuzzyNotice(`未精确匹配到单一配置文件，已列出 ${configDir} 目录中的全部配置文件。`);
+          setFuzzyNotice(tf("未精确匹配到单一配置文件，已列出 {configDir} 目录中的全部配置文件。", { configDir }));
         }
         const paths = hits.map((name) => `${configDir}/${name}`);
         setMatchedFiles(paths);
@@ -374,7 +376,7 @@ export function AddonConfigModal({
         });
         if (hits.length === 0 && allCfgs.length > 0) {
           hits = allCfgs;
-          setFuzzyNotice(`未精确匹配到单一配置文件，已列出 ${configDir} 目录中的全部配置文件。`);
+          setFuzzyNotice(tf("未精确匹配到单一配置文件，已列出 {configDir} 目录中的全部配置文件。", { configDir }));
         }
         const paths = hits.map((name) => `${configDir}/${name}`);
         setMatchedFiles(paths);
@@ -547,13 +549,13 @@ export function AddonConfigModal({
         setSelectedFile((prev) => (prev && collected.includes(prev) ? prev : (collected[0] || "")));
       }
     } catch (err) {
-      setFilesError(err instanceof Error ? err.message : "读取配置文件列表失败");
+      setFilesError(err instanceof Error ? err.message : t("读取配置文件列表失败"));
       setMatchedFiles([]);
       setSelectedFile("");
     } finally {
       setFilesLoading(false);
     }
-  }, [open, addon, isFileMode, isTMod, isBepInEx, isOxide, isSML, isCS2Plugin, isSevenDays, isPalworld, isCoreKeeper, listFiles, modIds, displayTitle, artifact?.status?.descriptor?.fileName]);
+  }, [open, addon, isFileMode, isTMod, isBepInEx, isOxide, isSML, isCS2Plugin, isSevenDays, isPalworld, isCoreKeeper, listFiles, modIds, displayTitle, artifact?.status?.descriptor?.fileName, t, tf]);
 
   useEffect(() => {
     void scanWorkspaceConfigs();
@@ -595,7 +597,7 @@ export function AddonConfigModal({
       })
       .catch((err) => {
         if (cancelled) return;
-        setFilesError(err instanceof Error ? err.message : "读取文件内容失败");
+        setFilesError(err instanceof Error ? err.message : t("读取文件内容失败"));
       })
       .finally(() => {
         if (!cancelled) setFileLoading(false);
@@ -603,7 +605,7 @@ export function AddonConfigModal({
     return () => {
       cancelled = true;
     };
-  }, [open, isFileMode, isSML, selectedFile, readFile, isJsonFormTarget]);
+  }, [open, isFileMode, isSML, selectedFile, readFile, isJsonFormTarget, t]);
 
   const parsedJsonObj = useMemo(
     () => (isJsonFormTarget ? parsePlainJsonObject(fileContent) : null),
@@ -634,7 +636,7 @@ export function AddonConfigModal({
         try {
           JSON.parse(fileContent);
         } catch (err) {
-          setFileParseError(err instanceof Error ? `JSON 格式无效: ${err.message}` : "JSON 格式无效");
+          setFileParseError(err instanceof Error ? tf("JSON 格式无效: {message}", { message: err.message }) : t("JSON 格式无效"));
           return;
         }
       }
@@ -644,14 +646,14 @@ export function AddonConfigModal({
     try {
       await writeFile(selectedFile, fileContent);
       setFileSavedContent(fileContent);
-      toast("success", running ? "已保存配置文件，重启服务器后生效" : "已保存配置文件");
+      toast("success", running ? t("已保存配置文件，重启服务器后生效") : t("已保存配置文件"));
       onClose();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存配置文件失败");
+      toast("error", err instanceof Error ? err.message : t("保存配置文件失败"));
     } finally {
       setFileSaving(false);
     }
-  }, [fileContent, fileSaving, isJsonFormTarget, onClose, running, selectedFile, toast, writeFile]);
+  }, [fileContent, fileSaving, isJsonFormTarget, onClose, running, selectedFile, toast, writeFile, tf, t]);
 
   const handleCreateTModFile = useCallback(async () => {
     if (creatingBusy) return;
@@ -667,9 +669,9 @@ export function AddonConfigModal({
       await scanWorkspaceConfigs();
       setSelectedFile(fullPath);
       setFileEditView("json");
-      toast("success", `已创建配置文件 ${filename}`);
+      toast("success", tf("已创建配置文件 {filename}", { filename }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "创建配置文件失败");
+      toast("error", err instanceof Error ? err.message : t("创建配置文件失败"));
     } finally {
       setCreatingBusy(false);
     }
@@ -684,7 +686,7 @@ export function AddonConfigModal({
     scanWorkspaceConfigs,
     toast,
     writeFile,
-  ]);
+   tf, t]);
 
   if (!addon) return null;
 
@@ -700,16 +702,16 @@ export function AddonConfigModal({
             <Input
               value={schemaFilter}
               onChange={(e) => setSchemaFilter(e.target.value)}
-              placeholder="筛选配置项..."
+              placeholder={t("筛选配置项...")}
               className="h-9 pl-8 text-xs"
             />
           </div>
         ) : (
-          <span className="text-xs text-[#5B6075]">共 {schema.length} 项可配置参数</span>
+          <span className="text-xs text-[#5B6075]">{t("共")} {schema.length} {t("项可配置参数")}</span>
         )}
         <div className="flex flex-wrap items-center gap-2">
           {schemaModifiedCount > 0 && (
-            <span className="text-xs font-medium text-[#2B3AE8]">已修改 {schemaModifiedCount} 项</span>
+            <span className="text-xs font-medium text-[#2B3AE8]">{t("已修改")} {schemaModifiedCount} {t("项")}</span>
           )}
           <Button
             size="sm"
@@ -717,7 +719,7 @@ export function AddonConfigModal({
             disabled={schemaModifiedCount === 0 || savingSchema}
             onClick={handleResetAllSchema}
           >
-            恢复默认
+            {t("恢复默认")}
           </Button>
         </div>
       </div>
@@ -730,7 +732,7 @@ export function AddonConfigModal({
             <Select
               value={selectedFile}
               onChange={(e) => setSelectedFile(e.target.value)}
-              aria-label="选择配置文件"
+              aria-label={t("选择配置文件")}
               className="h-9 max-w-xs text-xs"
             >
               {matchedFiles.map((p) => (
@@ -742,18 +744,18 @@ export function AddonConfigModal({
           ) : matchedFiles.length === 1 ? (
             <Mono className="truncate text-xs text-[#3D4258]">{matchedFiles[0]}</Mono>
           ) : (
-            <span className="text-xs text-[#5B6075]">新建配置文件</span>
+            <span className="text-xs text-[#5B6075]">{t("新建配置文件")}</span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isJsonFormTarget && selectedFile && !creatingOpen && (
             <Segmented
-              label="编辑视图"
+              label={t("编辑视图")}
               value={fileEditView}
               onChange={setFileEditView}
               items={[
-                { value: "form", label: "表单视图" },
-                { value: "json", label: "JSON 源码" },
+                { value: "form", label: t("表单视图") },
+                { value: "json", label: t("JSON 源码") },
               ]}
             />
           )}
@@ -765,7 +767,7 @@ export function AddonConfigModal({
               disabled={filesLoading}
               onClick={() => void scanWorkspaceConfigs()}
             >
-              重新读取目录
+              {t("重新读取目录")}
             </Button>
           )}
           {isTMod && !creatingOpen && (
@@ -778,7 +780,7 @@ export function AddonConfigModal({
                 setCreatingOpen(true);
               }}
             >
-              新建
+              {t("新建")}
             </Button>
           )}
         </div>
@@ -798,10 +800,10 @@ export function AddonConfigModal({
             loading={creatingBusy}
             onClick={() => void handleCreateTModFile()}
           >
-            创建文件
+            {t("创建文件")}
           </Button>
           <Button size="sm" variant="ghost" disabled={creatingBusy} onClick={() => setCreatingOpen(false)}>
-            取消
+            {t("取消")}
           </Button>
         </div>
       )}
@@ -811,16 +813,16 @@ export function AddonConfigModal({
   const footerNode = isSchemaMode ? (
     <>
       <Button variant="ghost" onClick={onClose} disabled={savingSchema}>
-        取消
+        {t("取消")}
       </Button>
       <Button variant="primary" loading={savingSchema} onClick={() => void handleSaveSchema()}>
-        保存配置
+        {t("保存配置")}
       </Button>
     </>
   ) : isFileMode && selectedFile && !filesError ? (
     <>
       <Button variant="ghost" onClick={onClose} disabled={fileSaving}>
-        关闭
+        {t("关闭")}
       </Button>
       <Button
         variant="primary"
@@ -828,12 +830,12 @@ export function AddonConfigModal({
         disabled={fileLoading || !fileDirty}
         onClick={() => void handleSaveFile()}
       >
-        保存文件
+        {t("保存文件")}
       </Button>
     </>
   ) : (
     <Button variant="ghost" onClick={onClose}>
-      关闭
+      {t("关闭")}
     </Button>
   );
 
@@ -842,14 +844,14 @@ export function AddonConfigModal({
       <Modal
       open={open}
       onClose={onClose}
-      title={`${displayTitle} · 配置`}
+      title={tf("{displayTitle} · 配置", { displayTitle })}
       description={
         isSchemaMode
           ? running
-            ? "修改后将写入模组配置，重启服务器即可应用最新选项"
-            : "修改后将在下次启动服务器时自动写入模组配置"
+            ? t("修改后将写入模组配置，重启服务器即可应用最新选项")
+            : t("修改后将在下次启动服务器时自动写入模组配置")
           : isFileMode
-            ? `直接编辑实例工作区中的${noun}配置文件`
+            ? tf("直接编辑实例工作区中的{noun}配置文件", { noun })
             : undefined
       }
       subheader={subheaderNode}
@@ -858,7 +860,7 @@ export function AddonConfigModal({
     >
       {isSchemaMode ? (
         visibleSchemaFields.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[#5B6075]">没有匹配“{schemaFilter}”的配置项</div>
+          <div className="py-10 text-center text-sm text-[#5B6075]">{t("没有匹配“")}{schemaFilter}{t("”的配置项")}</div>
         ) : (
           <div className="divide-y divide-[#EEF0F7]">
             {visibleSchemaFields.map((field) => {
@@ -873,7 +875,7 @@ export function AddonConfigModal({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium text-[#14161F]">{field.label || field.name}</span>
-                      {isOverridden && <Badge tone="accent">已修改</Badge>}
+                      {isOverridden && <Badge tone="accent">{t("已修改")}</Badge>}
                     </div>
                     {field.description && (
                       <p className="text-xs leading-relaxed text-[#5B6075]">{field.description}</p>
@@ -934,7 +936,7 @@ export function AddonConfigModal({
                     )}
 
                     <IconButton
-                      label={`恢复 ${field.label || field.name} 默认值`}
+                      label={tf("恢复 {v0} 默认值", { v0: field.label || field.name })}
                       disabled={!isOverridden}
                       onClick={() =>
                         setSchemaDraft((prev) => ({ ...prev, [field.name]: def }))
@@ -960,17 +962,17 @@ export function AddonConfigModal({
         ) : matchedFiles.length === 0 ? (
           <EmptyState
             image={null}
-            title={`暂未生成${noun}配置文件`}
+            title={tf("暂未生成{noun}配置文件", { noun })}
             body={
               isTMod
-                ? "tModLoader 仅在模组配置与默认值不同或游戏内保存过配置后，才会在 SaveData/ModConfigs 目录生成 JSON 配置文件。你也可以手动新建配置文件。"
+                ? t("tModLoader 仅在模组配置与默认值不同或游戏内保存过配置后，才会在 SaveData/ModConfigs 目录生成 JSON 配置文件。你也可以手动新建配置文件。")
                 : isOxide || isBepInEx
-                  ? `首次启动服务器加载该${noun}后，将在 ${(addon.targetDir || (isOxide ? "oxide" : "BepInEx")).replace(/^\/+|\/+$/g, "")}/config 目录自动生成对应的配置文件。`
+                  ? tf("首次启动服务器加载该{noun}后，将在 {replace}/config 目录自动生成对应的配置文件。", { noun, replace: (addon.targetDir || (isOxide ? "oxide" : "BepInEx")).replace(/^\/+|\/+$/g, "") })
                   : isSML
-                    ? "首次启动服务器加载该模组后，若模组提供配置将在 FactoryGame/Configs 目录自动生成对应配置文件。"
+                    ? t("首次启动服务器加载该模组后，若模组提供配置将在 FactoryGame/Configs 目录自动生成对应配置文件。")
                     : isCS2Plugin
-                      ? `首次启动服务器加载该插件后，将在 ${(addon.targetDir || "game/csgo/addons").replace(/^\/+|\/+$/g, "")}/counterstrikesharp/configs/plugins 或 game/csgo/cfg 目录生成对应配置文件。`
-                      : `首次启动服务器加载该${noun}后，将在 ${(addon.targetDir || "plugins").replace(/^\/+|\/+$/g, "") || "plugins"} 目录自动生成对应的配置文件。`
+                      ? tf("首次启动服务器加载该插件后，将在 {replace}/counterstrikesharp/configs/plugins 或 game/csgo/cfg 目录生成对应配置文件。", { replace: (addon.targetDir || "game/csgo/addons").replace(/^\/+|\/+$/g, "") })
+                      : tf("首次启动服务器加载该{noun}后，将在 {v1} 目录自动生成对应的配置文件。", { noun, v1: (addon.targetDir || "plugins").replace(/^\/+|\/+$/g, "") || "plugins" })
             }
             action={
               isTMod ? (
@@ -984,7 +986,7 @@ export function AddonConfigModal({
                       setCreatingOpen(true);
                     }}
                   >
-                    新建配置文件
+                    {t("新建配置文件")}
                   </Button>
                   <Button
                     size="sm"
@@ -993,7 +995,7 @@ export function AddonConfigModal({
                     loading={filesLoading}
                     onClick={() => void scanWorkspaceConfigs()}
                   >
-                    重新读取目录
+                    {t("重新读取目录")}
                   </Button>
                 </div>
               ) : (
@@ -1004,7 +1006,7 @@ export function AddonConfigModal({
                   loading={filesLoading}
                   onClick={() => void scanWorkspaceConfigs()}
                 >
-                  重新读取目录
+                  {t("重新读取目录")}
                 </Button>
               )
             }
@@ -1065,11 +1067,11 @@ export function AddonConfigModal({
               ) : (
                 <EmptyState
                   image={null}
-                  title="暂无可渲染的基础键值"
-                  body="当前 JSON 文件为空对象或仅包含嵌套结构，请切换到 JSON 源码视图编辑字段。"
+                  title={t("暂无可渲染的基础键值")}
+                  body={t("当前 JSON 文件为空对象或仅包含嵌套结构，请切换到 JSON 源码视图编辑字段。")}
                   action={
                     <Button size="sm" variant="secondary" onClick={() => setFileEditView("json")}>
-                      切换到 JSON 源码
+                      {t("切换到 JSON 源码")}
                     </Button>
                   }
                 />
@@ -1090,8 +1092,8 @@ export function AddonConfigModal({
       ) : (
         <EmptyState
           image={null}
-          title={`该${noun}未声明可配置选项`}
-          body={`当前${noun}包未包含可调节的参数定义，启用后即可直接生效。`}
+          title={tf("该{noun}未声明可配置选项", { noun })}
+          body={tf("当前{noun}包未包含可调节的参数定义，启用后即可直接生效。", { noun })}
           action={
             isAdmin && artifact && onResyncArtifact && Boolean(artifact.status?.descriptor?.digest) ? (
               <Button
@@ -1100,7 +1102,7 @@ export function AddonConfigModal({
                 loading={retrying}
                 onClick={() => setConfirmExtractOpen(true)}
               >
-                从缓存提取配置
+                {t("从缓存提取配置")}
               </Button>
             ) : undefined
           }
@@ -1112,9 +1114,9 @@ export function AddonConfigModal({
         onClose={() => {
           if (!retrying) setConfirmExtractOpen(false);
         }}
-        title={`确认从缓存提取${noun}配置`}
-        body="将从对象存储缓存读取该模组包并重新解析配置定义；仅当上游版本发生变化时才会重新下载，是否继续？"
-        confirmLabel="开始提取"
+        title={tf("确认从缓存提取{noun}配置", { noun })}
+        body={t("将从对象存储缓存读取该模组包并重新解析配置定义；仅当上游版本发生变化时才会重新下载，是否继续？")}
+        confirmLabel={t("开始提取")}
         loading={retrying}
         onConfirm={async () => {
           if (!artifact || !onResyncArtifact) return;

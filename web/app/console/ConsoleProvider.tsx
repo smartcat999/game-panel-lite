@@ -38,6 +38,7 @@ import {
   type Tenant,
   type UserItem,
 } from "./lib/types";
+import { getWebLocale, useWebI18n } from "@/app/lib/i18n";
 
 export type ToastKind = "success" | "error" | "info";
 interface Toast {
@@ -134,6 +135,7 @@ function resolvePreferredTenant(items: Tenant[], currentName: string): string {
 }
 
 export function ConsoleProvider({ children }: { children: ReactNode }) {
+  const { t: tr } = useWebI18n();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -242,6 +244,9 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       const headers = new Headers(init?.headers || {});
       const t = token || readToken();
       if (t) headers.set("Authorization", `Bearer ${t}`);
+      if (!headers.has("Accept-Language")) {
+        headers.set("Accept-Language", getWebLocale() === "en" ? "en" : "zh-CN");
+      }
       if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
       const res = await fetch(path, { ...init, headers });
       if (res.status === 401) {
@@ -251,11 +256,11 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         } else {
           router.replace("/login");
         }
-        throw new Error("登录已过期，请重新登录");
+        throw new Error(tr("登录已过期，请重新登录"));
       }
       return res;
     },
-    [token, router],
+    [token, router, tr],
   );
 
   const setTenant = useCallback((name: string) => {
@@ -444,11 +449,11 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
         setGateways([]);
       }
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "加载数据失败");
+      toast("error", err instanceof Error ? err.message : tr("加载数据失败"));
     } finally {
       setLoading(false);
     }
-  }, [apiFetch, resolveCurrentSession, router, toast]);
+  }, [apiFetch, resolveCurrentSession, router, toast, tr]);
 
   useEffect(() => {
     if (ready) void reload();

@@ -35,6 +35,7 @@ import {
   Select,
   Skeleton,
 } from "../../../../components/console/ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 type SourceFilter = "all" | "DesktopRoom" | "CloudInstance" | "Upload";
 
@@ -84,11 +85,11 @@ function sourceLabel(save: SaveArchiveItem): string {
   const showSrc = Boolean(src) && !titleLower.includes(src.toLowerCase());
   switch (save.sourceKind) {
     case "DesktopRoom":
-      return showSrc ? `桌面端 ${src}` : "桌面端";
+      return showSrc ? trfWeb("桌面端 {src}", { src }) : trWeb("桌面端");
     case "CloudInstance":
-      return showSrc ? `云服务器 ${src}` : "云服务器";
+      return showSrc ? trfWeb("云服务器 {src}", { src }) : trWeb("云服务器");
     default:
-      return "手动上传";
+      return trWeb("手动上传");
   }
 }
 
@@ -110,15 +111,16 @@ function uploadToPresignedPut(url: string, file: File, onProgress: (pct: number)
         onProgress(100);
         resolve();
       } else {
-        reject(new Error(`对象存储上传失败 (HTTP ${xhr.status})`));
+        reject(new Error(trfWeb("对象存储上传失败 (HTTP {status})", { status: xhr.status })));
       }
     };
-    xhr.onerror = () => reject(new Error("上传网络中断，请稍后重试"));
+    xhr.onerror = () => reject(new Error(trWeb("上传网络中断，请稍后重试")));
     xhr.send(file);
   });
 }
 
 export default function SavesPage() {
+  const { t, tf } = useWebI18n();
   const router = useRouter();
   const { tenant, apps, instances, apiFetch, toast, reloadInstances, canManageTenant } = useConsole();
   const savesBase = `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}/saves`;
@@ -181,9 +183,9 @@ export default function SavesPage() {
   const resolveAppLabel = useCallback(
     (appName: string, fallback?: string) => {
       if (fallback && fallback.trim()) return fallback.trim();
-      return appDisplayMap.get(appName) || appName || "未知游戏";
+      return appDisplayMap.get(appName) || appName || t("未知游戏");
     },
-    [appDisplayMap],
+    [appDisplayMap, t],
   );
 
   const loadSaves = useCallback(
@@ -193,17 +195,17 @@ export default function SavesPage() {
       else setLoading(true);
       try {
         const res = await apiFetch(savesBase);
-        if (!res.ok) throw new Error(await errorMessage(res, "加载云存档失败"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("加载云存档失败")));
         const data = (await res.json()) as { items?: SaveArchiveItem[] };
         setSaves((data.items || []).filter((s) => s.phase === "Ready"));
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "加载云存档失败");
+        toast("error", err instanceof Error ? err.message : t("加载云存档失败"));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [tenant, apiFetch, savesBase, toast],
+    [tenant, apiFetch, savesBase, toast, t],
   );
 
   useEffect(() => {
@@ -273,11 +275,11 @@ export default function SavesPage() {
   async function handleUploadSubmit(e: FormEvent) {
     e.preventDefault();
     if (!uploadFile) {
-      toast("error", "请选择 .tar.gz 或 .zip 存档压缩包");
+      toast("error", t("请选择 .tar.gz 或 .zip 存档压缩包"));
       return;
     }
     if (!uploadAppName.trim()) {
-      toast("error", "请选择存档所属游戏");
+      toast("error", t("请选择存档所属游戏"));
       return;
     }
     setUploading(true);
@@ -296,10 +298,10 @@ export default function SavesPage() {
           notes: uploadNotes.trim() || undefined,
         }),
       });
-      if (!createRes.ok) throw new Error(await errorMessage(createRes, "申请上传凭证失败"));
+      if (!createRes.ok) throw new Error(await errorMessage(createRes, t("申请上传凭证失败")));
       const created = (await createRes.json()) as SaveArchiveItem;
       createdName = created.metadata.name;
-      if (!created.uploadURL) throw new Error("服务端未返回上传链接");
+      if (!created.uploadURL) throw new Error(t("服务端未返回上传链接"));
 
       const putUrl = toSameOriginDirectURL(created.uploadURL).toString();
       await uploadToPresignedPut(putUrl, uploadFile, setUploadPct);
@@ -308,16 +310,16 @@ export default function SavesPage() {
         method: "POST",
         body: JSON.stringify({}),
       });
-      if (!completeRes.ok) throw new Error(await errorMessage(completeRes, "确认云存档完成失败"));
+      if (!completeRes.ok) throw new Error(await errorMessage(completeRes, t("确认云存档完成失败")));
 
-      toast("success", `已上传云存档「${created.displayName}」`);
+      toast("success", tf("已上传云存档「{displayName}」", { displayName: created.displayName }));
       setUploadOpen(false);
       await loadSaves(true);
     } catch (err) {
       if (createdName) {
         void apiFetch(`${savesBase}/${encodeURIComponent(createdName)}`, { method: "DELETE" });
       }
-      toast("error", err instanceof Error ? err.message : "上传云存档失败");
+      toast("error", err instanceof Error ? err.message : t("上传云存档失败"));
     } finally {
       setUploading(false);
       setUploadPct(null);
@@ -329,9 +331,9 @@ export default function SavesPage() {
     setBusyKey(key);
     try {
       const res = await apiFetch(`${savesBase}/${encodeURIComponent(save.metadata.name)}/download`);
-      if (!res.ok) throw new Error(await errorMessage(res, "获取下载链接失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("获取下载链接失败")));
       const data = (await res.json()) as SaveArchiveItem;
-      if (!data.downloadURL) throw new Error("服务端未返回下载链接");
+      if (!data.downloadURL) throw new Error(t("服务端未返回下载链接"));
       const url = toSameOriginDirectURL(data.downloadURL).toString();
       const a = document.createElement("a");
       a.href = url;
@@ -339,9 +341,9 @@ export default function SavesPage() {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      toast("success", `正在下载「${save.displayName}」`);
+      toast("success", tf("正在下载「{displayName}」", { displayName: save.displayName }));
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "下载失败");
+      toast("error", err instanceof Error ? err.message : t("下载失败"));
     } finally {
       setBusyKey(null);
     }
@@ -355,12 +357,12 @@ export default function SavesPage() {
       const res = await apiFetch(`${savesBase}/${encodeURIComponent(target.metadata.name)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除云存档失败"));
-      toast("success", `已删除云存档「${target.displayName}」`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("删除云存档失败")));
+      toast("success", tf("已删除云存档「{displayName}」", { displayName: target.displayName }));
       setDeleteTarget(null);
       await loadSaves(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除云存档失败");
+      toast("error", err instanceof Error ? err.message : t("删除云存档失败"));
     } finally {
       setBusyKey(null);
     }
@@ -404,12 +406,12 @@ export default function SavesPage() {
           saveArchiveName: restoreTarget.metadata.name,
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "恢复到服务器失败"));
-      toast("success", `已开始将「${restoreTarget.displayName}」恢复到服务器 ${restoreServerName}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("恢复到服务器失败")));
+      toast("success", tf("已开始将「{displayName}」恢复到服务器 {restoreServerName}", { displayName: restoreTarget.displayName, restoreServerName }));
       setRestoreTarget(null);
       void reloadInstances();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "恢复到服务器失败");
+      toast("error", err instanceof Error ? err.message : t("恢复到服务器失败"));
     } finally {
       setRestoring(false);
     }
@@ -428,11 +430,11 @@ export default function SavesPage() {
   const headerDescription = (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
       <span>
-        存档 <strong className="font-semibold text-[#14161F]">{saves.length}</strong> 份
+        {t("存档")} <strong className="font-semibold text-[#14161F]">{saves.length}</strong> {t("份")}
       </span>
       <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
       <span>
-        已用 <strong className="font-semibold text-[#14161F]">{formatBytes(totalBytes)}</strong>
+        {t("已用")} <strong className="font-semibold text-[#14161F]">{formatBytes(totalBytes)}</strong>
       </span>
     </span>
   );
@@ -440,7 +442,7 @@ export default function SavesPage() {
   return (
     <div>
       <PageHeader
-        title="云存档"
+        title={t("云存档")}
         description={headerDescription}
         actions={
           <div className="flex items-center gap-2">
@@ -448,30 +450,30 @@ export default function SavesPage() {
               variant="secondary"
               loading={refreshing}
               icon={<RefreshCw className="h-4 w-4" />}
-              aria-label="刷新"
+              aria-label={t("刷新")}
               onClick={() => void loadSaves(true)}
             >
-              <span className="hidden sm:inline">刷新</span>
+              <span className="hidden sm:inline">{t("刷新")}</span>
             </Button>
             <Button variant="primary" onClick={openUploadModal}>
               <Upload className="h-4 w-4" />
-              上传存档
+              {t("上传存档")}
             </Button>
           </div>
         }
       />
 
-      <search aria-label="云存档筛选" className="mb-5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <search aria-label={t("云存档筛选")} className="mb-5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
           <Segmented
-            label="按来源筛选"
+            label={t("按来源筛选")}
             value={sourceFilter}
             onChange={changeSourceFilter}
             items={[
-              { value: "all", label: "全部" },
-              { value: "DesktopRoom", label: "桌面端" },
-              { value: "CloudInstance", label: "云服务器" },
-              { value: "Upload", label: "手动上传" },
+              { value: "all", label: t("全部") },
+              { value: "DesktopRoom", label: t("桌面端") },
+              { value: "CloudInstance", label: t("云服务器") },
+              { value: "Upload", label: t("手动上传") },
             ]}
           />
         </div>
@@ -480,11 +482,11 @@ export default function SavesPage() {
           {gameOptions.length > 0 && (
             <div className="w-[116px] shrink-0 sm:w-40">
               <Select
-                aria-label="按游戏筛选"
+                aria-label={t("按游戏筛选")}
                 value={appFilter}
                 onChange={(e) => changeAppFilter(e.target.value)}
               >
-                <option value="">全部游戏</option>
+                <option value="">{t("全部游戏")}</option>
                 {gameOptions.map(([slug, label]) => (
                   <option key={slug} value={slug}>
                     {label}
@@ -499,8 +501,8 @@ export default function SavesPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索存档名称或来源..."
-              aria-label="搜索云存档"
+              placeholder={t("搜索存档名称或来源...")}
+              aria-label={t("搜索云存档")}
               className="pl-10"
             />
           </div>
@@ -524,17 +526,17 @@ export default function SavesPage() {
         ) : filteredSaves.length === 0 ? (
           <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
-              title={saves.length === 0 ? "还没有云存档" : "没有匹配的云存档"}
+              title={saves.length === 0 ? t("还没有云存档") : t("没有匹配的云存档")}
               body={
                 saves.length === 0
-                  ? "在桌面端房间备份菜单点击「同步到云存档」、在云服务器备份菜单点击「存入云存档」，或直接上传本地压缩包。"
-                  : "尝试清除搜索词或切换筛选条件。"
+                  ? t("在桌面端房间备份菜单点击「同步到云存档」、在云服务器备份菜单点击「存入云存档」，或直接上传本地压缩包。")
+                  : t("尝试清除搜索词或切换筛选条件。")
               }
               action={
                 saves.length === 0 ? (
                   <Button variant="primary" onClick={openUploadModal}>
                     <Upload className="h-4 w-4" />
-                    上传首份存档
+                    {t("上传首份存档")}
                   </Button>
                 ) : undefined
               }
@@ -550,7 +552,7 @@ export default function SavesPage() {
                 appLabel,
                 sourceLabel(save),
                 formatBytes(save.sizeBytes),
-                save.summary?.modCount ? `${save.summary.modCount} 个模组` : "",
+                save.summary?.modCount ? tf("{modCount} 个模组", { modCount: save.summary.modCount }) : "",
                 relativeTime(save.completedAt || save.metadata.creationTimestamp),
               ]
                 .filter(Boolean)
@@ -582,16 +584,16 @@ export default function SavesPage() {
                       disabled={isBusy}
                       onClick={() => openRestoreModal(save)}
                     >
-                      恢复到服务器
+                      {t("恢复到服务器")}
                     </Button>
                     <MoreMenu
-                      label={`更多操作 (${cleanTitle})`}
+                      label={tf("更多操作 ({cleanTitle})", { cleanTitle })}
                       className="h-8 w-8 bg-transparent"
                       items={[
                         ...(canManageTenant
                           ? [
                               {
-                                label: "以此存档新建服务器",
+                                label: t("以此存档新建服务器"),
                                 icon: <Plus className="h-4 w-4" />,
                                 disabled: isBusy,
                                 onSelect: () => router.push(buildNewServerFromSaveHref(save)),
@@ -599,13 +601,13 @@ export default function SavesPage() {
                             ]
                           : []),
                         {
-                          label: "下载存档",
+                          label: t("下载存档"),
                           icon: <Download className="h-4 w-4" />,
                           disabled: isBusy,
                           onSelect: () => void handleDownload(save),
                         },
                         {
-                          label: "删除存档",
+                          label: t("删除存档"),
                           icon: <Trash2 className="h-4 w-4" />,
                           danger: true,
                           disabled: isBusy,
@@ -627,11 +629,11 @@ export default function SavesPage() {
         onClose={() => {
           if (!uploading) setUploadOpen(false);
         }}
-        title="上传云存档"
+        title={t("上传云存档")}
         footer={
           <>
             <Button variant="ghost" disabled={uploading} onClick={() => setUploadOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -639,7 +641,7 @@ export default function SavesPage() {
               disabled={!uploadFile || !uploadAppName.trim() || uploading}
               onClick={(e) => void handleUploadSubmit(e as unknown as FormEvent)}
             >
-              开始上传
+              {t("开始上传")}
             </Button>
           </>
         }
@@ -671,20 +673,20 @@ export default function SavesPage() {
               className="mt-2 w-full max-w-full truncate text-sm font-medium text-[#14161F]"
               title={uploadFile ? uploadFile.name : undefined}
             >
-              {uploadFile ? uploadFile.name : "点击或拖入存档压缩包"}
+              {uploadFile ? uploadFile.name : t("点击或拖入存档压缩包")}
             </div>
             <div className="mt-1 text-xs text-[#8A90A6]">
-              {uploadFile ? formatBytes(uploadFile.size) : "支持 .tar.gz、.tgz、.zip 格式（最大 2 GiB）"}
+              {uploadFile ? formatBytes(uploadFile.size) : t("支持 .tar.gz、.tgz、.zip 格式（最大 2 GiB）")}
             </div>
           </div>
 
-          <Field label="所属游戏">
+          <Field label={t("所属游戏")}>
             <Select
               value={uploadAppName}
               onChange={(e) => setUploadAppName(e.target.value)}
               disabled={uploading}
             >
-              <option value="">请选择游戏</option>
+              <option value="">{t("请选择游戏")}</option>
               {apps.map((a) => (
                 <option key={a.metadata.name} value={a.metadata.name}>
                   {a.displayName || a.metadata.name}
@@ -693,21 +695,21 @@ export default function SavesPage() {
             </Select>
           </Field>
 
-          <Field label="存档名称">
+          <Field label={t("存档名称")}>
             <Input
               value={uploadDisplayName}
               onChange={(e) => setUploadDisplayName(e.target.value)}
               maxLength={80}
-              placeholder="例如：周末联机存档 · 冬季第 25 天"
+              placeholder={t("例如：周末联机存档 · 冬季第 25 天")}
               disabled={uploading}
             />
           </Field>
 
-          <Field label="备注（可选）">
+          <Field label={t("备注（可选）")}>
             <Input
               value={uploadNotes}
               onChange={(e) => setUploadNotes(e.target.value)}
-              placeholder="记录存档进度或模组说明"
+              placeholder={t("记录存档进度或模组说明")}
               disabled={uploading}
             />
           </Field>
@@ -717,7 +719,7 @@ export default function SavesPage() {
               <div className="flex items-center justify-between text-xs text-[#5B6075]">
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#2B3AE8]" />
-                  {uploadPct < 100 ? "正在上传到对象存储..." : "正在校验并结算配额..."}
+                  {uploadPct < 100 ? t("正在上传到对象存储...") : t("正在校验并结算配额...")}
                 </span>
                 <span className="tabular-nums font-medium">{uploadPct}%</span>
               </div>
@@ -740,13 +742,13 @@ export default function SavesPage() {
         }}
         title={
           restoreTarget
-            ? `恢复「${formatSaveArchiveDisplayName(restoreTarget.displayName, restoreTarget.sourceName)}」到服务器`
-            : "恢复到服务器"
+            ? tf("恢复「{v0}」到服务器", { v0: formatSaveArchiveDisplayName(restoreTarget.displayName, restoreTarget.sourceName) })
+            : t("恢复到服务器")
         }
         footer={
           <>
             <Button variant="ghost" disabled={restoring} onClick={() => setRestoreTarget(null)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -754,7 +756,7 @@ export default function SavesPage() {
               disabled={!restoreServerName || restoring}
               onClick={(e) => void handleRestoreSubmit(e as unknown as FormEvent)}
             >
-              确认恢复
+              {t("确认恢复")}
             </Button>
           </>
         }
@@ -762,7 +764,7 @@ export default function SavesPage() {
         {matchingServersForRestore.length === 0 ? (
           <div className="space-y-3 py-2 text-sm text-[#5B6075]">
             <p>
-              当前工作区下还没有「{restoreTarget ? resolveAppLabel(restoreTarget.appName, restoreTarget.appDisplayName) : ""}」类型的云服务器。
+              {t("当前工作区下还没有「")}{restoreTarget ? resolveAppLabel(restoreTarget.appName, restoreTarget.appDisplayName) : ""}{t("」类型的云服务器。")}
             </p>
             <Link
               href={
@@ -772,12 +774,12 @@ export default function SavesPage() {
               }
               className="inline-flex text-sm font-medium text-[#2B3AE8] hover:underline"
             >
-              以此存档新建服务器 →
+              {t("以此存档新建服务器 →")}
             </Link>
           </div>
         ) : (
           <form onSubmit={(e) => void handleRestoreSubmit(e)} className="space-y-4">
-            <Field label="目标云服务器">
+            <Field label={t("目标云服务器")}>
               <Select
                 value={restoreServerName}
                 onChange={(e) => setRestoreServerName(e.target.value)}
@@ -791,7 +793,7 @@ export default function SavesPage() {
               </Select>
             </Field>
             <p className="text-xs leading-relaxed text-[#5B6075]">
-              恢复操作会将该云存档覆盖写入所选服务器的工作目录，建议先在目标服务器创建一份备份。
+              {t("恢复操作会将该云存档覆盖写入所选服务器的工作目录，建议先在目标服务器创建一份备份。")}
               {restoreServerName && (
                 <>
                   {" "}
@@ -799,7 +801,7 @@ export default function SavesPage() {
                     href={tenantServerRoute(tenant, restoreServerName, "tab=backups")}
                     className="font-medium text-[#2B3AE8] hover:underline"
                   >
-                    查看目标服务器备份
+                    {t("查看目标服务器备份")}
                   </Link>
                 </>
               )}
@@ -824,11 +826,11 @@ export default function SavesPage() {
         onClose={() => setDeleteTarget(null)}
         title={
           deleteTarget
-            ? `删除云存档「${formatSaveArchiveDisplayName(deleteTarget.displayName, deleteTarget.sourceName)}」？`
-            : "删除云存档？"
+            ? tf("删除云存档「{v0}」？", { v0: formatSaveArchiveDisplayName(deleteTarget.displayName, deleteTarget.sourceName) })
+            : t("删除云存档？")
         }
-        body="将永久删除该云端存档文件并释放对应备份空间配额，删除后无法恢复。"
-        confirmLabel="确认删除"
+        body={t("将永久删除该云端存档文件并释放对应备份空间配额，删除后无法恢复。")}
+        confirmLabel={t("确认删除")}
         danger
         loading={Boolean(deleteTarget && busyKey === `del:${deleteTarget.metadata.name}`)}
         onConfirm={() => void handleDeleteConfirmed()}

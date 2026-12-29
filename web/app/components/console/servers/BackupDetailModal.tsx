@@ -20,6 +20,7 @@ import {
   getLatestBackupInspect,
   setCachedBackupInspect,
 } from "./backupUtils";
+import { useWebI18n } from "@/app/lib/i18n";
 
 interface HydratedPackageMeta {
   title?: string;
@@ -92,6 +93,7 @@ export function BackupDetailModal({
   onDownload: (path: string, displayName: string) => void;
   onRequestRestore: (backup: InstanceBackupRecord) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const { apiFetch } = useConsole();
   const instanceName = inst.metadata.name;
   const { inspectBackup } = useServerFiles(instanceName);
@@ -203,7 +205,7 @@ export function BackupDetailModal({
           setInspectPending(true);
           if (attempt >= 40) {
             setInspectPending(false);
-            setInspectError("备份目录索引超时，请稍后重试");
+            setInspectError(t("备份目录索引超时，请稍后重试"));
             return;
           }
           timerRef.current = window.setTimeout(() => {
@@ -216,7 +218,7 @@ export function BackupDetailModal({
       } catch (err) {
         if (reqSeqRef.current !== seq) return;
         setInspectPending(false);
-        setInspectError(err instanceof Error ? err.message : "加载备份详情失败");
+        setInspectError(err instanceof Error ? err.message : t("加载备份详情失败"));
       }
     };
 
@@ -226,7 +228,7 @@ export function BackupDetailModal({
       dirSeqRef.current += 1;
       clearTimer();
     };
-  }, [open, instanceName, backupPath, revisionKey, reloadNonce, inspectBackup]);
+  }, [open, instanceName, backupPath, revisionKey, reloadNonce, inspectBackup, t]);
 
   const addonPreview = useMemo(() => inspectData?.addonPreview ?? [], [inspectData?.addonPreview]);
 
@@ -335,11 +337,11 @@ export function BackupDetailModal({
   );
 
   const tabItems = useMemo(() => {
-    const items: Array<{ value: "config" | "addons" | "files"; label: string }> = [{ value: "config", label: "配置" }];
+    const items: Array<{ value: "config" | "addons" | "files"; label: string }> = [{ value: "config", label: t("配置") }];
     if (showAddonsTab) items.push({ value: "addons", label: addonNoun });
-    items.push({ value: "files", label: "文件" });
+    items.push({ value: "files", label: t("文件") });
     return items;
-  }, [showAddonsTab, addonNoun]);
+  }, [showAddonsTab, addonNoun, t]);
 
   const displayName = backup ? formatBackupDisplayName(backup.path, instanceName, backup.completedAt) : "";
   const sizeBytes = backup?.sizeBytes || inspectData?.sizeBytes || 0;
@@ -368,7 +370,7 @@ export function BackupDetailModal({
       <span className="truncate text-[15px]">{displayName}</span>
       <span className="shrink-0">
         <Badge tone="neutral">
-          {backup.imported ? "外部导入" : "云端备份"}
+          {backup.imported ? t("外部导入") : t("云端备份")}
         </Badge>
       </span>
     </span>
@@ -380,11 +382,11 @@ export function BackupDetailModal({
     <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[#8A90A6] tabular-nums">
       <span title={relativeTime(completedAt)}>{formatBackupDateTime(completedAt)}</span>
       {sizeBytes > 0 && <span>· {formatBytes(sizeBytes)}</span>}
-      {fileCount > 0 && <span>· {fileCount} 个文件</span>}
+      {fileCount > 0 && <span>· {fileCount} {t("个文件")}</span>}
       {(serverVer || currentVer) && (
         <span>
-          · 服务端 <Mono className="text-[#3D4258]">{serverVer || currentVer}</Mono>
-          {versionChanged && <span className="ml-1 text-[#B54708]">（当前 {currentVer}）</span>}
+          {t("· 服务端")} <Mono className="text-[#3D4258]">{serverVer || currentVer}</Mono>
+          {versionChanged && <span className="ml-1 text-[#B54708]">{t("（当前")} {currentVer}）</span>}
         </span>
       )}
       {saveConfirmSummary.label && (
@@ -407,7 +409,7 @@ export function BackupDetailModal({
     <div className="flex h-8 items-center justify-between gap-2.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <Segmented
         size="sm"
-        label="备份详情视图"
+        label={t("备份详情视图")}
         value={activeTab}
         onChange={(v) => setActiveTab(v)}
         items={tabItems}
@@ -422,16 +424,16 @@ export function BackupDetailModal({
                 : "whitespace-nowrap text-xs text-[#8A90A6] tabular-nums"
             }
           >
-            {diffConfigCount > 0 ? `${diffConfigCount} 项与当前不同` : "与当前配置一致"}
+            {diffConfigCount > 0 ? tf("{diffConfigCount} 项与当前不同", { diffConfigCount }) : t("与当前配置一致")}
           </span>
           {configGroups.length > 1 && (
             <Select
-              aria-label="筛选配置分组"
+              aria-label={t("筛选配置分组")}
               className="h-7 w-auto min-w-[6.5rem] shrink-0 rounded-lg px-2.5 pr-8 py-0 text-xs"
               value={configGroupFilter}
               onChange={(e) => setConfigGroupFilter(e.target.value)}
             >
-              <option value="__all__">全部分组</option>
+              <option value="__all__">{t("全部分组")}</option>
               {configGroups.map((group) => (
                 <option key={group} value={group}>
                   {group}
@@ -451,7 +453,7 @@ export function BackupDetailModal({
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-              仅看差异
+              {t("仅看差异")}
             </button>
           )}
         </div>
@@ -459,23 +461,23 @@ export function BackupDetailModal({
 
       {activeTab === "addons" && addonPreview.length > 0 && (
         <span className="text-xs text-[#5B6075] tabular-nums">
-          共 {addonPreview.length} 个
-          {diffAddonCount > 0 && <span className="font-medium text-[#B54708]"> · {diffAddonCount} 个与当前不同</span>}
+          {t("共")} {addonPreview.length} {t("个")}
+          {diffAddonCount > 0 && <span className="font-medium text-[#B54708]"> · {diffAddonCount} {t("个与当前不同")}</span>}
         </span>
       )}
 
       {activeTab === "files" && archiveDirectories.length > 1 && (
         <Select
-          aria-label="浏览备份目录"
+          aria-label={t("浏览备份目录")}
           className="h-7 min-w-0 w-auto max-w-[19rem] truncate rounded-lg px-2.5 pr-8 py-0 text-xs"
           value={selectedDir}
           onChange={(e) => void handleSelectDir(e.target.value)}
         >
           {archiveDirectories.map((dir) => {
-            const recTag = inspectData?.recommendedSource && dir === inspectData.recommendedSource ? "（推荐）" : "";
+            const recTag = inspectData?.recommendedSource && dir === inspectData.recommendedSource ? t("（推荐）") : "";
             return (
               <option key={dir} value={dir}>
-                {dir === "." ? `根目录 (.)${recTag}` : `${dir}${recTag}`}
+                {dir === "." ? tf("根目录 (.){recTag}", { recTag }) : `${dir}${recTag}`}
               </option>
             );
           })}
@@ -502,11 +504,11 @@ export function BackupDetailModal({
               disabled={busy}
               onClick={() => onDownload(backup.path, displayName)}
             >
-              下载备份
+              {t("下载备份")}
             </Button>
             <div className="flex items-center gap-2">
               <Button variant="secondary" onClick={onClose}>
-                关闭
+                {t("关闭")}
               </Button>
               <Button
                 variant="primary"
@@ -516,7 +518,7 @@ export function BackupDetailModal({
                   onRequestRestore(backup);
                 }}
               >
-                恢复此备份
+                {t("恢复此备份")}
               </Button>
             </div>
           </div>
@@ -532,14 +534,14 @@ export function BackupDetailModal({
                 backup.saveConfirmation?.unconfirmedShards?.length) && (
                 <div className="mt-1 text-[11px] text-[#B54708]/90">
                   {backup.saveConfirmation?.confirmedShards?.length
-                    ? `已确认：${formatBackupShardList(backup.saveConfirmation.confirmedShards)}`
+                    ? tf("已确认：{v0}", { v0: formatBackupShardList(backup.saveConfirmation.confirmedShards) })
                     : ""}
                   {backup.saveConfirmation?.confirmedShards?.length &&
                   backup.saveConfirmation?.unconfirmedShards?.length
                     ? " · "
                     : ""}
                   {backup.saveConfirmation?.unconfirmedShards?.length
-                    ? `未确认：${formatBackupShardList(backup.saveConfirmation.unconfirmedShards)}`
+                    ? tf("未确认：{v0}", { v0: formatBackupShardList(backup.saveConfirmation.unconfirmedShards) })
                     : ""}
                 </div>
               )}
@@ -550,7 +552,7 @@ export function BackupDetailModal({
               <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-xs text-[#B42318]">
                 <span className="min-w-0 break-words">{inspectError}</span>
                 <Button size="sm" variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
-                  重试
+                  {t("重试")}
                 </Button>
               </div>
             ) : inspectPending && configPreview.length === 0 ? (
@@ -574,12 +576,12 @@ export function BackupDetailModal({
                   </div>
                 </div>
               ) : (
-                <div className="min-h-[240px]" aria-busy="true" aria-label="正在加载备份配置" />
+                <div className="min-h-[240px]" aria-busy="true" aria-label={t("正在加载备份配置")} />
               )
             ) : configPreview.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8A90A6]">当前备份未包含可展示的结构化游戏配置</div>
+              <div className="py-10 text-center text-xs text-[#8A90A6]">{t("当前备份未包含可展示的结构化游戏配置")}</div>
             ) : filteredConfigItems.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8A90A6]">当前筛选条件下没有配置项</div>
+              <div className="py-10 text-center text-xs text-[#8A90A6]">{t("当前筛选条件下没有配置项")}</div>
             ) : (() => {
               const groupCounts = new Map<string, number>();
               for (const cfgItem of filteredConfigItems) {
@@ -600,7 +602,7 @@ export function BackupDetailModal({
                     const nextGroup = idx < filteredConfigItems.length - 1 ? filteredConfigItems[idx + 1]?.group : "";
                     const endsBeforeNextGroup = showGroupHeaders && Boolean(nextGroup) && nextGroup !== item.group;
                     const showDivider = idx < filteredConfigItems.length - 1 && !endsBeforeNextGroup;
-                    const diffBadgeText = item.overriddenByPanel ? `保留当前 · ${cur.text}` : `当前 · ${cur.text}`;
+                    const diffBadgeText = item.overriddenByPanel ? tf("保留当前 · {text}", { text: cur.text }) : tf("当前 · {text}", { text: cur.text });
                     return (
                       <Fragment key={`${item.group || ""}:${item.name}`}>
                         {showGroupHeader && (
@@ -611,7 +613,7 @@ export function BackupDetailModal({
                           >
                             <span>{item.group}</span>
                             <span className="font-normal text-[#8A90A6] tabular-nums">
-                              {groupCounts.get(item.group ?? "") ?? 0} 项
+                              {groupCounts.get(item.group ?? "") ?? 0} {t("项")}
                             </span>
                           </div>
                         )}
@@ -658,7 +660,7 @@ export function BackupDetailModal({
               <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-xs text-[#B42318]">
                 <span className="min-w-0 break-words">{inspectError}</span>
                 <Button size="sm" variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
-                  重试
+                  {t("重试")}
                 </Button>
               </div>
             ) : inspectPending && addonPreview.length === 0 ? (
@@ -675,10 +677,10 @@ export function BackupDetailModal({
                   </div>
                 </div>
               ) : (
-                <div className="min-h-[240px]" aria-busy="true" aria-label={`正在加载${addonNoun}快照`} />
+                <div className="min-h-[240px]" aria-busy="true" aria-label={tf("正在加载{addonNoun}快照", { addonNoun })} />
               )
             ) : addonPreview.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8A90A6]">{`备份时未检测到已安装的${addonNoun}`}</div>
+              <div className="py-10 text-center text-xs text-[#8A90A6]">{tf("备份时未检测到已安装的{addonNoun}", { addonNoun })}</div>
             ) : (
               <ul className="-my-1.5 divide-y divide-[#EEF0F7]">
                 {addonPreview.map((item) => {
@@ -688,18 +690,18 @@ export function BackupDetailModal({
                   const formattedVer = formatBackupAddonVersion(item.backupVersion);
                   const scopeText =
                     item.scopes && item.scopes.length > 0 ? item.scopes.map(formatAddonScopeLabel).join(" · ") : "";
-                  const configText = item.configCount && item.configCount > 0 ? `${item.configCount} 项配置` : "";
+                  const configText = item.configCount && item.configCount > 0 ? tf("{configCount} 项配置", { configCount: item.configCount }) : "";
                   const extraFacts = [formattedVer, scopeText, configText].filter(Boolean).join(" · ");
 
-                  let statusNode = <span className="shrink-0 text-xs text-[#8A90A6]">已安装</span>;
+                  let statusNode = <span className="shrink-0 text-xs text-[#8A90A6]">{t("已安装")}</span>;
                   if (item.backupDisabled) {
-                    statusNode = <Badge tone="neutral">备份时停用</Badge>;
+                    statusNode = <Badge tone="neutral">{t("备份时停用")}</Badge>;
                   } else if (!item.installedNow) {
-                    statusNode = <Badge tone="warning">当前未安装</Badge>;
+                    statusNode = <Badge tone="warning">{t("当前未安装")}</Badge>;
                   } else if (item.currentDisabled) {
-                    statusNode = <Badge tone="neutral">当前已停用</Badge>;
+                    statusNode = <Badge tone="neutral">{t("当前已停用")}</Badge>;
                   } else if (item.different) {
-                    statusNode = <Badge tone="accent">版本已变更</Badge>;
+                    statusNode = <Badge tone="accent">{t("版本已变更")}</Badge>;
                   }
 
                   return (
@@ -724,12 +726,12 @@ export function BackupDetailModal({
               <div className="flex items-center justify-between gap-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-xs text-[#B42318]">
                 <span className="min-w-0 break-words">{inspectError}</span>
                 <Button size="sm" variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
-                  重新索引
+                  {t("重新索引")}
                 </Button>
               </div>
             ) : (inspectPending && fileEntries.length === 0) || fileLoading ? (
               !fileLoading && !showSkeleton ? (
-                <div className="min-h-[240px]" aria-busy="true" aria-label="正在加载备份文件列表" />
+                <div className="min-h-[240px]" aria-busy="true" aria-label={t("正在加载备份文件列表")} />
               ) : (
                 <div className="divide-y divide-[#EEF0F7]">
                   <div className="py-2.5">
@@ -747,7 +749,7 @@ export function BackupDetailModal({
                 </div>
               )
             ) : fileEntries.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8A90A6]">当前目录下没有可预览的文件条目</div>
+              <div className="py-10 text-center text-xs text-[#8A90A6]">{t("当前目录下没有可预览的文件条目")}</div>
             ) : (
               <ul className="-my-1.5 divide-y divide-[#EEF0F7]">
                 {fileEntries.map((entry) => {

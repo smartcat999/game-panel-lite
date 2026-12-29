@@ -22,9 +22,10 @@ import {
   X,
 } from "lucide-react";
 import LogoMark from "../landing/LogoMark";
-import { localizeApiError, readToken, saveSession } from "../../console/lib/session";
+import { readToken, saveSession } from "../../console/lib/session";
+import { formatServerError } from "../console/servers/error-copy";
 import type { PlatformCapabilities } from "../../console/lib/types";
-import { useWebI18n } from "../../lib/i18n";
+import { getWebLocale, useWebI18n } from "../../lib/i18n";
 
 type PortalEdition = "cloud" | "lite";
 type PortalTheme = "light" | "dark";
@@ -279,6 +280,7 @@ function AuthForm({
   onDemoLogin,
   onSubmit,
 }: AuthFormProps) {
+  const { t } = useWebI18n();
   const inputCls = dark
     ? "h-11 w-full rounded-xl border border-white/12 bg-white/[0.045] pl-10 pr-3.5 text-[14px] text-white placeholder:text-[#7481A8] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-white/22 focus:border-[#5B6EFF] focus:bg-white/[0.07] focus:outline-none focus:ring-4 focus:ring-[#5B6EFF]/20"
     : "h-11 w-full rounded-xl border border-[#D4DAEE] bg-white/90 pl-10 pr-3.5 text-[14px] text-[#14161F] placeholder:text-[#8E95AC] shadow-[inset_0_1px_2px_rgba(20,22,31,0.03)] transition hover:border-[#B6C0E8] focus:border-[#2B3AE8] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#2B3AE8]/14";
@@ -299,28 +301,28 @@ function AuthForm({
   const showForgotPassword = mode === "login" && (emailAuth || edition === "lite");
 
   const title = isRegister
-    ? "创建账号"
+    ? t("创建账号")
     : isReset
-      ? "重置密码"
+      ? t("重置密码")
       : edition === "lite"
-        ? "登录控制台"
-        : "欢迎回来";
+        ? t("登录控制台")
+        : t("欢迎回来");
 
   const submitLabel = isRegister
     ? loading
-      ? "正在创建…"
-      : "创建账号并进入"
+      ? t("正在创建…")
+      : t("创建账号并进入")
     : isReset
       ? loading
-        ? "正在重置…"
-        : "确认重置密码"
+        ? t("正在重置…")
+        : t("确认重置密码")
       : loading
-        ? "正在登录…"
-        : "进入控制台";
+        ? t("正在登录…")
+        : t("进入控制台");
 
   const showBottomSwitch = (mode === "login" && selfRegister) || isRegister || isReset;
-  const switchPrompt = isRegister ? "已有账号？" : isReset ? "想起密码了？" : "还没有账号？";
-  const switchActionLabel = isRegister ? "直接登录" : isReset ? "返回登录" : "创建账号";
+  const switchPrompt = isRegister ? t("已有账号？") : isReset ? t("想起密码了？") : t("还没有账号？");
+  const switchActionLabel = isRegister ? t("直接登录") : isReset ? t("返回登录") : t("创建账号");
   const switchTarget: PortalMode = mode === "login" ? "register" : "login";
 
   return (
@@ -354,7 +356,7 @@ function AuthForm({
           <div className="overflow-hidden">
             <div className="space-y-1.5">
               <label htmlFor="portal-username" className={labelCls}>
-                {isRegister ? "用户名" : "账号"}
+                {isRegister ? t("用户名") : t("账号")}
               </label>
               <div className="relative">
                 <User
@@ -365,7 +367,7 @@ function AuthForm({
                   type="text"
                   value={username}
                   onChange={(e) => onUsernameChange(e.target.value)}
-                  placeholder={isRegister ? "字母、数字或连字符（如 alex）" : "请输入账号 / 邮箱"}
+                  placeholder={isRegister ? t("字母、数字或连字符（如 alex）") : t("请输入账号 / 邮箱")}
                   autoComplete="username"
                   autoFocus
                   required={showUsername}
@@ -389,7 +391,7 @@ function AuthForm({
           <div className="overflow-hidden">
             <div className={(isReset ? "pt-0 " : "pt-4 ") + "space-y-1.5"}>
               <label htmlFor="portal-email" className={labelCls}>
-                {isReset ? "注册邮箱" : "邮箱"}
+                {isReset ? t("注册邮箱") : t("邮箱")}
               </label>
               <div className="relative">
                 <Mail
@@ -423,7 +425,7 @@ function AuthForm({
           <div className="overflow-hidden">
             <div className="space-y-1.5 pt-4">
               <label htmlFor="portal-code" className={labelCls}>
-                邮箱验证码
+                {t("邮箱验证码")}
               </label>
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
@@ -437,7 +439,7 @@ function AuthForm({
                     maxLength={6}
                     value={verificationCode}
                     onChange={(e) => onCodeChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="6 位数字验证码"
+                    placeholder={t("6 位数字验证码")}
                     autoComplete="one-time-code"
                     required={showCode}
                     disabled={!showCode}
@@ -457,7 +459,7 @@ function AuthForm({
                       : "border-[#D4DAEE] bg-white text-[#2B3AE8] hover:border-[#B6C0E8] hover:bg-[#F6F8FF]")
                   }
                 >
-                  {sendingCode ? "发送中…" : cooldown > 0 ? `${cooldown}s` : "获取验证码"}
+                  {sendingCode ? t("发送中…") : cooldown > 0 ? `${cooldown}s` : t("获取验证码")}
                 </button>
               </div>
             </div>
@@ -468,7 +470,7 @@ function AuthForm({
         <div className="space-y-1.5 pt-4">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="portal-password" className={labelCls}>
-              {isReset ? "新密码" : isRegister ? "设置密码" : "密码"}
+              {isReset ? t("新密码") : isRegister ? t("设置密码") : t("密码")}
             </label>
             {showForgotPassword && (
               <button
@@ -485,7 +487,7 @@ function AuthForm({
                   (dark ? "text-[#8E9CC4] hover:text-white" : "text-[#6D748B] hover:text-[#2B3AE8]")
                 }
               >
-                忘记密码？
+                {t("忘记密码？")}
               </button>
             )}
           </div>
@@ -496,7 +498,7 @@ function AuthForm({
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => onPasswordChange(e.target.value)}
-              placeholder={mode === "login" ? "请输入密码" : "至少 8 位字符"}
+              placeholder={mode === "login" ? t("请输入密码") : t("至少 8 位字符")}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               minLength={mode === "login" ? undefined : 8}
               required
@@ -505,7 +507,7 @@ function AuthForm({
             <button
               type="button"
               onClick={onTogglePassword}
-              aria-label={showPassword ? "隐藏密码" : "显示密码"}
+              aria-label={showPassword ? t("隐藏密码") : t("显示密码")}
               className={
                 "absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-lg p-1.5 transition " +
                 (dark ? "text-[#8C99BD] hover:text-white" : "text-[#8A90A6] hover:text-[#14161F]")
@@ -567,7 +569,7 @@ function AuthForm({
               }
             >
               {demoLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>{demoLoading ? "正在进入演示…" : "游客体验"}</span>
+              <span>{demoLoading ? t("正在进入演示…") : t("游客体验")}</span>
             </button>
           )}
         </div>
@@ -600,6 +602,7 @@ function LiteResetModal({
   dark: boolean;
   onClose: () => void;
 }) {
+  const { t } = useWebI18n();
   const [copied, setCopied] = useState(false);
 
   if (!open) return null;
@@ -635,13 +638,13 @@ function LiteResetModal({
           <div className="flex items-center gap-2">
             <Terminal className="h-4 w-4 text-[#3446F5]" />
             <h2 id="lite-reset-title" className="text-[16px] font-semibold">
-              重置本机账号密码
+              {t("重置本机账号密码")}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={t("关闭")}
             className={
               "cursor-pointer rounded-lg p-1.5 transition " +
               (dark ? "text-[#8E9CC4] hover:bg-white/10 hover:text-white" : "text-[#6D748B] hover:bg-[#F3F5FB]")
@@ -652,7 +655,7 @@ function LiteResetModal({
         </div>
 
         <p className={"mt-3 text-[13px] leading-relaxed " + (dark ? "text-[#A7B3D6]" : "text-[#5B6075]")}>
-          当前实例尚未配置邮件服务。如为普通成员，请联系管理员在控制台重置；如为管理员本人，可在宿主机终端执行以下命令重置密码：
+          {t("当前实例尚未配置邮件服务。如为普通成员，请联系管理员在控制台重置；如为管理员本人，可在宿主机终端执行以下命令重置密码：")}
         </p>
 
         <div
@@ -675,12 +678,12 @@ function LiteResetModal({
             }
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? "已复制" : "复制"}</span>
+            <span>{copied ? t("已复制") : t("复制")}</span>
           </button>
         </div>
 
         <p className={"mt-3 text-[12px] leading-relaxed " + (dark ? "text-[#7A87AD]" : "text-[#8A90A6]")}>
-          提示：如需重置其他账号可将 <code className="font-mono">--user admin</code> 替换为对应用户名；也可在「系统设置 → 邮件服务」配置发信通道以开启邮箱找回密码。
+          {t("提示：如需重置其他账号可将")} <code className="font-mono">--user admin</code> {t("替换为对应用户名；也可在「系统设置 → 邮件服务」配置发信通道以开启邮箱找回密码。")}
         </p>
 
         <div className="mt-5 flex justify-end">
@@ -689,7 +692,7 @@ function LiteResetModal({
             onClick={onClose}
             className="h-9 cursor-pointer rounded-lg bg-[#2B3AE8] px-4 text-[13px] font-medium text-white transition hover:bg-[#2330C7]"
           >
-            知道了
+            {t("知道了")}
           </button>
         </div>
       </div>
@@ -851,10 +854,15 @@ export default function AuthPortal() {
     window.localStorage.setItem(PORTAL_THEME_KEY, next);
   };
 
+  const authJsonHeaders = () => ({
+    "Content-Type": "application/json",
+    "Accept-Language": getWebLocale() === "en" ? "en" : "zh-CN",
+  });
+
   async function loginWithCredentials(identifier: string, pwd: string) {
     const res = await fetch("/apis/iam.gamepanel.io/v1/sessions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authJsonHeaders(),
       body: JSON.stringify({
         apiVersion: "iam.gamepanel.io/v1",
         kind: "Session",
@@ -866,13 +874,13 @@ export default function AuthPortal() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const raw = body?.message || body?.error || `登录失败 (${res.status})，请检查账号和密码`;
-      setError(localizeApiError(String(raw), res.status));
+      const raw = body?.message || body?.error || "";
+      setError(formatServerError(String(raw), res.status, t("登录失败，请检查账号和密码")));
       return;
     }
     const token = body?.token;
     if (!token) {
-      setError("登录失败：服务端没有返回会话凭证，请稍后重试");
+      setError(t("登录失败：服务端没有返回会话凭证，请稍后重试"));
       return;
     }
     saveSession({
@@ -891,7 +899,7 @@ export default function AuthPortal() {
     setNotice(null);
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setError("请先输入有效的邮箱地址");
+      setError(t("请先输入有效的邮箱地址"));
       return;
     }
     setSendingCode(true);
@@ -899,7 +907,7 @@ export default function AuthPortal() {
       const purpose = mode === "reset" ? "reset_password" : "register";
       const res = await fetch("/apis/iam.gamepanel.io/v1/verificationcodes", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authJsonHeaders(),
         body: JSON.stringify({
           apiVersion: "iam.gamepanel.io/v1",
           kind: "VerificationCode",
@@ -909,14 +917,18 @@ export default function AuthPortal() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const raw = body?.message || body?.error || "验证码发送失败，请稍后重试";
-        setError(localizeApiError(String(raw), res.status));
+        const raw = body?.message || body?.error || "";
+        setError(formatServerError(String(raw), res.status, t("验证码发送失败，请稍后重试")));
         return;
       }
       setCooldown(typeof body?.cooldownSeconds === "number" ? body.cooldownSeconds : 60);
-      setNotice(typeof body?.message === "string" && body.message ? body.message : "验证码已发送，请查收邮箱");
+      setNotice(
+        typeof body?.message === "string" && body.message
+          ? formatServerError(body.message)
+          : t("验证码已发送，请查收邮箱"),
+      );
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : "网络连接失败，请稍后重试");
+      setError(err instanceof Error ? formatServerError(err.message) : t("网络连接失败，请稍后重试"));
     } finally {
       setSendingCode(false);
     }
@@ -936,7 +948,7 @@ export default function AuthPortal() {
       if (mode === "register") {
         const res = await fetch("/apis/iam.gamepanel.io/v1/users", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authJsonHeaders(),
           body: JSON.stringify({
             apiVersion: "iam.gamepanel.io/v1",
             kind: "User",
@@ -950,8 +962,8 @@ export default function AuthPortal() {
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const raw = body?.message || body?.error || `注册失败 (${res.status})`;
-          setError(localizeApiError(String(raw), res.status));
+          const raw = body?.message || body?.error || "";
+          setError(formatServerError(String(raw), res.status, t("注册失败")));
           return;
         }
         await loginWithCredentials(username.trim(), password);
@@ -960,7 +972,7 @@ export default function AuthPortal() {
 
       const res = await fetch("/apis/iam.gamepanel.io/v1/passwordresets", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authJsonHeaders(),
         body: JSON.stringify({
           apiVersion: "iam.gamepanel.io/v1",
           kind: "PasswordReset",
@@ -971,17 +983,17 @@ export default function AuthPortal() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const raw = body?.message || body?.error || `重置密码失败 (${res.status})`;
-        setError(localizeApiError(String(raw), res.status));
+        const raw = body?.message || body?.error || "";
+        setError(formatServerError(String(raw), res.status, t("重置密码失败")));
         return;
       }
       setUsername(email.trim());
       setMode("login");
       setPassword("");
       setVerificationCode("");
-      setNotice("密码已重置，请使用新密码登录");
+      setNotice(t("密码已重置，请使用新密码登录"));
     } catch (err) {
-      setError(err instanceof Error ? localizeApiError(err.message) : "网络连接失败，请检查网络后重试");
+      setError(err instanceof Error ? formatServerError(err.message) : t("网络连接失败，请检查网络后重试"));
     } finally {
       setLoading(false);
     }
@@ -1190,7 +1202,7 @@ export default function AuthPortal() {
               className="inline-flex items-center gap-1.5 transition hover:opacity-100 hover:underline"
             >
               <Monitor className="h-[13.5px] w-[13.5px] opacity-80" />
-              <span>下载桌面端</span>
+              <span>{t("下载桌面端")}</span>
             </a>
             <span className="opacity-40">·</span>
             <a
@@ -1200,7 +1212,7 @@ export default function AuthPortal() {
               className="inline-flex items-center gap-1.5 transition hover:opacity-100 hover:underline"
             >
               <FileText className="h-[13.5px] w-[13.5px] opacity-80" />
-              <span>更新日志</span>
+              <span>{t("更新日志")}</span>
             </a>
             <span className="opacity-40">·</span>
             <a

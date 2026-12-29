@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import { Card, CardHeader, Switch, focusRing } from "../ui";
 import { useServerShell } from "./api";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*[a-zA-Z]|\[\d+(?:;\d+)*m/g, "");
@@ -57,18 +58,19 @@ function trimChunksToMaxLines(chunks: LogChunk[], maxLines: number, nextId: () =
 type StreamState = "connecting" | "live" | "offline";
 
 function LiveDot({ state, running }: { state: StreamState; running: boolean }) {
+  const { t } = useWebI18n();
   if (!running && state !== "live") {
     return (
       <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#8A90A6]" aria-live="polite">
         <span className="h-1.5 w-1.5 rounded-full bg-[#8A90A6]" aria-hidden />
-        已停止
+        {t("已停止")}
       </span>
     );
   }
   const map: Record<StreamState, { dot: string; text: string; label: string }> = {
-    live: { dot: "bg-[#1F9D55] animate-pulse", text: "text-[#1F7A45]", label: "实时" },
-    connecting: { dot: "bg-[#B54708]", text: "text-[#B54708]", label: "连接中" },
-    offline: { dot: "bg-[#8A90A6]", text: "text-[#8A90A6]", label: "已断开" },
+    live: { dot: "bg-[#1F9D55] animate-pulse", text: "text-[#1F7A45]", label: t("实时") },
+    connecting: { dot: "bg-[#B54708]", text: "text-[#B54708]", label: t("连接中") },
+    offline: { dot: "bg-[#8A90A6]", text: "text-[#8A90A6]", label: t("已断开") },
   };
   const s = map[state];
   return (
@@ -86,6 +88,7 @@ export function ConsoleTab({
   name: string;
   running?: boolean;
 }) {
+  const { t, tf } = useWebI18n();
   const { streamLogs } = useServerShell(name);
   const autoScrollId = useId();
   const [chunks, setChunks] = useState<LogChunk[]>([]);
@@ -164,7 +167,7 @@ export function ConsoleTab({
         }, ctrl.signal);
       } catch (err) {
         if (ctrl.signal.aborted) return;
-        setError(err instanceof Error ? err.message : "读取日志失败");
+        setError(err instanceof Error ? err.message : t("读取日志失败"));
       }
       if (ctrl.signal.aborted) return;
       // stream ended: container stopped or restarted — retry while the server should be running
@@ -177,7 +180,7 @@ export function ConsoleTab({
       ctrl.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [streamLogs, running, session]);
+  }, [streamLogs, running, session, t]);
 
   useLayoutEffect(() => {
     if (autoScroll && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -205,14 +208,14 @@ export function ConsoleTab({
   }
 
   const placeholder =
-    error ? `读取日志失败：${error}` : state === "connecting" ? "正在连接日志…" : running ? "暂无日志输出" : "服务器未运行";
+    error ? tf("读取日志失败：{error}", { error }) : state === "connecting" ? t("正在连接日志…") : running ? t("暂无日志输出") : t("服务器未运行");
 
   return (
     <Card className="overflow-hidden">
       <CardHeader
         title={
           <span className="inline-flex flex-wrap items-center gap-3">
-            <span>服务器日志</span>
+            <span>{t("服务器日志")}</span>
             <LiveDot state={state} running={running} />
             {running && state === "offline" && (
               <button
@@ -229,7 +232,7 @@ export function ConsoleTab({
                 )}
               >
                 <RotateCw className="h-3.5 w-3.5" aria-hidden />
-                重连
+                {t("重连")}
               </button>
             )}
           </span>
@@ -237,7 +240,7 @@ export function ConsoleTab({
         actions={
           <div className="inline-flex items-center gap-2.5">
             <label htmlFor={autoScrollId} className="cursor-pointer select-none text-[13px] text-[#5B6075]">
-              自动滚动
+              {t("自动滚动")}
             </label>
             <Switch id={autoScrollId} checked={autoScroll} onChange={handleAutoScrollChange} />
           </div>
@@ -246,7 +249,7 @@ export function ConsoleTab({
       <div className="p-2.5 sm:p-5">
         <pre
           ref={logRef}
-          aria-label="服务器日志"
+          aria-label={t("服务器日志")}
           tabIndex={0}
           className={cx(
             "h-[min(58dvh,440px)] overflow-auto [overflow-anchor:none] rounded-[12px] bg-[#F7F8FC] px-3 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-all text-[#14161F] sm:h-[440px] sm:rounded-[16px] sm:px-5 sm:py-4 sm:text-[12.5px]",

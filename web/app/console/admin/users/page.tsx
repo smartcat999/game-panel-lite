@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Ban, Bell, CheckCircle2, Cpu, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
+import { useWebI18n, trWeb, trfWeb } from "../../../lib/i18n";
 import { isSameDisplayIdentifier } from "../../lib/format";
 import { errorMessage } from "../../lib/session";
 import type { GlobalRoleItem, PolicyRule, UserItem } from "../../lib/types";
@@ -152,15 +153,15 @@ function groupRoleRulesByModule(rules?: PolicyRule[]): GroupedModulePermission[]
     for (const rawRes of rule.resources || []) {
       if (!rawRes) continue;
       if (rawRes === "*") {
-        const apiLabel =
+        const apiKey =
           !rule.apiGroups || rule.apiGroups.includes("*")
             ? "全平台全部资源"
             : rule.apiGroups.includes("registry.gamepanel.io")
               ? "制品仓库全部资源"
               : "全部资源";
-        const key = `*:${apiLabel}`;
+        const key = `*:${apiKey}`;
         const prev = map.get(key) || {
-          module: apiLabel,
+          module: trWeb(apiKey),
           subs: new Set<string>(),
           scopedNames: new Set<string>(),
           caps: [],
@@ -170,7 +171,7 @@ function groupRoleRulesByModule(rules?: PolicyRule[]): GroupedModulePermission[]
         continue;
       }
       const [base, sub] = rawRes.split("/", 2);
-      const moduleName = BASE_RESOURCE_LABELS[base] || base;
+      const moduleName = BASE_RESOURCE_LABELS[base] ? trWeb(BASE_RESOURCE_LABELS[base]) : base;
       const prev = map.get(base) || {
         module: moduleName,
         subs: new Set<string>(),
@@ -178,7 +179,7 @@ function groupRoleRulesByModule(rules?: PolicyRule[]): GroupedModulePermission[]
         caps: [],
       };
       if (sub) {
-        prev.subs.add(SUBRESOURCE_LABELS[sub] || sub);
+        prev.subs.add(SUBRESOURCE_LABELS[sub] ? trWeb(SUBRESOURCE_LABELS[sub]) : sub);
       }
       for (const n of scoped) prev.scopedNames.add(n);
       prev.caps = mergeCapabilities(prev.caps, caps);
@@ -188,8 +189,8 @@ function groupRoleRulesByModule(rules?: PolicyRule[]): GroupedModulePermission[]
 
   return Array.from(map.entries()).map(([key, item]) => {
     const parts: string[] = [];
-    if (item.subs.size > 0) parts.push(`含${Array.from(item.subs).join("、")}`);
-    if (item.scopedNames.size > 0) parts.push(`仅限 ${Array.from(item.scopedNames).join(", ")}`);
+    if (item.subs.size > 0) parts.push(trfWeb("含{items}", { items: Array.from(item.subs).join(trWeb("、")) }));
+    if (item.scopedNames.size > 0) parts.push(trfWeb("仅限 {items}", { items: Array.from(item.scopedNames).join(", ") }));
     return {
       key,
       module: item.module,
@@ -204,20 +205,20 @@ function classifyRoleAccess(rules?: PolicyRule[]): {
   tone: "accent" | "warning" | "neutral";
 } {
   const allVerbs = (rules || []).flatMap((r) => r.verbs || []);
-  if (allVerbs.includes("*")) return { label: "完全控制", tone: "accent" };
+  if (allVerbs.includes("*")) return { label: trWeb("完全控制"), tone: "accent" };
   if (allVerbs.some((v) => v === "create" || v === "update" || v === "patch" || v === "delete")) {
-    return { label: "读写变更", tone: "warning" };
+    return { label: trWeb("读写变更"), tone: "warning" };
   }
-  return { label: "只读访问", tone: "neutral" };
+  return { label: trWeb("只读访问"), tone: "neutral" };
 }
 
 function summarizeRoleScope(rules?: PolicyRule[]): string {
   const grouped = groupRoleRulesByModule(rules);
-  if (grouped.length === 0) return "无权限策略";
+  if (grouped.length === 0) return trWeb("无权限策略");
   if (grouped.some((g) => g.key.startsWith("*:"))) {
-    return grouped[0].module === "全平台全部资源" ? "全部资源" : grouped[0].module;
+    return grouped[0].key === "*:全平台全部资源" ? trWeb("全部资源") : grouped[0].module;
   }
-  return `覆盖 ${grouped.length} 个模块`;
+  return trfWeb("覆盖 {count} 个模块", { count: grouped.length });
 }
 
 const USER_STATE: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -233,6 +234,7 @@ function RolePolicyDrawer({
   role: GlobalRoleItem | null;
   onClose: () => void;
 }) {
+  const { t } = useWebI18n();
   const [mode, setMode] = useState<"readable" | "raw">("readable");
 
   useEffect(() => {
@@ -269,14 +271,14 @@ function RolePolicyDrawer({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={meta?.title || role.metadata.name}
+        aria-label={meta ? t(meta.title) : role.metadata.name}
         onClick={(e) => e.stopPropagation()}
         className="gp-drawer-in flex h-full w-[min(480px,100vw)] flex-col border-l border-[#E3E6F2] bg-[#FAFBFD] shadow-2xl"
       >
         <div className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[#E6E8F0] bg-white px-5">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate text-sm font-semibold text-[#14161F]">
-              {meta?.title || role.metadata.name}
+              {meta ? t(meta.title) : role.metadata.name}
             </h3>
             <span className="shrink-0 rounded bg-[#F1F3FB] px-1.5 py-0.5 font-mono text-[11px] text-[#5B6075]">
               {role.metadata.name}
@@ -284,7 +286,7 @@ function RolePolicyDrawer({
           </div>
           <button
             type="button"
-            aria-label="关闭角色详情"
+            aria-label={t("关闭角色详情")}
             onClick={onClose}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]"
           >
@@ -302,20 +304,20 @@ function RolePolicyDrawer({
                     : "bg-[#F1F5F9] text-[#475569]"
                 }`}
               >
-                {category === "human" ? "用户角色" : "系统组件"}
+                {category === "human" ? t("用户角色") : t("系统组件")}
               </span>
               <span className="rounded bg-[#F4F6FB] px-1.5 py-0.5 text-[11px] font-medium text-[#5B6075]">
-                系统内置 · 只读
+                {t("系统内置 · 只读")}
               </span>
               <span className="ml-auto tabular-nums text-[#8A90A6]">{scopeText}</span>
             </div>
             <p className="mt-2.5 leading-relaxed text-[#4B556B]">
-              {meta?.desc || role.description || "暂无角色用途说明。"}
+              {meta ? t(meta.desc) : role.description || t("暂无角色用途说明。")}
             </p>
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#3D4258]">权限明细</span>
+            <span className="font-semibold text-[#3D4258]">{t("权限明细")}</span>
             <div className="inline-flex rounded-lg bg-[#EEF0F7]/90 p-0.5 text-[11px]">
               <button
                 type="button"
@@ -326,7 +328,7 @@ function RolePolicyDrawer({
                     : "text-[#697089] hover:text-[#14161F]"
                 }`}
               >
-                按模块视图
+                {t("按模块视图")}
               </button>
               <button
                 type="button"
@@ -337,14 +339,14 @@ function RolePolicyDrawer({
                     : "text-[#697089] hover:text-[#14161F]"
                 }`}
               >
-                原始 RBAC
+                {t("原始 RBAC")}
               </button>
             </div>
           </div>
 
           {rules.length === 0 ? (
             <div className="rounded-xl border border-[#EEF0F7] bg-white p-6 text-center text-[#8A90A6]">
-              该角色暂未配置任何权限策略
+              {t("该角色暂未配置任何权限策略")}
             </div>
           ) : mode === "readable" ? (
             <div className="divide-y divide-[#EEF0F7] overflow-hidden rounded-xl border border-[#EEF0F7] bg-white">
@@ -367,7 +369,7 @@ function RolePolicyDrawer({
                         key={cap}
                         className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${capBadgeCls(cap)}`}
                       >
-                        {cap}
+                        {t(cap)}
                       </span>
                     ))}
                   </div>
@@ -412,6 +414,7 @@ function RolePolicyDrawer({
 
 export default function AdminUsersPage() {
   const { users, globalRoles, globalRoleBindings, userName, loading, apiFetch, toast, reload, capabilities } = useConsole();
+  const { t, tf } = useWebI18n();
   const router = useRouter();
   const hasMultiTenant = Boolean(capabilities.features.multiTenant);
   const hasAlerts = Boolean(capabilities.features.alerts);
@@ -472,17 +475,17 @@ export default function AdminUsersPage() {
     const title = notifyTitle.trim();
     const content = notifyContent.trim();
     if (!title || !content) {
-      toast("error", "请填写通知标题与通知内容");
+      toast("error", t("请填写通知标题与通知内容"));
       return;
     }
     setNotifyBusy(true);
     try {
       const endpointUser = notifyTarget === "*" ? userName || "admin" : notifyTarget;
       const actionLabelMap: Record<string, string> = {
-        "/console": "前往服务器列表",
-        "/console?to=usage": "查看用量配额",
-        "/console?to=events": "查看审计告警",
-        "/console/settings": "前往个人设置",
+        "/console": t("前往服务器列表"),
+        "/console?to=usage": t("查看用量配额"),
+        "/console?to=events": t("查看审计告警"),
+        "/console/settings": t("前往个人设置"),
       };
       const res = await apiFetch(
         `/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(endpointUser)}/messages`,
@@ -495,25 +498,28 @@ export default function AdminUsersPage() {
             title,
             content,
             actionUrl: notifyActionUrl || undefined,
-            actionLabel: notifyActionUrl ? actionLabelMap[notifyActionUrl] || "前往查看" : undefined,
+            actionLabel: notifyActionUrl ? actionLabelMap[notifyActionUrl] || t("前往查看") : undefined,
           }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "发送消息通知失败"));
-      toast("success", notifyTarget === "*" ? "已向全体用户发送消息通知" : `已向用户 ${notifyTarget} 发送消息通知`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("发送消息通知失败")));
+      toast(
+        "success",
+        notifyTarget === "*" ? t("已向全体用户发送消息通知") : tf("已向用户 {user} 发送消息通知", { user: notifyTarget }),
+      );
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("gp:messages-updated"));
       }
       setNotifyBusy(false);
       setNotifyOpen(false);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "发送消息通知失败");
+      toast("error", err instanceof Error ? err.message : t("发送消息通知失败"));
       setNotifyBusy(false);
     }
   }
 
   const editEmailError = validateEmail(editEmail);
-  const editPasswordError = editNewPassword && editNewPassword.length < 8 ? "新密码至少 8 位" : "";
+  const editPasswordError = editNewPassword && editNewPassword.length < 8 ? t("新密码至少 8 位") : "";
 
   const visibleRoles = useMemo(() => {
     const order = ["platform-admin", "authenticated-user", "node-agent", "registry-worker", "gateway-agent"];
@@ -540,15 +546,15 @@ export default function AdminUsersPage() {
           : "human");
       if (roleCategoryFilter !== "all" && cat !== roleCategoryFilter) return false;
       if (!q) return true;
-      const title = (meta?.title || "").toLowerCase();
-      const desc = (meta?.desc || r.description || "").toLowerCase();
+      const title = (meta ? t(meta.title) : "").toLowerCase();
+      const desc = (meta ? t(meta.desc) : r.description || "").toLowerCase();
       return (
         r.metadata.name.toLowerCase().includes(q) ||
         title.includes(q) ||
         desc.includes(q)
       );
     });
-  }, [visibleRoles, roleCategoryFilter, searchQuery]);
+  }, [visibleRoles, roleCategoryFilter, searchQuery, t]);
 
   const adminBindingsByUser = useCallback(
     (uname: string) =>
@@ -617,16 +623,18 @@ export default function AdminUsersPage() {
         method: "PATCH",
         body: JSON.stringify({ spec: specPatch }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "保存用户资料失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, t("保存用户资料失败")));
       toast(
         "success",
-        editNewPassword.trim() ? `已更新用户 ${uname} 的资料并重置密码` : `已更新用户 ${uname} 的资料`,
+        editNewPassword.trim()
+          ? tf("已更新用户 {user} 的资料并重置密码", { user: uname })
+          : tf("已更新用户 {user} 的资料", { user: uname }),
       );
       setEditBusy(false);
       closeEditUser();
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "保存用户资料失败");
+      toast("error", err instanceof Error ? err.message : t("保存用户资料失败"));
       setEditBusy(false);
     }
   }
@@ -646,7 +654,7 @@ export default function AdminUsersPage() {
                 method: "DELETE",
               },
             );
-            if (!res.ok) throw new Error(await errorMessage(res, "取消管理员权限失败"));
+            if (!res.ok) throw new Error(await errorMessage(res, t("取消管理员权限失败")));
           } else {
             const res = await apiFetch(
               `/apis/iam.gamepanel.io/v1/globalrolebindings/${encodeURIComponent(b.metadata.name)}`,
@@ -655,10 +663,10 @@ export default function AdminUsersPage() {
                 body: JSON.stringify({ ...b, subjects: rest }),
               },
             );
-            if (!res.ok) throw new Error(await errorMessage(res, "取消管理员权限失败"));
+            if (!res.ok) throw new Error(await errorMessage(res, t("取消管理员权限失败")));
           }
         }
-        toast("success", `已取消 ${uname} 的平台管理员权限`);
+        toast("success", tf("已取消 {user} 的平台管理员权限", { user: uname }));
       } else {
         const bindingName = `${uname}-platform-admin`;
         const res = await apiFetch("/apis/iam.gamepanel.io/v1/globalrolebindings", {
@@ -671,21 +679,21 @@ export default function AdminUsersPage() {
             subjects: [{ kind: "User", name: uname }],
           }),
         });
-        if (!res.ok) throw new Error(await errorMessage(res, "授予管理员权限失败"));
-        toast("success", `已将 ${uname} 设为平台管理员`);
+        if (!res.ok) throw new Error(await errorMessage(res, t("授予管理员权限失败")));
+        toast("success", tf("已将 {user} 设为平台管理员", { user: uname }));
       }
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "修改管理员权限失败");
+      toast("error", err instanceof Error ? err.message : t("修改管理员权限失败"));
     } finally {
       setRoleBusy(null);
     }
   }
 
   const errors = {
-    name: validateName(name, "用户名"),
+    name: validateName(name, t("用户名")),
     email: validateEmail(email),
-    password: !password ? "请设置初始密码" : password.length < 8 ? "密码至少 8 位" : "",
+    password: !password ? t("请设置初始密码") : password.length < 8 ? t("密码至少 8 位") : "",
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
@@ -709,11 +717,16 @@ export default function AdminUsersPage() {
           spec: { ...u.spec, state: nextState },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "更新用户状态失败"));
-      toast("success", `用户 ${u.metadata.name} 已${nextState === "Active" ? "启用" : "停用"}`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("更新用户状态失败")));
+      toast(
+        "success",
+        nextState === "Active"
+          ? tf("用户 {user} 已启用", { user: u.metadata.name })
+          : tf("用户 {user} 已停用", { user: u.metadata.name }),
+      );
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "更新用户状态失败");
+      toast("error", err instanceof Error ? err.message : t("更新用户状态失败"));
     } finally {
       setStateBusy(null);
     }
@@ -725,12 +738,12 @@ export default function AdminUsersPage() {
     setDeleting(true);
     try {
       const res = await apiFetch(`/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(uname)}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除用户失败"));
-      toast("success", `用户 ${uname} 已删除`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("删除用户失败")));
+      toast("success", tf("用户 {user} 已删除", { user: uname }));
       setDeleteTarget(null);
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除用户失败");
+      toast("error", err instanceof Error ? err.message : t("删除用户失败"));
     } finally {
       setDeleting(false);
     }
@@ -752,13 +765,13 @@ export default function AdminUsersPage() {
           spec: { email: email.trim(), password, state: "Active" },
         }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "创建用户失败，请检查填写内容后重试"));
-      toast("success", `用户 ${username} 已创建`);
+      if (!res.ok) throw new Error(await errorMessage(res, t("创建用户失败，请检查填写内容后重试")));
+      toast("success", tf("用户 {user} 已创建", { user: username }));
       setBusy(false);
       close();
       await reload();
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "创建用户失败");
+      toast("error", err instanceof Error ? err.message : t("创建用户失败"));
       setBusy(false);
     }
   }
@@ -768,15 +781,15 @@ export default function AdminUsersPage() {
       {/* Locked PageHeader: exact same structure across both tabs */}
       <PageHeader
         mobileStackActions={hasAlerts}
-        title={hasMultiTenant ? "用户与组织" : "用户权限"}
+        title={hasMultiTenant ? t("用户与组织") : t("用户权限")}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
             <span>
-              平台账号 <strong className="font-semibold text-[#14161F]">{users.length}</strong>
+              {t("平台账号")} <strong className="font-semibold text-[#14161F]">{users.length}</strong>
             </span>
             <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
             <span>
-              全局角色{" "}
+              {t("全局角色")}{" "}
               <strong className="font-semibold text-[#14161F]">{visibleRoles.length}</strong>
             </span>
           </span>
@@ -785,11 +798,11 @@ export default function AdminUsersPage() {
           <div className="flex flex-wrap items-center gap-2">
             {hasAlerts && (
               <Button variant="secondary" icon={<Bell className="h-4 w-4" />} onClick={() => openSendNotify("*")}>
-                发送通知
+                {t("发送通知")}
               </Button>
             )}
             <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
-              新建用户
+              {t("新建用户")}
             </Button>
           </div>
         }
@@ -797,23 +810,23 @@ export default function AdminUsersPage() {
 
       <PageTabs<"users" | "roles" | "tenants" | "metering">
         className="mb-5"
-        label="用户与组织视图切换"
+        label={t("用户与组织视图切换")}
         value={activeTab}
-        onChange={(t) => {
-          if (t === "tenants") {
+        onChange={(nextTab) => {
+          if (nextTab === "tenants") {
             router.push("/console/admin/tenants");
             return;
           }
-          if (t === "metering") {
+          if (nextTab === "metering") {
             router.push("/console/admin/tenants?tab=metering");
             return;
           }
-          setActiveTab(t);
+          setActiveTab(nextTab);
           setSearchQuery("");
           if (typeof window !== "undefined") {
             const sp = new URLSearchParams(window.location.search);
-            if (t === "users") sp.delete("tab");
-            else sp.set("tab", t);
+            if (nextTab === "users") sp.delete("tab");
+            else sp.set("tab", nextTab);
             const qs = sp.toString();
             window.history.replaceState(
               window.history.state,
@@ -823,39 +836,39 @@ export default function AdminUsersPage() {
           }
         }}
         items={[
-          { value: "users", label: "平台用户" },
-          { value: "roles", label: "全局角色" },
+          { value: "users", label: t("平台用户") },
+          { value: "roles", label: t("全局角色") },
           ...(hasMultiTenant
             ? [
-                { value: "tenants" as const, label: "工作区" },
-                { value: "metering" as const, label: "用量计量" },
+                { value: "tenants" as const, label: t("工作区") },
+                { value: "metering" as const, label: t("用量计量") },
               ]
             : []),
         ]}
       />
 
-      <search aria-label="用户与角色筛选" className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+      <search aria-label={t("用户与角色筛选")} className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-1">
           {activeTab === "users" ? (
             <Segmented
-              label="按角色筛选用户"
+              label={t("按角色筛选用户")}
               value={roleFilter}
               onChange={(v) => setRoleFilter(v as "all" | "admin" | "member")}
               items={[
-                { value: "all", label: "全部" },
-                { value: "admin", label: "平台管理员" },
-                { value: "member", label: "普通用户" },
+                { value: "all", label: t("全部") },
+                { value: "admin", label: t("平台管理员") },
+                { value: "member", label: t("普通用户") },
               ]}
             />
           ) : (
             <Segmented
-              label="按分类筛选角色"
+              label={t("按分类筛选角色")}
               value={roleCategoryFilter}
               onChange={(v) => setRoleCategoryFilter(v as "all" | RoleCategory)}
               items={[
-                { value: "all", label: "全部" },
-                { value: "human", label: "用户角色" },
-                { value: "system", label: "系统组件" },
+                { value: "all", label: t("全部") },
+                { value: "human", label: t("用户角色") },
+                { value: "system", label: t("系统组件") },
               ]}
             />
           )}
@@ -869,8 +882,8 @@ export default function AdminUsersPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               activeTab === "users"
-                ? "搜索用户名、显示名或邮箱..."
-                : "搜索角色名称、标识或用途..."
+                ? t("搜索用户名、显示名或邮箱...")
+                : t("搜索角色名称、标识或用途...")
             }
             className="pl-10"
           />
@@ -890,21 +903,21 @@ export default function AdminUsersPage() {
             <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
               <EmptyState
                 image={null}
-                title={users.length === 0 ? "还没有用户" : "没有匹配的用户"}
+                title={users.length === 0 ? t("还没有用户") : t("没有匹配的用户")}
                 body={
                   users.length === 0
-                    ? "创建账号后，用户即可登录控制台。"
-                    : "请尝试调整搜索关键词或角色筛选条件。"
+                    ? t("创建账号后，用户即可登录控制台。")
+                    : t("请尝试调整搜索关键词或角色筛选条件。")
                 }
               />
             </div>
           ) : (
             <div className="gp-content-in flex-1">
               <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_110px_220px] md:items-center md:gap-4">
-                <span>账号信息</span>
-                <span>平台角色</span>
-                <span>状态</span>
-                <span className="text-right">操作</span>
+                <span>{t("账号信息")}</span>
+                <span>{t("平台角色")}</span>
+                <span>{t("状态")}</span>
+                <span className="text-right">{t("操作")}</span>
               </div>
               <ul className="divide-y divide-[#EEF0F7]">
                 {filteredUsers.map((u) => {
@@ -933,16 +946,16 @@ export default function AdminUsersPage() {
                                   ? `${u.spec.displayName.trim()} (${u.metadata.name})`
                                   : u.spec?.displayName?.trim() || u.metadata.name}
                               </span>
-                              {isSelf && <span className="text-xs text-[#8A90A6]">· 当前账号</span>}
+                              {isSelf && <span className="text-xs text-[#8A90A6]">· {t("当前账号")}</span>}
                             </div>
                             <div className="truncate text-xs text-[#8A90A6]">
-                              {u.spec?.email || "未填写邮箱"}
+                              {u.spec?.email || t("未填写邮箱")}
                             </div>
                           </div>
                         </div>
 
                         <div className="shrink-0 md:order-3">
-                          <Badge tone={st.tone}>{st.label}</Badge>
+                          <Badge tone={st.tone}>{t(st.label)}</Badge>
                         </div>
                       </div>
 
@@ -952,11 +965,11 @@ export default function AdminUsersPage() {
                             <>
                               <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gp-accent)]" />
                               <span className="font-medium text-[#14161F]">
-                                {isBuiltInAdmin ? "内置管理员" : "平台管理员"}
+                                {isBuiltInAdmin ? t("内置管理员") : t("平台管理员")}
                               </span>
                             </>
                           ) : (
-                            <span className="text-[#5B6075]">普通用户</span>
+                            <span className="text-[#5B6075]">{t("普通用户")}</span>
                           )}
                         </div>
 
@@ -968,27 +981,27 @@ export default function AdminUsersPage() {
                             disabled={roleBusy === u.metadata.name}
                             onClick={() => void togglePlatformAdmin(u)}
                           >
-                            {isPlatformAdmin ? "取消管理员" : "设为管理员"}
+                            {isPlatformAdmin ? t("取消管理员") : t("设为管理员")}
                           </Button>
                         )}
                         <IconButton
-                          label={`编辑用户 ${u.metadata.name} 资料与密码`}
+                          label={tf("编辑用户 {user} 资料与密码", { user: u.metadata.name })}
                           onClick={() => openEditUser(u)}
                         >
                           <Pencil className="h-4 w-4" />
                         </IconButton>
                         <MoreMenu
-                          label={`更多操作 (${u.metadata.name})`}
+                          label={tf("更多操作 ({user})", { user: u.metadata.name })}
                           items={[
                             {
-                              label: "发送消息通知",
+                              label: t("发送消息通知"),
                               icon: <Bell className="h-4 w-4" />,
                               onSelect: () => openSendNotify(u.metadata.name),
                             },
                             ...(!isSelf && !isBuiltInAdmin
                               ? [
                                   {
-                                    label: disabled ? "启用账号" : "停用账号",
+                                    label: disabled ? t("启用账号") : t("停用账号"),
                                     icon: disabled ? (
                                       <CheckCircle2 className="h-4 w-4 text-[#1F9D55]" />
                                     ) : (
@@ -998,7 +1011,7 @@ export default function AdminUsersPage() {
                                     onSelect: () => void toggleUserState(u),
                                   },
                                   {
-                                    label: "删除用户",
+                                    label: t("删除用户"),
                                     icon: <Trash2 className="h-4 w-4" />,
                                     danger: true,
                                     onSelect: () => setDeleteTarget(u),
@@ -1025,18 +1038,18 @@ export default function AdminUsersPage() {
           <div className="flex flex-1 items-center justify-center sm:min-h-[380px]">
             <EmptyState
               image={null}
-              title={visibleRoles.length === 0 ? "还没有全局角色" : "没有匹配的全局角色"}
-              body="请尝试切换身份类型筛选或更换搜索关键词。"
+              title={visibleRoles.length === 0 ? t("还没有全局角色") : t("没有匹配的全局角色")}
+              body={t("请尝试切换身份类型筛选或更换搜索关键词。")}
             />
           </div>
         ) : (
           <div className="gp-content-in flex-1">
             <div className="hidden grid-cols-[minmax(0,1.9fr)_100px_104px_124px_72px] items-center gap-4 border-b border-[#EEF0F7] bg-[#FAFBFD]/70 px-5 py-2.5 text-xs font-medium text-[#697089] lg:grid">
-              <span>角色名称</span>
-              <span>身份类型</span>
-              <span>最高权限</span>
-              <span>覆盖范围</span>
-              <span className="text-right">操作</span>
+              <span>{t("角色名称")}</span>
+              <span>{t("身份类型")}</span>
+              <span>{t("最高权限")}</span>
+              <span>{t("覆盖范围")}</span>
+              <span className="text-right">{t("操作")}</span>
             </div>
             <div className="divide-y divide-[#EEF0F7]">
               {filteredRoles.map((r) => {
@@ -1072,18 +1085,18 @@ export default function AdminUsersPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-[13.5px] font-semibold text-[#14161F]">
-                            {meta?.title || r.metadata.name}
+                            {meta ? t(meta.title) : r.metadata.name}
                           </span>
                           <span className="shrink-0 font-mono text-xs text-[#8A90A6]">
                             {r.metadata.name}
                           </span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-[#697089]">
-                          {meta?.desc || r.description || "暂无描述"}
+                          {meta ? t(meta.desc) : r.description || t("暂无描述")}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] lg:hidden">
                           <span className="rounded bg-[#F2F4FA] px-1.5 py-0.5 text-[#4B556B]">
-                            {category === "human" ? "用户角色" : "系统组件"}
+                            {category === "human" ? t("用户角色") : t("系统组件")}
                           </span>
                           <Badge tone={access.tone}>{access.label}</Badge>
                           <span className="text-[#5B6075]">{scopeSummary}</span>
@@ -1092,7 +1105,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     <div className="hidden whitespace-nowrap text-xs text-[#4B556B] lg:block">
-                      {category === "human" ? "用户角色" : "系统组件"}
+                      {category === "human" ? t("用户角色") : t("系统组件")}
                     </div>
 
                     <div className="hidden lg:block">
@@ -1104,7 +1117,7 @@ export default function AdminUsersPage() {
                     </div>
 
                     <div className="text-right text-xs font-medium text-[#697089] transition-colors group-hover:text-[var(--gp-accent)]">
-                      详情 →
+                      {t("详情")} →
                     </div>
                   </div>
                 );
@@ -1119,20 +1132,20 @@ export default function AdminUsersPage() {
       <Modal
         open={open}
         onClose={close}
-        title="新建用户"
+        title={t("新建用户")}
         footer={
           <>
             <Button variant="ghost" onClick={close}>
-              取消
+              {t("取消")}
             </Button>
             <Button variant="primary" type="submit" form="create-user" loading={busy}>
-              创建
+              {t("创建")}
             </Button>
           </>
         }
       >
         <form id="create-user" onSubmit={submit} noValidate className="space-y-4">
-          <Field label="用户名" htmlFor="u-name" error={touched ? errors.name : ""} hint="小写字母、数字和短横线">
+          <Field label={t("用户名")} htmlFor="u-name" error={touched ? errors.name : ""} hint={t("小写字母、数字和短横线")}>
             <Input
               id="u-name"
               value={name}
@@ -1141,7 +1154,7 @@ export default function AdminUsersPage() {
               placeholder="alice"
             />
           </Field>
-          <Field label="邮箱" htmlFor="u-email" error={touched ? errors.email : ""}>
+          <Field label={t("邮箱")} htmlFor="u-email" error={touched ? errors.email : ""}>
             <Input
               id="u-email"
               type="email"
@@ -1151,7 +1164,7 @@ export default function AdminUsersPage() {
               placeholder="alice@example.com"
             />
           </Field>
-          <Field label="初始密码" htmlFor="u-pass" error={touched ? errors.password : ""} hint="至少 8 位">
+          <Field label={t("初始密码")} htmlFor="u-pass" error={touched ? errors.password : ""} hint={t("至少 8 位")}>
             <Input
               id="u-pass"
               type="password"
@@ -1166,11 +1179,11 @@ export default function AdminUsersPage() {
       <Modal
         open={!!editUser}
         onClose={closeEditUser}
-        title={`编辑用户「${editUser?.metadata.name || ""}」`}
+        title={tf("编辑用户「{user}」", { user: editUser?.metadata.name || "" })}
         footer={
           <>
             <Button variant="ghost" onClick={closeEditUser} disabled={editBusy}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -1179,25 +1192,25 @@ export default function AdminUsersPage() {
               loading={editBusy}
               disabled={editBusy || !editUserDirty}
             >
-              保存修改
+              {t("保存修改")}
             </Button>
           </>
         }
       >
         <form id="edit-user-form" onSubmit={(e) => void submitEditUser(e)} noValidate className="space-y-4">
-          <Field label="用户名" htmlFor="eu-name">
+          <Field label={t("用户名")} htmlFor="eu-name">
             <Input id="eu-name" value={editUser?.metadata.name || ""} disabled />
           </Field>
-          <Field label="显示名称（选填）" htmlFor="eu-display">
+          <Field label={t("显示名称（选填）")} htmlFor="eu-display">
             <Input
               id="eu-display"
               value={editDisplayName}
               onChange={(e) => setEditDisplayName(e.target.value)}
-              placeholder={editUser?.metadata.name || "例如：张三"}
+              placeholder={editUser?.metadata.name || t("例如：张三")}
               autoComplete="off"
             />
           </Field>
-          <Field label="邮箱" htmlFor="eu-email" error={editTouched ? editEmailError : ""}>
+          <Field label={t("邮箱")} htmlFor="eu-email" error={editTouched ? editEmailError : ""}>
             <Input
               id="eu-email"
               type="email"
@@ -1208,17 +1221,17 @@ export default function AdminUsersPage() {
             />
           </Field>
           <Field
-            label="重置新密码（选填）"
+            label={t("重置新密码（选填）")}
             htmlFor="eu-pass"
             error={editTouched ? editPasswordError : ""}
-            hint="至少 8 位；重置后该用户需重新登录"
+            hint={t("至少 8 位；重置后该用户需重新登录")}
           >
             <Input
               id="eu-pass"
               type="password"
               value={editNewPassword}
               onChange={(e) => setEditNewPassword(e.target.value)}
-              placeholder="留空不修改密码"
+              placeholder={t("留空不修改密码")}
               autoComplete="new-password"
             />
           </Field>
@@ -1228,11 +1241,11 @@ export default function AdminUsersPage() {
       <Modal
         open={notifyOpen}
         onClose={closeSendNotify}
-        title="发送消息通知"
+        title={t("发送消息通知")}
         footer={
           <>
             <Button variant="ghost" onClick={closeSendNotify} disabled={notifyBusy}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -1241,16 +1254,16 @@ export default function AdminUsersPage() {
               loading={notifyBusy}
               disabled={notifyBusy || !notifyTitle.trim() || !notifyContent.trim()}
             >
-              立即发送
+              {t("立即发送")}
             </Button>
           </>
         }
       >
         <form id="send-notify-form" onSubmit={(e) => void submitSendNotify(e)} noValidate className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="接收对象" htmlFor="sn-target">
+            <Field label={t("接收对象")} htmlFor="sn-target">
               <Select id="sn-target" value={notifyTarget} onChange={(e) => setNotifyTarget(e.target.value)}>
-                <option value="*">全体用户（全员广播）</option>
+                <option value="*">{t("全体用户（全员广播）")}</option>
                 {users.map((u) => (
                   <option key={u.metadata.name} value={u.metadata.name}>
                     {u.spec?.displayName?.trim() && !isSameDisplayIdentifier(u.spec.displayName, u.metadata.name)
@@ -1260,40 +1273,40 @@ export default function AdminUsersPage() {
                 ))}
               </Select>
             </Field>
-            <Field label="通知类型" htmlFor="sn-category">
+            <Field label={t("通知类型")} htmlFor="sn-category">
               <Select id="sn-category" value={notifyCategory} onChange={(e) => setNotifyCategory(e.target.value)}>
-                <option value="system">系统通知</option>
-                <option value="quota">配额通知</option>
-                <option value="member">成员权限</option>
-                <option value="backup">备份任务</option>
+                <option value="system">{t("系统通知")}</option>
+                <option value="quota">{t("配额通知")}</option>
+                <option value="member">{t("成员权限")}</option>
+                <option value="backup">{t("备份任务")}</option>
               </Select>
             </Field>
           </div>
-          <Field label="通知标题" htmlFor="sn-title">
+          <Field label={t("通知标题")} htmlFor="sn-title">
             <Input
               id="sn-title"
               value={notifyTitle}
               onChange={(e) => setNotifyTitle(e.target.value)}
-              placeholder="例如：今晚 23:00 节点例行维护通知"
+              placeholder={t("例如：今晚 23:00 节点例行维护通知")}
               autoComplete="off"
             />
           </Field>
-          <Field label="通知内容" htmlFor="sn-content">
+          <Field label={t("通知内容")} htmlFor="sn-content">
             <Textarea
               id="sn-content"
               rows={3}
               value={notifyContent}
               onChange={(e) => setNotifyContent(e.target.value)}
-              placeholder="请填写需要告知用户的详细说明..."
+              placeholder={t("请填写需要告知用户的详细说明...")}
             />
           </Field>
-          <Field label="引导跳转页面（选填）" htmlFor="sn-url">
+          <Field label={t("引导跳转页面（选填）")} htmlFor="sn-url">
             <Select id="sn-url" value={notifyActionUrl} onChange={(e) => setNotifyActionUrl(e.target.value)}>
-              <option value="">不设置跳转按钮</option>
-              <option value="/console">前往服务器列表 (/console)</option>
-              <option value="/console?to=usage">查看用量配额 (/console?to=usage)</option>
-              <option value="/console?to=events">查看审计告警 (/console?to=events)</option>
-              <option value="/console/settings">前往个人设置 (/console/settings)</option>
+              <option value="">{t("不设置跳转按钮")}</option>
+              <option value="/console">{t("前往服务器列表 (/console)")}</option>
+              <option value="/console?to=usage">{t("查看用量配额 (/console?to=usage)")}</option>
+              <option value="/console?to=events">{t("查看审计告警 (/console?to=events)")}</option>
+              <option value="/console/settings">{t("前往个人设置 (/console/settings)")}</option>
             </Select>
           </Field>
         </form>
@@ -1301,9 +1314,9 @@ export default function AdminUsersPage() {
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title={`删除用户 ${deleteTarget?.metadata.name || ""}？`}
-        body="删除后该账号无法再登录控制台，且无法恢复。"
-        confirmLabel="删除用户"
+        title={tf("删除用户 {user}？", { user: deleteTarget?.metadata.name || "" })}
+        body={t("删除后该账号无法再登录控制台，且无法恢复。")}
+        confirmLabel={t("删除用户")}
         danger
         loading={deleting}
         onConfirm={() => void confirmDelete()}

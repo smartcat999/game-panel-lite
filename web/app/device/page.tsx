@@ -8,8 +8,10 @@ import { Button, Card, Field, Input, LinkButton, Select, Skeleton } from "../com
 import { clearSession, localizeApiError, readToken, readUserName } from "../console/lib/session";
 import { tenantRoute } from "../console/lib/routes";
 import type { Tenant } from "../console/lib/types";
+import { useWebI18n } from "@/app/lib/i18n";
 
 export default function DeviceAuthorizationPage() {
+  const { t: tr, tf } = useWebI18n();
   const [token, setToken] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
@@ -85,7 +87,7 @@ export default function DeviceAuthorizationPage() {
     if (!token) return;
     const code = deviceCode.trim();
     if (!code) {
-      setError("授权链接缺少参数，请返回客户端重新点击「打开浏览器确认」。");
+      setError(tr("授权链接缺少参数，请返回客户端重新点击「打开浏览器确认」。"));
       return;
     }
     setError(null);
@@ -112,7 +114,7 @@ export default function DeviceAuthorizationPage() {
       }
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const raw = body?.message || body?.error || `操作失败 (${res.status})`;
+        const raw = body?.message || body?.error || tf("操作失败 ({status})", { status: res.status });
         setError(localizeApiError(String(raw), res.status));
         return;
       }
@@ -161,20 +163,20 @@ export default function DeviceAuthorizationPage() {
               </div>
               <div>
                 <h1 className="text-lg font-semibold text-[#14161F]">
-                  {result.status === "Approved" ? "已授权桌面端登录" : "已拒绝本次登录授权"}
+                  {result.status === "Approved" ? tr("已授权桌面端登录") : tr("已拒绝本次登录授权")}
                 </h1>
                 <p className="mt-1.5 text-sm text-[#5B6075]">
                   {result.status === "Approved"
-                    ? "你可以关闭此页面，返回 GamePanel Desktop 继续使用。"
-                    : "本次授权码已失效，客户端不会获得任何登录凭证。"}
+                    ? tr("你可以关闭此页面，返回 GamePanel Desktop 继续使用。")
+                    : tr("本次授权码已失效，客户端不会获得任何登录凭证。")}
                 </p>
               </div>
               <div className="flex justify-center gap-2.5 pt-1">
                 <LinkButton href={tenantRoute(result.tenant || tenant || userName, "/devices")} variant="secondary">
-                  查看我的设备
+                  {tr("查看我的设备")}
                 </LinkButton>
                 <LinkButton href="/console" variant="primary">
-                  进入控制台
+                  {tr("进入控制台")}
                 </LinkButton>
               </div>
             </div>
@@ -185,12 +187,12 @@ export default function DeviceAuthorizationPage() {
               </div>
               <div>
                 <h1 className="text-lg font-semibold text-[#14161F]">
-                  {sessionExpired ? "登录态已过期" : "登录后授权桌面端"}
+                  {sessionExpired ? tr("登录态已过期") : tr("登录后授权桌面端")}
                 </h1>
                 <p className="mt-1.5 text-sm text-[#5B6075]">
                   {sessionExpired
-                    ? "请重新登录 GamePanel Cloud 账号，登录后将自动返回此授权页。"
-                    : "请先登录你的 GamePanel Cloud 账号，再确认本次桌面端登录授权。"}
+                    ? tr("请重新登录 GamePanel Cloud 账号，登录后将自动返回此授权页。")
+                    : tr("请先登录你的 GamePanel Cloud 账号，再确认本次桌面端登录授权。")}
                 </p>
               </div>
               {userCode && (
@@ -200,7 +202,7 @@ export default function DeviceAuthorizationPage() {
               )}
               <div className="flex justify-center">
                 <LinkButton href={loginHref} variant="primary" className="w-full">
-                  {sessionExpired ? "重新登录并继续" : "前往登录"}
+                  {sessionExpired ? tr("重新登录并继续") : tr("前往登录")}
                 </LinkButton>
               </div>
             </div>
@@ -210,26 +212,26 @@ export default function DeviceAuthorizationPage() {
                 <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#EEF1FF] text-[#2B3AE8]">
                   <Laptop className="h-5 w-5" />
                 </div>
-                <h1 className="text-lg font-semibold text-[#14161F]">授权桌面端登录</h1>
+                <h1 className="text-lg font-semibold text-[#14161F]">{tr("授权桌面端登录")}</h1>
                 <p className="mt-1 text-sm text-[#5B6075]">
-                  将以账号 <span className="font-medium text-[#14161F]">{userName}</span> 登录，请核对客户端显示的确认码。
+                  {tr("将以账号")} <span className="font-medium text-[#14161F]">{userName}</span> {tr("登录，请核对客户端显示的确认码。")}
                 </p>
               </div>
 
               {hasUrlUserCode ? (
                 <div className="rounded-xl border border-[#E3E6F2] bg-[#F7F8FC] py-4 text-center">
-                  <div className="text-xs text-[#8A90A6]">客户端确认码</div>
+                  <div className="text-xs text-[#8A90A6]">{tr("客户端确认码")}</div>
                   <div className="mt-1.5 font-mono text-2xl font-semibold tracking-[0.16em] text-[#2B3AE8]">
                     {userCode}
                   </div>
                 </div>
               ) : (
-                <Field label="客户端确认码" htmlFor="device-user-code">
+                <Field label={tr("客户端确认码")} htmlFor="device-user-code">
                   <Input
                     id="device-user-code"
                     value={userCode}
                     onChange={(e) => setUserCode(e.target.value.toUpperCase())}
-                    placeholder="例如：ABCD-EFGH"
+                    placeholder={tr("例如：ABCD-EFGH")}
                     className="font-mono tracking-wider uppercase"
                     required
                   />
@@ -237,7 +239,7 @@ export default function DeviceAuthorizationPage() {
               )}
 
               {tenants.length > 1 && (
-                <Field label="登录工作区" htmlFor="device-tenant">
+                <Field label={tr("登录工作区")} htmlFor="device-tenant">
                   <Select id="device-tenant" value={tenant} onChange={(e) => setTenant(e.target.value)}>
                     {tenants.map((t) => (
                       <option key={t.metadata.name} value={t.metadata.name}>
@@ -250,7 +252,7 @@ export default function DeviceAuthorizationPage() {
 
               {!deviceCode && (
                 <div className="rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] px-3.5 py-2.5 text-xs text-[#D92D20]">
-                  未检测到授权参数，请从桌面端点击「打开浏览器确认」打开此页面。
+                  {tr("未检测到授权参数，请从桌面端点击「打开浏览器确认」打开此页面。")}
                 </div>
               )}
 
@@ -267,7 +269,7 @@ export default function DeviceAuthorizationPage() {
                   className="flex-1"
                   onClick={() => void submitDecision("Denied")}
                 >
-                  拒绝
+                  {tr("拒绝")}
                 </Button>
                 <Button
                   type="submit"
@@ -276,12 +278,12 @@ export default function DeviceAuthorizationPage() {
                   disabled={!deviceCode || !userCode.trim()}
                   className="flex-1"
                 >
-                  确认登录
+                  {tr("确认登录")}
                 </Button>
               </div>
 
               <p className="text-center text-xs text-[#8A90A6]">
-                仅授予本机使用公网联机、大厅与好友权限，可随时在「我的设备」中撤销。
+                {tr("仅授予本机使用公网联机、大厅与好友权限，可随时在「我的设备」中撤销。")}
               </p>
             </form>
           )}

@@ -8,6 +8,7 @@ import { errorMessage } from "../../../lib/session";
 import type { SaveArchiveItem } from "../../../lib/types";
 import { Button, Modal, Segmented } from "../../../../components/console/ui";
 import { formatSaveArchiveDisplayName } from "../../../../components/console/servers/backupUtils";
+import { useWebI18n } from "@/app/lib/i18n";
 
 type DetailTab = "config" | "addons" | "dirs";
 
@@ -28,6 +29,7 @@ export function SaveDetailModal({
   onRestore: (save: SaveArchiveItem) => void;
   onUpdated: (save: SaveArchiveItem) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const { tenant, apiFetch } = useConsole();
   const [detail, setDetail] = useState<SaveArchiveItem | null>(save);
   const [tab, setTab] = useState<DetailTab>("config");
@@ -53,7 +55,7 @@ export function SaveDetailModal({
       setLoading(true);
       try {
         const res = await apiFetch(inspectUrl);
-        if (!res.ok) throw new Error(await errorMessage(res, "获取存档详情失败"));
+        if (!res.ok) throw new Error(await errorMessage(res, t("获取存档详情失败")));
         const data = (await res.json()) as SaveArchiveItem;
         if (!alive) return;
         setDetail(data);
@@ -70,7 +72,7 @@ export function SaveDetailModal({
         }
       } catch (err) {
         if (!alive) return;
-        setError(err instanceof Error ? err.message : "获取存档详情失败");
+        setError(err instanceof Error ? err.message : t("获取存档详情失败"));
         setLoading(false);
       }
     };
@@ -80,7 +82,7 @@ export function SaveDetailModal({
       alive = false;
       if (timer) clearTimeout(timer);
     };
-  }, [save, tenant, apiFetch, onUpdated]);
+  }, [save, tenant, apiFetch, onUpdated, t]);
 
   const active = detail || save;
   const ins = active?.inspection;
@@ -90,20 +92,20 @@ export function SaveDetailModal({
 
   const sizeTitle =
     active && ins?.uncompressedBytes
-      ? `压缩包 ${formatBytes(active.sizeBytes)} · 解压后约 ${formatBytes(ins.uncompressedBytes)}`
+      ? tf("压缩包 {v0} · 解压后约 {v1}", { v0: formatBytes(active.sizeBytes), v1: formatBytes(ins.uncompressedBytes) })
       : undefined;
 
   return (
     <Modal
       open={Boolean(save)}
       onClose={onClose}
-      title={active ? formatSaveArchiveDisplayName(active.displayName, active.sourceName) : "云存档详情"}
+      title={active ? formatSaveArchiveDisplayName(active.displayName, active.sourceName) : t("云存档详情")}
       footer={
         active ? (
           <>
             <Button variant="secondary" onClick={() => onDownload(active)}>
               <Download className="h-4 w-4" />
-              下载存档
+              {t("下载存档")}
             </Button>
             <Button
               variant="primary"
@@ -112,7 +114,7 @@ export function SaveDetailModal({
                 onRestore(active);
               }}
             >
-              恢复到服务器
+              {t("恢复到服务器")}
             </Button>
           </>
         ) : undefined
@@ -122,19 +124,19 @@ export function SaveDetailModal({
         {active && (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-[#F7F8FC] px-4 py-3 sm:grid-cols-4">
             <div className="min-w-0">
-              <dt className="text-[11px] font-medium text-[#8A90A6]">所属游戏</dt>
+              <dt className="text-[11px] font-medium text-[#8A90A6]">{t("所属游戏")}</dt>
               <dd className="mt-0.5 truncate text-[13px] font-medium text-[#14161F]" title={appLabel}>
                 {appLabel}
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[11px] font-medium text-[#8A90A6]">存档来源</dt>
+              <dt className="text-[11px] font-medium text-[#8A90A6]">{t("存档来源")}</dt>
               <dd className="mt-0.5 truncate text-[13px] font-medium text-[#14161F]" title={sourceText}>
                 {sourceText}
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[11px] font-medium text-[#8A90A6]">存档大小</dt>
+              <dt className="text-[11px] font-medium text-[#8A90A6]">{t("存档大小")}</dt>
               <dd
                 className="mt-0.5 truncate text-[13px] font-medium tabular-nums text-[#14161F]"
                 title={sizeTitle}
@@ -143,9 +145,9 @@ export function SaveDetailModal({
               </dd>
             </div>
             <div className="min-w-0">
-              <dt className="text-[11px] font-medium text-[#8A90A6]">包含文件</dt>
+              <dt className="text-[11px] font-medium text-[#8A90A6]">{t("包含文件")}</dt>
               <dd className="mt-0.5 truncate text-[13px] font-medium tabular-nums text-[#14161F]">
-                {ins?.fileCount ? `${ins.fileCount} 个` : loading ? "解析中…" : "—"}
+                {ins?.fileCount ? tf("{fileCount} 个", { fileCount: ins.fileCount }) : loading ? t("解析中…") : "—"}
               </dd>
             </div>
           </dl>
@@ -153,13 +155,13 @@ export function SaveDetailModal({
 
         <Segmented
           size="sm"
-          label="云存档详情视图"
+          label={t("云存档详情视图")}
           value={tab}
           onChange={setTab}
           items={[
-            { value: "config", label: "配置参数" },
-            { value: "addons", label: "模组" },
-            { value: "dirs", label: "目录结构" },
+            { value: "config", label: t("配置参数") },
+            { value: "addons", label: t("模组") },
+            { value: "dirs", label: t("目录结构") },
           ]}
         />
 
@@ -167,7 +169,7 @@ export function SaveDetailModal({
           {loading ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-[#5B6075]">
               <Loader2 className="h-4 w-4 animate-spin text-[#2B3AE8]" />
-              <span>正在按需解析云存档信息...</span>
+              <span>{t("正在按需解析云存档信息...")}</span>
             </div>
           ) : error ? (
             <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[#B42318]">
@@ -175,12 +177,12 @@ export function SaveDetailModal({
             </div>
           ) : ins?.phase === "Skipped" || ins?.phase === "Failed" ? (
             <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[#5B6075]">
-              {ins.message || "暂无法在线解析该存档内容"}
+              {ins.message || t("暂无法在线解析该存档内容")}
             </div>
           ) : tab === "config" ? (
             configs.length === 0 ? (
               <div className="flex h-full items-center justify-center px-6 text-sm text-[#8A90A6]">
-                未检测到可展示的游戏配置项
+                {t("未检测到可展示的游戏配置项")}
               </div>
             ) : (
               <dl className="divide-y divide-[#EEF0F7]">
@@ -191,7 +193,7 @@ export function SaveDetailModal({
                   >
                     <dt className="truncate text-[#5B6075]">{c.label || c.key}</dt>
                     <dd className="max-w-[55%] truncate font-mono text-[#14161F]">
-                      {c.secret ? (c.hasValue ? "••••••" : "未设置") : c.value || "—"}
+                      {c.secret ? (c.hasValue ? "••••••" : t("未设置")) : c.value || "—"}
                     </dd>
                   </div>
                 ))}
@@ -200,7 +202,7 @@ export function SaveDetailModal({
           ) : tab === "addons" ? (
             addons.length === 0 ? (
               <div className="flex h-full items-center justify-center px-6 text-sm text-[#8A90A6]">
-                未检测到已启用的模组或插件
+                {t("未检测到已启用的模组或插件")}
               </div>
             ) : (
               <ul className="divide-y divide-[#EEF0F7]">
@@ -224,7 +226,7 @@ export function SaveDetailModal({
             )
           ) : dirs.length === 0 ? (
             <div className="flex h-full items-center justify-center px-6 text-sm text-[#8A90A6]">
-              暂无目录结构记录
+              {t("暂无目录结构记录")}
             </div>
           ) : (
             <ul className="divide-y divide-[#EEF0F7] font-mono text-xs text-[#464B5E]">

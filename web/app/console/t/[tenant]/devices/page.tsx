@@ -56,6 +56,7 @@ import {
   Skeleton,
   focusRing,
 } from "../../../../components/console/ui";
+import { useWebI18n } from "@/app/lib/i18n";
 
 type DevicesTab = "devices" | "relays" | "lobby" | "friends";
 
@@ -84,6 +85,7 @@ function DeviceCardSkeleton() {
 }
 
 export default function DevicesPage() {
+  const { t: tr, tf } = useWebI18n();
   const { tenant, apiFetch, toast, canManageTenant, userName } = useConsole();
   const tenantCoreBase = `/apis/core.gamepanel.io/v1/tenants/${encodeURIComponent(tenant)}`;
 
@@ -152,7 +154,7 @@ export default function DevicesPage() {
           const data = (await eRes.json()) as { items?: EdgeNodeItem[] };
           setDevices(data.items || []);
         } else if (eRes.status !== 403) {
-          throw new Error(await errorMessage(eRes, "加载设备失败"));
+          throw new Error(await errorMessage(eRes, tr("加载设备失败")));
         }
         if (rRes.ok) {
           const data = (await rRes.json()) as { items?: RelayLeaseItem[] };
@@ -171,13 +173,13 @@ export default function DevicesPage() {
           setFriendRequests(data.items || []);
         }
       } catch (err) {
-        toast("error", err instanceof Error ? err.message : "加载设备与联机数据失败");
+        toast("error", err instanceof Error ? err.message : tr("加载设备与联机数据失败"));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [apiFetch, tenant, tenantCoreBase, toast],
+    [apiFetch, tenant, tenantCoreBase, toast, tr],
   );
 
   useEffect(() => {
@@ -252,12 +254,12 @@ export default function DevicesPage() {
       const res = await apiFetch(`${tenantCoreBase}/edgenodes/${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "解绑设备失败"));
-      toast("success", `已解绑设备 ${unbindingEdge.spec.displayName || name}`);
+      if (!res.ok) throw new Error(await errorMessage(res, tr("解绑设备失败")));
+      toast("success", tf("已解绑设备 {v0}", { v0: unbindingEdge.spec.displayName || name }));
       setUnbindingEdge(null);
       void load(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "解绑设备失败");
+      toast("error", err instanceof Error ? err.message : tr("解绑设备失败"));
     } finally {
       setBusyKey(null);
     }
@@ -272,12 +274,12 @@ export default function DevicesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rotatePort: true }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "更换公网端口失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("更换公网端口失败")));
       const updated = (await res.json()) as RelayLeaseItem;
-      toast("success", `公网地址已切换至 ${updated.publicAddress || updated.publicPort}`);
+      toast("success", tf("公网地址已切换至 {v0}", { v0: updated.publicAddress || updated.publicPort || "" }));
       void load(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "更换公网端口失败");
+      toast("error", err instanceof Error ? err.message : tr("更换公网端口失败"));
     } finally {
       setBusyKey(null);
     }
@@ -291,12 +293,12 @@ export default function DevicesPage() {
       const res = await apiFetch(`${tenantCoreBase}/relayleases/${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "释放公网中继失败"));
-      toast("success", `已释放中继租约 ${name}`);
+      if (!res.ok) throw new Error(await errorMessage(res, tr("释放公网中继失败")));
+      toast("success", tf("已释放中继租约 {name}", { name }));
       setReleasingRelay(null);
       void load(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "释放公网中继失败");
+      toast("error", err instanceof Error ? err.message : tr("释放公网中继失败"));
     } finally {
       setBusyKey(null);
     }
@@ -322,10 +324,10 @@ export default function DevicesPage() {
           body: JSON.stringify(code.trim() ? { accessCode: code.trim() } : {}),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "获取联机地址失败"));
+      if (!res.ok) throw new Error(await errorMessage(res, tr("获取联机地址失败")));
       setJoinResult((await res.json()) as LobbyJoinResult);
     } catch (err) {
-      setJoinError(err instanceof Error ? err.message : "获取联机地址失败");
+      setJoinError(err instanceof Error ? err.message : tr("获取联机地址失败"));
     } finally {
       setJoinBusy(false);
     }
@@ -334,7 +336,7 @@ export default function DevicesPage() {
   async function submitFriendRequest() {
     const target = friendToUser.trim();
     if (!target) {
-      setAddFriendError("请输入对方用户名");
+      setAddFriendError(tr("请输入对方用户名"));
       return;
     }
     setAddFriendBusy(true);
@@ -345,14 +347,14 @@ export default function DevicesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ toUser: target, note: friendNote.trim() || undefined }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "发送好友申请失败"));
-      toast("success", `已向 ${target} 发送好友申请`);
+      if (!res.ok) throw new Error(await errorMessage(res, tr("发送好友申请失败")));
+      toast("success", tf("已向 {target} 发送好友申请", { target }));
       setAddFriendOpen(false);
       setFriendToUser("");
       setFriendNote("");
       void load(true);
     } catch (err) {
-      setAddFriendError(err instanceof Error ? err.message : "发送好友申请失败");
+      setAddFriendError(err instanceof Error ? err.message : tr("发送好友申请失败"));
     } finally {
       setAddFriendBusy(false);
     }
@@ -370,11 +372,11 @@ export default function DevicesPage() {
           body: JSON.stringify({ status }),
         },
       );
-      if (!res.ok) throw new Error(await errorMessage(res, "处理好友申请失败"));
-      toast("success", status === "Accepted" ? `已与 ${req.fromUser} 成为好友` : "已忽略该好友申请");
+      if (!res.ok) throw new Error(await errorMessage(res, tr("处理好友申请失败")));
+      toast("success", status === "Accepted" ? tf("已与 {fromUser} 成为好友", { fromUser: req.fromUser || "" }) : tr("已忽略该好友申请"));
       void load(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "处理好友申请失败");
+      toast("error", err instanceof Error ? err.message : tr("处理好友申请失败"));
     } finally {
       setBusyKey(null);
     }
@@ -388,12 +390,12 @@ export default function DevicesPage() {
       const res = await apiFetch(`/apis/iam.gamepanel.io/v1/friendships/${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error(await errorMessage(res, "删除好友失败"));
-      toast("success", `已移除好友 ${removingFriend.friendUser || name}`);
+      if (!res.ok) throw new Error(await errorMessage(res, tr("删除好友失败")));
+      toast("success", tf("已移除好友 {v0}", { v0: removingFriend.friendUser || name }));
       setRemovingFriend(null);
       void load(true);
     } catch (err) {
-      toast("error", err instanceof Error ? err.message : "删除好友失败");
+      toast("error", err instanceof Error ? err.message : tr("删除好友失败"));
     } finally {
       setBusyKey(null);
     }
@@ -417,30 +419,30 @@ export default function DevicesPage() {
             />
           </span>
           <span>
-            在线 <strong className="font-semibold text-[#14161F]">{onlineDeviceCount}</strong>
+            {tr("在线")} <strong className="font-semibold text-[#14161F]">{onlineDeviceCount}</strong>
             <span className="text-[#8A90A6]">/{devices.length}</span>
           </span>
         </span>
         <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
         <span>
-          房间 <strong className="font-semibold text-[#14161F]">{totalLocalRooms}</strong>
+          {tr("房间")} <strong className="font-semibold text-[#14161F]">{totalLocalRooms}</strong>
         </span>
         <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
         <span>
-          中继 <strong className="font-semibold text-[#14161F]">{relays.length}</strong>
+          {tr("中继")} <strong className="font-semibold text-[#14161F]">{relays.length}</strong>
         </span>
         <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden="true" />
         <span>
-          好友 <strong className="font-semibold text-[#14161F]">{friendships.length}</strong>
+          {tr("好友")} <strong className="font-semibold text-[#14161F]">{friendships.length}</strong>
         </span>
       </span>
     );
-  }, [devices.length, friendships.length, onlineDeviceCount, relays.length, totalLocalRooms]);
+  }, [devices.length, friendships.length, onlineDeviceCount, relays.length, totalLocalRooms, tr]);
 
   return (
     <div>
       <PageHeader
-        title="我的设备"
+        title={tr("我的设备")}
         description={headerDescription}
         actions={
           <div className="flex items-center gap-2">
@@ -448,10 +450,10 @@ export default function DevicesPage() {
               variant="secondary"
               loading={refreshing}
               icon={<RefreshCw className="h-4 w-4" />}
-              aria-label="刷新"
+              aria-label={tr("刷新")}
               onClick={() => void load(true)}
             >
-              <span className="hidden sm:inline">刷新</span>
+              <span className="hidden sm:inline">{tr("刷新")}</span>
             </Button>
             {tab === "friends" ? (
               <Button
@@ -462,11 +464,11 @@ export default function DevicesPage() {
                   setAddFriendOpen(true);
                 }}
               >
-                添加好友
+                {tr("添加好友")}
               </Button>
             ) : (
               <LinkButton href="/device" variant="primary" icon={<Laptop className="h-4 w-4" />}>
-                绑定设备
+                {tr("绑定设备")}
               </LinkButton>
             )}
           </div>
@@ -475,14 +477,14 @@ export default function DevicesPage() {
 
       <PageTabs<DevicesTab>
         className="mb-5"
-        label="设备与联机视图"
+        label={tr("设备与联机视图")}
         value={tab}
         onChange={changeTab}
         items={[
-          { value: "devices", label: "设备" },
-          { value: "relays", label: "中继" },
-          { value: "lobby", label: "大厅" },
-          { value: "friends", label: "好友" },
+          { value: "devices", label: tr("设备") },
+          { value: "relays", label: tr("中继") },
+          { value: "lobby", label: tr("大厅") },
+          { value: "friends", label: tr("好友") },
         ]}
         actions={
           <div className="relative w-full sm:w-64">
@@ -493,12 +495,12 @@ export default function DevicesPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={
                 tab === "devices"
-                  ? "搜索设备名、系统或房间..."
+                  ? tr("搜索设备名、系统或房间...")
                   : tab === "relays"
-                    ? "搜索房间、设备或公网地址..."
+                    ? tr("搜索房间、设备或公网地址...")
                     : tab === "lobby"
-                      ? "搜索大厅房间、游戏或房主..."
-                      : "搜索好友用户名..."
+                      ? tr("搜索大厅房间、游戏或房主...")
+                      : tr("搜索好友用户名...")
               }
               className="h-9 pl-9 text-xs"
             />
@@ -519,11 +521,11 @@ export default function DevicesPage() {
             <EmptyState
               image={null}
               icon={<Laptop className="h-5 w-5" />}
-              title="尚未绑定设备"
-              body="在本地电脑安装 GamePanel Desktop 或在主机部署 GamePanel Lite，发起设备授权后即可在此管理本地房间与联机状态。"
+              title={tr("尚未绑定设备")}
+              body={tr("在本地电脑安装 GamePanel Desktop 或在主机部署 GamePanel Lite，发起设备授权后即可在此管理本地房间与联机状态。")}
               action={
                 <LinkButton href="/device" variant="primary" icon={<Laptop className="h-4 w-4" />}>
-                  绑定设备
+                  {tr("绑定设备")}
                 </LinkButton>
               }
             />
@@ -533,8 +535,8 @@ export default function DevicesPage() {
             <EmptyState
               image={null}
               icon={<Laptop className="h-5 w-5" />}
-              title="没有匹配的设备"
-              body="尝试更换关键词或清空搜索条件。"
+              title={tr("没有匹配的设备")}
+              body={tr("尝试更换关键词或清空搜索条件。")}
             />
           </Card>
         ) : (
@@ -583,7 +585,7 @@ export default function DevicesPage() {
                         className="h-8 w-8 bg-transparent hover:bg-[#F1F3FB]"
                         items={[
                           {
-                            label: "解绑设备",
+                            label: tr("解绑设备"),
                             icon: <Unlink className="h-4 w-4" />,
                             danger: true,
                             onSelect: () => setUnbindingEdge(edge),
@@ -600,7 +602,7 @@ export default function DevicesPage() {
                           {instances.length}
                         </span>
                         <span className="ml-1.5 text-xs text-[#5B6075]">
-                          个房间{runningCount > 0 ? `（${runningCount} 运行中）` : ""}
+                          {tr("个房间")}{runningCount > 0 ? tf("（{runningCount} 运行中）", { runningCount }) : ""}
                         </span>
                       </div>
                       <span
@@ -622,7 +624,7 @@ export default function DevicesPage() {
                           />
                         </span>
                         <span>
-                          {online ? "在线" : "离线"}
+                          {online ? tr("在线") : tr("离线")}
                           {edge.status?.lastHeartbeatTime
                             ? ` · ${relativeTime(edge.status.lastHeartbeatTime)}`
                             : ""}
@@ -632,9 +634,9 @@ export default function DevicesPage() {
 
                     <div className="mt-4 flex items-center justify-between pt-1">
                       <div className="flex items-center gap-3">
-                        <CapabilityDot label="大厅" enabled={caps.allowLobby} />
-                        <CapabilityDot label="中继" enabled={caps.allowRelay} />
-                        <CapabilityDot label={caps.allowRemote ? "远程" : "只读"} enabled={caps.allowRemote} />
+                        <CapabilityDot label={tr("大厅")} enabled={caps.allowLobby} />
+                        <CapabilityDot label={tr("中继")} enabled={caps.allowRelay} />
+                        <CapabilityDot label={caps.allowRemote ? tr("远程") : tr("只读")} enabled={caps.allowRemote} />
                       </div>
                       <ChevronRight className="h-4 w-4 text-[#8A90A6] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gp-accent)]" />
                     </div>
@@ -651,8 +653,8 @@ export default function DevicesPage() {
                 <Plus className="h-5 w-5" />
               </span>
               <div>
-                <div className="text-sm font-semibold text-[#14161F]">绑定新设备</div>
-                <div className="mt-0.5 text-xs text-[#5B6075]">连接 Desktop 或自托管 Lite</div>
+                <div className="text-sm font-semibold text-[#14161F]">{tr("绑定新设备")}</div>
+                <div className="mt-0.5 text-xs text-[#5B6075]">{tr("连接 Desktop 或自托管 Lite")}</div>
               </div>
             </Link>
           </div>
@@ -669,11 +671,11 @@ export default function DevicesPage() {
               <EmptyState
                 image={null}
                 icon={<Wifi className="h-5 w-5" />}
-                title={relays.length === 0 ? "暂无公网中继" : "没有匹配的中继租约"}
+                title={relays.length === 0 ? tr("暂无公网中继") : tr("没有匹配的中继租约")}
                 body={
                   relays.length === 0
-                    ? "在 GamePanel Desktop 的房间里开启「公网联机」后，系统会自动分配公网中继地址并在此展示。"
-                    : "尝试更换关键词或清空搜索条件。"
+                    ? tr("在 GamePanel Desktop 的房间里开启「公网联机」后，系统会自动分配公网中继地址并在此展示。")
+                    : tr("尝试更换关键词或清空搜索条件。")
                 }
               />
             ) : (
@@ -696,19 +698,19 @@ export default function DevicesPage() {
                               >
                                 <Mono>{lease.edgeNodeName}</Mono>
                               </Link>
-                              <span>· 本地 <Mono>:{lease.localPort}</Mono></span>
+                              <span>{tr("· 本地")} <Mono>:{lease.localPort}</Mono></span>
                             </div>
                           </div>
                           <Badge tone="accent">{lease.protocol || "TCP"}</Badge>
                         </div>
                         <div className="flex items-center justify-between gap-2 rounded-lg bg-[#F5F7FD] px-3 py-2 text-xs">
                           <Mono className="min-w-0 flex-1 truncate text-[#14161F]">{addr}</Mono>
-                          {addr !== "—" && <CopyButton text={addr} label="复制联机地址" />}
+                          {addr !== "—" && <CopyButton text={addr} label={tr("复制联机地址")} />}
                         </div>
                         {canManageTenant && (
                           <div className="flex items-center justify-between gap-2 pt-0.5">
                             <span className="text-xs text-[#8A90A6]">
-                              限额：{lease.maxBandwidthBps ? formatRateBytes(lease.maxBandwidthBps) : "标准"}
+                              {tr("限额：")}{lease.maxBandwidthBps ? formatRateBytes(lease.maxBandwidthBps) : tr("标准")}
                             </span>
                             <div className="flex items-center gap-1.5">
                               <Button
@@ -718,10 +720,10 @@ export default function DevicesPage() {
                                 loading={busyKey === `rotate:${leaseName}`}
                                 onClick={() => void rotateRelayPort(lease)}
                               >
-                                换端口
+                                {tr("换端口")}
                               </Button>
                               <IconButton
-                                label="释放中继"
+                                label={tr("释放中继")}
                                 disabled={busyKey !== null}
                                 onClick={() => setReleasingRelay(lease)}
                                 className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
@@ -746,11 +748,11 @@ export default function DevicesPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-xs font-medium text-[#5B6075]">
-                      <th className="px-6 py-3.5">房间</th>
-                      <th className="px-6 py-3.5">所属设备</th>
-                      <th className="px-6 py-3.5">公网地址</th>
-                      <th className="px-6 py-3.5">协议与限额</th>
-                      <th className="px-6 py-3.5 text-right">操作</th>
+                      <th className="px-6 py-3.5">{tr("房间")}</th>
+                      <th className="px-6 py-3.5">{tr("所属设备")}</th>
+                      <th className="px-6 py-3.5">{tr("公网地址")}</th>
+                      <th className="px-6 py-3.5">{tr("协议与限额")}</th>
+                      <th className="px-6 py-3.5 text-right">{tr("操作")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF0F7]">
@@ -764,7 +766,7 @@ export default function DevicesPage() {
                           <td className="px-6 py-4">
                             <div className="truncate font-medium text-[#14161F]">{lease.instanceName}</div>
                             <div className="mt-0.5 truncate text-xs text-[#5B6075]">
-                              本地 <Mono>:{lease.localPort}</Mono>
+                              {tr("本地")} <Mono>:{lease.localPort}</Mono>
                             </div>
                           </td>
                           <td className="truncate px-6 py-4 text-[#3D4258]">
@@ -778,14 +780,14 @@ export default function DevicesPage() {
                           <td className="px-6 py-4">
                             <div className="inline-flex max-w-full items-center gap-1">
                               <Mono className="truncate text-[#14161F]">{addr}</Mono>
-                              {addr !== "—" && <CopyButton text={addr} label="复制联机地址" />}
+                              {addr !== "—" && <CopyButton text={addr} label={tr("复制联机地址")} />}
                             </div>
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-2 text-xs text-[#5B6075]">
                               <Badge tone="accent">{lease.protocol || "TCP"}</Badge>
                               <span className="truncate tabular-nums">
-                                {lease.maxBandwidthBps ? formatRateBytes(lease.maxBandwidthBps) : "标准"}
+                                {lease.maxBandwidthBps ? formatRateBytes(lease.maxBandwidthBps) : tr("标准")}
                               </span>
                             </div>
                           </td>
@@ -799,10 +801,10 @@ export default function DevicesPage() {
                                   loading={busyKey === `rotate:${leaseName}`}
                                   onClick={() => void rotateRelayPort(lease)}
                                 >
-                                  换端口
+                                  {tr("换端口")}
                                 </Button>
                                 <IconButton
-                                  label="释放中继"
+                                  label={tr("释放中继")}
                                   disabled={busyKey !== null}
                                   onClick={() => setReleasingRelay(lease)}
                                   className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
@@ -825,11 +827,11 @@ export default function DevicesPage() {
               <EmptyState
                 image={null}
                 icon={<Globe className="h-5 w-5" />}
-                title={lobbyRooms.length === 0 ? "大厅暂无公开房间" : "没有匹配的房间"}
+                title={lobbyRooms.length === 0 ? tr("大厅暂无公开房间") : tr("没有匹配的房间")}
                 body={
                   lobbyRooms.length === 0
-                    ? "在 GamePanel Desktop 中开启公网联机并选择「发布到大厅」，房间会自动通过心跳保持在线。"
-                    : "尝试更换关键词或清空搜索条件。"
+                    ? tr("在 GamePanel Desktop 中开启公网联机并选择「发布到大厅」，房间会自动通过心跳保持在线。")
+                    : tr("尝试更换关键词或清空搜索条件。")
                 }
               />
             ) : (
@@ -841,16 +843,16 @@ export default function DevicesPage() {
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-[#14161F]">{room.title}</div>
                           <div className="mt-0.5 text-xs text-[#5B6075]">
-                            {room.appDisplayName || room.appName} · {room.playersOnline}/{room.maxPlayers || 0} 人
+                            {room.appDisplayName || room.appName} · {room.playersOnline}/{room.maxPlayers || 0} {tr("人")}
                             {room.region ? ` · ${room.region}` : ""}
                           </div>
                         </div>
                         <Badge tone={room.hasAccessCode ? "warning" : "success"}>
-                          {room.hasAccessCode ? "需口令" : "公开"}
+                          {room.hasAccessCode ? tr("需口令") : tr("公开")}
                         </Badge>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-xs text-[#5B6075]">
-                        <span className="truncate">房主：{room.hostDisplayName || room.ownerUser || "匿名房主"}</span>
+                        <span className="truncate">{tr("房主：")}{room.hostDisplayName || room.ownerUser || tr("匿名房主")}</span>
                         <Button
                           size="sm"
                           variant="secondary"
@@ -863,7 +865,7 @@ export default function DevicesPage() {
                           }
                           onClick={() => openJoinModal(room)}
                         >
-                          获取地址
+                          {tr("获取地址")}
                         </Button>
                       </div>
                     </div>
@@ -880,11 +882,11 @@ export default function DevicesPage() {
                   </colgroup>
                   <thead>
                     <tr className="border-b border-[#EEF0F7] text-xs font-medium text-[#5B6075]">
-                      <th className="px-6 py-3.5">房间</th>
-                      <th className="px-6 py-3.5">游戏</th>
-                      <th className="px-6 py-3.5">房主</th>
-                      <th className="px-6 py-3.5">加入方式</th>
-                      <th className="px-6 py-3.5 text-right">操作</th>
+                      <th className="px-6 py-3.5">{tr("房间")}</th>
+                      <th className="px-6 py-3.5">{tr("游戏")}</th>
+                      <th className="px-6 py-3.5">{tr("房主")}</th>
+                      <th className="px-6 py-3.5">{tr("加入方式")}</th>
+                      <th className="px-6 py-3.5 text-right">{tr("操作")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EEF0F7]">
@@ -893,7 +895,7 @@ export default function DevicesPage() {
                         <td className="px-6 py-4">
                           <div className="truncate font-medium text-[#14161F]">{room.title}</div>
                           <div className="mt-0.5 text-xs tabular-nums text-[#5B6075]">
-                            {room.playersOnline}/{room.maxPlayers || 0} 人在线
+                            {room.playersOnline}/{room.maxPlayers || 0} {tr("人在线")}
                             {room.region ? ` · ${room.region}` : ""}
                           </div>
                         </td>
@@ -902,11 +904,11 @@ export default function DevicesPage() {
                           <div className="mt-0.5 text-xs text-[#5B6075]">{room.protocol || "TCP"}</div>
                         </td>
                         <td className="truncate px-6 py-4 text-[#3D4258]">
-                          {room.hostDisplayName || room.ownerUser || "匿名房主"}
+                          {room.hostDisplayName || room.ownerUser || tr("匿名房主")}
                         </td>
                         <td className="px-6 py-4">
                           <Badge tone={room.hasAccessCode ? "warning" : "success"}>
-                            {room.hasAccessCode ? "需口令" : "公开"}
+                            {room.hasAccessCode ? tr("需口令") : tr("公开")}
                           </Badge>
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -922,7 +924,7 @@ export default function DevicesPage() {
                             }
                             onClick={() => openJoinModal(room)}
                           >
-                            获取地址
+                            {tr("获取地址")}
                           </Button>
                         </td>
                       </tr>
@@ -936,11 +938,11 @@ export default function DevicesPage() {
             <div className="flex flex-1 flex-col">
               {filteredRequests.length > 0 && (
                 <div className="border-b border-[#EEF0F7] bg-[#F7F8FC] px-4 py-4 sm:px-6">
-                  <div className="mb-3 text-xs font-medium text-[#5B6075]">待处理好友申请</div>
+                  <div className="mb-3 text-xs font-medium text-[#5B6075]">{tr("待处理好友申请")}</div>
                   <div className="divide-y divide-[#E7EAF5]">
                     {filteredRequests.map((req) => {
                       const isIncoming = req.toUser === userName;
-                      const peer = isIncoming ? req.fromUser || "未知用户" : req.toUser;
+                      const peer = isIncoming ? req.fromUser || tr("未知用户") : req.toUser;
                       return (
                         <div
                           key={req.metadata.name}
@@ -952,7 +954,7 @@ export default function DevicesPage() {
                               <div className="text-sm font-medium text-[#14161F]">
                                 {peer}
                                 <span className="ml-2 text-xs font-normal text-[#5B6075]">
-                                  {isIncoming ? "请求添加你为好友" : "已发送，等待对方确认"}
+                                  {isIncoming ? tr("请求添加你为好友") : tr("已发送，等待对方确认")}
                                 </span>
                               </div>
                               {req.note && <div className="mt-0.5 text-xs text-[#5B6075]">{req.note}</div>}
@@ -969,7 +971,7 @@ export default function DevicesPage() {
                                   icon={<Check className="h-3.5 w-3.5" />}
                                   onClick={() => void respondFriendRequest(req, "Accepted")}
                                 >
-                                  通过
+                                  {tr("通过")}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -979,11 +981,11 @@ export default function DevicesPage() {
                                   icon={<X className="h-3.5 w-3.5" />}
                                   onClick={() => void respondFriendRequest(req, "Ignored")}
                                 >
-                                  忽略
+                                  {tr("忽略")}
                                 </Button>
                               </>
                             ) : (
-                              <Badge tone="neutral">待确认</Badge>
+                              <Badge tone="neutral">{tr("待确认")}</Badge>
                             )}
                           </div>
                         </div>
@@ -997,11 +999,11 @@ export default function DevicesPage() {
                 <EmptyState
                   image={null}
                   icon={<UserPlus className="h-5 w-5" />}
-                  title={friendships.length === 0 ? "还没有好友" : "没有匹配的好友"}
+                  title={friendships.length === 0 ? tr("还没有好友") : tr("没有匹配的好友")}
                   body={
                     friendships.length === 0
-                      ? "添加好友后，桌面端与网页端将同步好友关系，方便快速联机与共享房间。"
-                      : "尝试更换关键词或清空搜索条件。"
+                      ? tr("添加好友后，桌面端与网页端将同步好友关系，方便快速联机与共享房间。")
+                      : tr("尝试更换关键词或清空搜索条件。")
                   }
                   action={
                     friendships.length === 0 ? (
@@ -1013,7 +1015,7 @@ export default function DevicesPage() {
                           setAddFriendOpen(true);
                         }}
                       >
-                        添加好友
+                        {tr("添加好友")}
                       </Button>
                     ) : undefined
                   }
@@ -1030,7 +1032,7 @@ export default function DevicesPage() {
                             <div className="min-w-0">
                               <div className="truncate font-semibold text-[#14161F]">{peer}</div>
                               <div className="mt-0.5 flex items-center gap-2 text-xs text-[#5B6075]">
-                                <span className="text-[#067647]">已互为好友</span>
+                                <span className="text-[#067647]">{tr("已互为好友")}</span>
                                 {f.metadata.creationTimestamp && (
                                   <span>· {relativeTime(f.metadata.creationTimestamp)}</span>
                                 )}
@@ -1038,7 +1040,7 @@ export default function DevicesPage() {
                             </div>
                           </div>
                           <IconButton
-                            label="移除好友"
+                            label={tr("移除好友")}
                             disabled={busyKey !== null}
                             onClick={() => setRemovingFriend(f)}
                             className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
@@ -1059,10 +1061,10 @@ export default function DevicesPage() {
                     </colgroup>
                     <thead>
                       <tr className="border-b border-[#EEF0F7] text-xs font-medium text-[#5B6075]">
-                        <th className="px-6 py-3.5">好友</th>
-                        <th className="px-6 py-3.5">状态</th>
-                        <th className="px-6 py-3.5">添加时间</th>
-                        <th className="px-6 py-3.5 text-right">操作</th>
+                        <th className="px-6 py-3.5">{tr("好友")}</th>
+                        <th className="px-6 py-3.5">{tr("状态")}</th>
+                        <th className="px-6 py-3.5">{tr("添加时间")}</th>
+                        <th className="px-6 py-3.5 text-right">{tr("操作")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EEF0F7]">
@@ -1077,14 +1079,14 @@ export default function DevicesPage() {
                               </div>
                             </td>
                             <td className="px-6 py-4">
-                              <Badge tone="success">已互为好友</Badge>
+                              <Badge tone="success">{tr("已互为好友")}</Badge>
                             </td>
                             <td className="px-6 py-4 text-xs text-[#5B6075]">
                               {f.metadata.creationTimestamp ? relativeTime(f.metadata.creationTimestamp) : "—"}
                             </td>
                             <td className="px-6 py-4 text-right">
                               <IconButton
-                                label="移除好友"
+                                label={tr("移除好友")}
                                 disabled={busyKey !== null}
                                 onClick={() => setRemovingFriend(f)}
                                 className="text-[#D92D20] hover:bg-[#FEF3F2] hover:text-[#B42318]"
@@ -1109,21 +1111,21 @@ export default function DevicesPage() {
       <Modal
         open={Boolean(joinTarget)}
         onClose={() => setJoinTarget(null)}
-        title={joinTarget ? `加入房间 · ${joinTarget.title}` : "加入房间"}
+        title={joinTarget ? tf("加入房间 · {title}", { title: joinTarget.title }) : tr("加入房间")}
         description={
           joinTarget
-            ? `${joinTarget.appDisplayName || joinTarget.appName} · 房主 ${joinTarget.hostDisplayName || joinTarget.ownerUser || "匿名"}`
+            ? tf("{v0} · 房主 {v1}", { v0: joinTarget.appDisplayName || joinTarget.appName, v1: joinTarget.hostDisplayName || joinTarget.ownerUser || tr("匿名") })
             : undefined
         }
         footer={
           joinResult ? (
             <Button variant="primary" onClick={() => setJoinTarget(null)}>
-              完成
+              {tr("完成")}
             </Button>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setJoinTarget(null)}>
-                取消
+                {tr("取消")}
               </Button>
               {joinTarget && (
                 <Button
@@ -1132,7 +1134,7 @@ export default function DevicesPage() {
                   icon={<Globe className="h-4 w-4" />}
                   onClick={() => void submitJoin(joinTarget, accessCode)}
                 >
-                  验证并获取地址
+                  {tr("验证并获取地址")}
                 </Button>
               )}
             </>
@@ -1143,16 +1145,16 @@ export default function DevicesPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F8FC] px-4 py-3.5">
               <div className="min-w-0">
-                <div className="text-xs text-[#5B6075]">公网直连地址（{joinResult.protocol}）</div>
+                <div className="text-xs text-[#5B6075]">{tr("公网直连地址（")}{joinResult.protocol}）</div>
                 <Mono className="mt-1 block truncate text-base font-semibold text-[#14161F]">
                   {joinResult.publicAddress}
                 </Mono>
               </div>
-              <CopyButton text={joinResult.publicAddress} label="复制公网地址" />
+              <CopyButton text={joinResult.publicAddress} label={tr("复制公网地址")} />
             </div>
             <p className="text-xs leading-relaxed text-[#5B6075]">
               {joinResult.notice ||
-                "好友可直接将上方地址粘贴到游戏客户端多人联机列表加入，无需额外安装客户端。如需严格限制玩家进入，请在游戏内开启白名单或原生密码。"}
+                tr("好友可直接将上方地址粘贴到游戏客户端多人联机列表加入，无需额外安装客户端。如需严格限制玩家进入，请在游戏内开启白名单或原生密码。")}
             </p>
           </div>
         ) : (
@@ -1165,22 +1167,22 @@ export default function DevicesPage() {
           >
             {joinTarget?.hasAccessCode ? (
               <Field
-                label="大厅访问口令"
-                hint="口令仅用于获取房间公网地址前的查看校验，不等同于游戏服务端原生密码。"
+                label={tr("大厅访问口令")}
+                hint={tr("口令仅用于获取房间公网地址前的查看校验，不等同于游戏服务端原生密码。")}
                 error={joinError}
               >
                 <Input
                   type="password"
                   value={accessCode}
                   onChange={(e) => setAccessCode(e.target.value)}
-                  placeholder="请输入房主分享的访问口令"
+                  placeholder={tr("请输入房主分享的访问口令")}
                   autoFocus
                 />
               </Field>
             ) : joinError ? (
               <p className="text-sm text-[#B42318]">{joinError}</p>
             ) : (
-              <p className="text-sm text-[#5B6075]">正在向云端获取该公开房间的联机地址…</p>
+              <p className="text-sm text-[#5B6075]">{tr("正在向云端获取该公开房间的联机地址…")}</p>
             )}
           </form>
         )}
@@ -1190,13 +1192,13 @@ export default function DevicesPage() {
       <ConfirmDialog
         open={Boolean(unbindingEdge)}
         onClose={() => setUnbindingEdge(null)}
-        title="确认解绑该设备？"
+        title={tr("确认解绑该设备？")}
         body={
           unbindingEdge
-            ? `解绑后将立即吊销「${unbindingEdge.spec.displayName || unbindingEdge.metadata.name}」的设备凭证并断开云端通道，不影响本地继续离线运行游戏。`
+            ? tf("解绑后将立即吊销「{v0}」的设备凭证并断开云端通道，不影响本地继续离线运行游戏。", { v0: unbindingEdge.spec.displayName || unbindingEdge.metadata.name })
             : undefined
         }
-        confirmLabel="解绑设备"
+        confirmLabel={tr("解绑设备")}
         danger
         loading={Boolean(unbindingEdge && busyKey === `unbind:${unbindingEdge.metadata.name}`)}
         onConfirm={() => void confirmUnbindEdge()}
@@ -1206,13 +1208,13 @@ export default function DevicesPage() {
       <ConfirmDialog
         open={Boolean(releasingRelay)}
         onClose={() => setReleasingRelay(null)}
-        title="确认释放该公网中继？"
+        title={tr("确认释放该公网中继？")}
         body={
           releasingRelay
-            ? `释放后将回收公网地址 ${releasingRelay.publicAddress || releasingRelay.metadata.name}，正在通过该地址直连的玩家将断开连接。`
+            ? tf("释放后将回收公网地址 {v0}，正在通过该地址直连的玩家将断开连接。", { v0: releasingRelay.publicAddress || releasingRelay.metadata.name })
             : undefined
         }
-        confirmLabel="释放中继"
+        confirmLabel={tr("释放中继")}
         danger
         loading={Boolean(releasingRelay && busyKey === `release:${releasingRelay.metadata.name}`)}
         onConfirm={() => void confirmReleaseRelay()}
@@ -1222,12 +1224,12 @@ export default function DevicesPage() {
       <Modal
         open={addFriendOpen}
         onClose={() => setAddFriendOpen(false)}
-        title="添加好友"
-        description="输入对方在 GamePanel Cloud 的用户名，对方确认后即可在桌面端与网页端同步。"
+        title={tr("添加好友")}
+        description={tr("输入对方在 GamePanel Cloud 的用户名，对方确认后即可在桌面端与网页端同步。")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setAddFriendOpen(false)}>
-              取消
+              {tr("取消")}
             </Button>
             <Button
               variant="primary"
@@ -1235,7 +1237,7 @@ export default function DevicesPage() {
               icon={<UserPlus className="h-4 w-4" />}
               onClick={() => void submitFriendRequest()}
             >
-              发送申请
+              {tr("发送申请")}
             </Button>
           </>
         }
@@ -1247,19 +1249,19 @@ export default function DevicesPage() {
             void submitFriendRequest();
           }}
         >
-          <Field label="对方用户名" error={addFriendError}>
+          <Field label={tr("对方用户名")} error={addFriendError}>
             <Input
               value={friendToUser}
               onChange={(e) => setFriendToUser(e.target.value)}
-              placeholder="例如 alice"
+              placeholder={tr("例如 alice")}
               autoFocus
             />
           </Field>
-          <Field label="验证附言（可选）" hint="最多 200 个字符">
+          <Field label={tr("验证附言（可选）")} hint={tr("最多 200 个字符")}>
             <Input
               value={friendNote}
               onChange={(e) => setFriendNote(e.target.value)}
-              placeholder="一起玩周末生存服"
+              placeholder={tr("一起玩周末生存服")}
               maxLength={200}
             />
           </Field>
@@ -1270,13 +1272,13 @@ export default function DevicesPage() {
       <ConfirmDialog
         open={Boolean(removingFriend)}
         onClose={() => setRemovingFriend(null)}
-        title="确认移除该好友？"
+        title={tr("确认移除该好友？")}
         body={
           removingFriend
-            ? `移除后将解除你与「${removingFriend.friendUser || removingFriend.metadata.name}」的双向好友关系。`
+            ? tf("移除后将解除你与「{v0}」的双向好友关系。", { v0: removingFriend.friendUser || removingFriend.metadata.name })
             : undefined
         }
-        confirmLabel="移除好友"
+        confirmLabel={tr("移除好友")}
         danger
         loading={Boolean(removingFriend && busyKey === `unfriend:${removingFriend.metadata.name}`)}
         onConfirm={() => void confirmRemoveFriend()}

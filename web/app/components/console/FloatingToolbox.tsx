@@ -56,6 +56,7 @@ import {
   Skeleton,
   focusRing,
 } from "./ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 export type ToolboxTool = "logs" | "audits" | "terminal";
 
@@ -93,6 +94,7 @@ export function ToolboxDirectoryCard({
   groups: ToolboxDirectoryGroup[];
   onClose?: () => void;
 }) {
+  const { t } = useWebI18n();
   return (
     <>
       {onClose && (
@@ -104,7 +106,7 @@ export function ToolboxDirectoryCard({
       )}
       <aside
         role="dialog"
-        aria-label="工具箱目录"
+        aria-label={t("工具箱目录")}
         className="gp-popover-in fixed inset-x-3 bottom-[4.5rem] z-50 flex flex-col overflow-hidden rounded-[16px] border border-[#E3E6F2] bg-white shadow-[0_20px_44px_-18px_rgba(36,46,66,0.25)] sm:inset-x-auto sm:bottom-20 sm:right-6 sm:w-[360px]"
       >
         {/* KubeSphere Dark Banner Header */}
@@ -114,13 +116,13 @@ export function ToolboxDirectoryCard({
               <Wrench className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-bold leading-tight text-white">工具箱</div>
+              <div className="text-[14px] font-bold leading-tight text-white">{t("工具箱")}</div>
               {subtitle && <div className="mt-0.5 truncate text-[11px] text-[#9AA5B8]">{subtitle}</div>}
             </div>
             {onClose && (
               <button
                 type="button"
-                aria-label="关闭工具箱"
+                aria-label={t("关闭工具箱")}
                 onClick={onClose}
                 className={cx(
                   "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#9AA5B8] transition-colors hover:bg-white/10 hover:text-white",
@@ -282,9 +284,9 @@ function resolveApiAuditResource(resource: AuditResourceOption): string | null {
 function readApiError(status: number, text: string): string {
   try {
     const parsed = JSON.parse(text) as { message?: string; error?: string };
-    return parsed.message || parsed.error || `请求失败 (${status})`;
+    return parsed.message || parsed.error || trfWeb("请求失败 ({status})", { status });
   } catch {
-    return text.trim() || `请求失败 (${status})`;
+    return text.trim() || trfWeb("请求失败 ({status})", { status });
   }
 }
 
@@ -299,7 +301,7 @@ const GATEWAY_SERVICE_LABELS: Record<string, string> = {
 
 function formatLogServiceLabel(service?: string): string {
   if (!service) return "—";
-  return GATEWAY_SERVICE_LABELS[service] || service;
+  return trWeb(GATEWAY_SERVICE_LABELS[service] || service);
 }
 
 export function ToolboxLogsView({
@@ -319,6 +321,7 @@ export function ToolboxLogsView({
   initialService?: string;
   onTraceAudit?: (requestId: string) => void;
 }) {
+  const { t: tr, tf } = useWebI18n();
   const { apiFetch, gateways, instances, tenant, tenants } = useConsole();
 
   const [logTenant, setLogTenant] = useState(initialGateway ? "all" : initialTenant || "all");
@@ -453,11 +456,11 @@ export function ToolboxLogsView({
         setLogHistogramBuckets(data.metadata?.buckets ?? null);
       }
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : "日志加载失败");
+      setLogError(err instanceof Error ? err.message : tr("日志加载失败"));
     } finally {
       setLogLoading(false);
     }
-  }, [apiFetch, buildLogQueryPath, isPlatformMode, selectedBucketRange, tenant]);
+  }, [apiFetch, buildLogQueryPath, isPlatformMode, selectedBucketRange, tenant, tr]);
 
   const loadMoreLogs = useCallback(async () => {
     if ((!isPlatformMode && !tenant) || logLoading || logLoadingMoreRef.current || !logHasMore) {
@@ -485,7 +488,7 @@ export function ToolboxLogsView({
       setLogNextOffset(nextOffset);
       setLogHasMore(nextItems.length > 0 && nextOffset < nextTotal);
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : "加载更多日志失败");
+      setLogError(err instanceof Error ? err.message : tr("加载更多日志失败"));
     } finally {
       logLoadingMoreRef.current = false;
       setLogLoadingMore(false);
@@ -499,7 +502,7 @@ export function ToolboxLogsView({
     logHasMore,
     logNextOffset,
     logTotalCount,
-  ]);
+   tr]);
 
   const handleLogScroll = useCallback(
     (event: UIEvent<HTMLDivElement>) => {
@@ -547,11 +550,11 @@ export function ToolboxLogsView({
     if (visibleLogs.length === 0) return;
     downloadCSV(
       `${isPlatformMode ? "platform" : tenant}-logs.csv`,
-      ["时间", "级别", "工作区", "服务", "服务器", "容器 ID", "节点", "日志内容", "请求 ID"],
+      [tr("时间"), tr("级别"), tr("工作区"), tr("服务"), tr("服务器"), tr("容器 ID"), tr("节点"), tr("日志内容"), tr("请求 ID")],
       visibleLogs.map((l) => [
         l.timestamp || "",
         (l.level || "INFO").toUpperCase(),
-        l.fields?.tenant || "平台系统",
+        l.fields?.tenant || tr("平台系统"),
         l.service || "",
         l.fields?.instance || l.fields?.container || "",
         l.fields?.containerId || "",
@@ -570,13 +573,13 @@ export function ToolboxLogsView({
           <Search className="h-4 w-4 shrink-0 text-[#8A90A6]" aria-hidden />
           <input
             type="search"
-            aria-label="搜索日志关键词"
+            aria-label={tr("搜索日志关键词")}
             value={logQ}
             onChange={(e) => {
               setLogQ(e.target.value);
               setLogBucket(null);
             }}
-            placeholder="搜索日志关键词、服务名或请求 ID…"
+            placeholder={tr("搜索日志关键词、服务名或请求 ID…")}
             className="h-7 w-full bg-transparent text-[13px] text-[#14161F] placeholder:text-[#8A90A6] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
@@ -585,7 +588,7 @@ export function ToolboxLogsView({
           {isPlatformMode ? (
             <>
               <GhostSelect
-                aria-label="按工作区、网关或系统筛选日志"
+                aria-label={tr("按工作区、网关或系统筛选日志")}
                 active={Boolean(logGateway) || logTenant !== "all"}
                 value={logGateway ? `${GATEWAY_SCOPE_PREFIX}${logGateway}` : logTenant}
                 onChange={(e) => {
@@ -601,22 +604,22 @@ export function ToolboxLogsView({
                   setLogBucket(null);
                 }}
               >
-                <option value="all">全部范围</option>
-                <option value="_platform">平台系统服务</option>
+                <option value="all">{tr("全部范围")}</option>
+                <option value="_platform">{tr("平台系统服务")}</option>
                 {(gateways.length > 0 || logGateway) && (
-                  <optgroup label="网络接入">
+                  <optgroup label={tr("网络接入")}>
                     {logGateway && !gateways.some((g) => g.metadata.name === logGateway) && (
-                      <option value={`${GATEWAY_SCOPE_PREFIX}${logGateway}`}>网关 · {logGateway}</option>
+                      <option value={`${GATEWAY_SCOPE_PREFIX}${logGateway}`}>{tr("网关 ·")} {logGateway}</option>
                     )}
                     {gateways.map((gw) => (
                       <option key={gw.metadata.name} value={`${GATEWAY_SCOPE_PREFIX}${gw.metadata.name}`}>
-                        网关 · {gw.metadata.name}
+                        {tr("网关 ·")} {gw.metadata.name}
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {tenants.length > 0 && (
-                  <optgroup label="工作区">
+                  <optgroup label={tr("工作区")}>
                     {tenants.map((t) => (
                       <option key={t.metadata.name} value={t.metadata.name}>
                         {t.spec?.displayName || t.metadata.name}
@@ -628,7 +631,7 @@ export function ToolboxLogsView({
               <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
               {logGateway ? (
                 <GhostSelect
-                  aria-label="按网关组件筛选日志"
+                  aria-label={tr("按网关组件筛选日志")}
                   active={Boolean(logService)}
                   value={logService}
                   onChange={(e) => {
@@ -636,21 +639,21 @@ export function ToolboxLogsView({
                     setLogBucket(null);
                   }}
                 >
-                  <option value="">全部组件</option>
-                  <option value="gateway-envoy">Envoy 转发</option>
-                  <option value="gateway-relay">公网中继</option>
-                  <option value="gateway-p2p">智能 P2P</option>
+                  <option value="">{tr("全部组件")}</option>
+                  <option value="gateway-envoy">{tr("Envoy 转发")}</option>
+                  <option value="gateway-relay">{tr("公网中继")}</option>
+                  <option value="gateway-p2p">{tr("智能 P2P")}</option>
                 </GhostSelect>
               ) : (
                 <input
                   type="search"
-                  aria-label="服务器或服务名称筛选"
+                  aria-label={tr("服务器或服务名称筛选")}
                   value={platLogInstance}
                   onChange={(e) => {
                     setPlatLogInstance(e.target.value);
                     setLogBucket(null);
                   }}
-                  placeholder="服务/实例…"
+                  placeholder={tr("服务/实例…")}
                   className={cx(
                     "h-7 w-28 rounded-md px-2 text-xs transition-colors placeholder:text-[#8A90A6] focus:bg-[#F5F7FD] focus:outline-none [&::-webkit-search-cancel-button]:hidden",
                     platLogInstance.trim()
@@ -662,7 +665,7 @@ export function ToolboxLogsView({
             </>
           ) : (
             <GhostSelect
-              aria-label="按服务器筛选日志"
+              aria-label={tr("按服务器筛选日志")}
               active={effectiveWorkspaceInstance !== "all"}
               value={effectiveWorkspaceInstance}
               onChange={(e) => {
@@ -670,7 +673,7 @@ export function ToolboxLogsView({
                 setLogBucket(null);
               }}
             >
-              <option value="all">全部服务器</option>
+              <option value="all">{tr("全部服务器")}</option>
               {instances.map((inst) => (
                 <option key={inst.metadata.name} value={inst.metadata.name}>
                   {inst.metadata.name}
@@ -681,7 +684,7 @@ export function ToolboxLogsView({
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <GhostSelect
-            aria-label="日志级别"
+            aria-label={tr("日志级别")}
             active={logLevel !== "ALL"}
             value={logLevel}
             onChange={(e) => {
@@ -690,7 +693,7 @@ export function ToolboxLogsView({
               setOnlyLogErrors(false);
             }}
           >
-            <option value="ALL">全部级别</option>
+            <option value="ALL">{tr("全部级别")}</option>
             <option value="INFO">INFO</option>
             <option value="WARN">WARN</option>
             <option value="ERROR">ERROR</option>
@@ -698,7 +701,7 @@ export function ToolboxLogsView({
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <GhostSelect
-            aria-label="时间范围"
+            aria-label={tr("时间范围")}
             active={logWindow !== "1h"}
             value={logWindow}
             onChange={(e) => {
@@ -706,18 +709,18 @@ export function ToolboxLogsView({
               setLogBucket(null);
             }}
           >
-            <option value="15m">近 15 分钟</option>
-            <option value="1h">近 1 小时</option>
-            <option value="6h">近 6 小时</option>
-            <option value="24h">近 24 小时</option>
-            <option value="7d">近 7 天</option>
+            <option value="15m">{tr("近 15 分钟")}</option>
+            <option value="1h">{tr("近 1 小时")}</option>
+            <option value="6h">{tr("近 6 小时")}</option>
+            <option value="24h">{tr("近 24 小时")}</option>
+            <option value="7d">{tr("近 7 天")}</option>
           </GhostSelect>
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <button
             type="button"
-            aria-label="刷新日志"
-            title="刷新日志"
+            aria-label={tr("刷新日志")}
+            title={tr("刷新日志")}
             onClick={() => void loadLogs()}
             className={cx(
               "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#5B6075] transition-colors hover:bg-[#F1F3FB] hover:text-[#14161F] active:scale-[0.95]",
@@ -747,14 +750,14 @@ export function ToolboxLogsView({
             <EmptyState
               image={null}
               icon={<LogIcon className="h-5 w-5" />}
-              title="未检索到匹配的日志"
-              body="请尝试放宽时间范围、清除关键词或确认对应服务器正在运行。"
+              title={tr("未检索到匹配的日志")}
+              body={tr("请尝试放宽时间范围、清除关键词或确认对应服务器正在运行。")}
             />
           </div>
         ) : (
           <div className="gp-content-in flex h-full min-h-0 flex-col bg-white">
             <TimelineHistogram
-              title="日志时间分布"
+              title={tr("日志时间分布")}
               windowKey={logWindow}
               items={logHistogramItems}
               buckets={logHistogramBuckets ?? undefined}
@@ -767,7 +770,7 @@ export function ToolboxLogsView({
 
             {visibleLogs.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
-                <p className="text-xs text-[#5B6075]">当前筛选条件下暂无日志条目</p>
+                <p className="text-xs text-[#5B6075]">{tr("当前筛选条件下暂无日志条目")}</p>
                 <div className="flex items-center gap-3">
                   {logBucket !== null && (
                     <button
@@ -775,7 +778,7 @@ export function ToolboxLogsView({
                       onClick={() => setLogBucket(null)}
                       className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
                     >
-                      清除时段筛选
+                      {tr("清除时段筛选")}
                     </button>
                   )}
                   {onlyLogErrors && (
@@ -784,7 +787,7 @@ export function ToolboxLogsView({
                       onClick={() => setOnlyLogErrors(false)}
                       className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
                     >
-                      显示全部日志
+                      {tr("显示全部日志")}
                     </button>
                   )}
                 </div>
@@ -792,10 +795,10 @@ export function ToolboxLogsView({
             ) : (
               <>
                 <div className="hidden shrink-0 grid-cols-[90px_58px_164px_minmax(0,1fr)] gap-3 border-b border-[#E6E8F0] bg-[#FAFBFD] px-4 py-2 text-[11px] font-semibold text-[#697089] sm:grid">
-                  <span>时间</span>
-                  <span>级别</span>
-                  <span>来源</span>
-                  <span>日志内容</span>
+                  <span>{tr("时间")}</span>
+                  <span>{tr("级别")}</span>
+                  <span>{tr("来源")}</span>
+                  <span>{tr("日志内容")}</span>
                 </div>
                 <div className="min-h-0 flex-1 divide-y divide-[#EEF0F7] overflow-y-auto" onScroll={handleLogScroll}>
                   {visibleLogs.map((l, idx) => {
@@ -804,7 +807,7 @@ export function ToolboxLogsView({
                     const fields = l.fields || {};
                     const levelText = (l.level || "INFO").toUpperCase();
                     const ts = l.timestamp || l.metadata?.creationTimestamp;
-                    const workspaceLabel = fields.tenant || (fields.gateway ? `网关 · ${fields.gateway}` : "平台系统");
+                    const workspaceLabel = fields.tenant || (fields.gateway ? tf("网关 · {gateway}", { gateway: fields.gateway }) : tr("平台系统"));
                     const serviceLabel = formatLogServiceLabel(l.service);
                     const serverLabel = fields.instance || fields.container || serviceLabel;
                     const subMeta = [
@@ -876,7 +879,7 @@ export function ToolboxLogsView({
                   {logLoadingMore && (
                     <div className="flex items-center justify-center gap-1.5 py-3 text-xs text-[#5B6075]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--gp-accent)]" />
-                      <span>正在加载更多日志…</span>
+                      <span>{tr("正在加载更多日志…")}</span>
                     </div>
                   )}
                 </div>
@@ -894,16 +897,16 @@ export function ToolboxLogsView({
           >
             <div
               role="dialog"
-              aria-label="日志详情"
+              aria-label={tr("日志详情")}
               className="gp-drawer-in flex h-full w-[min(500px,100%)] flex-col border-l border-[#E3E6F2] bg-[#FAFBFD] shadow-[-18px_0_44px_-16px_rgba(20,22,31,0.22)]"
             >
               <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E6E8F0] bg-white px-4">
                 <span className="truncate text-[13px] font-semibold text-[#14161F]">
-                  {selectedLog.fields?.instance || selectedLog.fields?.container || selectedLog.service || "日志详情"}
+                  {selectedLog.fields?.instance || selectedLog.fields?.container || selectedLog.service || tr("日志详情")}
                 </span>
                 <button
                   type="button"
-                  aria-label="关闭日志详情"
+                  aria-label={tr("关闭日志详情")}
                   onClick={() => setSelectedLogId(null)}
                   className={cx(
                     "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]",
@@ -929,11 +932,11 @@ export function ToolboxLogsView({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#EEF0F7] bg-white px-4 py-2 text-xs text-[#5B6075]">
         <span className="tabular-nums">
           {logBucket !== null || onlyLogErrors
-            ? `筛选 ${visibleLogs.length} / 已加载 ${filteredLogs.length} 条${logTotalCount > filteredLogs.length ? `（总计 ${logTotalCount.toLocaleString()} 条）` : ""}`
+            ? tf("筛选 {length} / 已加载 {length2} 条{v2}", { length: visibleLogs.length, length2: filteredLogs.length, v2: logTotalCount > filteredLogs.length ? tf("（总计 {toLocaleString} 条）", { toLocaleString: logTotalCount.toLocaleString() }) : "" })
             : logTotalCount > visibleLogs.length
-              ? `已加载 ${visibleLogs.length} / 共 ${logTotalCount.toLocaleString()} 条日志`
-              : `共 ${visibleLogs.length} 条日志`}
-          {onlyLogErrors ? " · 仅看异常" : ""}
+              ? tf("已加载 {length} / 共 {toLocaleString} 条日志", { length: visibleLogs.length, toLocaleString: logTotalCount.toLocaleString() })
+              : tf("共 {length} 条日志", { length: visibleLogs.length })}
+          {onlyLogErrors ? tr(" · 仅看异常") : ""}
         </span>
         <button
           type="button"
@@ -948,7 +951,7 @@ export function ToolboxLogsView({
           )}
         >
           <Download className="h-3.5 w-3.5" />
-          <span>导出 CSV</span>
+          <span>{tr("导出 CSV")}</span>
         </button>
       </div>
     </div>
@@ -964,6 +967,7 @@ function LogEntryInspector({
   isPlatformMode: boolean;
   onTraceAudit?: (requestId: string) => void;
 }) {
+  const { t } = useWebI18n();
   const fields = entry.fields || {};
   const ts = entry.timestamp || entry.metadata?.creationTimestamp;
   const levelText = (entry.level || "INFO").toUpperCase();
@@ -974,56 +978,56 @@ function LogEntryInspector({
     <div className="space-y-3">
       <dl className="grid grid-cols-1 gap-x-4 gap-y-2.5 rounded-[12px] border border-[#EEF0F7] bg-white px-3.5 py-3 text-[11px] sm:grid-cols-2">
         <div>
-          <dt className="text-[#8A90A6]">发生时间</dt>
+          <dt className="text-[#8A90A6]">{t("发生时间")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{formatDateTime(ts)}</dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">日志级别</dt>
+          <dt className="text-[#8A90A6]">{t("日志级别")}</dt>
           <dd className="mt-0.5">
             <Badge tone={logLevelTone(levelText)}>{levelText}</Badge>
           </dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">来源服务</dt>
+          <dt className="text-[#8A90A6]">{t("来源服务")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">
             {entry.service || "—"}
           </dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">工作区</dt>
+          <dt className="text-[#8A90A6]">{t("工作区")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">
-            {fields.tenant || "平台系统"}
+            {fields.tenant || t("平台系统")}
           </dd>
         </div>
         {fields.instance && (
           <div>
-            <dt className="text-[#8A90A6]">服务器实例</dt>
+            <dt className="text-[#8A90A6]">{t("服务器实例")}</dt>
             <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{fields.instance}</dd>
           </div>
         )}
         {fields.node && (
           <div>
-            <dt className="text-[#8A90A6]">所在节点</dt>
+            <dt className="text-[#8A90A6]">{t("所在节点")}</dt>
             <dd className="mt-0.5 truncate font-mono text-[#14161F]">{fields.node}</dd>
           </div>
         )}
         {fields.containerId && (
           <div className="col-span-2">
-            <dt className="text-[#8A90A6]">容器 ID</dt>
+            <dt className="text-[#8A90A6]">{t("容器 ID")}</dt>
             <dd className="mt-0.5 break-all font-mono text-[#14161F]">{fields.containerId}</dd>
           </div>
         )}
         {parsed.requestId && (
           <div className="col-span-2">
             <dt className="flex items-center justify-between gap-1 text-[#8A90A6]">
-              <span>请求 ID</span>
+              <span>{t("请求 ID")}</span>
               {isPlatformMode && onTraceAudit && (
                 <button
                   type="button"
                   onClick={() => onTraceAudit(parsed.requestId!)}
                   className="font-sans text-[11px] font-medium text-[var(--gp-accent)] hover:underline"
                 >
-                  关联审计
+                  {t("关联审计")}
                 </button>
               )}
             </dt>
@@ -1034,8 +1038,8 @@ function LogEntryInspector({
 
       <div>
         <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#5B6075]">
-          <span>{parsed.isJson ? "结构化内容" : "完整日志"}</span>
-          <CopyButton text={rawPayload} label="复制日志内容" />
+          <span>{parsed.isJson ? t("结构化内容") : t("完整日志")}</span>
+          <CopyButton text={rawPayload} label={t("复制日志内容")} />
         </div>
         <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-[10px] bg-[#14161F] p-3 font-mono text-[11px] leading-relaxed text-[#E6E8F0]">
           {rawPayload}
@@ -1073,6 +1077,7 @@ export function ToolboxAuditsView({
   initialQuery?: string;
   onTraceLogs?: (requestId: string) => void;
 }) {
+  const { t: tr, tf } = useWebI18n();
   const { apiFetch, tenant, tenants } = useConsole();
 
   const [auditTenant, setAuditTenant] = useState("all");
@@ -1116,11 +1121,11 @@ export function ToolboxAuditsView({
       const data = (await res.json()) as { items?: AuditEventItem[] };
       setAudits(data.items || []);
     } catch (err) {
-      setAuditError(err instanceof Error ? err.message : "审计事件加载失败");
+      setAuditError(err instanceof Error ? err.message : tr("审计事件加载失败"));
     } finally {
       setAuditLoading(false);
     }
-  }, [apiFetch, isPlatformMode, tenant, auditWindow, auditResource, auditTenant]);
+  }, [apiFetch, isPlatformMode, tenant, auditWindow, auditResource, auditTenant, tr]);
 
   useEffect(() => {
     void loadAudits();
@@ -1182,14 +1187,14 @@ export function ToolboxAuditsView({
     if (visibleAudits.length === 0) return;
     downloadCSV(
       `${isPlatformMode ? "platform" : tenant}-audits.csv`,
-      ["时间", "操作动作", "请求方法", "目标对象", "操作人", "工作区", "客户端 IP", "耗时", "状态码", "请求 ID"],
+      [tr("时间"), tr("操作动作"), tr("请求方法"), tr("目标对象"), tr("操作人"), tr("工作区"), tr("客户端 IP"), tr("耗时"), tr("状态码"), tr("请求 ID")],
       visibleAudits.map((ev) => [
         ev.timestamp || ev.metadata.creationTimestamp || "",
         describeAuditAction(ev),
         resolveAuditMethod(ev),
         describeAuditTarget(ev),
         formatAuditActor(ev.actor),
-        ev.attributes?.tenant || ev.metadata.tenant || "平台",
+        ev.attributes?.tenant || ev.metadata.tenant || tr("平台"),
         ev.clientIP || "",
         ev.attributes?.duration || "",
         String(ev.statusCode),
@@ -1206,13 +1211,13 @@ export function ToolboxAuditsView({
           <Search className="h-4 w-4 shrink-0 text-[#8A90A6]" aria-hidden />
           <input
             type="search"
-            aria-label="搜索审计事件"
+            aria-label={tr("搜索审计事件")}
             value={auditQ}
             onChange={(e) => {
               setAuditQ(e.target.value);
               setAuditBucket(null);
             }}
-            placeholder="搜索操作人、目标或请求 ID…"
+            placeholder={tr("搜索操作人、目标或请求 ID…")}
             className="h-7 w-full bg-transparent text-[13px] text-[#14161F] placeholder:text-[#8A90A6] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
@@ -1221,7 +1226,7 @@ export function ToolboxAuditsView({
           {isPlatformMode && (
             <>
               <GhostSelect
-                aria-label="按工作区筛选审计"
+                aria-label={tr("按工作区筛选审计")}
                 active={auditTenant !== "all"}
                 value={auditTenant}
                 onChange={(e) => {
@@ -1229,7 +1234,7 @@ export function ToolboxAuditsView({
                   setAuditBucket(null);
                 }}
               >
-                <option value="all">全部工作区</option>
+                <option value="all">{tr("全部工作区")}</option>
                 {tenants.map((t) => (
                   <option key={t.metadata.name} value={t.metadata.name}>
                     {t.spec?.displayName || t.metadata.name}
@@ -1241,7 +1246,7 @@ export function ToolboxAuditsView({
           )}
 
           <GhostSelect
-            aria-label="审计资源类型"
+            aria-label={tr("审计资源类型")}
             active={auditResource !== "all"}
             value={auditResource}
             onChange={(e) => {
@@ -1249,19 +1254,19 @@ export function ToolboxAuditsView({
               setAuditBucket(null);
             }}
           >
-            <option value="all">全部资源</option>
-            <option value="instances">游戏实例</option>
-            <option value="backups">备份与文件</option>
-            <option value="nodes">节点</option>
-            <option value="gateways">网络接入</option>
-            <option value="tenants">工作区</option>
-            <option value="users">用户</option>
-            <option value="members">成员与角色</option>
+            <option value="all">{tr("全部资源")}</option>
+            <option value="instances">{tr("游戏实例")}</option>
+            <option value="backups">{tr("备份与文件")}</option>
+            <option value="nodes">{tr("节点")}</option>
+            <option value="gateways">{tr("网络接入")}</option>
+            <option value="tenants">{tr("工作区")}</option>
+            <option value="users">{tr("用户")}</option>
+            <option value="members">{tr("成员与角色")}</option>
           </GhostSelect>
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <GhostSelect
-            aria-label="审计状态"
+            aria-label={tr("审计状态")}
             active={auditStatus !== "all"}
             value={auditStatus}
             onChange={(e) => {
@@ -1270,14 +1275,14 @@ export function ToolboxAuditsView({
               setOnlyAuditErrors(false);
             }}
           >
-            <option value="all">全部状态</option>
-            <option value="ok">正常 (&lt;400)</option>
-            <option value="error">异常 (≥400)</option>
+            <option value="all">{tr("全部状态")}</option>
+            <option value="ok">{tr("正常 (&lt;400)")}</option>
+            <option value="error">{tr("异常 (≥400)")}</option>
           </GhostSelect>
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <GhostSelect
-            aria-label="审计时间范围"
+            aria-label={tr("审计时间范围")}
             active={auditWindow !== "24h"}
             value={auditWindow}
             onChange={(e) => {
@@ -1285,18 +1290,18 @@ export function ToolboxAuditsView({
               setAuditBucket(null);
             }}
           >
-            <option value="1h">近 1 小时</option>
-            <option value="24h">近 24 小时</option>
-            <option value="7d">近 7 天</option>
-            <option value="30d">近 30 天</option>
-            <option value="all">全部时间</option>
+            <option value="1h">{tr("近 1 小时")}</option>
+            <option value="24h">{tr("近 24 小时")}</option>
+            <option value="7d">{tr("近 7 天")}</option>
+            <option value="30d">{tr("近 30 天")}</option>
+            <option value="all">{tr("全部时间")}</option>
           </GhostSelect>
 
           <span className="h-3.5 w-px bg-[#E6E9F4]" aria-hidden />
           <button
             type="button"
-            aria-label="刷新审计事件"
-            title="刷新审计事件"
+            aria-label={tr("刷新审计事件")}
+            title={tr("刷新审计事件")}
             onClick={() => void loadAudits()}
             className={cx(
               "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#5B6075] transition-colors hover:bg-[#F1F3FB] hover:text-[#14161F] active:scale-[0.95]",
@@ -1326,14 +1331,14 @@ export function ToolboxAuditsView({
             <EmptyState
               image={null}
               icon={<Clock className="h-5 w-5" />}
-              title="未检索到匹配的操作审计记录"
-              body="当工作区或平台发生实例控制、文件修改、成员权限或配额变更时，审计记录会自动聚合至此。"
+              title={tr("未检索到匹配的操作审计记录")}
+              body={tr("当工作区或平台发生实例控制、文件修改、成员权限或配额变更时，审计记录会自动聚合至此。")}
             />
           </div>
         ) : (
           <div className="gp-content-in flex h-full min-h-0 flex-col bg-white">
             <TimelineHistogram
-              title={isPlatformMode ? "平台审计事件时间线" : "工作区审计事件时间线"}
+              title={isPlatformMode ? tr("平台审计事件时间线") : tr("工作区审计事件时间线")}
               windowKey={auditHistogramWindow}
               items={auditHistogramItems}
               selectedBucket={auditBucket}
@@ -1345,7 +1350,7 @@ export function ToolboxAuditsView({
 
             {visibleAudits.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
-                <p className="text-xs text-[#5B6075]">当前筛选条件下暂无审计事件</p>
+                <p className="text-xs text-[#5B6075]">{tr("当前筛选条件下暂无审计事件")}</p>
                 <div className="flex items-center gap-3">
                   {auditBucket !== null && (
                     <button
@@ -1353,7 +1358,7 @@ export function ToolboxAuditsView({
                       onClick={() => setAuditBucket(null)}
                       className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
                     >
-                      清除筛选
+                      {tr("清除筛选")}
                     </button>
                   )}
                   {onlyAuditErrors && (
@@ -1362,7 +1367,7 @@ export function ToolboxAuditsView({
                       onClick={() => setOnlyAuditErrors(false)}
                       className="text-xs font-medium text-[var(--gp-accent)] hover:underline"
                     >
-                      显示全部事件
+                      {tr("显示全部事件")}
                     </button>
                   )}
                 </div>
@@ -1370,11 +1375,11 @@ export function ToolboxAuditsView({
             ) : (
               <>
                 <div className="hidden shrink-0 items-center gap-2.5 border-b border-[#E6E8F0] bg-[#FAFBFD] px-4 py-2 text-[11px] font-semibold text-[#697089] sm:grid sm:grid-cols-[88px_minmax(0,1fr)_minmax(0,1.2fr)_96px_58px]">
-                  <span>时间</span>
-                  <span>操作动作</span>
-                  <span>目标对象</span>
-                  <span>操作人</span>
-                  <span className="text-right">状态码</span>
+                  <span>{tr("时间")}</span>
+                  <span>{tr("操作动作")}</span>
+                  <span>{tr("目标对象")}</span>
+                  <span>{tr("操作人")}</span>
+                  <span className="text-right">{tr("状态码")}</span>
                 </div>
                 <div className="min-h-0 flex-1 divide-y divide-[#EEF0F7] overflow-y-auto">
                   {visibleAudits.map((ev, idx) => {
@@ -1446,7 +1451,7 @@ export function ToolboxAuditsView({
           >
             <div
               role="dialog"
-              aria-label="审计详情"
+              aria-label={tr("审计详情")}
               className="gp-drawer-in flex h-full w-[min(500px,100%)] flex-col border-l border-[#E3E6F2] bg-[#FAFBFD] shadow-[-18px_0_44px_-16px_rgba(20,22,31,0.22)]"
             >
               <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#E6E8F0] bg-white px-4">
@@ -1455,7 +1460,7 @@ export function ToolboxAuditsView({
                 </span>
                 <button
                   type="button"
-                  aria-label="关闭审计详情"
+                  aria-label={tr("关闭审计详情")}
                   onClick={() => setSelectedAuditId(null)}
                   className={cx(
                     "inline-flex h-7 w-7 items-center justify-center rounded-md text-[#697089] transition-colors hover:bg-[#F1F3F9] hover:text-[#14161F]",
@@ -1481,9 +1486,9 @@ export function ToolboxAuditsView({
       <div className="flex shrink-0 items-center justify-between border-t border-[#EEF0F7] bg-white px-4 py-2 text-xs text-[#5B6075]">
         <span className="tabular-nums">
           {auditBucket !== null || onlyAuditErrors
-            ? `共 ${visibleAudits.length} / ${filteredAudits.length} 条审计记录`
-            : `共 ${visibleAudits.length} 条审计记录`}
-          {onlyAuditErrors ? " · 仅看异常" : ""}
+            ? tf("共 {length} / {length2} 条审计记录", { length: visibleAudits.length, length2: filteredAudits.length })
+            : tf("共 {length} 条审计记录", { length: visibleAudits.length })}
+          {onlyAuditErrors ? tr(" · 仅看异常") : ""}
         </span>
         <button
           type="button"
@@ -1498,7 +1503,7 @@ export function ToolboxAuditsView({
           )}
         >
           <Download className="h-3.5 w-3.5" />
-          <span>导出 CSV</span>
+          <span>{tr("导出 CSV")}</span>
         </button>
       </div>
     </div>
@@ -1514,8 +1519,9 @@ function AuditEventInspector({
   isPlatformMode: boolean;
   onTraceLogs?: (requestId: string) => void;
 }) {
+  const { t } = useWebI18n();
   const ts = ev.timestamp || ev.metadata?.creationTimestamp;
-  const evTenant = ev.attributes?.tenant || ev.metadata?.tenant || "平台";
+  const evTenant = ev.attributes?.tenant || ev.metadata?.tenant || t("平台");
   const durationText = ev.attributes?.duration || "—";
   const methodText = resolveAuditMethod(ev);
   const reqPayload = prettyAuditPayload(ev.attributes?.requestBody);
@@ -1525,41 +1531,41 @@ function AuditEventInspector({
     <div className="space-y-3">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-[12px] bg-[#F7F8FC] px-3.5 py-3 text-[11px]">
         <div>
-          <dt className="text-[#8A90A6]">发生时间</dt>
+          <dt className="text-[#8A90A6]">{t("发生时间")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">
             {formatDateTime(ts)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">状态码</dt>
+          <dt className="text-[#8A90A6]">{t("状态码")}</dt>
           <dd className="mt-0.5">
             <Badge tone={ev.statusCode >= 400 ? "danger" : "success"}>{ev.statusCode}</Badge>
           </dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">操作人</dt>
+          <dt className="text-[#8A90A6]">{t("操作人")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]" title={ev.actor}>
             {formatAuditActor(ev.actor)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">工作区</dt>
+          <dt className="text-[#8A90A6]">{t("工作区")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{evTenant}</dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">请求方法</dt>
+          <dt className="text-[#8A90A6]">{t("请求方法")}</dt>
           <dd className="mt-0.5 font-mono font-medium text-[#14161F]">{methodText}</dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">请求耗时</dt>
+          <dt className="text-[#8A90A6]">{t("请求耗时")}</dt>
           <dd className="mt-0.5 truncate font-mono font-medium text-[#14161F]">{durationText}</dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">客户端 IP</dt>
+          <dt className="text-[#8A90A6]">{t("客户端 IP")}</dt>
           <dd className="mt-0.5 truncate font-mono text-[#14161F]">{ev.clientIP || "—"}</dd>
         </div>
         <div>
-          <dt className="text-[#8A90A6]">客户端环境</dt>
+          <dt className="text-[#8A90A6]">{t("客户端环境")}</dt>
           <dd
             className="mt-0.5 truncate font-mono text-[#14161F]"
             title={ev.attributes?.userAgent || ""}
@@ -1569,21 +1575,21 @@ function AuditEventInspector({
         </div>
         <div className="col-span-2">
           <dt className="flex items-center justify-between gap-1 text-[#8A90A6]">
-            <span>请求 ID</span>
+            <span>{t("请求 ID")}</span>
             {isPlatformMode && ev.requestID && onTraceLogs && (
               <button
                 type="button"
                 onClick={() => onTraceLogs(ev.requestID!)}
                 className="font-sans text-[11px] font-medium text-[#2B3AE8] hover:underline"
               >
-                追踪日志
+                {t("追踪日志")}
               </button>
             )}
           </dt>
           <dd className="mt-0.5 break-all font-mono text-[#14161F]">{ev.requestID || "—"}</dd>
         </div>
         <div className="col-span-2">
-          <dt className="text-[#8A90A6]">请求路径</dt>
+          <dt className="text-[#8A90A6]">{t("请求路径")}</dt>
           <dd className="mt-0.5 break-all font-mono text-[#14161F]">
             {describeAuditMethodPath(ev).replace(/^[A-Z]+\s+/, "")}
           </dd>
@@ -1592,10 +1598,10 @@ function AuditEventInspector({
 
       <div>
         <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#5B6075]">
-          <span>请求载荷</span>
+          <span>{t("请求载荷")}</span>
           {reqPayload.text && (
             <span className="font-mono text-[10px] text-[#8A90A6]">
-              {reqPayload.isJson ? "JSON · 已脱敏" : "文本"}
+              {reqPayload.isJson ? t("JSON · 已脱敏") : t("文本")}
             </span>
           )}
         </div>
@@ -1605,17 +1611,17 @@ function AuditEventInspector({
           </pre>
         ) : (
           <div className="rounded-[10px] border border-dashed border-[#DDE1EE] bg-white/70 px-3 py-2.5 text-[11px] text-[#8A90A6]">
-            暂无请求载荷
+            {t("暂无请求载荷")}
           </div>
         )}
       </div>
 
       <div>
         <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#5B6075]">
-          <span>响应载荷</span>
+          <span>{t("响应载荷")}</span>
           {respPayload.text && (
             <span className="font-mono text-[10px] text-[#8A90A6]">
-              {respPayload.isJson ? "JSON · 已脱敏" : "文本"}
+              {respPayload.isJson ? t("JSON · 已脱敏") : t("文本")}
             </span>
           )}
         </div>
@@ -1625,7 +1631,7 @@ function AuditEventInspector({
           </pre>
         ) : (
           <div className="rounded-[10px] border border-dashed border-[#DDE1EE] bg-white/70 px-3 py-2.5 text-[11px] text-[#8A90A6]">
-            暂无响应载荷
+            {t("暂无响应载荷")}
           </div>
         )}
       </div>
@@ -1634,6 +1640,7 @@ function AuditEventInspector({
 }
 
 export default function FloatingToolbox() {
+  const { t } = useWebI18n();
   const pathname = usePathname();
   const { isAdmin, tenant, nodes } = useConsole();
 
@@ -1729,12 +1736,12 @@ export default function FloatingToolbox() {
   const directoryGroups: ToolboxDirectoryGroup[] = useMemo(() => {
     const groups: ToolboxDirectoryGroup[] = [
       {
-        title: "日志与审计",
+        title: t("日志与审计"),
         items: [
           {
             key: "logs",
             icon: <LogIcon className="h-4 w-4" />,
-            title: "日志查询",
+            title: t("日志查询"),
             active: stage === "panel" && activeTool === "logs",
             onSelect: () => {
               setActiveTool("logs");
@@ -1744,7 +1751,7 @@ export default function FloatingToolbox() {
           {
             key: "audits",
             icon: <Clock className="h-4 w-4" />,
-            title: "操作审计",
+            title: t("操作审计"),
             active: stage === "panel" && activeTool === "audits",
             onSelect: () => {
               setActiveTool("audits");
@@ -1756,13 +1763,13 @@ export default function FloatingToolbox() {
     ];
     if (isAdmin) {
       groups.push({
-        title: "节点运维",
-        badge: nodes.length > 0 ? <span className="font-mono">{nodes.length} 台</span> : undefined,
+        title: t("节点运维"),
+        badge: nodes.length > 0 ? <span className="font-mono">{nodes.length} {t("台")}</span> : undefined,
         items: [
           {
             key: "terminal",
             icon: <Terminal className="h-4 w-4" />,
-            title: "节点终端",
+            title: t("节点终端"),
             active: stage === "panel" && activeTool === "terminal",
             onSelect: () => {
               setActiveTool("terminal");
@@ -1774,16 +1781,16 @@ export default function FloatingToolbox() {
       });
     }
     return groups;
-  }, [stage, activeTool, isAdmin, nodes.length]);
+  }, [stage, activeTool, isAdmin, nodes.length, t]);
 
   if (hideDock) {
     return null;
   }
 
-  const scopeLabel = isPlatformMode ? "全平台" : tenant || "当前工作区";
+  const scopeLabel = isPlatformMode ? t("全平台") : tenant || t("当前工作区");
   const isTerminalTool = activeTool === "terminal" && isAdmin;
   const isWideModal = !isTerminalTool;
-  const activeTitle = isTerminalTool ? "节点终端" : activeTool === "logs" ? "日志查询" : "操作审计";
+  const activeTitle = isTerminalTool ? t("节点终端") : activeTool === "logs" ? t("日志查询") : t("操作审计");
   const showPanel = open && stage === "panel";
 
   return (
@@ -1830,16 +1837,16 @@ export default function FloatingToolbox() {
               <div className="flex min-w-0 items-center gap-2.5">
                 <Segmented<ToolboxTool>
                   size="sm"
-                  label="切换工具"
+                  label={t("切换工具")}
                   value={activeTool}
                   onChange={(next) => {
                     setActiveTool(next);
                     if (next === "terminal") setTerminalActivated(true);
                   }}
                   items={[
-                    { value: "logs", label: "日志查询" },
-                    { value: "audits", label: "操作审计" },
-                    ...(isAdmin ? [{ value: "terminal" as const, label: "节点终端" }] : []),
+                    { value: "logs", label: t("日志查询") },
+                    { value: "audits", label: t("操作审计") },
+                    ...(isAdmin ? [{ value: "terminal" as const, label: t("节点终端") }] : []),
                   ]}
                 />
                 <span className="hidden h-3.5 w-px shrink-0 bg-[#DDE1EE] sm:inline-block" aria-hidden />
@@ -1861,19 +1868,19 @@ export default function FloatingToolbox() {
                       aria-hidden
                     />
                     <Select
-                      aria-label="切换管理节点"
+                      aria-label={t("切换管理节点")}
                       value={resolvedNodeName}
                       onChange={(e) => setSelectedNode(e.target.value)}
                       disabled={nodes.length === 0}
                       className="!h-[26px] w-auto min-w-[124px] max-w-[180px] shrink-0 rounded-[7px] border-[#E3E6F2] bg-white !py-0 !pl-2.5 !pr-7 font-mono text-[11.5px] font-medium leading-normal text-[#14161F]"
                     >
                       {nodes.length === 0 ? (
-                        <option value="">暂无节点</option>
+                        <option value="">{t("暂无节点")}</option>
                       ) : (
                         nodes.map((n) => (
                           <option key={n.metadata.name} value={n.metadata.name}>
                             {n.metadata.name}
-                            {(n.status?.phase || "") === "Ready" ? "" : " (离线)"}
+                            {(n.status?.phase || "") === "Ready" ? "" : t(" (离线)")}
                           </option>
                         ))
                       )}
@@ -1892,13 +1899,13 @@ export default function FloatingToolbox() {
                                 : "text-[#5B6075]",
                           )}
                         >
-                          {termStatus === "connecting" ? "连接中" : termStatus === "error" ? "连接异常" : "已断开"}
+                          {termStatus === "connecting" ? t("连接中") : termStatus === "error" ? t("连接异常") : t("已断开")}
                         </span>
                       )}
                   </div>
                 ) : (
                   <span className="hidden truncate text-xs text-[#8A90A6] sm:inline">
-                    范围 <strong className="ml-0.5 font-medium text-[#3D4258]">{scopeLabel}</strong>
+                    {t("范围")} <strong className="ml-0.5 font-medium text-[#3D4258]">{scopeLabel}</strong>
                   </span>
                 )}
               </div>
@@ -1914,26 +1921,26 @@ export default function FloatingToolbox() {
                         onClick={() => terminalRef.current?.reconnect()}
                         className="!h-[26px] !gap-1 !rounded-[7px] !border-[#C6D4FF] !bg-[#EEF1FF] !px-2 !text-[11px] !font-semibold !text-[#2B3AE8] hover:!bg-[#2B3AE8] hover:!text-white"
                       >
-                        重新连接
+                        {t("重新连接")}
                       </Button>
                     )}
                     <button
                       type="button"
-                      title="清空屏幕 (Ctrl+L)"
+                      title={t("清空屏幕 (Ctrl+L)")}
                       onClick={() => terminalRef.current?.clear()}
                       className={cx(
                         "inline-flex h-[26px] items-center rounded-[7px] border border-[#E3E6F2] bg-white px-2.5 text-[11px] font-medium text-[#14161F] transition-colors hover:bg-[#F2F4FA]",
                         focusRing,
                       )}
                     >
-                      清屏
+                      {t("清屏")}
                     </button>
                   </>
                 )}
                 <button
                   type="button"
-                  title="收起工具箱"
-                  aria-label="收起工具箱"
+                  title={t("收起工具箱")}
+                  aria-label={t("收起工具箱")}
                   onClick={() => setOpen(false)}
                   className={cx(
                     "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[#5B6075] transition-colors hover:bg-[#E8ECF5] hover:text-[#14161F]",
@@ -1975,7 +1982,7 @@ export default function FloatingToolbox() {
               <div className={cx("min-h-0 flex-1 overflow-hidden bg-[#F7F8FC]", activeTool !== "terminal" && "hidden")}>
                 {nodes.length === 0 ? (
                   <div className="flex h-full items-center justify-center p-6 text-xs text-[#8A90A6]">
-                    暂无已注册的计算节点
+                    {t("暂无已注册的计算节点")}
                   </div>
                 ) : (
                   <InteractiveTerminal
@@ -1999,8 +2006,8 @@ export default function FloatingToolbox() {
       <div className="fixed bottom-6 right-6 z-40 hidden lg:block">
         <button
           type="button"
-          title={open ? "收起工具箱" : "打开工具箱"}
-          aria-label={open ? "收起工具箱" : "打开工具箱"}
+          title={open ? t("收起工具箱") : t("打开工具箱")}
+          aria-label={open ? t("收起工具箱") : t("打开工具箱")}
           aria-expanded={open}
           onClick={() => {
             if (open) {

@@ -1,3 +1,4 @@
+import { trWeb } from "@/app/lib/i18n";
 import type { QuotaSummary } from "../../../console/ConsoleProvider";
 import { parseNumericQuantity } from "../../../console/lib/format";
 import { RECOMMENDED_PLAN_ID, RESOURCE_PLANS, type GamePreset, type ResourcePlan } from "../../../console/lib/presets";
@@ -40,7 +41,7 @@ const REGION_LABELS: Record<string, string> = {
 
 export function formatRegionLabel(region: string): string {
   const trimmed = region.trim();
-  return REGION_LABELS[trimmed] || trimmed;
+  return trWeb(REGION_LABELS[trimmed] || trimmed);
 }
 
 let envSeq = 0;
@@ -144,18 +145,18 @@ const NAME_RE = /^[a-z][a-z0-9-]*[a-z0-9]$/;
 
 export function validateName(name: string, taken: string[]): string | null {
   const n = name.trim();
-  if (!n) return "请填写服务器名称";
-  if (n.length < 3 || n.length > 40) return "名称长度需为 3–40 个字符";
-  if (!/^[a-z]/.test(n)) return "名称需以小写字母开头";
-  if (!NAME_RE.test(n)) return "只能使用小写字母、数字和 -，且不能以 - 结尾";
-  if (taken.includes(n)) return "当前工作区已有同名服务器，请换一个名称";
+  if (!n) return trWeb("请填写服务器名称");
+  if (n.length < 3 || n.length > 40) return trWeb("名称长度需为 3–40 个字符");
+  if (!/^[a-z]/.test(n)) return trWeb("名称需以小写字母开头");
+  if (!NAME_RE.test(n)) return trWeb("只能使用小写字母、数字和 -，且不能以 - 结尾");
+  if (taken.includes(n)) return trWeb("当前工作区已有同名服务器，请换一个名称");
   return null;
 }
 
 export function validatePort(v: string, allowZero: boolean): string | null {
-  if (!/^\d+$/.test(v.trim())) return "请输入数字端口";
+  if (!/^\d+$/.test(v.trim())) return trWeb("请输入数字端口");
   const n = Number(v);
   if (allowZero && n === 0) return null;
-  if (n < 1 || n > 65535) return allowZero ? "端口范围 1–65535，或填 0 自动分配" : "端口范围 1–65535";
+  if (n < 1 || n > 65535) return allowZero ? trWeb("端口范围 1–65535，或填 0 自动分配") : trWeb("端口范围 1–65535");
   return null;
 }

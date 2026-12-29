@@ -15,6 +15,7 @@ import {
   ServerCardSkeleton,
   ServerTable,
 } from "../../../components/console/servers/ServerViews";
+import { useWebI18n } from "@/app/lib/i18n";
 
 type StatusFilter = "all" | "running" | "stopped";
 type ViewMode = "cards" | "table";
@@ -23,6 +24,7 @@ const VIEW_KEY = "gp_console_server_view";
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export default function ServersPage() {
+  const { t, tf } = useWebI18n();
   const { tenant, instances, instancesLoading, nodes, apps, quota, loading, canManageTenant, canOperateInstances } = useConsole();
   const { busy, setState, remove } = useServerActions();
 
@@ -82,9 +84,11 @@ export default function ServersPage() {
         if (status === "stopped" && !(inst.spec.state === "Stopped" || phaseOf(inst) === "Stopped")) return false;
         if (!q) return true;
         const game = gameOf(inst, apps);
+        const rawDisplay = apps.find((a) => a.metadata.name === game.id)?.displayName || "";
         return (
           inst.metadata.name.toLowerCase().includes(q) ||
           game.title.toLowerCase().includes(q) ||
+          rawDisplay.toLowerCase().includes(q) ||
           (inst.spec.image || "").toLowerCase().includes(q)
         );
       })
@@ -104,28 +108,28 @@ export default function ServersPage() {
   const empty = !loading && !instancesLoading && instances.length === 0;
 
   const description = initialLoading ? (
-    "正在读取服务器列表…"
+    t("正在读取服务器列表…")
   ) : (
     <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
       {instances.length === 0 ? (
-        <span>暂无服务器</span>
+        <span>{t("暂无服务器")}</span>
       ) : (
         <span>
-          运行中 <strong className="font-semibold text-[#14161F]">{running}</strong>
-          <span className="text-[#8A90A6]"> / {instances.length} 台</span>
+          {t("运行中")} <strong className="font-semibold text-[#14161F]">{running}</strong>
+          <span className="text-[#8A90A6]"> / {instances.length} {t("台")}</span>
         </span>
       )}
       <span className="h-3 w-px bg-[#DDE1EE]" aria-hidden />
       <span className="text-[#8A90A6]">
         CPU <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.cpu.used)}</strong>
-        {quota.cpu.unlimited ? " 核" : `/${fmt(quota.cpu.max)} 核`}
+        {quota.cpu.unlimited ? t(" 核") : tf("/{v0} 核", { v0: fmt(quota.cpu.max) })}
       </span>
       <span className="text-[#8A90A6]">
-        内存 <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.memory.used)}</strong>
+        {t("内存")} <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.memory.used)}</strong>
         {quota.memory.unlimited ? " GB" : `/${fmt(quota.memory.max)} GB`}
       </span>
       <span className="text-[#8A90A6]">
-        存储 <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.storage.used)}</strong>
+        {t("存储")} <strong className="ml-0.5 font-semibold text-[#14161F]">{fmt(quota.storage.used)}</strong>
         {quota.storage.unlimited ? " GB" : `/${fmt(quota.storage.max)} GB`}
       </span>
     </span>
@@ -134,12 +138,12 @@ export default function ServersPage() {
   return (
     <>
       <PageHeader
-        title="我的服务器"
+        title={t("我的服务器")}
         description={description}
         actions={
           canManageTenant ? (
             <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
-              新建服务器
+              {t("新建服务器")}
             </LinkButton>
           ) : undefined
         }
@@ -149,16 +153,16 @@ export default function ServersPage() {
         <Card>
           <EmptyState
             image="/landing/features/connect.jpg"
-            title="还没有服务器"
+            title={t("还没有服务器")}
             body={
               canManageTenant
-                ? "选一个游戏和配置，我们会帮你把服务器开好，并给你一个可以直接分享给朋友的连接地址。"
-                : "这个工作区还没有创建服务器，请联系工作区管理员新建服务器。"
+                ? t("选一个游戏和配置，我们会帮你把服务器开好，并给你一个可以直接分享给朋友的连接地址。")
+                : t("这个工作区还没有创建服务器，请联系工作区管理员新建服务器。")
             }
             action={
               canManageTenant ? (
                 <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
-                  新建服务器
+                  {t("新建服务器")}
                 </LinkButton>
               ) : undefined
             }
@@ -177,16 +181,16 @@ export default function ServersPage() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="搜索服务器名称或游戏"
-                  aria-label="搜索服务器"
+                  placeholder={t("搜索服务器名称或游戏")}
+                  aria-label={t("搜索服务器")}
                   className="pl-9"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => changeView(view === "cards" ? "table" : "cards")}
-                aria-label={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
-                title={view === "cards" ? "切换为列表视图" : "切换为卡片视图"}
+                aria-label={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
+                title={view === "cards" ? t("切换为列表视图") : t("切换为卡片视图")}
                 className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#D5DAEE] bg-white text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:text-[#14161F] sm:hidden"
               >
                 {view === "cards" ? (
@@ -198,19 +202,19 @@ export default function ServersPage() {
             </div>
             <div className="order-2 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <Segmented<StatusFilter>
-                label="按状态筛选"
+                label={t("按状态筛选")}
                 value={status}
                 onChange={changeStatus}
                 items={[
-                  { value: "all", label: "全部" },
-                  { value: "running", label: "运行中" },
-                  { value: "stopped", label: "已停止" },
+                  { value: "all", label: t("全部") },
+                  { value: "running", label: t("运行中") },
+                  { value: "stopped", label: t("已停止") },
                 ]}
               />
             </div>
             <div className="hidden sm:order-3 sm:ml-auto sm:block">
               <Segmented<ViewMode>
-                label="显示方式"
+                label={t("显示方式")}
                 value={view}
                 onChange={changeView}
                 items={[
@@ -219,7 +223,7 @@ export default function ServersPage() {
                     label: (
                       <>
                         <LayoutGrid className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">卡片视图</span>
+                        <span className="sr-only">{t("卡片视图")}</span>
                       </>
                     ),
                   },
@@ -228,7 +232,7 @@ export default function ServersPage() {
                     label: (
                       <>
                         <List className="h-4 w-4" aria-hidden />
-                        <span className="sr-only">表格视图</span>
+                        <span className="sr-only">{t("表格视图")}</span>
                       </>
                     ),
                   },
@@ -247,8 +251,8 @@ export default function ServersPage() {
             <Card>
               <EmptyState
                 image={null}
-                title="没有符合条件的服务器"
-                body="换个关键词，或者切回「全部」看看。"
+                title={t("没有符合条件的服务器")}
+                body={t("换个关键词，或者切回「全部」看看。")}
               />
             </Card>
           ) : view === "cards" ? (

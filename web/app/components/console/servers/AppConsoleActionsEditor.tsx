@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Star, Trash2 } from "lucide-react";
 import type { AppConfigOption, AppConsoleAction, AppConsoleParam } from "../../../console/lib/types";
 import { Badge, Button, IconButton, Input, Modal, MoreMenu, Segmented, Select, Textarea } from "../ui";
+import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
 
 const QUICK_VARS = ["item", "count", "player", "season", "msg"];
 
@@ -77,25 +78,25 @@ function summarizeActionMode(action: AppConsoleAction): {
 } {
   const params = action.params || [];
   if (params.length === 0) {
-    return { tone: "neutral", badge: "一键执行", detail: "" };
+    return { tone: "neutral", badge: trWeb("一键执行"), detail: "" };
   }
   if (params.length === 1 && params[0].type === "select" && (params[0].options?.length || 0) > 0) {
     return {
       tone: "success",
-      badge: "枚举点选",
+      badge: trWeb("枚举点选"),
       detail: (params[0].options || []).map((o) => o.label).join(" / "),
     };
   }
   if (params.length === 1) {
     return {
       tone: "accent",
-      badge: "单行填参",
+      badge: trWeb("单行填参"),
       detail: params[0].label || params[0].name,
     };
   }
   return {
     tone: "warning",
-    badge: `${params.length} 个参数`,
+    badge: trfWeb("{length} 个参数", { length: params.length }),
     detail: params.map((p) => p.label || p.name).join(" · "),
   };
 }
@@ -117,6 +118,7 @@ export function AppConsoleActionsEditor({
   onEditingIdChange: (id: string | null) => void;
   onToast: (type: "success" | "error", msg: string) => void;
 }) {
+  const { t, tf } = useWebI18n();
   const [catFilter, setCatFilter] = useState<string>("all");
   const [draft, setDraft] = useState<AppConsoleAction | null>(null);
   const [optionsTextMap, setOptionsTextMap] = useState<Record<string, string>>({});
@@ -129,7 +131,7 @@ export function AppConsoleActionsEditor({
     const counts: Record<string, number> = {};
     const order: string[] = [];
     for (const a of actions) {
-      const g = (a.group || "常用指令").trim();
+      const g = (a.group || t("常用指令")).trim();
       if (!counts[g]) {
         counts[g] = 0;
         order.push(g);
@@ -137,7 +139,7 @@ export function AppConsoleActionsEditor({
       counts[g] += 1;
     }
     return order.map((name) => ({ name, count: counts[name] }));
-  }, [actions]);
+  }, [actions, t]);
 
   useEffect(() => {
     if (catFilter !== "all" && !categories.some((c) => c.name === catFilter)) {
@@ -181,7 +183,7 @@ export function AppConsoleActionsEditor({
       const meta = DEFAULT_VAR_META[v] || { label: v, type: "text", defaultValue: "", optionsText: "" };
       return {
         name: v,
-        label: meta.label,
+        label: DEFAULT_VAR_META[v] ? t(meta.label) : meta.label,
         type: meta.type,
         defaultValue: meta.defaultValue,
         options: meta.type === "select" ? parseOptionsText(meta.optionsText) : undefined,
@@ -227,7 +229,7 @@ export function AppConsoleActionsEditor({
   const commitInlineEdit = () => {
     if (!activeDraft) return;
     if (!activeDraft.title.trim() || !activeDraft.command.trim()) {
-      onToast("error", "请填写指令名称与游戏内指令模板");
+      onToast("error", t("请填写指令名称与游戏内指令模板"));
       return;
     }
     const nextList = actions.map((a) => (a.id === activeDraft.id ? activeDraft : a));
@@ -260,11 +262,11 @@ export function AppConsoleActionsEditor({
       <div className="space-y-3 px-6 py-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-[#5B6075]">
-            直接编辑 <code className="font-mono text-[#2B3AE8]">spec.consoleActions</code> JSON 数组
+            {t("直接编辑")} <code className="font-mono text-[#2B3AE8]">spec.consoleActions</code> {t("JSON 数组")}
           </span>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" onClick={onCloseJsonMode}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               size="sm"
@@ -274,17 +276,17 @@ export function AppConsoleActionsEditor({
                   const parsed = JSON.parse(jsonText);
                   const list = Array.isArray(parsed) ? parsed : parsed.consoleActions;
                   if (!Array.isArray(list)) {
-                    throw new Error("JSON 需为指令数组");
+                    throw new Error(t("JSON 需为指令数组"));
                   }
                   onChange(list);
                   onCloseJsonMode();
-                  onToast("success", `已应用 ${list.length} 条游戏指令配置`);
+                  onToast("success", tf("已应用 {length} 条游戏指令配置", { length: list.length }));
                 } catch (err) {
-                  onToast("error", err instanceof Error ? err.message : "JSON 格式有误");
+                  onToast("error", err instanceof Error ? err.message : t("JSON 格式有误"));
                 }
               }}
             >
-              应用 JSON
+              {t("应用 JSON")}
             </Button>
           </div>
         </div>
@@ -305,22 +307,22 @@ export function AppConsoleActionsEditor({
           {categories.length <= 5 ? (
             <Segmented
               size="sm"
-              label="指令分类筛选"
+              label={t("指令分类筛选")}
               value={catFilter}
               onChange={setCatFilter}
               items={[
-                { value: "all", label: "全部" },
+                { value: "all", label: t("全部") },
                 ...categories.map((c) => ({ value: c.name, label: c.name })),
               ]}
             />
           ) : (
             <Select
-              aria-label="指令分类筛选"
+              aria-label={t("指令分类筛选")}
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
               className="h-8 w-auto text-xs"
             >
-              <option value="all">全部分类</option>
+              <option value="all">{t("全部分类")}</option>
               {categories.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name}
@@ -328,7 +330,7 @@ export function AppConsoleActionsEditor({
               ))}
             </Select>
           )}
-          <span className="text-xs text-[#8A90A6]">共 {filteredActions.length} 条指令</span>
+          <span className="text-xs text-[#8A90A6]">{t("共")} {filteredActions.length} {t("条指令")}</span>
         </div>
       )}
 
@@ -336,7 +338,7 @@ export function AppConsoleActionsEditor({
       <div className="divide-y divide-[#EEF0F7] md:hidden">
         {filteredActions.length === 0 ? (
           <div className="px-4 py-12 text-center text-sm text-[#8A90A6]">
-            当前分类下暂无游戏指令模板，点击上方「+ 新增指令」创建
+            {t("当前分类下暂无游戏指令模板，点击上方「+ 新增指令」创建")}
           </div>
         ) : (
           filteredActions.map((item) => {
@@ -348,25 +350,25 @@ export function AppConsoleActionsEditor({
                     {item.title}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
-                    <IconButton label={`编辑指令 ${item.title}`} onClick={() => startInlineEdit(item)}>
+                    <IconButton label={tf("编辑指令 {title}", { title: item.title })} onClick={() => startInlineEdit(item)}>
                       <Pencil className="h-3.5 w-3.5" aria-hidden />
                     </IconButton>
                     <MoreMenu
-                      label={`更多操作 (${item.title})`}
+                      label={tf("更多操作 ({title})", { title: item.title })}
                       className="h-8 w-8"
                       items={[
                         {
-                          label: "上移",
+                          label: t("上移"),
                           icon: <ArrowUp className="h-3.5 w-3.5" aria-hidden />,
                           onSelect: () => moveRow(item.id, -1),
                         },
                         {
-                          label: "下移",
+                          label: t("下移"),
                           icon: <ArrowDown className="h-3.5 w-3.5" aria-hidden />,
                           onSelect: () => moveRow(item.id, 1),
                         },
                         {
-                          label: "删除指令",
+                          label: t("删除指令"),
                           icon: <Trash2 className="h-3.5 w-3.5" aria-hidden />,
                           danger: true,
                           onSelect: () => deleteRow(item.id),
@@ -376,7 +378,7 @@ export function AppConsoleActionsEditor({
                   </div>
                 </div>
                 <div className="flex h-6 items-center justify-between gap-2 text-xs">
-                  <span className="min-w-0 truncate text-[#8A90A6]">{item.group || "未分组"}</span>
+                  <span className="min-w-0 truncate text-[#8A90A6]">{item.group || t("未分组")}</span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Badge tone={summary.tone} className="whitespace-nowrap">{summary.badge}</Badge>
                     {summary.detail && (
@@ -394,21 +396,21 @@ export function AppConsoleActionsEditor({
       </div>
 
       {/* Desktop 4-Column Command Table */}
-      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label="游戏指令列表">
+      <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label={t("游戏指令列表")}>
         <table className="w-full min-w-[680px] text-left text-sm">
           <thead className="border-b border-[#EEF0F7] bg-[#FAFBFD] text-xs text-[#8A90A6]">
             <tr>
-              <th className="w-[24%] px-6 py-3 font-medium">指令名称</th>
-              <th className="w-[38%] px-6 py-3 font-medium">游戏内指令模板</th>
-              <th className="w-[24%] px-6 py-3 font-medium">交互方式与参数</th>
-              <th className="w-[14%] px-6 py-3 text-right font-medium">操作</th>
+              <th className="w-[24%] px-6 py-3 font-medium">{t("指令名称")}</th>
+              <th className="w-[38%] px-6 py-3 font-medium">{t("游戏内指令模板")}</th>
+              <th className="w-[24%] px-6 py-3 font-medium">{t("交互方式与参数")}</th>
+              <th className="w-[14%] px-6 py-3 text-right font-medium">{t("操作")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EEF0F7] text-sm">
             {filteredActions.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-6 py-14 text-center text-sm text-[#8A90A6]">
-                  当前分类下暂无游戏指令模板，点击右上角「+ 新增指令」创建
+                  {t("当前分类下暂无游戏指令模板，点击右上角「+ 新增指令」创建")}
                 </td>
               </tr>
             ) : (
@@ -435,17 +437,17 @@ export function AppConsoleActionsEditor({
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right">
                       <div className="inline-flex items-center gap-1">
-                        <IconButton label={`上移指令 ${item.title}`} onClick={() => moveRow(item.id, -1)}>
+                        <IconButton label={tf("上移指令 {title}", { title: item.title })} onClick={() => moveRow(item.id, -1)}>
                           <ArrowUp className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
-                        <IconButton label={`下移指令 ${item.title}`} onClick={() => moveRow(item.id, 1)}>
+                        <IconButton label={tf("下移指令 {title}", { title: item.title })} onClick={() => moveRow(item.id, 1)}>
                           <ArrowDown className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
-                        <IconButton label={`编辑指令 ${item.title}`} onClick={() => startInlineEdit(item)}>
+                        <IconButton label={tf("编辑指令 {title}", { title: item.title })} onClick={() => startInlineEdit(item)}>
                           <Pencil className="h-3.5 w-3.5" aria-hidden />
                         </IconButton>
                         <IconButton
-                          label={`删除指令 ${item.title}`}
+                          label={tf("删除指令 {title}", { title: item.title })}
                           onClick={() => deleteRow(item.id)}
                           className="hover:!bg-[#FEF3F2] hover:!text-[#D92D20]"
                         >
@@ -467,8 +469,8 @@ export function AppConsoleActionsEditor({
           setDraft(null);
           onEditingIdChange(null);
         }}
-        title={`编辑指令 · ${activeDraft?.title || "未命名指令"}`}
-        description={activeDraft?.group ? `所属分类：${activeDraft.group}` : "配置游戏指令模板与交互参数"}
+        title={tf("编辑指令 · {v0}", { v0: activeDraft?.title || t("未命名指令") })}
+        description={activeDraft?.group ? tf("所属分类：{group}", { group: activeDraft.group }) : t("配置游戏指令模板与交互参数")}
         width="max-w-3xl"
         footer={
           <>
@@ -479,10 +481,10 @@ export function AppConsoleActionsEditor({
                 onEditingIdChange(null);
               }}
             >
-              取消
+              {t("取消")}
             </Button>
             <Button variant="primary" onClick={commitInlineEdit}>
-              完成
+              {t("完成")}
             </Button>
           </>
         }
@@ -502,24 +504,24 @@ export function AppConsoleActionsEditor({
               <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div className="md:col-span-3">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    指令名称
+                    {t("指令名称")}
                   </label>
                   <Input
                     value={activeDraft.title}
                     onChange={(e) => setDraft({ ...activeDraft, title: e.target.value })}
-                    placeholder="如：给指定玩家刷物品"
+                    placeholder={t("如：给指定玩家刷物品")}
                     className="h-9 bg-white text-xs"
                   />
                 </div>
                 <div className="md:col-span-3">
                   <label className="mb-1.5 block text-[11.5px] font-medium text-[#5B6075]">
-                    所属分类
+                    {t("所属分类")}
                   </label>
                   <Input
                     list="adm-cmd-groups"
                     value={activeDraft.group || ""}
                     onChange={(e) => setDraft({ ...activeDraft, group: e.target.value })}
-                    placeholder="如：玩家管理"
+                    placeholder={t("如：玩家管理")}
                     className="h-9 bg-white text-xs"
                   />
                   <datalist id="adm-cmd-groups">
@@ -531,10 +533,10 @@ export function AppConsoleActionsEditor({
                 <div className="md:col-span-6">
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="console-action-cmd-tpl" className="text-[11.5px] font-medium text-[#5B6075]">
-                      游戏内指令模板
+                      {t("游戏内指令模板")}
                     </label>
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-[11px] text-[#8A90A6]">插入变量:</span>
+                      <span className="text-[11px] text-[#8A90A6]">{t("插入变量:")}</span>
                       {QUICK_VARS.map((v) => (
                         <button
                           key={v}
@@ -569,7 +571,7 @@ export function AppConsoleActionsEditor({
                         end: e.currentTarget.selectionEnd ?? e.currentTarget.value.length,
                       };
                     }}
-                    placeholder='如：c_give("{{item}}", {{count}})'
+                    placeholder={t("如：c_give(\"{{item}}\", {{count}})")}
                     className="h-9 border-[#DCE1EE] px-3 font-mono text-xs"
                   />
                 </div>
@@ -578,10 +580,10 @@ export function AppConsoleActionsEditor({
               {(activeDraft.params?.length || 0) > 0 && (
                 <div className="space-y-2 border-t border-[#EEF0F7] pt-3.5">
                   <div className="grid grid-cols-[96px_1.1fr_0.9fr_1.8fr] gap-2.5 text-[11px] font-medium text-[#5B6075]">
-                    <span>模板变量</span>
-                    <span>输入框中文标题</span>
-                    <span>控件类型</span>
-                    <span>默认值或枚举项 (如 春=spring, 夏=summer)</span>
+                    <span>{t("模板变量")}</span>
+                    <span>{t("输入框中文标题")}</span>
+                    <span>{t("控件类型")}</span>
+                    <span>{t("默认值或枚举项 (如 春=spring, 夏=summer)")}</span>
                   </div>
                   {(activeDraft.params || []).map((param, pIdx) => {
                     const rawValOrOpts =
@@ -604,7 +606,7 @@ export function AppConsoleActionsEditor({
                             nextParams[pIdx] = { ...param, label: e.target.value };
                             setDraft({ ...activeDraft, params: nextParams });
                           }}
-                          placeholder="参数中文标题"
+                          placeholder={t("参数中文标题")}
                           className="h-8.5 bg-white text-xs"
                         />
                         <Select
@@ -615,7 +617,7 @@ export function AppConsoleActionsEditor({
                             const curText = optionsTextMap[param.name] || "";
                             const seededText =
                               nextType === "select" && !curText.includes("=")
-                                ? "选项1=val1, 选项2=val2"
+                                ? t("选项1=val1, 选项2=val2")
                                 : curText;
                             setOptionsTextMap((prev) => ({ ...prev, [param.name]: seededText }));
                             nextParams[pIdx] = {
@@ -628,9 +630,9 @@ export function AppConsoleActionsEditor({
                           }}
                           className="h-8.5 bg-white text-xs"
                         >
-                          <option value="text">文本输入</option>
-                          <option value="number">数字输入</option>
-                          <option value="select">枚举点选 / 下拉</option>
+                          <option value="text">{t("文本输入")}</option>
+                          <option value="number">{t("数字输入")}</option>
+                          <option value="select">{t("枚举点选 / 下拉")}</option>
                         </Select>
                         <Input
                           value={rawValOrOpts}
@@ -652,8 +654,8 @@ export function AppConsoleActionsEditor({
                           }}
                           placeholder={
                             param.type === "select"
-                              ? "如 春=spring, 夏=summer"
-                              : "选填默认初始值"
+                              ? t("如 春=spring, 夏=summer")
+                              : t("选填默认初始值")
                           }
                           className="h-8.5 bg-white text-xs"
                         />
@@ -665,10 +667,10 @@ export function AppConsoleActionsEditor({
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8FC] px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11.5px] font-medium text-[#5B6075]">实时预览：</span>
+                  <span className="text-[11.5px] font-medium text-[#5B6075]">{t("实时预览：")}</span>
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-[#14161F]">
                     <Star className="h-3.5 w-3.5 text-[#F59E0B]" aria-hidden />
-                    {activeDraft.title || "未命名指令"}
+                    {activeDraft.title || t("未命名指令")}
                   </span>
                   <code className="rounded border border-[#E5E8F0] bg-white px-2 py-0.5 font-mono text-[11.5px] text-[#3D4258]">
                     {previewResolvedCmd}

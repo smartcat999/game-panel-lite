@@ -23,6 +23,7 @@ import {
   Textarea,
 } from "../ui";
 import { useServerFiles } from "./api";
+import { useWebI18n } from "@/app/lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 const join = (dir: string, name: string) => (dir === "." ? name : `${dir}/${name}`);
@@ -38,6 +39,7 @@ interface Editing {
 }
 
 export function FilesTab({ name }: { name: string }) {
+  const { t, tf } = useWebI18n();
   const { toast } = useConsole();
   const files = useServerFiles(name);
   const { list } = files;
@@ -85,12 +87,12 @@ export function FilesTab({ name }: { name: string }) {
         setDir(target);
         setSearchQuery("");
       } catch (err) {
-        setLoadError(`${errText(err, "读取目录失败")}。若服务器刚创建，请等待启动完成后重试。`);
+        setLoadError(tf("{v0}。若服务器刚创建，请等待启动完成后重试。", { v0: errText(err, t("读取目录失败")) }));
       } finally {
         setLoading(false);
       }
     },
-    [list],
+    [list, tf, t],
   );
 
   useEffect(() => {
@@ -108,7 +110,7 @@ export function FilesTab({ name }: { name: string }) {
 
   async function openFile(path: string, size?: number) {
     if (BINARY_EXT_RE.test(path) || (typeof size === "number" && size > MAX_EDIT_BYTES)) {
-      toast("error", "该文件为二进制或超过 2 MB，请下载到本地查看");
+      toast("error", t("该文件为二进制或超过 2 MB，请下载到本地查看"));
       return;
     }
     setOpening(path);
@@ -116,7 +118,7 @@ export function FilesTab({ name }: { name: string }) {
       const text = await files.read(path);
       setEditing({ path, content: text, original: text });
     } catch (err) {
-      toast("error", `${errText(err, "读取文件失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("读取文件失败")) }));
     } finally {
       setOpening("");
     }
@@ -128,10 +130,10 @@ export function FilesTab({ name }: { name: string }) {
     try {
       await files.write(editing.path, editing.content);
       setEditing({ ...editing, original: editing.content });
-      toast("success", `已保存 ${editing.path}`);
+      toast("success", tf("已保存 {path}", { path: editing.path }));
       await load(dir);
     } catch (err) {
-      toast("error", `${errText(err, "保存失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("保存失败")) }));
     } finally {
       setSaving(false);
     }
@@ -144,12 +146,12 @@ export function FilesTab({ name }: { name: string }) {
     setCreating(true);
     try {
       await files.mkdir(join(dir, n));
-      toast("success", `已新建文件夹 ${n}`);
+      toast("success", tf("已新建文件夹 {n}", { n }));
       setFolderName("");
       setFolderOpen(false);
       await load(dir);
     } catch (err) {
-      toast("error", `${errText(err, "新建文件夹失败")}，请检查名称后重试`);
+      toast("error", tf("{v0}，请检查名称后重试", { v0: errText(err, t("新建文件夹失败")) }));
     } finally {
       setCreating(false);
     }
@@ -163,13 +165,13 @@ export function FilesTab({ name }: { name: string }) {
     setCreatingFile(true);
     try {
       await files.write(targetPath, "");
-      toast("success", `已新建文件 ${n}`);
+      toast("success", tf("已新建文件 {n}", { n }));
       setNewFileName("");
       setNewFileOpen(false);
       await load(dir);
       setEditing({ path: targetPath, content: "", original: "" });
     } catch (err) {
-      toast("error", `${errText(err, "新建文件失败")}，请检查名称后重试`);
+      toast("error", tf("{v0}，请检查名称后重试", { v0: errText(err, t("新建文件失败")) }));
     } finally {
       setCreatingFile(false);
     }
@@ -185,10 +187,10 @@ export function FilesTab({ name }: { name: string }) {
           setUploadProgress({ name: file.name, pct });
         });
       }
-      toast("success", selected.length === 1 ? `已上传 ${selected[0].name}` : `已上传 ${selected.length} 个文件`);
+      toast("success", selected.length === 1 ? tf("已上传 {name}", { name: selected[0].name }) : tf("已上传 {length} 个文件", { length: selected.length }));
       await load(dir);
     } catch (err) {
-      toast("error", `${errText(err, "上传文件失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("上传文件失败")) }));
     } finally {
       setUploadProgress(null);
       setUploading(false);
@@ -252,7 +254,7 @@ export function FilesTab({ name }: { name: string }) {
       return;
     }
     if (trimmed.includes("/") || trimmed.includes("\\")) {
-      toast("error", "名称不能包含路径分隔符");
+      toast("error", t("名称不能包含路径分隔符"));
       return;
     }
     const parentDir = toRename.path.includes("/")
@@ -265,11 +267,11 @@ export function FilesTab({ name }: { name: string }) {
       if (editing?.path === toRename.path) {
         setEditing({ ...editing, path: newPath });
       }
-      toast("success", `已重命名为 ${trimmed}`);
+      toast("success", tf("已重命名为 {trimmed}", { trimmed }));
       setToRename(null);
       await load(dir);
     } catch (err) {
-      toast("error", `${errText(err, "重命名失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("重命名失败")) }));
     } finally {
       setRenaming(false);
     }
@@ -280,7 +282,7 @@ export function FilesTab({ name }: { name: string }) {
     try {
       await files.download(path, filename);
     } catch (err) {
-      toast("error", `${errText(err, "下载文件失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("下载文件失败")) }));
     } finally {
       setDownloadingPath("");
     }
@@ -292,11 +294,11 @@ export function FilesTab({ name }: { name: string }) {
     try {
       await files.rm(toDelete.path);
       if (editing?.path === toDelete.path) setEditing(null);
-      toast("success", `已删除 ${toDelete.name}`);
+      toast("success", tf("已删除 {name}", { name: toDelete.name }));
       setToDelete(null);
       await load(dir);
     } catch (err) {
-      toast("error", `${errText(err, "删除失败")}，请稍后重试`);
+      toast("error", tf("{v0}，请稍后重试", { v0: errText(err, t("删除失败")) }));
     } finally {
       setDeleting(false);
     }
@@ -320,15 +322,15 @@ export function FilesTab({ name }: { name: string }) {
               <Upload className="h-5 w-5" />
             </div>
             <p className="mt-3 text-sm font-semibold text-[#14161F]">
-              松开鼠标上传至 <Mono>{dir === "." ? "根目录" : dir}</Mono>
+              {t("松开鼠标上传至")} <Mono>{dir === "." ? t("根目录") : dir}</Mono>
             </p>
-            <p className="mt-1 text-xs text-[#5B6075]">支持拖拽单个或多个文件快速上传</p>
+            <p className="mt-1 text-xs text-[#5B6075]">{t("支持拖拽单个或多个文件快速上传")}</p>
           </div>
         )}
         <div className="space-y-3 border-b border-[#EEF0F7] px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-6 sm:py-4">
           <div className="flex items-center justify-between gap-2 sm:min-w-0 sm:flex-1">
             <nav
-              aria-label="当前路径"
+              aria-label={t("当前路径")}
               className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto whitespace-nowrap text-base [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
             >
               <button
@@ -342,7 +344,7 @@ export function FilesTab({ name }: { name: string }) {
                   focusRing,
                 )}
               >
-                根目录
+                {t("根目录")}
               </button>
               {segments.map((seg, i) => {
                 const target = segments.slice(0, i + 1).join("/");
@@ -376,24 +378,24 @@ export function FilesTab({ name }: { name: string }) {
                 loading={uploading}
                 onClick={() => uploadInputRef.current?.click()}
               >
-                上传
+                {t("上传")}
               </Button>
               <MoreMenu
-                label="更多文件操作"
+                label={t("更多文件操作")}
                 className="h-8 w-8"
                 items={[
                   {
-                    label: "新建文件",
+                    label: t("新建文件"),
                     icon: <FilePlus className="h-4 w-4" />,
                     onSelect: () => setNewFileOpen(true),
                   },
                   {
-                    label: "新建文件夹",
+                    label: t("新建文件夹"),
                     icon: <FolderPlus className="h-4 w-4" />,
                     onSelect: () => setFolderOpen(true),
                   },
                   {
-                    label: "刷新目录",
+                    label: t("刷新目录"),
                     icon: <RefreshCw className={cx("h-4 w-4", loading && "animate-spin")} />,
                     disabled: loading,
                     onSelect: () => void load(dir),
@@ -416,7 +418,7 @@ export function FilesTab({ name }: { name: string }) {
               <div className="relative w-full sm:w-48">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
                 <Input
-                  placeholder="过滤文件或目录..."
+                  placeholder={t("过滤文件或目录...")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="h-8 bg-[#F7F8FC] pl-8 text-[13px] focus:bg-white sm:h-9 sm:bg-white"
@@ -430,15 +432,15 @@ export function FilesTab({ name }: { name: string }) {
                 loading={uploading}
                 onClick={() => uploadInputRef.current?.click()}
               >
-                上传文件
+                {t("上传文件")}
               </Button>
               <Button size="sm" icon={<FilePlus className="h-3.5 w-3.5" />} onClick={() => setNewFileOpen(true)}>
-                新建文件
+                {t("新建文件")}
               </Button>
               <Button size="sm" icon={<FolderPlus className="h-3.5 w-3.5" />} onClick={() => setFolderOpen(true)}>
-                新建文件夹
+                {t("新建文件夹")}
               </Button>
-              <IconButton label="刷新" onClick={() => void load(dir)} disabled={loading}>
+              <IconButton label={t("刷新")} onClick={() => void load(dir)} disabled={loading}>
                 <RefreshCw className={cx("h-4 w-4", loading && "animate-spin")} />
               </IconButton>
             </div>
@@ -448,7 +450,7 @@ export function FilesTab({ name }: { name: string }) {
         {uploadProgress && (
           <div className="border-b border-[#EEF0F7] bg-[#F7F8FC] px-6 py-2.5">
             <div className="flex items-center justify-between gap-2 text-xs text-[#5B6075]">
-              <span className="truncate">正在上传：{uploadProgress.name}</span>
+              <span className="truncate">{t("正在上传：")}{uploadProgress.name}</span>
               <span className="shrink-0 tabular-nums">{uploadProgress.pct}%</span>
             </div>
             <progress className="gp-progress mt-1.5 h-1.5 w-full" value={uploadProgress.pct} max={100} />
@@ -465,21 +467,21 @@ export function FilesTab({ name }: { name: string }) {
           ) : loadError ? (
             <EmptyState
               image={null}
-              title="无法读取目录"
+              title={t("无法读取目录")}
               body={loadError}
-              action={<Button onClick={() => void load(dir)}>重试</Button>}
+              action={<Button onClick={() => void load(dir)}>{t("重试")}</Button>}
             />
           ) : entries.length === 0 ? (
-            <EmptyState image={null} title="当前目录为空" body="支持将本地文件直接拖拽到此区域上传，或点击上方按钮新建文件与文件夹。" />
+            <EmptyState image={null} title={t("当前目录为空")} body={t("支持将本地文件直接拖拽到此区域上传，或点击上方按钮新建文件与文件夹。")} />
           ) : filteredEntries.length === 0 ? (
-            <EmptyState image={null} title="没有匹配的文件或文件夹" />
+            <EmptyState image={null} title={t("没有匹配的文件或文件夹")} />
           ) : (
             <div>
             <div className="hidden border-b border-[#EEF0F7] bg-[#FAFBFD] px-6 py-2.5 text-[12px] font-medium text-[#8A90A6] sm:flex sm:items-center sm:gap-3">
-              <span className="min-w-0 flex-1">名称</span>
-              <span className="w-24 shrink-0 text-right">大小</span>
-              <span className="hidden w-28 shrink-0 text-right md:block">修改时间</span>
-              <span className="w-[104px] shrink-0 text-right">操作</span>
+              <span className="min-w-0 flex-1">{t("名称")}</span>
+              <span className="w-24 shrink-0 text-right">{t("大小")}</span>
+              <span className="hidden w-28 shrink-0 text-right md:block">{t("修改时间")}</span>
+              <span className="w-[104px] shrink-0 text-right">{t("操作")}</span>
             </div>
             <ul className="divide-y divide-[#EEF0F7]">
               {filteredEntries.map((e) => {
@@ -512,7 +514,7 @@ export function FilesTab({ name }: { name: string }) {
                       <div className="min-w-0 flex-1">
                         <Mono className="block truncate text-[#14161F]">{e.name}</Mono>
                         <div className="mt-0.5 text-[11px] tabular-nums text-[#8A90A6] sm:hidden">
-                          {e.isDir ? "文件夹" : formatBytes(e.size)} · {relativeTime(e.modTime)}
+                          {e.isDir ? t("文件夹") : formatBytes(e.size)} · {relativeTime(e.modTime)}
                         </div>
                       </div>
                       <span className="hidden w-24 shrink-0 text-right text-[13px] tabular-nums text-[#8A90A6] sm:block">
@@ -524,18 +526,18 @@ export function FilesTab({ name }: { name: string }) {
                     </button>
                     <div className="shrink-0 sm:hidden">
                       <MoreMenu
-                        label={`更多操作 (${e.name})`}
+                        label={tf("更多操作 ({name})", { name: e.name })}
                         className="h-8 w-8 bg-transparent"
                         items={[
                           {
-                            label: "重命名",
+                            label: t("重命名"),
                             icon: <Pencil className="h-4 w-4" />,
                             onSelect: () => openRenameModal({ path: p, name: e.name, isDir: e.isDir }),
                           },
                           ...(!e.isDir
                             ? [
                                 {
-                                  label: "下载文件",
+                                  label: t("下载文件"),
                                   icon: <Download className="h-4 w-4" />,
                                   disabled: downloadingPath === p,
                                   onSelect: () => void handleDownload(p, e.name),
@@ -543,7 +545,7 @@ export function FilesTab({ name }: { name: string }) {
                               ]
                             : []),
                           {
-                            label: "删除",
+                            label: t("删除"),
                             icon: <Trash2 className="h-4 w-4" />,
                             danger: true,
                             onSelect: () => setToDelete({ path: p, name: e.name, isDir: e.isDir }),
@@ -553,7 +555,7 @@ export function FilesTab({ name }: { name: string }) {
                     </div>
                     <div className="hidden w-[116px] shrink-0 items-center justify-end gap-1 sm:flex">
                       <IconButton
-                        label={`重命名 ${e.name}`}
+                        label={tf("重命名 {name}", { name: e.name })}
                         onClick={() => openRenameModal({ path: p, name: e.name, isDir: e.isDir })}
                         className="bg-transparent opacity-100 hover:bg-[#EEF1FF] hover:text-[#2B3AE8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                       >
@@ -561,7 +563,7 @@ export function FilesTab({ name }: { name: string }) {
                       </IconButton>
                       {!e.isDir && (
                         <IconButton
-                          label={`下载 ${e.name}`}
+                          label={tf("下载 {name}", { name: e.name })}
                           disabled={downloadingPath === p}
                           onClick={() => void handleDownload(p, e.name)}
                           className="bg-transparent opacity-100 hover:bg-[#EEF1FF] hover:text-[#2B3AE8] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
@@ -570,7 +572,7 @@ export function FilesTab({ name }: { name: string }) {
                         </IconButton>
                       )}
                       <IconButton
-                        label={`删除 ${e.name}`}
+                        label={tf("删除 {name}", { name: e.name })}
                         onClick={() => setToDelete({ path: p, name: e.name, isDir: e.isDir })}
                         className="bg-transparent opacity-100 hover:bg-[#FEF3F2] hover:text-[#D92D20] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                       >
@@ -593,14 +595,14 @@ export function FilesTab({ name }: { name: string }) {
         width="max-w-3xl"
         title={
           <span className="inline-flex items-center gap-2">
-            <Mono className="text-sm text-[#14161F]">{editing?.path || "编辑文件"}</Mono>
-            {dirty && <Badge tone="warning">未保存</Badge>}
+            <Mono className="text-sm text-[#14161F]">{editing?.path || t("编辑文件")}</Mono>
+            {dirty && <Badge tone="warning">{t("未保存")}</Badge>}
           </span>
         }
         footer={
           <>
             <Button variant="ghost" disabled={saving} onClick={closeEditor}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               variant="primary"
@@ -608,14 +610,14 @@ export function FilesTab({ name }: { name: string }) {
               disabled={!dirty}
               onClick={() => void save()}
             >
-              保存
+              {t("保存")}
             </Button>
           </>
         }
       >
         {editing && (
           <Textarea
-            aria-label={`编辑 ${editing.path}`}
+            aria-label={tf("编辑 {path}", { path: editing.path })}
             value={editing.content}
             spellCheck={false}
             onChange={(ev) => setEditing({ ...editing, content: ev.target.value })}
@@ -633,16 +635,16 @@ export function FilesTab({ name }: { name: string }) {
       <Modal
         open={newFileOpen}
         onClose={() => setNewFileOpen(false)}
-        title="新建文件"
+        title={t("新建文件")}
         description={
           <>
-            将创建在 <Mono>{dir === "." ? "根目录" : dir}</Mono> 下并打开在线编辑器。
+            {t("将创建在")} <Mono>{dir === "." ? t("根目录") : dir}</Mono> {t("下并打开在线编辑器。")}
           </>
         }
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewFileOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               type="submit"
@@ -651,18 +653,18 @@ export function FilesTab({ name }: { name: string }) {
               loading={creatingFile}
               disabled={!newFileName.trim()}
             >
-              新建并编辑
+              {t("新建并编辑")}
             </Button>
           </>
         }
       >
         <form id="new-file-form" onSubmit={createFile}>
-          <Field label="文件名称" htmlFor="new-file-name">
+          <Field label={t("文件名称")} htmlFor="new-file-name">
             <Input
               id="new-file-name"
               value={newFileName}
               onChange={(e) => setNewFileName(e.target.value)}
-              placeholder="例如 server.properties"
+              placeholder={t("例如 server.properties")}
               autoComplete="off"
               autoFocus
             />
@@ -673,16 +675,16 @@ export function FilesTab({ name }: { name: string }) {
       <Modal
         open={folderOpen}
         onClose={() => setFolderOpen(false)}
-        title="新建文件夹"
+        title={t("新建文件夹")}
         description={
           <>
-            将创建在 <Mono>{dir === "." ? "根目录" : dir}</Mono> 下。
+            {t("将创建在")} <Mono>{dir === "." ? t("根目录") : dir}</Mono> {t("下。")}
           </>
         }
         footer={
           <>
             <Button variant="ghost" onClick={() => setFolderOpen(false)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               type="submit"
@@ -691,18 +693,18 @@ export function FilesTab({ name }: { name: string }) {
               loading={creating}
               disabled={!folderName.trim()}
             >
-              新建
+              {t("新建")}
             </Button>
           </>
         }
       >
         <form id="new-folder-form" onSubmit={createFolder}>
-          <Field label="文件夹名称" htmlFor="new-folder-name">
+          <Field label={t("文件夹名称")} htmlFor="new-folder-name">
             <Input
               id="new-folder-name"
               value={folderName}
               onChange={(e) => setFolderName(e.target.value)}
-              placeholder="例如 plugins"
+              placeholder={t("例如 plugins")}
               autoComplete="off"
               autoFocus
             />
@@ -715,16 +717,16 @@ export function FilesTab({ name }: { name: string }) {
         onClose={() => {
           if (!renaming) setToRename(null);
         }}
-        title={toRename?.isDir ? "重命名文件夹" : "重命名文件"}
+        title={toRename?.isDir ? t("重命名文件夹") : t("重命名文件")}
         description={
           <>
-            原名称：<Mono>{toRename?.name}</Mono>
+            {t("原名称：")}<Mono>{toRename?.name}</Mono>
           </>
         }
         footer={
           <>
             <Button variant="ghost" disabled={renaming} onClick={() => setToRename(null)}>
-              取消
+              {t("取消")}
             </Button>
             <Button
               type="submit"
@@ -733,18 +735,18 @@ export function FilesTab({ name }: { name: string }) {
               loading={renaming}
               disabled={!renameValue.trim() || renameValue.trim() === toRename?.name}
             >
-              确认重命名
+              {t("确认重命名")}
             </Button>
           </>
         }
       >
         <form id="rename-file-form" onSubmit={(e) => void submitRename(e)}>
-          <Field label="新名称" htmlFor="rename-file-name">
+          <Field label={t("新名称")} htmlFor="rename-file-name">
             <Input
               id="rename-file-name"
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
-              placeholder="输入新名称"
+              placeholder={t("输入新名称")}
               autoComplete="off"
               autoFocus
             />
@@ -754,9 +756,9 @@ export function FilesTab({ name }: { name: string }) {
 
       <ConfirmDialog
         open={!!toDelete}
-        title={`删除${toDelete?.isDir ? "文件夹" : "文件"} ${toDelete?.name ?? ""}？`}
-        body={toDelete?.isDir ? "文件夹里的所有内容都会被删除，且无法恢复。" : "删除后无法恢复。"}
-        confirmLabel="删除"
+        title={tf("删除{v0} {v1}？", { v0: toDelete?.isDir ? t("文件夹") : t("文件"), v1: toDelete?.name ?? "" })}
+        body={toDelete?.isDir ? t("文件夹里的所有内容都会被删除，且无法恢复。") : t("删除后无法恢复。")}
+        confirmLabel={t("删除")}
         danger
         loading={deleting}
         onConfirm={() => void confirmDelete()}
@@ -765,9 +767,9 @@ export function FilesTab({ name }: { name: string }) {
 
       <ConfirmDialog
         open={discardOpen}
-        title="放弃未保存的修改？"
-        body="关闭后未保存的修改将丢失。"
-        confirmLabel="放弃修改"
+        title={t("放弃未保存的修改？")}
+        body={t("关闭后未保存的修改将丢失。")}
+        confirmLabel={t("放弃修改")}
         danger
         onConfirm={() => {
           setDiscardOpen(false);

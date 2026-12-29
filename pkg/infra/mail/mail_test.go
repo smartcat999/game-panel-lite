@@ -128,3 +128,55 @@ func TestSMTPStartTLSRefusesPlaintextDowngrade(t *testing.T) {
 		t.Fatalf("expected STARTTLS refusal error, got %v", err)
 	}
 }
+
+func TestLocaleHelpers(t *testing.T) {
+	if got := LocaleFromHeader("en-US,en;q=0.9"); got != LocaleEN {
+		t.Fatalf("expected LocaleEN, got %q", got)
+	}
+	if got := LocaleFromHeader("EN"); got != LocaleEN {
+		t.Fatalf("expected LocaleEN for uppercase EN, got %q", got)
+	}
+	if got := LocaleFromHeader("zh-CN,zh;q=0.9,en;q=0.8"); got != LocaleZH {
+		t.Fatalf("expected LocaleZH, got %q", got)
+	}
+	if got := LocaleFromHeader(""); got != LocaleZH {
+		t.Fatalf("expected LocaleZH for empty header, got %q", got)
+	}
+	if got := LocaleFromContext(context.Background()); got != LocaleZH {
+		t.Fatalf("expected default LocaleZH from empty context, got %q", got)
+	}
+	ctx := WithLocale(context.Background(), LocaleEN)
+	if got := LocaleFromContext(ctx); got != LocaleEN {
+		t.Fatalf("expected LocaleEN from context, got %q", got)
+	}
+}
+
+func TestLocalizedEmailTemplates(t *testing.T) {
+	enReg := BuildVerificationEmailLocalized("GamePanel", "register", "654321", 10, LocaleEN)
+	if enReg.Subject != "[GamePanel] Account Sign-Up Verification Code: 654321" {
+		t.Fatalf("unexpected EN register subject: %q", enReg.Subject)
+	}
+	if !strings.Contains(enReg.HTML, `<html lang="en">`) || !strings.Contains(enReg.Text, "Your verification code for Account Sign-Up is 654321.") {
+		t.Fatalf("unexpected EN register body: html=%q text=%q", enReg.HTML, enReg.Text)
+	}
+	enReset := BuildVerificationEmailLocalized("GamePanel", "reset_password", "112233", 10, LocaleEN)
+	if enReset.Subject != "[GamePanel] Password Reset Verification Code: 112233" {
+		t.Fatalf("unexpected EN reset subject: %q", enReset.Subject)
+	}
+	enChange := BuildVerificationEmailLocalized("GamePanel", "change_email", "445566", 10, LocaleEN)
+	if enChange.Subject != "[GamePanel] Email Change Verification Code: 445566" {
+		t.Fatalf("unexpected EN change_email subject: %q", enChange.Subject)
+	}
+	zhReg := BuildVerificationEmailLocalized("GamePanel", "register", "654321", 10, LocaleZH)
+	if !strings.Contains(zhReg.Subject, "账号注册验证码") || !strings.Contains(zhReg.HTML, `<html lang="zh-CN">`) {
+		t.Fatalf("unexpected ZH register email: %+v", zhReg)
+	}
+	enTest := BuildTestEmailLocalized("GamePanel", "smtp", LocaleEN)
+	if enTest.Subject != "[GamePanel] Mail Service Connectivity Test" || !strings.Contains(enTest.HTML, `<html lang="en">`) {
+		t.Fatalf("unexpected EN test email: %+v", enTest)
+	}
+	zhTest := BuildTestEmailLocalized("GamePanel", "smtp", LocaleZH)
+	if !strings.Contains(zhTest.Subject, "邮件服务连通性测试") || !strings.Contains(zhTest.HTML, `<html lang="zh-CN">`) {
+		t.Fatalf("unexpected ZH test email: %+v", zhTest)
+	}
+}
