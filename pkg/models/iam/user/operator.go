@@ -155,6 +155,7 @@ func (o *operator) Create(ctx context.Context, user *iamv1.User) (*iamv1.User, e
 		return nil, err
 	}
 	user.Spec.VerificationCode = ""
+	user.Spec.ReauthToken = ""
 	if user.Spec.Password != "" {
 		hash, err := HashPassword(user.Spec.Password)
 		if err != nil {
@@ -412,6 +413,7 @@ func (o *operator) ResetPassword(ctx context.Context, name, newPassword string) 
 	}
 	existing.Spec.Password = ""
 	existing.Spec.VerificationCode = ""
+	existing.Spec.ReauthToken = ""
 	existing.Spec.PasswordHash = hash
 	updated, err := o.db.Update(ctx, existing)
 	if err != nil {
@@ -435,6 +437,7 @@ func sanitizeUser(u *iamv1.User) *iamv1.User {
 	cloned.Spec.Password = ""
 	cloned.Spec.PasswordHash = ""
 	cloned.Spec.VerificationCode = ""
+	cloned.Spec.ReauthToken = ""
 	if len(u.Metadata.Annotations) > 0 {
 		cloned.Metadata.Annotations = maps.Clone(u.Metadata.Annotations)
 		delete(cloned.Metadata.Annotations, iamv1.AnnotationInboxMessages)

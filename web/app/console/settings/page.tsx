@@ -14,6 +14,7 @@ import {
   useAppearance,
 } from "../../components/console/AppearanceProvider";
 import { Avatar } from "../../components/console/TopBar";
+import { ChangeEmailModal } from "../../components/console/ChangeEmailModal";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Mono, PageHeader, PageTabs, Segmented, Skeleton } from "../../components/console/ui";
 
 interface PwErrors {
@@ -59,7 +60,7 @@ function describeUserAgent(ua?: string): { label: string; isMobile: boolean } {
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { me, userName, loading, apiFetch, toast, reload, logout } = useConsole();
+  const { me, userName, loading, capabilities, apiFetch, toast, reload, logout } = useConsole();
   const {
     skin,
     setSkin,
@@ -99,8 +100,7 @@ export default function SettingsPage() {
   }
 
   const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
-  const [emailError, setEmailError] = useState<string | null>(null);
+  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [current, setCurrent] = useState("");
@@ -137,25 +137,16 @@ export default function SettingsPage() {
   useEffect(() => {
     if (me) {
       setDisplayName(me.spec?.displayName || "");
-      setEmail(me.spec?.email || "");
     }
   }, [me]);
 
   const username = me?.metadata.name || userName;
-  const profileDirty =
-    !!me &&
-    (displayName.trim() !== (me.spec?.displayName || "").trim() ||
-      email.trim() !== (me.spec?.email || "").trim());
+  const currentEmail = (me?.spec?.email || "").trim();
+  const profileDirty = !!me && displayName.trim() !== (me.spec?.displayName || "").trim();
 
   async function handleSaveProfile(ev: FormEvent) {
     ev.preventDefault();
     if (!username || !profileDirty || savingProfile) return;
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setEmailError("请输入有效的邮箱地址");
-      return;
-    }
-    setEmailError(null);
     setSavingProfile(true);
     try {
       const res = await apiFetch(`/apis/iam.gamepanel.io/v1/users/${encodeURIComponent(username)}`, {
@@ -163,7 +154,6 @@ export default function SettingsPage() {
         body: JSON.stringify({
           spec: {
             displayName: displayName.trim(),
-            email: trimmedEmail,
           },
         }),
       });
@@ -520,17 +510,23 @@ export default function SettingsPage() {
                       onChange={(e) => setDisplayName(e.target.value)}
                     />
                   </Field>
-                  <Field label="联系邮箱" htmlFor="prof-email" error={emailError ?? undefined}>
-                    <Input
-                      id="prof-email"
-                      type="email"
-                      value={email}
-                      placeholder="name@example.com"
-                      onChange={(e) => {
-                        setEmail(e.target.value);
-                        if (emailError) setEmailError(null);
-                      }}
-                    />
+                  <Field label="联系邮箱">
+                    <div className="flex h-9 items-center justify-between gap-3 px-0.5">
+                      <span
+                        className={`min-w-0 truncate font-mono text-[13.5px] ${
+                          currentEmail ? "text-[#14161F]" : "text-[#8A90A6]"
+                        }`}
+                      >
+                        {currentEmail || "未绑定邮箱"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setChangeEmailOpen(true)}
+                        className="shrink-0 cursor-pointer text-xs font-medium text-[var(--gp-accent)] transition-opacity hover:underline"
+                      >
+                        {currentEmail ? "更换" : "绑定"}
+                      </button>
+                    </div>
                   </Field>
                 </div>
                 <div className="flex justify-end">
@@ -692,6 +688,19 @@ export default function SettingsPage() {
           )}
         </Card>
       )}
+
+      <ChangeEmailModal
+        open={changeEmailOpen}
+        username={username}
+        currentEmail={currentEmail}
+        defaultMailConfigured={Boolean(capabilities.features.emailAuth)}
+        apiFetch={apiFetch}
+        onClose={() => setChangeEmailOpen(false)}
+        onChanged={async (nextEmail) => {
+          toast("success", `绑定邮箱已更新为 ${nextEmail}`);
+          await reload();
+        }}
+      />
     </>
   );
 }

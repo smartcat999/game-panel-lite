@@ -168,3 +168,51 @@ func TestResetPasswordRateLimitAndNilStoreSafety(t *testing.T) {
 		t.Fatalf("expected ErrBadGateway when user store is nil, got %v", err)
 	}
 }
+
+func TestChangeEmailRequiresValidReauthAndConsumes(t *testing.T) {
+	op, sender := setupTestAuthCode(t)
+	rawOp := op.(*operator)
+	anonCtx := context.Background()
+	if _, err := op.SendCode(anonCtx, &iamv1.VerificationCode{
+		Purpose:         iamv1.VerificationPurposeReauth,
+		CurrentPassword: "secret",
+	}, "127.0.0.5"); !errors.Is(err, models.ErrUnauthorized) {
+		t.Fatalf("expected ErrUnauthorized for anonymous reauth, got %v", err)
+	}
+	userCtx := iamv1.WithUser(anonCtx, iamv1.UserInfo{Name: "alice", Kind: iamv1.SubjectKindUser})
+	if _, err := op.SendCode(userCtx, &iamv1.VerificationCode{
+		Purpose:     iamv1.VerificationPurposeChangeEmail,
+		Email:       "new@example.com",
+		ReauthToken: "invalid-token",
+	}, "127.0.0.5"); !errors.Is(err, models.ErrBadRequest) {
+		t.Fatalf("expected ErrBadRequest for invalid reauth token, got %v", err)
+	}
+	if len(sender.sent) != 0 {
+		t.Fatalf("expected 0 emails sent when reauth token is invalid, got %d", len(sender.sent))
+	}
+	const validToken = "valid-reauth-token-123"
+	if err := rawOp.cache.Set(userCtx, reauthCacheKey("alice", validToken), "1", codeTTL); err != nil {
+		t.Fatalf("seed reauth cache: %v", err)
+	}
+	resp, err := op.SendCode(userCtx, &iamv1.VerificationCode{
+		Purpose:     iamv1.VerificationPurposeChangeEmail,
+		Email:       "new@example.com",
+		ReauthToken: validToken,
+	}, "127.0.0.5")
+	if err != nil || !resp.Sent || len(sender.sent) != 1 {
+		t.Fatalf("expected change_email code sent, resp=%+v err=%v sent=%d", resp, err, len(sender.sent))
+	}
+	code := sixDigitRe.FindStringSubmatch(sender.sent[0].Text)[1]
+	if err := op.VerifyAndConsume(userCtx, iamv1.VerificationPurposeChangeEmail, "new@example.com", code); err != nil {
+		t.Fatalf("VerifyAndConsume change_email failed: %v", err)
+	}
+	if err := op.VerifyReauth(userCtx, "alice", validToken); err != nil {
+		t.Fatalf("expected reauth token still valid before consume, got %v", err)
+	}
+	if err := op.ConsumeReauth(userCtx, "alice", validToken); err != nil {
+		t.Fatalf("ConsumeReauth failed: %v", err)
+	}
+	if err := op.VerifyReauth(userCtx, "alice", validToken); err == nil {
+		t.Fatalf("expected consumed reauth token to fail verification")
+	}
+}

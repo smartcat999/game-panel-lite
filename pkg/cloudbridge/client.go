@@ -440,6 +440,73 @@ func (c *Client) GetUserProfile(ctx context.Context, username, bearer string) (*
 	return raw.toProfile(), nil
 }
 
+// ReauthResult holds the short-lived re-authentication token returned after Step 1 password verification.
+type ReauthResult struct {
+	ReauthToken      string `json:"reauthToken"`
+	ExpiresInSeconds int    `json:"expiresInSeconds"`
+	MailConfigured   bool   `json:"mailConfigured"`
+	Message          string `json:"message,omitempty"`
+}
+
+// VerificationCodeResult holds metadata returned when a 6-digit email verification code is sent.
+type VerificationCodeResult struct {
+	Email            string `json:"email"`
+	ExpiresInSeconds int    `json:"expiresInSeconds"`
+	CooldownSeconds  int    `json:"cooldownSeconds"`
+	Message          string `json:"message,omitempty"`
+}
+
+// ReauthCurrentPassword verifies the caller's current password (Step 1) and returns a short-lived reauthToken.
+func (c *Client) ReauthCurrentPassword(ctx context.Context, currentPassword, bearer string) (*ReauthResult, error) {
+	var resp ReauthResult
+	body := map[string]string{
+		"apiVersion":      "iam.gamepanel.io/v1",
+		"kind":            "VerificationCode",
+		"purpose":         "reauth",
+		"currentPassword": currentPassword,
+	}
+	if err := c.doJSON(ctx, http.MethodPost, "/apis/iam.gamepanel.io/v1/verificationcodes", bearer, body, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// SendChangeEmailCode sends a 6-digit verification code to the new email address (Step 2a).
+func (c *Client) SendChangeEmailCode(ctx context.Context, email, reauthToken, bearer string) (*VerificationCodeResult, error) {
+	var resp VerificationCodeResult
+	body := map[string]string{
+		"apiVersion":  "iam.gamepanel.io/v1",
+		"kind":        "VerificationCode",
+		"purpose":     "change_email",
+		"email":       strings.TrimSpace(email),
+		"reauthToken": strings.TrimSpace(reauthToken),
+	}
+	if err := c.doJSON(ctx, http.MethodPost, "/apis/iam.gamepanel.io/v1/verificationcodes", bearer, body, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// ChangeUserEmail updates a user's bound email after Step 1 password reauth and Step 2 verification code (Step 2b).
+func (c *Client) ChangeUserEmail(ctx context.Context, username, email, reauthToken, verificationCode, bearer string) (*UserProfile, error) {
+	if strings.TrimSpace(username) == "" {
+		return nil, errors.New("username is required")
+	}
+	spec := map[string]string{
+		"email":       strings.TrimSpace(email),
+		"reauthToken": strings.TrimSpace(reauthToken),
+	}
+	if code := strings.TrimSpace(verificationCode); code != "" {
+		spec["verificationCode"] = code
+	}
+	var raw rawUserRecord
+	path := "/apis/iam.gamepanel.io/v1/users/" + url.PathEscape(strings.TrimSpace(username))
+	if err := c.doJSON(ctx, http.MethodPatch, path, bearer, map[string]any{"spec": spec}, &raw); err != nil {
+		return nil, err
+	}
+	return raw.toProfile(), nil
+}
+
 // UpdateUserProfile updates displayName and email on a user profile via JSON merge patch.
 func (c *Client) UpdateUserProfile(ctx context.Context, username, displayName, email, bearer string) (*UserProfile, error) {
 	if strings.TrimSpace(username) == "" {

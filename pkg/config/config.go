@@ -221,7 +221,7 @@ func NewServerConfig() *ServerConfig {
 }
 
 // DefaultAppVersion is the fallback server version reported by capabilities; override at build time via -ldflags -X.
-var DefaultAppVersion = "2.3.12"
+var DefaultAppVersion = "2.3.13"
 
 func (c *ServerConfig) Default() {
 	if c.Addr == "" {

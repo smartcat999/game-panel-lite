@@ -94,6 +94,7 @@ type UserSpec struct {
 	Password         string    `json:"password,omitempty"`
 	PasswordHash     string    `json:"passwordHash,omitempty"`
 	VerificationCode string    `json:"verificationCode,omitempty"`
+	ReauthToken      string    `json:"reauthToken,omitempty"`
 	State            UserState `json:"state,omitempty"`
 }
 

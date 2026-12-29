@@ -65,6 +65,7 @@ func (h *handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	user.Spec.VerificationCode = ""
+	user.Spec.ReauthToken = ""
 	created, err := h.op.Create(r.Context(), &user)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
@@ -120,16 +121,35 @@ func (h *handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if userInfo, ok := request.UserFrom(r.Context()); ok && userInfo.Name == name {
-		if current, err := h.op.Get(r.Context(), name); err == nil && current != nil {
-			incoming.Spec.State = current.Spec.State
+	userInfo, hasUser := request.UserFrom(r.Context())
+	var consumeToken string
+	if hasUser && isSelfOrOwnerEdge(userInfo, name) {
+		current, err := h.op.Get(r.Context(), name)
+		if err != nil {
+			apiruntime.WriteModelError(w, err)
+			return
 		}
+		incoming.Spec.State = current.Spec.State
 		incoming.Spec.PasswordHash = ""
+		if userInfo.Kind == iamv1.SubjectKindEdgeNode {
+			incoming.Spec.Password = ""
+			incoming.Spec.CurrentPassword = ""
+		}
+		consumeToken, err = h.verifySelfEmailChange(r.Context(), name, current, &incoming)
+		if err != nil {
+			apiruntime.WriteModelError(w, err)
+			return
+		}
 	}
+	incoming.Spec.ReauthToken = ""
+	incoming.Spec.VerificationCode = ""
 	updated, err := h.op.Update(r.Context(), name, &incoming)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
+	}
+	if consumeToken != "" && h.authCode != nil {
+		_ = h.authCode.ConsumeReauth(r.Context(), name, consumeToken)
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, sanitizeUser(updated))
 }
@@ -142,26 +162,66 @@ func (h *handler) PatchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	origState := current.Spec.State
+	origEmail := current.Spec.Email
 	patched, err := apiruntime.ApplyMergePatch(r, current)
 	if err != nil {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if userInfo, ok := request.UserFrom(r.Context()); ok &&
-		(userInfo.Name == name || (userInfo.Kind == iamv1.SubjectKindEdgeNode && userInfo.OwnerUser == name)) {
+	var consumeToken string
+	if userInfo, ok := request.UserFrom(r.Context()); ok && isSelfOrOwnerEdge(userInfo, name) {
 		patched.Spec.State = origState
 		patched.Spec.PasswordHash = ""
 		if userInfo.Kind == iamv1.SubjectKindEdgeNode {
 			patched.Spec.Password = ""
 			patched.Spec.CurrentPassword = ""
 		}
+		prev := &iamv1.User{Spec: iamv1.UserSpec{Email: origEmail}}
+		consumeToken, err = h.verifySelfEmailChange(r.Context(), name, prev, patched)
+		if err != nil {
+			apiruntime.WriteModelError(w, err)
+			return
+		}
 	}
+	patched.Spec.ReauthToken = ""
+	patched.Spec.VerificationCode = ""
 	updated, err := h.op.Update(r.Context(), name, patched)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	if consumeToken != "" && h.authCode != nil {
+		_ = h.authCode.ConsumeReauth(r.Context(), name, consumeToken)
+	}
 	apiruntime.WriteJSON(w, http.StatusOK, sanitizeUser(updated))
+}
+
+func isSelfOrOwnerEdge(u request.UserInfo, targetName string) bool {
+	return u.Name == targetName || (u.Kind == iamv1.SubjectKindEdgeNode && u.OwnerUser == targetName)
+}
+
+func (h *handler) verifySelfEmailChange(ctx context.Context, targetName string, current, incoming *iamv1.User) (string, error) {
+	oldEmail := strings.TrimSpace(current.Spec.Email)
+	newEmail := strings.TrimSpace(incoming.Spec.Email)
+	if strings.EqualFold(oldEmail, newEmail) {
+		return "", nil
+	}
+	if newEmail == "" || !strings.Contains(newEmail, "@") {
+		return "", fmt.Errorf("%w: 请输入有效的邮箱地址", models.ErrBadRequest)
+	}
+	if h.authCode == nil {
+		return "", fmt.Errorf("%w: verification service is unavailable", models.ErrBadGateway)
+	}
+	token := strings.TrimSpace(incoming.Spec.ReauthToken)
+	if err := h.authCode.VerifyReauth(ctx, targetName, token); err != nil {
+		return "", err
+	}
+	if config.Get().Mail.IsConfigured() {
+		if err := h.authCode.VerifyAndConsume(ctx, iamv1.VerificationPurposeChangeEmail, newEmail, incoming.Spec.VerificationCode); err != nil {
+			return "", err
+		}
+	}
+	return token, nil
 }
 
 func sanitizeUser(u *iamv1.User) *iamv1.User {
@@ -173,6 +233,7 @@ func sanitizeUser(u *iamv1.User) *iamv1.User {
 	cloned.Spec.Password = ""
 	cloned.Spec.PasswordHash = ""
 	cloned.Spec.VerificationCode = ""
+	cloned.Spec.ReauthToken = ""
 	return &cloned
 }
 

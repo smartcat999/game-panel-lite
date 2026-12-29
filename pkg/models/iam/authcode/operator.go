@@ -36,8 +36,10 @@ const (
 	lockTTL           = 3 * time.Second
 	lockWait          = 2 * time.Second
 
-	resetSentMessage    = "如果该邮箱已注册，验证码已发送至收件箱"
-	registerSentMessage = "验证码已发送，请查收邮箱"
+	resetSentMessage       = "如果该邮箱已注册，验证码已发送至收件箱"
+	registerSentMessage    = "验证码已发送，请查收邮箱"
+	changeEmailSentMessage = "验证码已发送，请查收新邮箱"
+	reauthVerifiedMessage  = "身份验证通过"
 )
 
 type storedCode struct {
@@ -54,10 +56,12 @@ type rateCounter struct {
 // SenderFactory constructs a mail.Sender for outbound verification emails.
 type SenderFactory func(*config.MailConfig) (mail.Sender, error)
 
-// Operator issues and verifies single-use email verification codes and performs verified password resets.
+// Operator issues and verifies single-use email verification codes, re-authentication tokens, and password resets.
 type Operator interface {
 	SendCode(ctx context.Context, in *iamv1.VerificationCode, clientIP string) (*iamv1.VerificationCode, error)
 	VerifyAndConsume(ctx context.Context, purpose, email, code string) error
+	VerifyReauth(ctx context.Context, userName, token string) error
+	ConsumeReauth(ctx context.Context, userName, token string) error
 	ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (*iamv1.PasswordReset, error)
 }
 
@@ -91,15 +95,21 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 	if err := in.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
 	}
-	cfg := config.Get()
-	if !cfg.Mail.IsConfigured() {
-		return nil, fmt.Errorf("%w: 邮件服务尚未配置，暂不支持发送邮箱验证码", models.ErrBadRequest)
-	}
 	if o.cache == nil {
 		return nil, fmt.Errorf("%w: verification cache is unavailable", models.ErrBadGateway)
 	}
 	purpose := strings.ToLower(strings.TrimSpace(in.Purpose))
+	if purpose == iamv1.VerificationPurposeReauth {
+		return o.issueReauthToken(ctx, in.CurrentPassword, clientIP)
+	}
+	cfg := config.Get()
+	if !cfg.Mail.IsConfigured() {
+		return nil, fmt.Errorf("%w: 邮件服务尚未配置，暂不支持发送邮箱验证码", models.ErrBadRequest)
+	}
 	email := normalizeEmail(in.Email)
+	if purpose == iamv1.VerificationPurposeChangeEmail {
+		return o.sendChangeEmailCode(ctx, &cfg.Mail, email, in.ReauthToken, clientIP)
+	}
 	if purpose == iamv1.VerificationPurposeRegister &&
 		(strings.EqualFold(strings.TrimSpace(cfg.Edition), config.EditionLite) || !cfg.Mail.AllowSelfRegister) {
 		return nil, fmt.Errorf("%w: 当前站点未开放自助注册", models.ErrForbidden)
@@ -114,6 +124,90 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 		return sentResponse(email, purpose, resetSentMessage), nil
 	}
 	return o.issueAndSendCode(ctx, &cfg.Mail, purpose, email)
+}
+
+func (o *operator) issueReauthToken(ctx context.Context, currentPassword, clientIP string) (*iamv1.VerificationCode, error) {
+	userName, err := resolveAuthenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.enforceReauthRateLimits(ctx, userName, clientIP); err != nil {
+		return nil, err
+	}
+	if o.userDB == nil {
+		return nil, fmt.Errorf("%w: user store is unavailable", models.ErrBadGateway)
+	}
+	user, err := o.userDB.Get(ctx, userName)
+	if err != nil || user == nil {
+		return nil, fmt.Errorf("%w: 账号不存在", models.ErrNotFound)
+	}
+	if !usermodel.VerifyPassword(user.Spec.PasswordHash, currentPassword) {
+		return nil, fmt.Errorf("%w: 当前密码不正确", models.ErrBadRequest)
+	}
+	token, err := generateRandomToken()
+	if err != nil {
+		return nil, err
+	}
+	if err := o.cache.Set(ctx, reauthCacheKey(userName, token), "1", codeTTL); err != nil {
+		return nil, err
+	}
+	return &iamv1.VerificationCode{
+		TypeMeta:         metav1.TypeMeta{APIVersion: iamv1.GroupVersion, Kind: iamv1.KindVerificationCode},
+		Purpose:          iamv1.VerificationPurposeReauth,
+		ReauthToken:      token,
+		MailConfigured:   config.Get().Mail.IsConfigured(),
+		ExpiresInSeconds: int(codeTTL.Seconds()),
+		Message:          reauthVerifiedMessage,
+	}, nil
+}
+
+func (o *operator) sendChangeEmailCode(ctx context.Context, mailCfg *config.MailConfig, email, reauthToken, clientIP string) (*iamv1.VerificationCode, error) {
+	userName, err := resolveAuthenticatedUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := o.VerifyReauth(ctx, userName, reauthToken); err != nil {
+		return nil, err
+	}
+	if o.userDB != nil {
+		if current, err := o.userDB.Get(ctx, userName); err == nil && current != nil {
+			if strings.EqualFold(strings.TrimSpace(current.Spec.Email), email) {
+				return nil, fmt.Errorf("%w: 新邮箱不能与当前邮箱相同", models.ErrBadRequest)
+			}
+		}
+	}
+	if existing, err := o.findUserByEmail(ctx, email); err != nil {
+		return nil, err
+	} else if existing != nil && existing.Metadata.Name != userName {
+		return nil, fmt.Errorf("%w: 该邮箱已被其他账号使用", models.ErrConflict)
+	}
+	if err := o.enforceSendRateLimits(ctx, iamv1.VerificationPurposeChangeEmail, email, clientIP); err != nil {
+		return nil, err
+	}
+	return o.issueAndSendCode(ctx, mailCfg, iamv1.VerificationPurposeChangeEmail, email)
+}
+
+func (o *operator) VerifyReauth(ctx context.Context, userName, token string) error {
+	if o.cache == nil {
+		return fmt.Errorf("%w: verification cache is unavailable", models.ErrBadGateway)
+	}
+	userName = strings.TrimSpace(userName)
+	token = strings.TrimSpace(token)
+	if userName == "" || token == "" {
+		return fmt.Errorf("%w: 请先验证当前登录密码", models.ErrBadRequest)
+	}
+	exists, err := o.cache.Exists(ctx, reauthCacheKey(userName, token))
+	if err != nil || !exists {
+		return fmt.Errorf("%w: 身份验证已过期，请重新验证当前密码", models.ErrBadRequest)
+	}
+	return nil
+}
+
+func (o *operator) ConsumeReauth(ctx context.Context, userName, token string) error {
+	if o.cache == nil || strings.TrimSpace(userName) == "" || strings.TrimSpace(token) == "" {
+		return nil
+	}
+	return o.cache.Delete(ctx, reauthCacheKey(strings.TrimSpace(userName), strings.TrimSpace(token)))
 }
 
 func (o *operator) checkAccountExists(ctx context.Context, purpose, email string) (bool, error) {
@@ -140,8 +234,11 @@ func (o *operator) issueAndSendCode(ctx context.Context, mailCfg *config.MailCon
 		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
 	}
 	actionLabel, replyMsg := "账号注册", registerSentMessage
-	if purpose == iamv1.VerificationPurposeResetPassword {
+	switch purpose {
+	case iamv1.VerificationPurposeResetPassword:
 		actionLabel, replyMsg = "重置密码", resetSentMessage
+	case iamv1.VerificationPurposeChangeEmail:
+		actionLabel, replyMsg = "更换绑定邮箱", changeEmailSentMessage
 	}
 	msg := mail.BuildVerificationEmail(mailCfg.FromName, actionLabel, code, int(codeTTL/time.Minute))
 	msg.To = email
@@ -348,6 +445,56 @@ func cooldownCacheKey(purpose, email string) string {
 
 func hourlyEmailKey(purpose, email string) string {
 	return "gp:iam:vc:hr:" + purpose + ":" + hashString(email)
+}
+
+func resolveAuthenticatedUser(ctx context.Context) (string, error) {
+	u, ok := iamv1.UserFrom(ctx)
+	if !ok || u.IsAnonymous() {
+		return "", fmt.Errorf("%w: 请先登录后再进行操作", models.ErrUnauthorized)
+	}
+	switch u.Kind {
+	case iamv1.SubjectKindUser:
+		if name := strings.TrimSpace(u.Name); name != "" {
+			return name, nil
+		}
+	case iamv1.SubjectKindEdgeNode:
+		if owner := strings.TrimSpace(u.OwnerUser); owner != "" {
+			return owner, nil
+		}
+	}
+	return "", fmt.Errorf("%w: 当前身份不支持此操作", models.ErrForbidden)
+}
+
+func (o *operator) enforceReauthRateLimits(ctx context.Context, userName, clientIP string) error {
+	if err := o.incrementWindow(ctx, reauthUserHourlyKey(userName), maxHourlyPerIP); err != nil {
+		return fmt.Errorf("%w: 密码验证尝试过于频繁，请稍后再试", models.ErrTooManyRequests)
+	}
+	if ip := strings.TrimSpace(clientIP); ip != "" {
+		if err := o.incrementWindow(ctx, reauthIPHourlyKey(ip), maxHourlyPerIP); err != nil {
+			return fmt.Errorf("%w: 密码验证尝试过于频繁，请稍后再试", models.ErrTooManyRequests)
+		}
+	}
+	return nil
+}
+
+func generateRandomToken() (string, error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", errors.New("generate reauth token failed")
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+func reauthCacheKey(userName, token string) string {
+	return "gp:iam:vc:reauth:" + hashString(strings.ToLower(strings.TrimSpace(userName))) + ":" + hashString(token)
+}
+
+func reauthUserHourlyKey(userName string) string {
+	return "gp:iam:vc:reauth:u:" + hashString(strings.ToLower(strings.TrimSpace(userName)))
+}
+
+func reauthIPHourlyKey(ip string) string {
+	return "gp:iam:vc:reauth:ip:" + hashString(ip)
 }
 
 func hourlyIPKey(ip string) string {
