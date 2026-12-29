@@ -19,6 +19,7 @@ const (
 	ProviderUMod             = driver.ProviderUMod
 	ProviderFicsit           = driver.ProviderFicsit
 	ProviderCS2Plugins       = driver.ProviderCS2Plugins
+	ProviderCS16Plugins      = driver.ProviderCS16Plugins
 	ProviderSevenDaysMods    = driver.ProviderSevenDaysMods
 	ProviderModIO            = driver.ProviderModIO
 	ProviderSteam            = driver.ProviderSteam
@@ -37,6 +38,7 @@ const (
 	FormatUModPlugin      = driver.FormatUModPlugin
 	FormatFicsitMod       = driver.FormatFicsitMod
 	FormatCS2Plugin       = driver.FormatCS2Plugin
+	FormatCS16Plugin      = driver.FormatCS16Plugin
 	FormatSevenDaysMod    = driver.FormatSevenDaysMod
 	FormatModIOMod        = driver.FormatModIOMod
 	FormatFactorioMod     = driver.FormatFactorioMod
@@ -70,6 +72,7 @@ const (
 	SteamAppTModLoader               = driver.SteamAppTModLoader
 	SteamAppLeft4Dead2               = driver.SteamAppLeft4Dead2
 	SteamAppCS2                      = driver.SteamAppCS2
+	SteamAppCS16                     = driver.SteamAppCS16
 	SteamAppARK                      = driver.SteamAppARK
 	SteamAppGMod                     = driver.SteamAppGMod
 	SteamAppUnturned                 = driver.SteamAppUnturned
@@ -86,6 +89,7 @@ const (
 	SteamServerAppDontStarveTogether = driver.SteamServerAppDontStarveTogether
 	SteamServerAppSevenDaysToDie     = driver.SteamServerAppSevenDaysToDie
 	SteamServerAppLeft4Dead2         = driver.SteamServerAppLeft4Dead2
+	SteamServerAppCS16               = driver.SteamServerAppCS16
 
 	defaultUserAgent                   = driver.DefaultUserAgent
 	DefaultMojangManifestURL           = driver.DefaultMojangManifestURL

@@ -58,6 +58,7 @@ const (
 	AnnotationHydrateRequestedAt = "registry.gamepanel.io/hydrate-requested-at"
 	AnnotationSteamPlatforms     = "registry.gamepanel.io/steam-platforms"
 	AnnotationSteamLoginRequired = "registry.gamepanel.io/steam-login-required"
+	AnnotationSteamAppMod        = "registry.gamepanel.io/steam-app-mod"
 
 	PackageSourceSteamCMDScheme = "steamcmd://"
 	PrincipalRegistryWorker     = "system:registry-worker"
@@ -78,6 +79,7 @@ const (
 	UpstreamProviderUMod             = "umod"
 	UpstreamProviderFicsit           = "ficsit"
 	UpstreamProviderCS2Plugins       = "cs2plugins"
+	UpstreamProviderCS16Plugins      = "cs16plugins"
 	UpstreamProviderSevenDaysMods    = "sevendaysmods"
 	UpstreamProviderModIO            = "modio"
 	UpstreamProviderSteam            = "steam"
@@ -94,6 +96,7 @@ const (
 	FormatUModPlugin      = "umod_plugin"
 	FormatFicsitMod       = "ficsit_mod"
 	FormatCS2Plugin       = "cs2_plugin"
+	FormatCS16Plugin      = "cs16_plugin"
 	FormatSevenDaysMod    = "sevendays_mod"
 	FormatModIOMod        = "modio_mod"
 	FormatFactorioMod     = "factorio_mod"

@@ -22,6 +22,7 @@ const (
 	AppSatisfactoryDedicated = "satisfactory-dedicated"
 	AppLeft4Dead2            = "left-4-dead-2"
 	AppCounterStrike2        = "counter-strike-2"
+	AppCounterStrike16       = "counter-strike-16"
 	AppRustDedicated         = "rust-dedicated"
 	AppFactorioDedicated     = "factorio-dedicated"
 	AppArkSurvivalEvolved    = "ark-survival-evolved"

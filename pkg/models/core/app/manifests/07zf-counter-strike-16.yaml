@@ -1,0 +1,566 @@
+apiVersion: core.gamepanel.io/v1
+kind: App
+metadata:
+  name: counter-strike-16
+  labels:
+    gamepanel.io/builtin: 'true'
+    gamepanel.io/category: fps
+displayName: 反恐精英 1.6 Counter-Strike 1.6
+tagline: 经典怀旧团队竞技 · 极速轻量 5v5 内战与娱乐混战专用服
+summary: 支持 Metamod-R / AMX Mod X / YaPB 电脑机器人与 ReHLDS 扩展、自定义 BSP 地图挂载、经典爆破/人质/娱乐图池及 GoldSrc RCON 远程控制台。
+category: fps
+coverImage: /landing/games/counter-strike-16.jpg
+image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime:latest
+versions:
+- steam_legacy
+- latest
+recommendedVersion: steam_legacy
+recommendedPlan: starter
+resources:
+  cpu: '1'
+  memory: 512Mi
+  storage: 4Gi
+ports:
+- name: game
+  protocol: UDP
+  targetPort: 27015
+serverBinding:
+  repository: cs16-server
+  package: cs16
+  targetPath: .
+addonBinding:
+  repository: cs16-plugins
+  installMode: cs16_plugin
+  targetDir: cstrike/addons
+env:
+  HOSTNAME: GamePanel CS 1.6 怀旧服
+  SV_PASSWORD: ''
+  RCON_PASSWORD: cs16admin123
+  START_MAP: de_dust2
+  MAX_PLAYERS: '16'
+  MP_STARTMONEY: '800'
+  MP_ROUNDTIME: '1.75'
+  MP_FREEZETIME: '6'
+  MP_BUYTIME: '0.25'
+  MP_C4TIMER: '35'
+  MP_TIMELIMIT: '30'
+  MP_MAXROUNDS: '30'
+  MP_FRIENDLYFIRE: '0'
+  MP_AUTOTEAMBALANCE: '1'
+  MP_LIMITTEAMS: '2'
+  SV_ALLTALK: '1'
+  SV_LAN: '0'
+  SV_CHEATS: '0'
+  SV_ALLOWDOWNLOAD: '1'
+  YB_QUOTA: '0'
+  YB_DIFFICULTY: '2'
+configSchema:
+- name: hostname
+  label: 服务器名称
+  type: text
+  required: true
+  default: GamePanel CS 1.6 怀旧服
+  envKey: HOSTNAME
+  group: 基础设置
+  help: 显示在游戏服务器浏览器和计分板顶部的房间名称
+  fileTarget: cstrike/server.cfg
+- name: svPassword
+  label: 进服密码
+  type: password
+  default: ''
+  envKey: SV_PASSWORD
+  group: 基础设置
+  help: 留空则允许好友直接输入地址免密连接
+  fileTarget: cstrike/server.cfg
+- name: rconPassword
+  label: 远程控制密码
+  type: password
+  required: true
+  default: cs16admin123
+  envKey: RCON_PASSWORD
+  group: 基础设置
+  help: 用于控制台远程执行换图、重启对局、管理机器人等指令
+  fileTarget: cstrike/server.cfg
+- name: startMap
+  label: 初始启动地图
+  type: select
+  optionsSource: addon_maps
+  default: de_dust2
+  envKey: START_MAP
+  group: 基础设置
+  help: 服务器启动后默认加载的地图（上传自定义 .bsp 地图到 cstrike/maps 后也可在控制台切换）
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: de_dust2
+    label: 炙热沙城 2
+  - value: de_inferno
+    label: 炼狱小镇
+  - value: de_nuke
+    label: 核子危机
+  - value: de_train
+    label: 列车停放站
+  - value: de_aztec
+    label: 阿兹特克
+  - value: de_cbble
+    label: 古堡激战
+  - value: cs_italy
+    label: 意大利市场
+  - value: cs_assault
+    label: 仓库突击
+  - value: cs_office
+    label: 办公室
+  - value: cs_militia
+    label: 民兵庄园
+- name: maxPlayers
+  label: 最大玩家人数
+  type: number
+  default: '16'
+  min: 2
+  max: 32
+  step: 1
+  envKey: MAX_PLAYERS
+  group: 基础设置
+  help: 房间可同时容纳的最大玩家与观战人数（5v5 内战推荐 12，混战推荐 16-32）
+  fileTarget: cstrike/server.cfg
+- name: mpStartmoney
+  label: 初始回合金钱
+  type: number
+  default: '800'
+  min: 800
+  max: 16000
+  step: 100
+  envKey: MP_STARTMONEY
+  group: 比赛规则
+  help: 开局手枪局的初始金钱（标准竞技 800，娱乐混战可设 16000）
+  fileTarget: cstrike/server.cfg
+- name: mpRoundtime
+  label: 单回合时长（分钟）
+  type: number
+  default: '1.75'
+  min: 1
+  max: 9
+  step: 0.25
+  envKey: MP_ROUNDTIME
+  group: 比赛规则
+  help: 标准比赛为 1.75 分钟，娱乐混战常用 2.5 或 3 分钟
+  fileTarget: cstrike/server.cfg
+- name: mpFreezetime
+  label: 开局冻结时间（秒）
+  type: number
+  default: '6'
+  min: 0
+  max: 60
+  step: 1
+  envKey: MP_FREEZETIME
+  group: 比赛规则
+  help: 每回合开始前停留在出生点购枪的准备时间
+  fileTarget: cstrike/server.cfg
+- name: mpBuytime
+  label: 购枪时间（分钟）
+  type: number
+  default: '0.25'
+  min: 0.25
+  max: 5
+  step: 0.25
+  envKey: MP_BUYTIME
+  group: 比赛规则
+  help: 0.25 分钟即标准 15 秒购枪时间
+  fileTarget: cstrike/server.cfg
+- name: mpC4timer
+  label: C4 爆炸倒计时（秒）
+  type: number
+  default: '35'
+  min: 15
+  max: 90
+  step: 5
+  envKey: MP_C4TIMER
+  group: 比赛规则
+  help: 比赛标准为 35 秒，休闲默认 45 秒
+  fileTarget: cstrike/server.cfg
+- name: mpTimelimit
+  label: 单张地图时长上限（分钟）
+  type: number
+  default: '30'
+  min: 0
+  max: 120
+  step: 5
+  envKey: MP_TIMELIMIT
+  group: 比赛规则
+  help: 设为 0 表示不按时间自动换图
+  fileTarget: cstrike/server.cfg
+- name: mpMaxrounds
+  label: 最大回合数上限
+  type: number
+  default: '30'
+  min: 0
+  max: 60
+  step: 2
+  envKey: MP_MAXROUNDS
+  group: 比赛规则
+  help: 设为 0 表示不限制总回合数
+  fileTarget: cstrike/server.cfg
+- name: mpFriendlyfire
+  label: 队友误伤（友伤）
+  type: select
+  default: '0'
+  envKey: MP_FRIENDLYFIRE
+  group: 比赛规则
+  help: 开启后子弹与手雷可伤害己方队友（5v5 内战建议开启）
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '0'
+    label: 关闭
+  - value: '1'
+    label: 开启
+- name: mpAutoteambalance
+  label: 自动平衡双方人数
+  type: select
+  default: '1'
+  envKey: MP_AUTOTEAMBALANCE
+  group: 比赛规则
+  help: 双方人数悬殊时在回合结束后自动调整阵营
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '1'
+    label: 开启
+  - value: '0'
+    label: 关闭
+- name: mpLimitteams
+  label: 双方最大人数差
+  type: number
+  default: '2'
+  min: 0
+  max: 16
+  step: 1
+  envKey: MP_LIMITTEAMS
+  group: 比赛规则
+  help: 设为 0 表示不限制阵营人数差（人机 1vN 练枪建议设为 0）
+  fileTarget: cstrike/server.cfg
+- name: svAlltalk
+  label: 全局自由语音
+  type: select
+  default: '1'
+  envKey: SV_ALLTALK
+  group: 联机安全
+  help: 开启后警匪双方与阵亡玩家可全程互相语音聊天
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '1'
+    label: 开启（全服语音）
+  - value: '0'
+    label: 关闭（仅同队语音）
+- name: svAllowdownload
+  label: 允许客户端下载自定义地图
+  type: select
+  default: '1'
+  envKey: SV_ALLOWDOWNLOAD
+  group: 联机安全
+  help: 允许连接玩家自动从服务器下载自定义 .bsp 地图与资源文件
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '1'
+    label: 允许
+  - value: '0'
+    label: 禁止
+- name: svLan
+  label: 仅限局域网连接
+  type: select
+  default: '0'
+  envKey: SV_LAN
+  group: 联机安全
+  help: 公网开服必须保持关闭（0），仅在纯内网断开 Steam 校验时开启
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '0'
+    label: 关闭（公网可连）
+  - value: '1'
+    label: 开启（仅局域网）
+- name: svCheats
+  label: 允许作弊练习指令
+  type: select
+  default: '0'
+  envKey: SV_CHEATS
+  group: 联机安全
+  help: 开启后支持 noclip、impulse 101 等跑图与道具练习指令
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '0'
+    label: 关闭
+  - value: '1'
+    label: 开启
+- name: ybQuota
+  label: YaPB 电脑机器人数量
+  type: number
+  default: '0'
+  min: 0
+  max: 30
+  step: 1
+  envKey: YB_QUOTA
+  group: 电脑机器人
+  help: 需在「模组/插件」安装 Metamod-R 与 YaPB 后生效；填 0 表示不自动补位机器人
+  fileTarget: cstrike/server.cfg
+- name: ybDifficulty
+  label: YaPB 机器人难度
+  type: select
+  default: '2'
+  envKey: YB_DIFFICULTY
+  group: 电脑机器人
+  help: 控制 YaPB 电脑玩家的枪法反应与战术配合水平
+  fileTarget: cstrike/server.cfg
+  options:
+  - value: '0'
+    label: 新手
+  - value: '1'
+    label: 简单
+  - value: '2'
+    label: 普通
+  - value: '3'
+    label: 困难
+  - value: '4'
+    label: 专家
+configPresets:
+- id: match-5v5
+  name: 经典 5v5 比赛内战（800 起始资金 · 开启友伤）
+  description: 还原传统 CS 1.6 战队比赛规则：1.75 分钟回合、35 秒 C4、开启友伤与同队语音
+  values:
+    maxPlayers: '12'
+    mpStartmoney: '800'
+    mpRoundtime: '1.75'
+    mpFreezetime: '10'
+    mpBuytime: '0.25'
+    mpC4timer: '35'
+    mpMaxrounds: '30'
+    mpFriendlyfire: '1'
+    mpAutoteambalance: '0'
+    mpLimitteams: '0'
+    svAlltalk: '0'
+    ybQuota: '0'
+- id: casual-fun
+  name: 怀旧娱乐混战（16000 满钱 · 零友伤 · 全服语音）
+  description: 开局满钱畅快起枪，关闭友伤并开启全服语音，适合好友轻松开黑
+  values:
+    maxPlayers: '20'
+    mpStartmoney: '16000'
+    mpRoundtime: '2.5'
+    mpFreezetime: '3'
+    mpBuytime: '1'
+    mpC4timer: '45'
+    mpFriendlyfire: '0'
+    mpAutoteambalance: '1'
+    mpLimitteams: '2'
+    svAlltalk: '1'
+- id: bot-practice
+  name: 人机练枪房（自动补位 10 名电脑机器人）
+  description: 搭配 YaPB 插件自动维持 10 人对局，单人或少量好友也能随时开打
+  values:
+    maxPlayers: '16'
+    mpStartmoney: '16000'
+    mpRoundtime: '2.5'
+    mpFreezetime: '2'
+    mpFriendlyfire: '0'
+    mpAutoteambalance: '0'
+    mpLimitteams: '0'
+    svAlltalk: '1'
+    ybQuota: '10'
+    ybDifficulty: '2'
+fileTemplates:
+- path: cstrike/server.cfg
+  content: |
+    // Managed by GamePanel Cloud (startMap={{startMap}} | maxPlayers={{maxPlayers}})
+    hostname "{{hostname}}"
+    sv_password "{{svPassword}}"
+    rcon_password "{{rconPassword}}"
+    mp_startmoney {{mpStartmoney}}
+    mp_roundtime {{mpRoundtime}}
+    mp_freezetime {{mpFreezetime}}
+    mp_buytime {{mpBuytime}}
+    mp_c4timer {{mpC4timer}}
+    mp_timelimit {{mpTimelimit}}
+    mp_maxrounds {{mpMaxrounds}}
+    mp_friendlyfire {{mpFriendlyfire}}
+    mp_autoteambalance {{mpAutoteambalance}}
+    mp_limitteams {{mpLimitteams}}
+    sv_alltalk {{svAlltalk}}
+    sv_lan {{svLan}}
+    sv_cheats {{svCheats}}
+    sv_allowdownload {{svAllowdownload}}
+    sv_allowupload 1
+    sys_ticrate 1000
+    yb_quota {{ybQuota}}
+    yb_difficulty {{ybDifficulty}}
+- path: cstrike/mapcycle.txt
+  content: |
+    de_dust2
+    de_inferno
+    de_nuke
+    de_train
+    de_aztec
+    de_cbble
+    cs_italy
+    cs_assault
+    cs_office
+- path: steam_appid.txt
+  content: |
+    10
+preStartCommand: |
+  chmod +x /data/hlds_run /data/hlds_linux 2>/dev/null || true
+  mkdir -p /data/cstrike/maps /data/cstrike/addons /data/.steam/sdk32
+  if [ -f /opt/steamcmd/linux32/steamclient.so ]; then
+    ln -sf /opt/steamcmd/linux32/steamclient.so /data/.steam/sdk32/steamclient.so
+  fi
+  [ -f /data/steam_appid.txt ] || printf '10\n' > /data/steam_appid.txt
+startupCommand: |
+  cfg_val() {
+    [ -f /data/cstrike/server.cfg ] && sed -n "s|.*$1=\([^| )]*\).*|\1|p" /data/cstrike/server.cfg | head -n1 || true
+  }
+  MAP="$(cfg_val startMap)"; [ -n "$MAP" ] || MAP="${START_MAP:-de_dust2}"
+  MAXP="$(cfg_val maxPlayers)"; [ -n "$MAXP" ] || MAXP="${MAX_PLAYERS:-16}"
+  exec /data/hlds_run -game cstrike -console -ip 0.0.0.0 -port 27015 +maxplayers "$MAXP" +map "$MAP" +exec server.cfg -norestart
+preStopCommand: |
+  printf 'quit\n' > /proc/1/fd/0 2>/dev/null || pkill -INT -f '[h]lds_linux' 2>/dev/null || true
+  i=0
+  while [ "$i" -lt 15 ] && pgrep -f '[h]lds_linux' >/dev/null 2>&1; do
+    i=$((i+1))
+    sleep 0.5
+  done
+published: true
+consoleDelivery: |-
+  python3 -c '
+  import os,socket,sys
+  cmd=sys.argv[1].strip()
+  cfg="/data/cstrike/server.cfg"
+  raw=open(cfg,errors="ignore").read() if os.path.exists(cfg) else ""
+  pw=""
+  for ln in raw.splitlines():
+    s=ln.strip()
+    if s.lower().startswith("rcon_password"):
+      pw=s.split(None,1)[1].strip().strip("\"") if len(s.split(None,1))>1 else ""
+      break
+  if not pw: pw=os.environ.get("RCON_PASSWORD","cs16admin123")
+  sent=False
+  try:
+    s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+    s.settimeout(0.8)
+    s.sendto(b"\xff\xff\xff\xffchallenge rcon\n",("127.0.0.1",27015))
+    d,_=s.recvfrom(4096)
+    parts=d.decode("utf-8",errors="ignore").strip().split()
+    if len(parts)>=3:
+      ch=parts[2]
+      pkt=b"\xff\xff\xff\xff"+f"rcon {ch} \"{pw}\" {cmd}\n".encode("utf-8")
+      s.sendto(pkt,("127.0.0.1",27015))
+      sent=True
+      chunks=[]
+      s.settimeout(0.4)
+      for _ in range(4):
+        try:
+          r,_=s.recvfrom(4096)
+          if len(r)>5: chunks.append(r[5:].decode("utf-8",errors="ignore").rstrip("\x00"))
+        except socket.timeout:
+          break
+      txt="".join(chunks).strip()
+      if txt: print(txt)
+  except Exception:
+    pass
+  if not sent:
+    try: open("/proc/1/fd/0","w",encoding="utf-8").write(cmd+"\n")
+    except Exception: sys.exit(1)
+  ' {{cmd}}
+consoleActions:
+- id: cs16-changelevel
+  title: 切换对局地图
+  group: 赛事控制
+  command: changelevel {{map}}
+  starred: true
+  params:
+  - name: map
+    label: 目标地图
+    type: select
+    optionsSource: addon_maps
+    defaultValue: de_dust2
+    options:
+    - value: de_dust2
+      label: 炙热沙城 2
+    - value: de_inferno
+      label: 炼狱小镇
+    - value: de_nuke
+      label: 核子危机
+    - value: de_train
+      label: 列车停放站
+    - value: de_aztec
+      label: 阿兹特克
+    - value: cs_italy
+      label: 意大利市场
+    - value: cs_assault
+      label: 仓库突击
+- id: cs16-restart
+  title: 重置当前对局
+  group: 赛事控制
+  command: sv_restart 1
+  starred: true
+- id: cs16-say
+  title: 全服公告广播
+  group: 玩家广播
+  command: say "{{msg}}"
+  starred: true
+  params:
+  - name: msg
+    label: 公告内容
+    type: text
+    defaultValue: 比赛即将开始，请各位玩家准备
+- id: cs16-kick
+  title: 踢出玩家
+  group: 玩家广播
+  command: kick "{{player}}"
+  starred: false
+  danger: true
+  params:
+  - name: player
+    label: 玩家昵称
+    type: text
+- id: cs16-yb-add
+  title: 添加 1 名 YaPB 机器人
+  group: 插件管理
+  command: yb add
+  starred: true
+- id: cs16-yb-kickall
+  title: 清空全部 YaPB 机器人
+  group: 插件管理
+  command: yb kickall
+- id: cs16-meta-list
+  title: 查看 Metamod-R 插件
+  group: 插件管理
+  command: meta list
+- id: cs16-amxx-plugins
+  title: 查看 AMX Mod X 插件
+  group: 插件管理
+  command: amxx plugins
+storagePolicy:
+  backupSubtree: cstrike/server.cfg,cstrike/mapcycle.txt,cstrike/maps,cstrike/addons
+  replaceOnRestore: true
+  backupRequiresStop: true
+metrics:
+- id: online_players
+  label: 在线玩家
+  unit: 人
+  source: exec
+  mode: regex_value
+  maxConfigKey: maxPlayers
+  probeCommand: |-
+    python3 -c 'import socket
+    q=b"\xff\xff\xff\xffTSource Engine Query\x00"
+    for h in (socket.gethostbyname(socket.gethostname()),"127.0.0.1"):
+      try:
+        s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(0.6); s.sendto(q,(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>=9 and d[4]==65: s.sendto(q+d[5:9],(h,27015)); d,_=s.recvfrom(4096)
+        if len(d)>6 and d[4]==73:
+          pos=6
+          for _ in range(4): pos=d.find(0,pos)+1
+          print("GP_ONLINE="+str(d[pos+2])); raise SystemExit
+        if len(d)>6 and d[4]==109:
+          pos=5
+          for _ in range(5): pos=d.find(0,pos)+1
+          print("GP_ONLINE="+str(d[pos])); raise SystemExit
+      except SystemExit: raise
+      except Exception: pass
+    print("GP_ONLINE=0")' 2>/dev/null || echo 'GP_ONLINE=0'
+  pattern: 'GP_ONLINE=(\d+)'

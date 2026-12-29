@@ -54,6 +54,7 @@ func expectedBuiltInAppOrder() []string {
 		"starbound",
 		"dayz",
 		"arma3",
+		"counter-strike-16",
 		"custom-container",
 	}
 }

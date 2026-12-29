@@ -17,6 +17,7 @@ func TestBuildServerUpdateArgs(t *testing.T) {
 		appID     string
 		branch    string
 		platforms string
+		appMod    string
 		want      []string
 	}{
 		{
@@ -53,11 +54,26 @@ func TestBuildServerUpdateArgs(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := buildServerUpdateArgs(tc.appID, tc.branch, tc.platforms)
+			got := buildServerUpdateArgs(tc.appID, tc.branch, tc.platforms, tc.appMod)
 			if !slices.Equal(got, tc.want) {
-				t.Fatalf("buildServerUpdateArgs(%q, %q, %q) = %v, want %v", tc.appID, tc.branch, tc.platforms, got, tc.want)
+				t.Fatalf("buildServerUpdateArgs(%q, %q, %q, %q) = %v, want %v", tc.appID, tc.branch, tc.platforms, tc.appMod, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestBuildServerUpdateArgsWithAppMod(t *testing.T) {
+	got := buildServerUpdateArgs("90", "steam_legacy", "linux", "cstrike")
+	want := []string{
+		"+app_info_update", "1",
+		"+@sSteamCmdForcePlatformType", "linux",
+		"+app_set_config", "90", "mod", "cstrike",
+		"+app_update", "90", "-beta", "steam_legacy",
+		"+app_update", "90", "-beta", "steam_legacy",
+		"validate",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("buildServerUpdateArgs(90, steam_legacy, linux, cstrike) = %v, want %v", got, want)
 	}
 }
 

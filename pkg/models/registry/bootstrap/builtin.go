@@ -56,7 +56,7 @@ func upsertBuiltInUpstream(ctx context.Context, upDB *upstreamdb.DB, up *registr
 		return nil
 	}
 	changed := false
-	for _, key := range []string{registryv1.AnnotationSteamPlatforms, registryv1.AnnotationSteamLoginRequired} {
+	for _, key := range []string{registryv1.AnnotationSteamPlatforms, registryv1.AnnotationSteamLoginRequired, registryv1.AnnotationSteamAppMod} {
 		want := up.Metadata.Annotations[key]
 		if want != "" && existing.Metadata.Annotations[key] != want {
 			if existing.Metadata.Annotations == nil {
@@ -95,6 +95,7 @@ func defaultBuiltInServerUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "steam-satisfactory-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1690800},
 		{Metadata: metav1.ObjectMeta{Name: "steam-l4d2-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "windows,linux"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 222860},
 		{Metadata: metav1.ObjectMeta{Name: "steam-cs2-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 730},
+		{Metadata: metav1.ObjectMeta{Name: "steam-cs16-server", Annotations: map[string]string{registryv1.AnnotationSteamPlatforms: "linux", registryv1.AnnotationSteamAppMod: "cstrike"}}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 90},
 		{Metadata: metav1.ObjectMeta{Name: "steam-rust-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 258550},
 		{Metadata: metav1.ObjectMeta{Name: "steam-ark-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 376030},
 		{Metadata: metav1.ObjectMeta{Name: "steam-gmod-server"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 4020},
@@ -136,6 +137,7 @@ func defaultBuiltInAddonUpstreams() []*registryv1.Upstream {
 		{Metadata: metav1.ObjectMeta{Name: "umod-rust"}, Provider: registryv1.UpstreamProviderUMod, Endpoint: "https://umod.org/games/rust"},
 		{Metadata: metav1.ObjectMeta{Name: "ficsit-satisfactory"}, Provider: registryv1.UpstreamProviderFicsit, Endpoint: "https://api.ficsit.app/v2/query"},
 		{Metadata: metav1.ObjectMeta{Name: "cs2plugins-github"}, Provider: registryv1.UpstreamProviderCS2Plugins, Endpoint: "https://api.github.com"},
+		{Metadata: metav1.ObjectMeta{Name: "cs16plugins-github"}, Provider: registryv1.UpstreamProviderCS16Plugins, Endpoint: "https://api.github.com"},
 		{Metadata: metav1.ObjectMeta{Name: "sevendaysmods-github"}, Provider: registryv1.UpstreamProviderSevenDaysMods, Endpoint: "https://api.github.com"},
 		{Metadata: metav1.ObjectMeta{Name: "steam-tmodloader-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 1281930},
 		{Metadata: metav1.ObjectMeta{Name: "steam-pz-workshop"}, Provider: registryv1.UpstreamProviderSteam, SteamAppID: 108600},
@@ -183,6 +185,7 @@ func defaultBuiltInServerRepos() []*registryv1.Repository {
 		proxyRepo("satisfactory-server", "幸福工厂服务端", registryv1.FormatServerPackage, "steam-satisfactory-server"),
 		proxyRepo("l4d2-server", "求生之路 2 服务端", registryv1.FormatServerPackage, "steam-l4d2-server"),
 		proxyRepo("cs2-server", "反恐精英 2 服务端", registryv1.FormatServerPackage, "steam-cs2-server"),
+		proxyRepo("cs16-server", "反恐精英 1.6 服务端", registryv1.FormatServerPackage, "steam-cs16-server"),
 		proxyRepo("rust-server", "腐蚀服务端", registryv1.FormatServerPackage, "steam-rust-server"),
 		proxyRepo("ark-server", "方舟：生存进化服务端", registryv1.FormatServerPackage, "steam-ark-server"),
 		proxyRepo("gmod-server", "盖瑞模组服务端", registryv1.FormatServerPackage, "steam-gmod-server"),
@@ -224,6 +227,7 @@ func defaultBuiltInAddonRepos() []*registryv1.Repository {
 		proxyRepo("rust-umod", "腐蚀 Rust uMod/Oxide 插件库", registryv1.FormatUModPlugin, "umod-rust"),
 		proxyRepo("satisfactory-ficsit", "幸福工厂 ficsit.app 模组库", registryv1.FormatFicsitMod, "ficsit-satisfactory"),
 		proxyRepo("cs2-plugins", "CS2 Metamod / CounterStrikeSharp 插件库", registryv1.FormatCS2Plugin, "cs2plugins-github"),
+		proxyRepo("cs16-plugins", "CS 1.6 Metamod-R / AMX Mod X / YaPB 插件库", registryv1.FormatCS16Plugin, "cs16plugins-github"),
 		proxyRepo("seven-days-mods", "七日杀 7DTD 服务端模组库", registryv1.FormatSevenDaysMod, "sevendaysmods-github"),
 		proxyRepo("tmodloader-workshop", "泰拉瑞亚 tModLoader 创意工坊", registryv1.FormatWorkshopMod, "steam-tmodloader-workshop"),
 		proxyRepo("pz-workshop", "僵尸毁灭工程创意工坊", registryv1.FormatWorkshopMod, "steam-pz-workshop"),

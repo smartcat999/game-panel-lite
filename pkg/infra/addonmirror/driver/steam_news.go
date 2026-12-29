@@ -26,6 +26,7 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	376030:                           SteamAppARK,           // ARK: Survival Evolved Dedicated Server -> ARK: Survival Evolved
 	2430930:                          2399830,               // ARK: Survival Ascended Dedicated Server -> ARK: Survival Ascended
 	740:                              SteamAppCS2,           // Counter-Strike Dedicated Server -> Counter-Strike 2
+	SteamServerAppCS16:               SteamAppCS16,          // Half-Life Dedicated Server -> Counter-Strike 1.6
 	222860:                           SteamAppLeft4Dead2,    // Left 4 Dead 2 Dedicated Server -> Left 4 Dead 2
 	232250:                           440,                   // Team Fortress 2 Dedicated Server -> Team Fortress 2
 	4020:                             SteamAppGMod,          // Garry's Mod Dedicated Server -> Garry's Mod

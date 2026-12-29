@@ -88,6 +88,8 @@ function joinStepsForGame(gameId: string, endpoint: string | null): string[] {
       return ["打开求生之路 2 主界面，按 ~ 键打开开发者控制台", `输入 connect ${endpoint || "IP:端口"} 后按回车连接`, "等待关卡加载完毕即可加入游戏"];
     case "counter-strike-2":
       return ["打开反恐精英 2 主界面，按 ~ 键打开游戏控制台", `输入 connect ${endpoint || "IP:端口"}（若有密码请追加 ; password 密码）后回车`, "等待地图加载完成后即可进入对局"];
+    case "counter-strike-16":
+      return ["打开 CS 1.6 主界面，按 ~ 键打开游戏控制台", `输入 connect ${endpoint || "IP:端口"}（若有密码请先执行 password 密码）后回车`, "也可在「Find Servers → Favorites」添加上方地址后双击进入"];
     case "rust-dedicated":
       return ["打开腐蚀主界面，按 F1 键打开游戏控制台", `输入 client.connect ${endpoint || "IP:端口"} 后按回车`, "等待地图地形与资源接收完毕即可登录海岛"];
     case "factorio-dedicated":

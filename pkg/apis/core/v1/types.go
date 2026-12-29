@@ -666,6 +666,7 @@ const (
 	AddonInstallModeSML                = "sml"
 	AddonInstallModeCS2Plugin          = "cs2_plugin"
 	AddonInstallModeCS2Workshop        = "cs2_workshop"
+	AddonInstallModeCS16Plugin         = "cs16_plugin"
 	AddonInstallModeSevenDaysMod       = "7dtd_mod"
 	AddonInstallModePalworldMod        = "palworld_mod"
 	AddonInstallModeCoreKeeperMod      = "corekeeper_mod"
@@ -930,7 +931,7 @@ func validateAddonConfig(prefix string, cfg map[string]string) error {
 
 func validAddonInstallMode(mode string) bool {
 	switch mode {
-	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod, AddonInstallModeUnturnedWorkshop, AddonInstallModeGModWorkshop, AddonInstallModeARKWorkshop, AddonInstallModeSoulmaskWorkshop, AddonInstallModeConanWorkshop, AddonInstallModeNecesseWorkshop, AddonInstallModeFactorioMod, AddonInstallModeVintageStoryMod, AddonInstallModeBarotraumaWorkshop, AddonInstallModeEcoMod, AddonInstallModeStarboundWorkshop, AddonInstallModeBohemiaWorkshop:
+	case AddonInstallModeFlatDir, AddonInstallModeTModLatest, AddonInstallModeDSTLocalMods, AddonInstallModeWorkshopTree, AddonInstallModeBepInEx, AddonInstallModeOxide, AddonInstallModeSML, AddonInstallModeCS2Plugin, AddonInstallModeCS2Workshop, AddonInstallModeCS16Plugin, AddonInstallModeSevenDaysMod, AddonInstallModePalworldMod, AddonInstallModeCoreKeeperMod, AddonInstallModeUnturnedWorkshop, AddonInstallModeGModWorkshop, AddonInstallModeARKWorkshop, AddonInstallModeSoulmaskWorkshop, AddonInstallModeConanWorkshop, AddonInstallModeNecesseWorkshop, AddonInstallModeFactorioMod, AddonInstallModeVintageStoryMod, AddonInstallModeBarotraumaWorkshop, AddonInstallModeEcoMod, AddonInstallModeStarboundWorkshop, AddonInstallModeBohemiaWorkshop:
 		return true
 	default:
 		return false

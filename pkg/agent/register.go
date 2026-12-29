@@ -10,6 +10,7 @@ import (
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/bohemiaworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/conanworkshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/corekeeper"
+	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs16plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2plugin"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/cs2workshop"
 	_ "github.com/smartcat999/game-panel-cloud/pkg/agent/providers/dst"

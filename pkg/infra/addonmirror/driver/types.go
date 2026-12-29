@@ -22,6 +22,7 @@ const (
 	ProviderUMod             = "umod"
 	ProviderFicsit           = "ficsit"
 	ProviderCS2Plugins       = "cs2plugins"
+	ProviderCS16Plugins      = "cs16plugins"
 	ProviderSevenDaysMods    = "sevendaysmods"
 	ProviderModIO            = "modio"
 	ProviderSteam            = "steam"
@@ -40,6 +41,7 @@ const (
 	FormatUModPlugin      = "umod_plugin"
 	FormatFicsitMod       = "ficsit_mod"
 	FormatCS2Plugin       = "cs2_plugin"
+	FormatCS16Plugin      = "cs16_plugin"
 	FormatSevenDaysMod    = "sevendays_mod"
 	FormatModIOMod        = "modio_mod"
 	FormatFactorioMod     = "factorio_mod"
@@ -73,6 +75,7 @@ const (
 	SteamAppTModLoader               = 1281930
 	SteamAppLeft4Dead2               = 550
 	SteamAppCS2                      = 730
+	SteamAppCS16                     = 10
 	SteamAppARK                      = 346110
 	SteamAppGMod                     = 4000
 	SteamAppUnturned                 = 304930
@@ -89,6 +92,7 @@ const (
 	SteamServerAppDontStarveTogether = 343050
 	SteamServerAppSevenDaysToDie     = 294420
 	SteamServerAppLeft4Dead2         = 222860
+	SteamServerAppCS16               = 90
 
 	DefaultSteamAPIBaseURL             = "https://api.steampowered.com"
 	DefaultModrinthBaseURL             = "https://api.modrinth.com/v2"
@@ -96,6 +100,7 @@ const (
 	DefaultUModBaseURL                 = "https://umod.org"
 	DefaultFicsitBaseURL               = "https://api.ficsit.app"
 	DefaultMetamodBaseURL              = "https://mms.alliedmods.net/mmsdrop/2.0"
+	DefaultAMXModXBaseURL              = "https://www.amxmodx.org/amxxdrop/1.9"
 	DefaultGitHubAPIBaseURL            = "https://api.github.com"
 	DefaultGitHubAvatarBaseURL         = "https://avatars.githubusercontent.com"
 	DefaultModIOBaseURL                = "https://api.mod.io/v1"

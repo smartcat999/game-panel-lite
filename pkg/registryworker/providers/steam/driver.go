@@ -45,9 +45,10 @@ func (serverSyncDriver) Sync(ctx context.Context, req driver.SyncRequest) (*driv
 		appID = strconv.Itoa(req.Upstream.SteamAppID)
 	}
 	platforms := resolveSteamPlatforms(req.Artifact, req.Upstream)
+	appMod := resolveSteamAppMod(req.Artifact, req.Upstream)
 	loginRequired := resolveSteamLoginRequired(req.Artifact, req.Upstream)
 	proxyURL := resolveSteamProxyURL(req.Upstream)
-	return syncServer(ctx, req.Runtime, req.Reporter, req.Artifact, appID, platforms, loginRequired, proxyURL, req.TmpDir)
+	return syncServer(ctx, req.Runtime, req.Reporter, req.Artifact, appID, platforms, appMod, loginRequired, proxyURL, req.TmpDir)
 }
 
 type workshopSyncDriver struct{}
@@ -163,25 +164,49 @@ func parseSteamPlatforms(raw string) []string {
 	return out
 }
 
-func buildServerUpdateArgs(appID, branch, platforms string) []string {
+func resolveSteamAppMod(art *registryv1.Artifact, up *registryv1.Upstream) string {
+	if art != nil {
+		if m := strings.TrimSpace(art.Metadata.Annotations[registryv1.AnnotationSteamAppMod]); m != "" {
+			return m
+		}
+	}
+	if up != nil {
+		return strings.TrimSpace(up.Metadata.Annotations[registryv1.AnnotationSteamAppMod])
+	}
+	return ""
+}
+
+func buildServerUpdateArgs(appID, branch, platforms, appMod string) []string {
 	args := []string{"+app_info_update", "1"}
 	plats := parseSteamPlatforms(platforms)
 	if len(plats) >= 2 {
 		for _, p := range plats[:len(plats)-1] {
-			args = append(args, "+@sSteamCmdForcePlatformType", p, "+app_update", appID)
+			args = append(args, "+@sSteamCmdForcePlatformType", p)
+			if appMod != "" {
+				args = append(args, "+app_set_config", appID, "mod", appMod)
+			}
+			args = append(args, "+app_update", appID)
 		}
 	}
 	if len(plats) >= 1 {
 		args = append(args, "+@sSteamCmdForcePlatformType", plats[len(plats)-1])
 	}
+	explicitBranch := branch != "" && branch != "latest" && branch != "stable" && branch != "public"
+	if appMod != "" {
+		// HLDS (AppID 90) requires app_set_config + a priming app_update pass before validate to pull mod depots cleanly.
+		args = append(args, "+app_set_config", appID, "mod", appMod, "+app_update", appID)
+		if explicitBranch {
+			args = append(args, "-beta", branch)
+		}
+	}
 	args = append(args, "+app_update", appID)
-	if branch != "" && branch != "latest" && branch != "stable" && branch != "public" {
+	if explicitBranch {
 		args = append(args, "-beta", branch)
 	}
 	return append(args, "validate")
 }
 
-func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, platforms string, loginRequired bool, proxyURL, tmpDir string) (*driver.BuiltPayload, error) {
+func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art *registryv1.Artifact, appID, platforms, appMod string, loginRequired bool, proxyURL, tmpDir string) (*driver.BuiltPayload, error) {
 	if strings.TrimSpace(appID) == "" || appID == "0" {
 		return nil, fmt.Errorf("steam appID is required for artifact %q", art.Metadata.Name)
 	}
@@ -190,7 +215,7 @@ func syncServer(ctx context.Context, rt driver.Runtime, rep driver.Reporter, art
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return nil, err
 	}
-	args := buildServerUpdateArgs(appID, branch, platforms)
+	args := buildServerUpdateArgs(appID, branch, platforms, appMod)
 	if err := runWithRetry(ctx, rt, rep, 5, "下载游戏包 "+appID, staging, args, loginRequired, proxyURL); err != nil {
 		if errors.Is(context.Cause(ctx), driver.ErrArtifactAborted) {
 			driver.CleanupStagingDir(staging)
