@@ -1,62 +1,66 @@
 <div align="center">
   <img src="https://gamepanel.site/icon.svg" width="56" height="56" alt="GamePanel" />
   <h1>GamePanel</h1>
-  <p><strong>开源多人联机游戏服务器管理面板</strong></p>
-  <p>支持 40+ 热门游戏，提供桌面直连（Desktop）与 7×24 自托管（Lite）两种形态。</p>
+  <p><strong>Open-Source Multiplayer Game Server Manager</strong></p>
+  <p>Host 42 popular multiplayer games effortlessly — double-click on PC (Desktop) or self-host 24/7 on Linux &amp; NAS in 3 containers (Lite).</p>
   <p>
-    <a href="https://gamepanel.site"><strong>官网</strong></a> ·
-    <a href="https://dev.gamepanel.site/login?demo=1">在线体验</a> ·
-    <a href="https://gamepanel.site/docs">使用文档</a> ·
-    <a href="https://gamepanel.site/changelog">更新日志</a> ·
-    <a href="#社区与协议">交流群</a>
+    <strong>English</strong> · <a href="README_ZH.md">简体中文</a>
+  </p>
+  <p>
+    <a href="https://gamepanel.site/en"><strong>Website</strong></a> ·
+    <a href="https://dev.gamepanel.site/login?demo=1">Live Demo</a> ·
+    <a href="https://gamepanel.site/en/docs">Documentation</a> ·
+    <a href="https://gamepanel.site/en/changelog">Changelog</a> ·
+    <a href="https://github.com/smartcat999/game-panel-lite/discussions">Discussions</a>
   </p>
   <p>
     <a href="https://github.com/smartcat999/game-panel-lite/releases"><img alt="Release" src="https://img.shields.io/github/v/tag/smartcat999/game-panel-lite?sort=semver&label=Release&color=2B3AE8"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/smartcat999/game-panel-lite?label=License&color=475569"></a>
-    <img alt="Games" src="https://img.shields.io/badge/Games-40%2B-475569">
+    <img alt="Games" src="https://img.shields.io/badge/Games-42-475569">
     <img alt="Platforms" src="https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux-475569">
   </p>
 </div>
 
 <p align="center">
-  <img src="https://gamepanel.site/docs/screenshots/lite-servers-home.png" alt="GamePanel 控制台总览" width="96%" />
+  <img src="https://gamepanel.site/docs/screenshots/lite-servers-home.png" alt="GamePanel Console Overview" width="96%" />
 </p>
 
-## 产品形态
+## Editions
 
-| 版本 | 适用环境 | 核心特点 |
+| Edition | Platform | Highlights |
 | :--- | :--- | :--- |
-| **GamePanel Desktop** | Windows / macOS | 免 Docker、免登录，下载即用，适合本机临时开房 |
-| **GamePanel Lite** | Linux / NAS / 云服务器 | 3 容器轻量部署，Web 与移动端随时管理，适合 7×24 长期服 |
+| **GamePanel Desktop** | Windows / macOS | Zero Docker, zero login — double-click to host directly on your gaming PC |
+| **GamePanel Lite** | Linux / NAS / VPS | Lightweight 3-container Docker Compose stack for 24/7 browser & mobile management |
 
-> 两种形态均免费开源，世界存档可直接互通迁移。
+> Both editions are free, open-source, and share compatible world save backup formats for seamless migration.
 
-## 核心能力
+## Key Features
 
-- **40+ 游戏开箱即用**：内置幻兽帕鲁、饥荒联机版、Minecraft、泰拉瑞亚 / tModLoader、僵尸毁灭工程、CS2 等热门游戏模板，桌面端自动扫描本机 Steam 游戏库。
-- **中文可视化配置**：参数滑块、开荒预设与配置文件渲染一体化，无需手动编辑 `.ini` / `.lua`。
-- **创意工坊与模组管理**：内置公开只读模组目录，支持国内网络免代理搜索安装 Steam 创意工坊、Modrinth、Thunderstore 模组及合集。
-- **网络识别与存档保障**：自动探测局域网 / IPv6 / 常见异地组网地址并支持 Windows 一键放行防火墙；提供定时备份、一键回档与 S3 云端留底。
+- **42 Games Out of the Box**: Pre-configured templates for Palworld, Don't Starve Together (Master + Caves), Minecraft (Paper / Purpur / Fabric / Forge / NeoForge / Bedrock), Terraria / tModLoader, Counter-Strike 2, Counter-Strike 1.6 (HLDS), Project Zomboid, Valheim, Satisfactory, Rust, 7 Days to Die, Enshrouded, and any custom Docker image.
+- **Visual Config & Presets**: Form-based gameplay multipliers, presets, and automated config rendering — no manual `.ini` or `.lua` editing required.
+- **Built-In Mod & Plugin Stores**: One-click Modrinth, Steam Workshop, Thunderstore, and CS 1.6 (`Metamod-R`, `AMX Mod X`, `YaPB`) installation across 31 games with automatic version matching and mod config editing.
+- **Smart Networking & Safe Backups**: Auto-detects LAN, Tailscale, EasyTier, ZeroTier, Radmin VPN, and public IPv6 with one-click Windows Firewall port allow; includes scheduled snapshots, one-click rollback, local Steam save import, and S3-compatible backups.
+- **Lightweight 3-Container Self-Hosting**: Single `gamepanel-lite` Go binary bundles control plane, agent, artifact syncer, in-memory cache, embedded NATS JetStream, embedded local S3 storage, and 7-day metrics alongside `web` and `postgres:16-alpine`.
 
-## 快速开始
+## Quick Start
 
-### 桌面版（Desktop）
+### Desktop App (Windows & macOS)
 
-- **Windows (x64)**：[GamePanel-Desktop-windows-amd64.exe](https://gamepanel.site/downloads/desktop/latest/GamePanel-Desktop-windows-amd64.exe)
-- **macOS (Apple Silicon)**：[GamePanel-Desktop-darwin-arm64.dmg](https://gamepanel.site/downloads/desktop/latest/GamePanel-Desktop-darwin-arm64.dmg)
+- **Windows (x64)**: [GamePanel-Desktop-windows-amd64.exe](https://gamepanel.site/downloads/desktop/latest/GamePanel-Desktop-windows-amd64.exe)
+- **macOS (Apple Silicon)**: [GamePanel-Desktop-darwin-arm64.dmg](https://gamepanel.site/downloads/desktop/latest/GamePanel-Desktop-darwin-arm64.dmg)
 
-更多架构与校验文件见 [GitHub Releases](https://github.com/smartcat999/game-panel-lite/releases)（个人开源版本未购买商业签名，Windows 首次运行点「仍要运行」，macOS 右键「打开」）。
+See [GitHub Releases](https://github.com/smartcat999/game-panel-lite/releases) for checksums and release notes (public builds are currently unsigned: on Windows SmartScreen click **More info → Run anyway**; on macOS right-click → **Open**).
 
-### 长期服版（Lite）
+### Self-Hosted Server (GamePanel Lite)
 
 ```bash
-curl -fsSL https://gamepanel.site/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/smartcat999/game-panel-lite/main/install.sh | bash
 ```
 
-安装完成后访问 `http://<服务器IP>:3000`。海外主机可使用 [GitHub 源安装脚本](https://raw.githubusercontent.com/smartcat999/game-panel-lite/main/install.sh)，详细步骤与 NAS 部署见 [官方文档](https://gamepanel.site/docs/quick-start/lite-deploy)。
+Once started, open `http://<server-ip>:3000`. Users in mainland China can use the domestic mirror installer (`curl -fsSL https://gamepanel.site/install.sh | bash`). See the full [Linux / NAS Deploy Guide](https://gamepanel.site/en/docs/quick-start/lite-deploy).
 
 <details>
-<summary>忘记 Lite 管理员密码？</summary>
+<summary>Forgot your Lite admin password?</summary>
 
 ```bash
 docker exec gamepanel-lite gamepanel-lite reset-password --user admin
@@ -64,24 +68,9 @@ docker exec gamepanel-lite gamepanel-lite reset-password --user admin
 
 </details>
 
-## 社区与协议
+## Community & License
 
-<table>
-  <tr>
-    <td align="center" width="220">
-      <img src="assets/qr-qq.png" width="148" height="148" alt="GamePanel QQ 交流群二维码" />
-      <br />
-      <strong>QQ 交流群</strong><br />
-      <sub>群号：<code>1139230527</code></sub>
-    </td>
-    <td align="center" width="220">
-      <img src="assets/qr-feishu.png" width="148" height="148" alt="GamePanel 飞书交流群二维码" />
-      <br />
-      <strong>飞书交流群</strong><br />
-      <sub>开源与自托管交流</sub>
-    </td>
-  </tr>
-</table>
-
-- **问题与建议**：[GitHub Issues](https://github.com/smartcat999/game-panel-lite/issues)
-- **开源协议**：[Apache-2.0](LICENSE)
+- **Discussions & Q&A**: [GitHub Discussions](https://github.com/smartcat999/game-panel-lite/discussions)
+- **Bug Reports & Feature Requests**: [GitHub Issues](https://github.com/smartcat999/game-panel-lite/issues)
+- **Chinese Community (QQ / Feishu)**: See [README_ZH.md](README_ZH.md#社区与协议)
+- **License**: [Apache-2.0](LICENSE)
