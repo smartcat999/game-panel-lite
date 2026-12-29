@@ -525,5 +525,5 @@ func extractClientHost(r *http.Request) string {
 	if xfh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfh != "" {
 		return strings.TrimSpace(strings.Split(xfh, ",")[0])
 	}
-	return ""
+	return strings.TrimSpace(r.Host)
 }
