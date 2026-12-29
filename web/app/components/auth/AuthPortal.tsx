@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileText,
   KeyRound,
+  Languages,
   Loader2,
   Lock,
   Mail,
@@ -23,6 +24,7 @@ import {
 import LogoMark from "../landing/LogoMark";
 import { localizeApiError, readToken, saveSession } from "../../console/lib/session";
 import type { PlatformCapabilities } from "../../console/lib/types";
+import { useWebI18n } from "../../lib/i18n";
 
 type PortalEdition = "cloud" | "lite";
 type PortalTheme = "light" | "dark";
@@ -697,6 +699,9 @@ function LiteResetModal({
 
 export default function AuthPortal() {
   const router = useRouter();
+  const { locale, toggleLocale, t } = useWebI18n();
+  const localizedSiteUrl = locale === "en" ? `${SITE_URL}/en` : SITE_URL;
+  const localizedDocsUrl = locale === "en" ? `${SITE_URL}/en/docs` : DOCS_URL;
   const [edition, setEdition] = useState<PortalEdition>("cloud");
   const [editionReady, setEditionReady] = useState(false);
   const [emailAuth, setEmailAuth] = useState(false);
@@ -1048,6 +1053,22 @@ export default function AuthPortal() {
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
+              onClick={toggleLocale}
+              aria-label={t("切换语言")}
+              title={locale === "zh" ? t("切换为 English") : t("切换为 简体中文")}
+              className={
+                "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border backdrop-blur-md transition " +
+                (dark
+                  ? "border-white/14 bg-white/[0.06] text-white/85 hover:bg-white/[0.12]"
+                  : hasWallpaper
+                    ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
+                    : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
+              }
+            >
+              <Languages className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label="切换明暗主题"
               className={
@@ -1062,7 +1083,7 @@ export default function AuthPortal() {
               {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
             </button>
             <a
-              href={SITE_URL}
+              href={localizedSiteUrl}
               target="_blank"
               rel="noreferrer"
               className={
@@ -1074,11 +1095,11 @@ export default function AuthPortal() {
                     : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
               }
             >
-              <span>官网</span>
+              <span>{t("官网")}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
             <a
-              href={DOCS_URL}
+              href={localizedDocsUrl}
               target="_blank"
               rel="noreferrer"
               className={
@@ -1090,7 +1111,7 @@ export default function AuthPortal() {
                     : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
               }
             >
-              <span>文档</span>
+              <span>{t("文档")}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
           </div>

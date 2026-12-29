@@ -13,6 +13,7 @@ import {
   Globe,
   HardDrive,
   Layers,
+  Plus,
   Search,
   Server,
 } from "lucide-react";
@@ -484,7 +485,7 @@ export default function UsagePage() {
         }
         actions={
           canManageTenant ? (
-            <LinkButton href={tenantRoute(tenant, "/new")} variant="primary">
+            <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
               新建服务器
             </LinkButton>
           ) : undefined
@@ -825,7 +826,7 @@ export default function UsagePage() {
                 body="创建第一台服务器后，这里会显示它占用的 CPU、内存和存储。"
                 action={
                   canManageTenant ? (
-                    <LinkButton href={tenantRoute(tenant, "/new")} variant="primary">
+                    <LinkButton href={tenantRoute(tenant, "/new")} variant="primary" icon={<Plus className="h-4 w-4" />}>
                       新建服务器
                     </LinkButton>
                   ) : undefined

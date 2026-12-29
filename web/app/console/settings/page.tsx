@@ -16,6 +16,7 @@ import {
 import { Avatar } from "../../components/console/TopBar";
 import { ChangeEmailModal } from "../../components/console/ChangeEmailModal";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Mono, PageHeader, PageTabs, Segmented, Skeleton } from "../../components/console/ui";
+import { useWebI18n } from "../../lib/i18n";
 
 interface PwErrors {
   current?: string;
@@ -61,6 +62,7 @@ function describeUserAgent(ua?: string): { label: string; isMobile: boolean } {
 export default function SettingsPage() {
   const router = useRouter();
   const { me, userName, loading, capabilities, apiFetch, toast, reload, logout } = useConsole();
+  const { locale, setLocale, t } = useWebI18n();
   const {
     skin,
     setSkin,
@@ -263,8 +265,8 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader
-        title="账号设置"
-        description="管理个人资料、登录密码与活跃设备"
+        title={t("账号设置")}
+        description={t("管理个人资料、登录密码与活跃设备")}
         actions={
           <Button
             variant="secondary"
@@ -272,21 +274,21 @@ export default function SettingsPage() {
             loading={loggingOut}
             onClick={() => void handleLogout()}
           >
-            退出登录
+            {t("退出登录")}
           </Button>
         }
       />
 
       <PageTabs<"profile" | "appearance" | "password" | "sessions">
         className="mb-6"
-        label="账号设置分类"
+        label={t("账号设置分类")}
         value={tab}
         onChange={changeTab}
         items={[
-          { value: "profile", label: "基本资料" },
-          { value: "appearance", label: "外观" },
-          { value: "password", label: "修改密码" },
-          { value: "sessions", label: "登录设备" },
+          { value: "profile", label: t("基本资料") },
+          { value: "appearance", label: t("外观") },
+          { value: "password", label: t("修改密码") },
+          { value: "sessions", label: t("登录设备") },
         ]}
       />
 
@@ -294,8 +296,22 @@ export default function SettingsPage() {
         <Card>
           <div className="divide-y divide-[#EEF0F7]">
             <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-              <span className="text-sm font-medium text-[#14161F]">主题配色</span>
-              <div role="radiogroup" aria-label="主题配色" className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-[#14161F]">{t("语言")}</span>
+              <Segmented
+                size="sm"
+                label={t("界面语言")}
+                value={locale}
+                onChange={setLocale}
+                items={[
+                  { value: "zh", label: "简体中文" },
+                  { value: "en", label: "English" },
+                ]}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+              <span className="text-sm font-medium text-[#14161F]">{t("主题配色")}</span>
+              <div role="radiogroup" aria-label={t("主题配色")} className="flex flex-wrap items-center gap-2">
                 {WEB_SKIN_OPTIONS.map(({ key, label, swatch }) => {
                   const active = skin === key;
                   return (
@@ -312,7 +328,7 @@ export default function SettingsPage() {
                       }`}
                     >
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: swatch }} />
-                      <span>{label}</span>
+                      <span>{t(label)}</span>
                     </button>
                   );
                 })}
@@ -321,16 +337,16 @@ export default function SettingsPage() {
 
             <div className="space-y-3.5 px-6 py-4">
               <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-                <span className="text-sm font-medium text-[#14161F]">背景壁纸</span>
+                <span className="text-sm font-medium text-[#14161F]">{t("背景壁纸")}</span>
                 {wallpaper !== "none" && (
                   <Segmented
                     size="sm"
-                    label="壁纸质感"
+                    label={t("壁纸质感")}
                     value={wallpaperIntensity}
                     onChange={setWallpaperIntensity}
                     items={WEB_WALLPAPER_INTENSITY_OPTIONS.map((o) => ({
                       value: o.key,
-                      label: o.label,
+                      label: t(o.label),
                     }))}
                   />
                 )}
@@ -468,13 +484,16 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-              <span className="text-sm font-medium text-[#14161F]">季节氛围</span>
+              <span className="text-sm font-medium text-[#14161F]">{t("季节氛围")}</span>
               <Segmented
                 size="sm"
-                label="季节氛围"
+                label={t("季节氛围")}
                 value={ambientEffect}
                 onChange={setAmbientEffect}
-                items={WEB_EFFECT_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+                items={WEB_EFFECT_OPTIONS.map((o) => ({
+                  value: o.key,
+                  label: o.key === "off" ? t("关闭特效") : t(o.label),
+                }))}
               />
             </div>
           </div>

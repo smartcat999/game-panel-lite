@@ -17,6 +17,7 @@ import {
   Gauge,
   Globe,
   Info,
+  Languages,
   Laptop,
   LayoutGrid,
   LogOut,
@@ -44,6 +45,7 @@ import { parseTenantSubpath, tenantRoute, tenantServerRoute } from "../../consol
 import type { PlatformFeatureFlags, Tenant, UserMessageItem } from "../../console/lib/types";
 import { TaskActivityMenu } from "./TaskActivityMenu";
 import { Input, Segmented, focusRing } from "./ui";
+import { useWebI18n } from "../../lib/i18n";
 
 const cx = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(" ");
 
@@ -141,6 +143,7 @@ const ADMIN_SECTIONS: Array<{
 // ------------------------------------------------------- unified scope / workspace switcher
 function WorkspaceSwitcher() {
   const { tenants, tenant, tenantObj, setTenant, isAdmin, capabilities, toast } = useConsole();
+  const { t, tf } = useWebI18n();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -163,7 +166,7 @@ function WorkspaceSwitcher() {
     const changed = name !== tenant;
     if (changed) {
       setTenant(name);
-      toast("info", `已切换到工作区「${cleanWorkspaceName(target, name)}」`);
+      toast("info", tf("已切换到工作区「{name}」", { name: cleanWorkspaceName(target, name) }));
     }
     const sub = parseTenantSubpath(pathname);
     const targetIsOrg = target?.spec.type === "Organization";
@@ -192,7 +195,7 @@ function WorkspaceSwitcher() {
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={inAdmin ? "平台管理（全局）" : `${label} (${isOrg ? "团队" : "个人"} · ${tenant})`}
+        title={inAdmin ? t("平台管理（全局）") : `${label} (${isOrg ? t("团队") : t("个人")} · ${tenant})`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
           "inline-flex h-8 w-full max-w-[144px] items-center justify-between gap-1.5 rounded-lg px-2 text-[13px] transition-colors sm:max-w-[168px] sm:gap-2",
@@ -213,7 +216,7 @@ function WorkspaceSwitcher() {
               {isOrg ? <Building2 className="h-3 w-3" /> : workspaceInitial}
             </span>
           )}
-          <span className="truncate font-semibold">{inAdmin ? "平台管理" : label}</span>
+          <span className="truncate font-semibold">{inAdmin ? t("平台管理") : label}</span>
         </span>
         <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[#8A90A6]" />
       </button>
@@ -223,7 +226,7 @@ function WorkspaceSwitcher() {
           {isAdmin && (
             <div className="border-b border-[#EEF0F7] p-1.5">
               <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold tracking-wider text-[#8A90A6]">
-                全局控制面
+                {t("全局控制面")}
               </div>
               <button
                 type="button"
@@ -243,8 +246,8 @@ function WorkspaceSwitcher() {
                   <Shield className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-[#14161F]">平台管理</span>
-                  <span className="block truncate text-xs text-[#8A90A6]">计算节点、镜像站与应用市场治理</span>
+                  <span className="block truncate text-sm font-medium text-[#14161F]">{t("平台管理")}</span>
+                  <span className="block truncate text-xs text-[#8A90A6]">{t("计算节点、镜像站与应用市场治理")}</span>
                 </span>
                 {inAdmin && <Check className="h-4 w-4 shrink-0 text-[#2B3AE8]" />}
               </button>
@@ -252,7 +255,7 @@ function WorkspaceSwitcher() {
           )}
 
           <div className="px-3.5 pb-1.5 pt-2.5 text-[11px] font-semibold tracking-wider text-[#8A90A6]">
-            工作区
+            {t("工作区")}
           </div>
           {tenants.length > 5 && (
             <div className="border-b border-[#EEF0F7] px-2.5 pb-2">
@@ -918,6 +921,7 @@ function UserMenu() {
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(ref, close, open);
+  const { t } = useWebI18n();
   const showAbout = isAdmin && Boolean(capabilities.features.releaseCheck);
 
   const item = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[#14161F] hover:bg-[#F5F7FD]";
@@ -925,7 +929,7 @@ function UserMenu() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        aria-label="账号菜单"
+        aria-label={t("账号菜单")}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -942,18 +946,18 @@ function UserMenu() {
             <Avatar name={userName} size={36} round />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-[#14161F]">{me?.spec.displayName || userName}</div>
-              <div className="truncate text-xs text-[#8A90A6]">{me?.spec.email || (isAdmin ? "平台管理员" : "")}</div>
+              <div className="truncate text-xs text-[#8A90A6]">{me?.spec.email || (isAdmin ? t("平台管理员") : "")}</div>
             </div>
           </div>
           <div className="my-1 h-px bg-[#EEF0F7]" />
           <Link role="menuitem" href="/console/settings" onClick={close} className={item}>
             <Settings className="h-4 w-4 text-[#5B6075]" />
-            个人设置
+            {t("个人设置")}
           </Link>
           {isAdmin && (
             <Link role="menuitem" href="/console/admin/settings" onClick={close} className={item}>
               <SlidersHorizontal className="h-4 w-4 text-[#5B6075]" />
-              系统设置
+              {t("系统设置")}
             </Link>
           )}
           {showAbout && (
@@ -970,7 +974,7 @@ function UserMenu() {
             >
               <span className="flex items-center gap-3">
                 <Info className="h-4 w-4 text-[#5B6075]" />
-                关于
+                {t("关于")}
               </span>
               {releaseInfo?.hasUpdate ? (
                 <span className="font-mono text-xs font-medium text-[#2E5BFF]">
@@ -986,7 +990,7 @@ function UserMenu() {
           <div className="my-1 h-px bg-[#EEF0F7]" />
           <button role="menuitem" type="button" onClick={() => void logout()} className={cx(item, "text-[#B42318]")}>
             <LogOut className="h-4 w-4" />
-            退出登录
+            {t("退出登录")}
           </button>
         </div>
       )}
@@ -999,6 +1003,7 @@ export default function TopBar() {
   const pathname = usePathname() || "";
   const { tenant, tenantObj, toast, capabilities, isLite } = useConsole();
   const { showWinterHat, triggerConfetti } = useAppearance();
+  const { locale, toggleLocale, t } = useWebI18n();
   const logoClicksRef = useRef(0);
   const [cmdOpen, setCmdOpen] = useState(false);
   const inAdmin = pathname.startsWith("/console/admin");
@@ -1177,13 +1182,13 @@ export default function TopBar() {
           <span className="mx-1 hidden h-4 w-px shrink-0 bg-[#E3E6F2] lg:inline-block" aria-hidden />
 
           <nav
-            aria-label={inAdmin ? "平台管理导航" : "工作区导航"}
+            aria-label={inAdmin ? t("平台管理导航") : t("工作区导航")}
             className="hidden shrink-0 items-center gap-0.5 lg:flex"
           >
             {inAdmin
               ? adminSections.map((s) => {
                   const active = s.match ? s.match(pathname) : pathname === s.href || pathname.startsWith(`${s.href}/`);
-                  const label = isLite && s.liteLabel ? s.liteLabel : s.label;
+                  const label = t(isLite && s.liteLabel ? s.liteLabel : s.label);
                   return (
                     <Link
                       key={s.href}
@@ -1223,7 +1228,7 @@ export default function TopBar() {
                       )}
                     >
                       <span className={cx("rounded-md px-1.5 py-1 transition-colors", !active && "hover:bg-[#F1F3FB]")}>
-                        {s.label}
+                        {t(s.label)}
                       </span>
                       {active && (
                         <motion.span
@@ -1238,11 +1243,11 @@ export default function TopBar() {
                 })}
           </nav>
 
-          {/* Right: Search (⌘K) + Mobile Toolbox + Tasks + Notifications + User Avatar */}
+          {/* Right: Search (⌘K) + Language + Mobile Toolbox + Tasks + Notifications + User Avatar */}
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
-              aria-label="全局搜索"
+              aria-label={t("全局搜索")}
               onClick={() => setCmdOpen(true)}
               className={cx(
                 "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] px-0 text-[13px] font-medium text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F] sm:w-auto sm:px-3",
@@ -1250,7 +1255,7 @@ export default function TopBar() {
               )}
             >
               <Search className="h-3.5 w-3.5 shrink-0 text-[#5B6075]" aria-hidden="true" />
-              <span className="hidden sm:inline">搜索</span>
+              <span className="hidden sm:inline">{t("搜索")}</span>
               <kbd className="hidden rounded border border-[#E3E6F2] bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#8A90A6] md:inline">
                 ⌘K
               </kbd>
@@ -1258,8 +1263,21 @@ export default function TopBar() {
 
             <button
               type="button"
-              aria-label="打开工具箱"
-              title="打开工具箱"
+              aria-label={t("切换语言")}
+              title={locale === "zh" ? t("切换为 English") : t("切换为 简体中文")}
+              onClick={toggleLocale}
+              className={cx(
+                "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F]",
+                focusRing,
+              )}
+            >
+              <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              aria-label={t("打开工具箱")}
+              title={t("打开工具箱")}
               onClick={() => openFloatingToolbox({ menu: true })}
               className={cx(
                 "inline-flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-lg border border-[#E3E6F2] bg-[#F7F8FC] text-[#5B6075] transition-colors hover:border-[#B8C0E6] hover:bg-white hover:text-[#14161F] lg:hidden",
@@ -1301,7 +1319,7 @@ export default function TopBar() {
               )}
             >
               {item.icon}
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{t(item.label)}</span>
             </Link>
           ))}
           {overflowMobileNav.length > 0 && (
@@ -1316,7 +1334,7 @@ export default function TopBar() {
               )}
             >
               <MoreHorizontal className="h-[18px] w-[18px]" />
-              <span>更多</span>
+              <span>{t("更多")}</span>
             </button>
           )}
         </div>
