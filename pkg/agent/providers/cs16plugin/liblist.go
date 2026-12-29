@@ -116,15 +116,28 @@ func syncMetamodPluginsINI(root *os.Root, enableAMXX, enableYaPB bool) error {
 	return root.WriteFile(pluginsINIRel, []byte(body), 0o644)
 }
 
+var yapbRuntimeDirSuffixes = []string{
+	"/yapb/data/train",
+	"/yapb/data/logs",
+	"/yapb/data/pwf",
+}
+
+func isYaPBRuntimeDir(dstRel string) bool {
+	low := strings.ToLower(strings.Trim(strings.ReplaceAll(dstRel, "\\", "/"), "/"))
+	for _, suffix := range yapbRuntimeDirSuffixes {
+		if strings.HasSuffix("/"+low, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 func ensureYaPBRuntimeDirs(root *os.Root) {
 	if root == nil {
 		return
 	}
-	for _, dir := range []string{
-		"cstrike/addons/yapb/data/train",
-		"cstrike/addons/yapb/data/logs",
-		"cstrike/addons/yapb/data/pwf",
-	} {
+	for _, suffix := range yapbRuntimeDirSuffixes {
+		dir := "cstrike/addons" + suffix
 		if info, err := root.Stat(dir); err == nil && !info.IsDir() {
 			_ = root.Remove(dir)
 		}

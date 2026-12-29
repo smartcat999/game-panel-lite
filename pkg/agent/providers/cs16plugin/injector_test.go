@@ -53,6 +53,33 @@ func TestCS16PluginInjectorLifecycle(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(workDir, "cstrike", "maps", "fy_iceworld.bsp")); err != nil {
 		t.Fatalf("expected custom bsp map materialized: %v", err)
 	}
+	for _, dir := range []string{"train", "logs", "pwf"} {
+		info, statErr := os.Stat(filepath.Join(workDir, "cstrike", "addons", "yapb", "data", dir))
+		if statErr != nil || !info.IsDir() {
+			t.Fatalf("expected yapb/data/%s to be a directory, got err=%v", dir, statErr)
+		}
+	}
+	// Re-run Inject + Finalize (simulating restart/reconcile) with a live file inside logs/
+	// while the cached blob still contains 0-byte regular file placeholders for train/logs/pwf.
+	mustWriteFile(t, filepath.Join(workDir, "cstrike", "addons", "yapb", "data", "logs", "yapb.log"), "bot log")
+	ws2 := &driver.WorkspaceContext{
+		Root:             root,
+		Next:             &driver.AddonsManifest{},
+		BlobExtractedDir: func(hex string) string { return filepath.Join(blobDir, hex) },
+		ServerReplaced:   true,
+		State:            map[string]any{},
+	}
+	yapbAddon := corev1.InstanceAddon{Repository: "cs16-plugins", Package: "yapb", Version: "1.0.0", InstallMode: corev1.AddonInstallModeCS16Plugin, TargetDir: "cstrike/addons"}
+	yapbMeta := &driver.CachedArtifactMeta{Coordinate: "cs16-plugins.yapb.1.0.0", Digest: "sha256:cccc", HexDigest: "cccc", ArchiveFormat: registryv1.ArchiveFormatZip}
+	if err := inj.Inject(ws2, yapbAddon, yapbMeta); err != nil {
+		t.Fatalf("second inject yapb failed: %v", err)
+	}
+	if err := inj.Finalize(ws2); err != nil {
+		t.Fatalf("second finalize failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(workDir, "cstrike", "addons", "yapb", "data", "logs", "yapb.log")); err != nil {
+		t.Fatalf("expected existing yapb log preserved across re-inject: %v", err)
+	}
 
 	inj.Cleanup(root, driver.AddonsManifest{})
 	restoredLib, _ := os.ReadFile(filepath.Join(workDir, "cstrike", "liblist.gam"))
@@ -69,6 +96,9 @@ func stageCS16Fixtures(t *testing.T, workDir, blobDir string) {
 	mustWriteFile(t, filepath.Join(blobDir, "bbbb", "addons", "amxmodx", "dlls", "amxmodx_mm_i386.so"), "amxx-so")
 	mustWriteFile(t, filepath.Join(blobDir, "bbbb", "addons", "amxmodx", "configs", "users.ini"), "; default users")
 	mustWriteFile(t, filepath.Join(blobDir, "cccc", "addons", "yapb", "bin", "yapb.so"), "yapb-so")
+	mustWriteFile(t, filepath.Join(blobDir, "cccc", "addons", "yapb", "data", "logs"), "")
+	mustWriteFile(t, filepath.Join(blobDir, "cccc", "addons", "yapb", "data", "pwf"), "")
+	mustWriteFile(t, filepath.Join(blobDir, "cccc", "addons", "yapb", "data", "train"), "")
 	mustWriteFile(t, filepath.Join(blobDir, "cccc", "maps", "fy_iceworld.bsp"), "bsp-data")
 }
 

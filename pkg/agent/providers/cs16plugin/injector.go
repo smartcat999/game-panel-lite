@@ -77,8 +77,13 @@ func walkAndMaterializeCS16Archive(ws *driver.WorkspaceContext, srcDir, cstrikeR
 			return nil
 		}
 		dstRel := mapCS16ArchivePath(rel, cstrikeRoot, addonsDir)
-		if dstRel == "" {
+		if dstRel == "" || isYaPBRuntimeDir(dstRel) {
 			return nil
+		}
+		if info, infoErr := d.Info(); infoErr == nil && info.Size() == 0 {
+			if dstInfo, dstErr := ws.Root.Stat(dstRel); dstErr == nil && dstInfo.IsDir() {
+				return nil
+			}
 		}
 		if isPreservedCS16Config(dstRel) {
 			return materializeIfAbsent(ws, srcPath, dstRel)
