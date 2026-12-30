@@ -458,6 +458,56 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   );
 });
 
+export interface SearchInputProps extends Omit<InputProps, "value" | "onChange"> {
+  value: string;
+  onValueChange: (next: string) => void;
+}
+
+/**
+ * IME-safe search input: buffers CJK composition text locally and commits filter updates
+ * only after composition ends, preventing empty-state flicker and layout jump while typing pinyin.
+ */
+export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(function SearchInput(
+  { value, onValueChange, onCompositionStart, onCompositionEnd, type = "search", ...rest },
+  ref,
+) {
+  const [draft, setDraft] = useState(value);
+  const composingRef = useRef(false);
+
+  useEffect(() => {
+    if (!composingRef.current) {
+      setDraft(value);
+    }
+  }, [value]);
+
+  return (
+    <Input
+      ref={ref}
+      type={type}
+      value={draft}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        if (!composingRef.current) {
+          onValueChange(next);
+        }
+      }}
+      onCompositionStart={(e) => {
+        composingRef.current = true;
+        onCompositionStart?.(e);
+      }}
+      onCompositionEnd={(e) => {
+        composingRef.current = false;
+        const next = e.currentTarget.value;
+        setDraft(next);
+        onValueChange(next);
+        onCompositionEnd?.(e);
+      }}
+      {...rest}
+    />
+  );
+});
+
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
   { className, children, style, ...rest },
   ref,
@@ -685,14 +735,17 @@ export function CardTabs<T extends string>({
   return (
     <div
       className={cx(
-        "flex flex-col border-b border-[#EEF0F7] sm:min-h-[52px] sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-4 sm:px-6",
+        "flex flex-col border-b border-[#EEF0F7] lg:min-h-[52px] lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between lg:gap-4 lg:px-6",
         className,
       )}
     >
       <div
         role="tablist"
         aria-label={label}
-        className="flex max-w-full items-end gap-5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mb-px sm:gap-6 sm:px-0"
+        className={cx(
+          "flex min-w-0 max-w-full flex-1 items-end gap-5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:-mb-px lg:gap-6 lg:px-0",
+          Boolean(actions) && "border-b border-[#EEF0F7] lg:border-b-0",
+        )}
       >
         {items.map((item, idx) => {
           const active = item.value === value;
@@ -734,7 +787,7 @@ export function CardTabs<T extends string>({
         })}
       </div>
       {actions && (
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 border-t border-[#EEF0F7] px-4 py-2 sm:ml-auto sm:w-auto sm:shrink-0 sm:border-t-0 sm:px-0">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 px-4 py-2.5 lg:w-auto lg:shrink-0 lg:flex-nowrap lg:px-0 lg:py-0">
           {actions}
         </div>
       )}

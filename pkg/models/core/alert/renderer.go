@@ -19,8 +19,9 @@ func deliverBatchSync(ctx context.Context, ch corev1.AlertChannel, deliveryID, t
 	if deliveryID == "" {
 		deliveryID = newDeliveryID()
 	}
+	locale := driver.EffectiveLocale("", items)
 	if len(items) == 0 {
-		items = fallbackItemsFromTitleMessage(title, message)
+		items = fallbackItemsFromTitleMessage(locale, title, message)
 	}
 	now := time.Now().UTC()
 	drv, ok := driver.ResolveDriver(ch, u)
@@ -29,23 +30,29 @@ func deliverBatchSync(ctx context.Context, ch corev1.AlertChannel, deliveryID, t
 	}
 	return drv.Send(ctx, driver.DeliveryRequest{
 		Channel:      ch,
+		Locale:       locale,
 		RawURL:       u,
 		DeliveryID:   deliveryID,
 		Title:        title,
 		Message:      message,
-		PlainText:    driver.BuildPlainText(title, message, items),
+		PlainText:    driver.BuildPlainTextForLocale(locale, title, message, items),
 		Items:        items,
 		Now:          now,
 		TimestampSec: strconv.FormatInt(now.Unix(), 10),
 	})
 }
 
-func fallbackItemsFromTitleMessage(title, message string) []notificationItem {
+func fallbackItemsFromTitleMessage(locale, title, message string) []notificationItem {
 	cleanTitle := strings.TrimSpace(title)
 	if cleanTitle == "" {
-		cleanTitle = "GamePanel Cloud 告警通知"
+		if driver.IsEnglish(locale) {
+			cleanTitle = "GamePanel Cloud Alert Notification"
+		} else {
+			cleanTitle = "GamePanel Cloud 告警通知"
+		}
 	}
 	return []notificationItem{{
+		Locale:     locale,
 		RuleTitle:  cleanTitle,
 		Severity:   corev1.AlertSeverityWarning,
 		State:      corev1.AlertStateFiring,

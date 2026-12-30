@@ -1,0 +1,236 @@
+tagline: Java Edition - Fabric Modrinth Modded Server
+summary: Lightweight Fabric modded Minecraft server with Modrinth mod search and direct installation, multi-version switching,
+  and offline startup.
+fields:
+  motd:
+    label: Server MOTD
+    group: General Settings
+    help: Description shown in the multiplayer server list
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent players (1-100)
+  difficulty:
+    label: Difficulty
+    group: General Settings
+    help: Controls mob spawning and hunger mechanics
+    options:
+      peaceful: Peaceful
+      easy: Easy
+      normal: Normal
+      hard: Hard
+  gamemode:
+    label: Default Game Mode
+    group: General Settings
+    help: Default mode assigned to players joining for the first time
+    options:
+      survival: Survival
+      creative: Creative
+      adventure: Adventure
+      spectator: Spectator
+  onlineMode:
+    label: Mojang Online Mode
+    group: General Settings
+    help: Disable to allow offline accounts and third-party launchers to join
+  whiteList:
+    label: Enable Whitelist
+    group: General Settings
+    help: Only whitelisted players can join when enabled
+  levelName:
+    label: World Save Name
+    group: World Generation
+    help: World folder name; changing this generates a new world
+  levelSeed:
+    label: World Seed
+    group: World Generation
+    help: Leave blank to generate a random world seed
+  levelType:
+    label: World Type
+    group: World Generation
+    help: Only takes effect when generating a world for the first time
+    options:
+      minecraft:normal: Default
+      minecraft:flat: Superflat
+      minecraft:large_biomes: Large Biomes
+      minecraft:amplified: Amplified
+  pvp:
+    label: Enable PvP
+    group: Survival and Combat
+    help: Disable to prevent players from damaging each other
+  hardcore:
+    label: Hardcore Mode (Spectator on Death)
+    group: Survival and Combat
+    help: Players cannot respawn after death when enabled
+  allowFlight:
+    label: Allow Flight (Mods / Elytra)
+    group: Survival and Combat
+    help: Recommended to prevent false kicks from flight mods, mounts, or lag
+  enableCommandBlock:
+    label: Enable Command Blocks
+    group: Survival and Combat
+    help: Allows command blocks to execute commands in-game
+  viewDistance:
+    label: View Distance
+    group: Performance and View Distance
+    help: 'Chunk radius sent by the server to clients (default: 10)'
+  simulationDistance:
+    label: Simulation Distance
+    group: Performance and View Distance
+    help: 'Active chunk radius for redstone and mob ticking (default: 8)'
+  spawnProtection:
+    label: Spawn Protection Radius
+    group: Performance and View Distance
+    help: Set to 0 to let all players build at world spawn
+  serverName:
+    label: Server Identifier
+    group: General Settings
+    help: Server name displayed in the panel and monitoring views
+  allowNether:
+    label: Enable the Nether
+    group: World Generation
+    help: Disable to prevent Nether portals from activating
+  generateStructures:
+    label: Generate Structures
+    group: World Generation
+    help: Controls generation of villages, woodland mansions, strongholds, and ancient cities
+  maxWorldSize:
+    label: Max World Border Radius (Blocks)
+    group: World Generation
+    help: Limits exploration range to keep world save size under control
+  spawnMonsters:
+    label: Spawn Hostile Mobs
+    group: Survival and Combat
+    help: Disable to stop zombies, skeletons, and other hostile mobs from spawning
+  spawnAnimals:
+    label: Spawn Passive Animals
+    group: Survival and Combat
+    help: Controls spawning of passive mobs such as cows, sheep, pigs, and chickens
+  spawnNpcs:
+    label: Spawn Villagers
+    group: Survival and Combat
+    help: Controls villager spawning and breeding in villages
+  forceGamemode:
+    label: Force Default Game Mode
+    group: Survival and Combat
+    help: Forces players into the default game mode every time they join
+  entityBroadcastRangePercentage:
+    label: Entity Broadcast Range (%)
+    group: Performance and View Distance
+    help: Percentage of distance at which entities are sent to clients (10-500%)
+  maxTickTime:
+    label: Max Tick Time / Watchdog (ms)
+    group: Performance and View Distance
+    help: Set to -1 to disable the Watchdog hang auto-shutdown
+  playerIdleTimeout:
+    label: AFK Kick Timeout (Minutes)
+    group: Performance and View Distance
+    help: Set to 0 to allow unlimited idle (AFK) time
+  networkCompressionThreshold:
+    label: Network Compression Threshold (Bytes)
+    group: Performance and View Distance
+    help: Default is 256 bytes; set to -1 to disable packet compression
+presets:
+  casual-modded:
+    name: Casual Modded Server (Offline Mode, Keep Inventory)
+    description: Disables online mode for easy friend play on Normal difficulty; ideal for 4-10 players with mods
+  heavy-modpack:
+    name: Long-Term Modded Server (High View Distance, Whitelist)
+    description: Enables online mode and whitelist with higher view and simulation distances for long-term technical or large
+      modded servers
+  creative-build:
+    name: Creative Mod Workshop (Creative, No Mobs)
+    description: Creative mode on Peaceful difficulty for collaborative building and mod testing
+consoleActions:
+  mc-time-set:
+    title: Set Time of Day
+    group: Time and Weather
+    params:
+      time:
+        label: Time of Day
+        options:
+          sunrise: Sunrise
+          day: Day
+          noon: Noon
+          night: Night
+  mc-weather:
+    title: Set Weather
+    group: Time and Weather
+    params:
+      weather:
+        label: Weather
+        options:
+          clear: Clear
+          rain: Rain
+          thunder: Thunder
+  mc-save-all:
+    title: Save World Now
+    group: World and Rules
+  mc-keep-inventory:
+    title: Keep Inventory on Death
+    group: World and Rules
+    params:
+      enabled:
+        label: Status
+        options:
+          'true': Enable
+          'false': Close
+  mc-mob-griefing:
+    title: Mob Griefing
+    group: World and Rules
+    params:
+      enabled:
+        label: Status
+        options:
+          'true': Allow
+          'false': Deny
+  mc-say:
+    title: Server Broadcast
+    group: World and Rules
+    params:
+      msg:
+        label: Announcement Text
+  mc-op:
+    title: Grant Operator (OP)
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  mc-kick:
+    title: Kick Player
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  mc-whitelist-add:
+    title: Add to Whitelist
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  mc-gamemode:
+    title: Change Player Game Mode
+    group: Player Permissions
+    params:
+      mode:
+        label: Game Mode
+        options:
+          survival: Survival
+          creative: Creative
+          adventure: Adventure
+          spectator: Spectator
+      player:
+        label: Target Player
+  mc-give:
+    title: Give Item to Player
+    group: Player Permissions
+    params:
+      player:
+        label: Target Player
+      item:
+        label: Item ID
+      count:
+        label: Quantity
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

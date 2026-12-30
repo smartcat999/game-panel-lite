@@ -1,0 +1,85 @@
+displayName: 'ARK: Survival Evolved'
+tagline: Prehistoric dinosaur survival - tribe building and boss progression server
+summary: Supports official maps (The Island, Ragnarok, Lost Island, and more), automated Steam Workshop mod mounting, harvest/taming/XP
+  rate multipliers, RCON control, and safe shutdown saves.
+fields:
+  sessionName:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game server browser
+  mapName:
+    label: Map Name
+    group: General Settings
+    help: Select the ARK map loaded on server startup
+    options:
+      TheIsland: The Island
+      Ragnarok: Ragnarok
+      Valguero_P: Valguero
+      CrystalIsles: Crystal Isles
+      LostIsland: Lost Island
+      Fjordur: Fjordur
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent survivors online
+  serverPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow joining without a password
+  adminPassword:
+    label: Admin and RCON Password
+    group: General Settings
+    help: Authenticates in-game admin commands and panel RCON access
+  pvpDisabled:
+    label: Enable PvE Mode
+    group: Rates and Rules
+    help: Switches to pure co-op PvE, preventing player and tribe raiding
+    options:
+      'True': PvE Co-op
+      'False': PvP
+  difficultyOffset:
+    label: Dino Difficulty Offset
+    group: Rates and Rules
+    help: At 1.0, wild dinosaurs spawn up to the official level 150 cap
+  xpMultiplier:
+    label: XP Multiplier
+    group: Rates and Rules
+    help: Scales experience gained from harvesting, crafting, and combat
+  harvestMultiplier:
+    label: Resource Harvest Multiplier
+    group: Rates and Rules
+    help: Scales resource yields from logging, mining, and gathering
+  tamingSpeed:
+    label: Taming Speed Multiplier
+    group: Rates and Rules
+    help: Higher values significantly reduce taming time for large creatures
+presets:
+  relaxed-coop:
+    name: Relaxed Co-op Taming (PvE, 2x Harvest, 3x Taming)
+    description: Balanced progression for small groups building bases, taming, and breeding without heavy grind
+  fast-rate:
+    name: Boosted Progression (5x Harvest, 10x Taming)
+    description: Fast-tracked rates for quick Giganotosaurus taming and boss arena runs
+  classic-pvp:
+    name: Official Classic Rates (Tribe PvP)
+    description: Near-official progression curve with open tribe-versus-tribe PvP enabled
+consoleActions:
+  ark-save:
+    title: Save World Now
+    group: World Management
+  ark-players:
+    title: List Online Players
+    group: World Management
+  ark-broadcast:
+    title: Broadcast Server Announcement
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  ark-destroywilddinos:
+    title: Wipe Wild Dinos
+    group: World Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

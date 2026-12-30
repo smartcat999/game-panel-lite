@@ -1,0 +1,167 @@
+displayName: Counter-Strike 2
+tagline: Tactical 5v5 shooter - custom scrims, 10-mans, and utility practice server
+summary: Supports Metamod and CounterStrikeSharp plugins, Steam Workshop maps, Competitive/Wingman/Casual/Deathmatch modes,
+  and RCON match controls.
+addonLabel: Server Plugins
+additionalAddonLabels:
+  cs2-workshop: Workshop Maps
+fields:
+  hostname:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the community server browser
+  svPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow direct connection without a password
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Authenticates RCON commands for match restarts, map changes, and admin control
+  gsltToken:
+    label: Steam GSLT (Game Server Login Token)
+    group: General Settings
+    help: Enter a Steam Game Server Login Token from your Steam account management page to list publicly
+  gameModePreset:
+    label: Game Mode
+    group: General Settings
+    help: Controls core match format and win conditions
+    options:
+      competitive: Competitive (5v5)
+      wingman: Wingman (2v2)
+      casual: Casual (10v10)
+      deathmatch: Deathmatch
+  startMap:
+    label: Starting Map
+    group: General Settings
+    help: Default Active Duty map loaded at startup (installed Workshop maps also appear here)
+    options:
+      de_mirage: Mirage
+      de_dust2: Dust II
+      de_inferno: Inferno
+      de_nuke: Nuke
+      de_ancient: Ancient
+      de_anubis: Anubis
+      de_vertigo: Vertigo
+  maxPlayers:
+    label: Max Player Slots
+    group: General Settings
+    help: Maximum total slots including spectators and coaches (12 recommended for 5v5)
+  mpMaxrounds:
+    label: Max Rounds
+    group: Match Rules
+    help: Total regulation rounds before overtime (24 for standard MR12)
+  mpStartmoney:
+    label: Starting Money
+    group: Match Rules
+    help: Starting cash at the beginning of pistol rounds
+  mpFreezetime:
+    label: Freeze Time (Seconds)
+    group: Match Rules
+    help: Countdown before each round starts for buying gear and calling strats
+  mpFriendlyfire:
+    label: Enable Friendly Fire
+    group: Match Rules
+    help: Recommended on for competitive 5v5 scrims and 10-mans
+    options:
+      '1': Enable
+      '0': Close
+  mpOvertimeEnable:
+    label: Enable Overtime
+    group: Match Rules
+    help: Automatically starts MR3 overtime if regulation ends tied 12-12
+    options:
+      '1': Enable
+      '0': Close
+  svAlltalk:
+    label: All-Talk Voice Chat
+    group: Match Rules
+    help: Allows both teams and spectators to hear each other on voice chat
+    options:
+      '0': Team Voice Only
+      '1': All-Talk Enabled
+  botQuota:
+    label: Bot Quota
+    group: Bots and CSTV
+    help: Set to 0 to disable bots for pure player-versus-player matches
+  botDifficulty:
+    label: Bot Difficulty
+    group: Bots and CSTV
+    help: Controls reaction time and aim accuracy of fill bots
+    options:
+      '0': Easy
+      '1': Normal
+      '2': Hard
+      '3': Expert
+  svCheats:
+    label: Enable Practice Cheats (sv_cheats)
+    group: Bots and CSTV
+    help: Disable for live matches; enables noclip, infinite grenades, and grenade trajectories for practice
+    options:
+      '0': Close
+      '1': Enable
+  tvEnable:
+    label: Enable CSTV Broadcast
+    group: Bots and CSTV
+    help: Enables delayed CSTV spectating on port 27020 and automatic demo recording
+    options:
+      '0': Close
+      '1': Enable
+presets:
+  match-5v5:
+    name: Competitive 10-Man (MR12, Overtime Enabled)
+    description: Official MR12 competitive rules with friendly fire, overtime enabled, and bots disabled
+  casual-warmup:
+    name: Casual Skirmish (Max Cash, No Friendly Fire, All-Talk)
+    description: Full starting money for free weapon buys, friendly fire off, and open all-talk voice
+  nade-practice:
+    name: Utility Practice Server (Cheats On, Zero Freeze Time)
+    description: Built for testing smoke and flash lineups with unlimited round time and bots disabled
+consoleActions:
+  cs2-restart:
+    title: Restart Match
+    group: Match Control
+  cs2-warmup-end:
+    title: End Warmup Now
+    group: Match Control
+  cs2-map:
+    title: Change Map
+    group: Match Control
+    params:
+      map:
+        label: Target Map
+        options:
+          de_mirage: Mirage
+          de_dust2: Dust II
+          de_inferno: Inferno
+          de_nuke: Nuke
+          de_ancient: Ancient
+          de_anubis: Anubis
+  cs2-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Announcement Text
+  cs2-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name
+  cs2-workshop-map:
+    title: Change Workshop Map
+    group: Match Control
+    params:
+      workshopId:
+        label: Workshop Map
+  cs2-meta-list:
+    title: List Metamod Plugins
+    group: Plugin Management
+  cs2-css-plugins:
+    title: List CounterStrikeSharp Plugins
+    group: Plugin Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

@@ -36,14 +36,20 @@ func (*Driver) MatchURL(rawURL string) bool {
 func (*Driver) Send(ctx context.Context, req driver.DeliveryRequest) error {
 	secret := strings.TrimSpace(req.Channel.Secret)
 	targetURL := SignURL(req.RawURL, secret, req.Now)
-	payload := BuildMarkdownPayload(req.Channel.Name, req.Channel.ConsoleURL, req.Items, req.Now)
+	payload := BuildMarkdownPayloadForLocale(req.Locale, req.Channel.Name, req.Channel.ConsoleURL, req.Items, req.Now)
 	return driver.PostJSONWebhook(ctx, targetURL, secret, req.DeliveryID, req.TimestampSec, payload)
 }
 
 // BuildMarkdownPayload constructs a DingTalk Markdown robot message payload.
 func BuildMarkdownPayload(channelName, consoleURL string, items []driver.NotificationItem, now time.Time) map[string]any {
-	_, headerTitle := driver.CardHeaderStyleAndTitle(channelName, items)
-	md := driver.BuildStandardMarkdown(channelName, driver.SanitizeConsoleURL(consoleURL), headerTitle, items, now)
+	return BuildMarkdownPayloadForLocale("", channelName, consoleURL, items, now)
+}
+
+// BuildMarkdownPayloadForLocale constructs a localized DingTalk Markdown robot message payload.
+func BuildMarkdownPayloadForLocale(locale, channelName, consoleURL string, items []driver.NotificationItem, now time.Time) map[string]any {
+	loc := driver.EffectiveLocale(locale, items)
+	_, headerTitle := driver.CardHeaderStyleAndTitleForLocale(loc, channelName, items)
+	md := driver.BuildStandardMarkdownForLocale(loc, channelName, driver.SanitizeConsoleURL(consoleURL), headerTitle, items, now)
 	return map[string]any{
 		"msgtype":  "markdown",
 		"markdown": map[string]string{"title": headerTitle, "text": md},

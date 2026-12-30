@@ -1,12 +1,87 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { WEB_EN } from "./en";
 
 export type WebLocale = "zh" | "en";
 
 const STORAGE_KEY = "gp.web.locale";
 let activeWebLocale: WebLocale = "zh";
+
+// Lazy-loaded English dictionary slices so default Chinese sessions ship 0 KB of EN dictionaries
+// and non-admin English sessions never download the admin dictionary.
+let enCoreDict: Record<string, string> | null = null;
+let enConsoleDict: Record<string, string> | null = null;
+let enGamesDict: Record<string, string> | null = null;
+let enAdminDict: Record<string, string> | null = null;
+let mergedEnDict: Record<string, string> = {};
+
+let baseLoadPromise: Promise<void> | null = null;
+let adminLoadPromise: Promise<void> | null = null;
+
+function isEnBaseReady(): boolean {
+  return Boolean(enCoreDict && enConsoleDict && enGamesDict);
+}
+
+function rebuildMergedEnDict(): void {
+  // Preserve historical override precedence: games < console < admin < core.
+  mergedEnDict = {
+    ...(enGamesDict ?? {}),
+    ...(enConsoleDict ?? {}),
+    ...(enAdminDict ?? {}),
+    ...(enCoreDict ?? {}),
+  };
+}
+
+function ensureEnBaseLoaded(): Promise<void> {
+  if (isEnBaseReady()) {
+    return Promise.resolve();
+  }
+  if (!baseLoadPromise) {
+    baseLoadPromise = Promise.all([
+      import("./en"),
+      import("./en_console"),
+      import("./en_games"),
+    ])
+      .then(([coreMod, consoleMod, gamesMod]) => {
+        enCoreDict = coreMod.WEB_EN_CORE;
+        enConsoleDict = consoleMod.WEB_EN_CONSOLE;
+        enGamesDict = gamesMod.WEB_EN_GAMES;
+        rebuildMergedEnDict();
+      })
+      .catch((err) => {
+        baseLoadPromise = null;
+        throw err;
+      });
+  }
+  return baseLoadPromise;
+}
+
+function ensureEnAdminLoaded(): Promise<void> {
+  if (enAdminDict) {
+    return Promise.resolve();
+  }
+  if (!adminLoadPromise) {
+    adminLoadPromise = import("./en_admin")
+      .then((adminMod) => {
+        enAdminDict = adminMod.WEB_EN_ADMIN;
+        rebuildMergedEnDict();
+      })
+      .catch((err) => {
+        adminLoadPromise = null;
+        throw err;
+      });
+  }
+  return adminLoadPromise;
+}
+
+function ensureEnSlicesLoaded(includeAdmin: boolean): Promise<void> {
+  const tasks: Promise<void>[] = [ensureEnBaseLoaded()];
+  if (includeAdmin) {
+    tasks.push(ensureEnAdminLoaded());
+  }
+  return Promise.all(tasks).then(() => undefined);
+}
 
 function readInitialWebLocale(): WebLocale {
   if (typeof window === "undefined") return "zh";
@@ -37,7 +112,7 @@ export function trfWeb(template: string, params: Record<string, string | number>
 
 export function translateWeb(text: string, locale: WebLocale): string {
   if (locale === "zh" || !text) return text;
-  return WEB_EN[text] ?? text;
+  return mergedEnDict[text] ?? text;
 }
 
 export function formatWeb(
@@ -68,10 +143,35 @@ const WebI18nContext = createContext<WebI18nContextValue>({
 });
 
 export function WebI18nProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isAdminRoute = Boolean(pathname?.startsWith("/console/admin"));
   const [locale, setLocaleState] = useState<WebLocale>("zh");
+  const [dictRev, setDictRev] = useState(0);
 
   useEffect(() => {
-    setLocaleState(readInitialWebLocale());
+    const initial = readInitialWebLocale();
+    if (initial !== "en") {
+      setLocaleState("zh");
+      return;
+    }
+    let cancelled = false;
+    void ensureEnSlicesLoaded(isAdminRoute)
+      .then(() => {
+        if (!cancelled) {
+          setLocaleState("en");
+          setDictRev((v) => v + 1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLocaleState("en");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Initial hydration reads localStorage once; route-driven admin slice loads in the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -82,25 +182,60 @@ export function WebI18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-  }, [locale]);
+    if (locale !== "en") return;
+    if (isEnBaseReady() && (!isAdminRoute || enAdminDict)) return;
+    let cancelled = false;
+    void ensureEnSlicesLoaded(isAdminRoute)
+      .then(() => {
+        if (!cancelled) {
+          setDictRev((v) => v + 1);
+        }
+      })
+      .catch(() => {
+        /* ignore transient chunk load errors */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, isAdminRoute]);
 
-  const setLocale = useCallback((next: WebLocale) => {
-    activeWebLocale = next;
-    setLocaleState(next);
-  }, []);
+  const setLocale = useCallback(
+    (next: WebLocale) => {
+      activeWebLocale = next;
+      if (next === "en" && (!isEnBaseReady() || (isAdminRoute && !enAdminDict))) {
+        void ensureEnSlicesLoaded(isAdminRoute)
+          .then(() => {
+            setLocaleState("en");
+            setDictRev((v) => v + 1);
+          })
+          .catch(() => {
+            setLocaleState("en");
+          });
+        return;
+      }
+      setLocaleState(next);
+    },
+    [isAdminRoute],
+  );
 
   const toggleLocale = useCallback(() => {
-    setLocaleState((prev) => {
-      const next = prev === "zh" ? "en" : "zh";
-      activeWebLocale = next;
-      return next;
-    });
-  }, []);
+    const next: WebLocale = activeWebLocale === "zh" ? "en" : "zh";
+    setLocale(next);
+  }, [setLocale]);
 
-  const t = useCallback((text: string) => translateWeb(text, locale), [locale]);
+  const t = useCallback(
+    (text: string) => {
+      void dictRev;
+      return translateWeb(text, locale);
+    },
+    [locale, dictRev],
+  );
   const tf = useCallback(
-    (template: string, params: Record<string, string | number>) => formatWeb(template, params, locale),
-    [locale],
+    (template: string, params: Record<string, string | number>) => {
+      void dictRev;
+      return formatWeb(template, params, locale);
+    },
+    [locale, dictRev],
   );
 
   const value = useMemo(

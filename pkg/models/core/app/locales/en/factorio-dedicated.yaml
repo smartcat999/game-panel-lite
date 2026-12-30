@@ -1,0 +1,79 @@
+displayName: Factorio
+tagline: Industrial automation and megabases - official native Linux dedicated server
+summary: Supports automatic release downloads, official Mod Portal browsing and mod-list injection, auto-pause, password and
+  autosave settings, RCON console commands, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game server browser and public lobby
+  serverDescription:
+    label: Server Description
+    group: General Settings
+    help: Short description shown on the server details panel
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent engineers online
+  gamePassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow public access without a password
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Authenticates quick panel actions and RCON console commands
+  publicVisibility:
+    label: List on Public Server Browser
+    group: Access and Security
+    help: When disabled, players join via direct IP:port (public listing requires a Factorio account token)
+  allowCommands:
+    label: Console Command Permission
+    group: Access and Security
+    help: Controls who can execute Lua console commands in-game
+    options:
+      admins-only: Admins Only
+      'true': All Players
+      'false': Disabled
+  autoPause:
+    label: Auto-Pause When Empty
+    group: Save Settings
+    help: Freezes factory simulation and biter evolution when no players are online
+  autosaveInterval:
+    label: Autosave Interval (Minutes)
+    group: Save Settings
+    help: Frequency in minutes between automatic world saves
+  autosaveSlots:
+    label: Autosave Backup Count
+    group: Save Settings
+    help: Number of rolling autosave slots retained
+presets:
+  standard-coop:
+    name: Standard Co-op (Auto-Pause, Admin Commands Only)
+    description: Built for co-op rocket launches from scratch, pausing biter evolution when everyone logs off
+  public-relaxed:
+    name: Blueprint Sandbox (All Commands, Frequent Autosave)
+    description: Enables console commands for everyone with frequent autosaves for blueprint prototyping
+consoleActions:
+  fac-players:
+    title: List Online Players
+    group: Status and Management
+  fac-save:
+    title: Save World Now
+    group: Status and Management
+  fac-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  fac-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

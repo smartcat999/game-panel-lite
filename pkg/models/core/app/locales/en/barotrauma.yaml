@@ -1,0 +1,70 @@
+displayName: Barotrauma
+tagline: Co-op submarine survival beneath an alien ice ocean - official native Linux dedicated server
+summary: Supports Campaign and Sandbox modes, join password, max crew size, Karma and auto-restart rules, A2S player queries,
+  and graceful shutdown saves.
+fields:
+  serverName:
+    label: Submarine Server Name
+    group: General Settings
+    help: Server name shown in the in-game server browser.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  publicServer:
+    label: Advertise on Official Server List
+    group: Access and Security
+    help: Lists this submarine server in the public multiplayer lobby.
+  maxPlayers:
+    label: Max Crew Size
+    group: General Settings
+    help: Maximum number of players serving aboard the submarine at once.
+  gameMode:
+    label: Game Mode
+    group: Gameplay Rules
+    help: Sets the default game mode loaded on server startup.
+    options:
+      Campaign: Campaign
+      Sandbox: Sandbox
+      Mission: Mission
+  playStyle:
+    label: Play Style
+    group: Gameplay Rules
+    help: Indicates the expected level of teamwork and seriousness for crew members.
+    options:
+      Casual: Casual
+      Serious: Serious
+      Roleplay: RPG
+      Rampage: Rampage
+  karmaEnabled:
+    label: Enable Karma System
+    group: Access and Security
+    help: Automatically penalizes griefing such as reactor sabotage or intentional friendly fire.
+  autoRestart:
+    label: Auto-Restart Next Round
+    group: Gameplay Rules
+    help: Automatically returns to the lobby to start the next round after mission completion or crew wipe.
+presets:
+  serious-campaign:
+    name: Deep Co-op Campaign (Karma On, Serious)
+    description: Enables Karma to maintain crew order for long-term Europa campaign runs.
+  casual-sandbox:
+    name: Casual Sandbox (Karma Off, Casual)
+    description: Disables Karma so friends can freely test and experiment with custom submarines.
+consoleActions:
+  baro-say:
+    title: Broadcast to Submarine
+    group: Player Actions
+    params:
+      msg:
+        label: Broadcast Message
+  baro-ban:
+    title: Ban Crew Member
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Crew
+    unit: players

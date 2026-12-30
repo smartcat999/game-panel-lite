@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -14,10 +15,12 @@ import (
 	metav1 "github.com/smartcat999/game-panel-cloud/pkg/apis/meta/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/mail"
 )
 
 const (
 	defaultChangelogURL     = "https://gamepanel.site/changelog"
+	defaultChangelogURLEn   = "https://gamepanel.site/en/changelog"
 	releaseCacheTTL         = 6 * time.Hour
 	releaseNegativeCacheTTL = 2 * time.Minute
 	releaseFetchTimeout     = 5 * time.Second
@@ -40,16 +43,20 @@ type manifestPayload struct {
 	Recent         []corev1.ReleaseNote `json:"recent"`
 }
 
+type releaseCacheEntry struct {
+	cached      *corev1.Release
+	expiresAt   time.Time
+	nextRetryAt time.Time
+}
+
 type operator struct {
 	currentVersion string
 	manifestURL    string
 	disabled       bool
 	httpClient     *http.Client
 
-	mu          sync.Mutex
-	cached      *corev1.Release
-	expiresAt   time.Time
-	nextRetryAt time.Time
+	mu      sync.Mutex
+	entries map[string]*releaseCacheEntry
 }
 
 // NewOperator creates a release metadata operator backed by ServerConfig.
@@ -62,55 +69,81 @@ func NewOperator(cfg *config.ServerConfig) Operator {
 		manifestURL:    strings.TrimSpace(cfg.UpdateManifestURL),
 		disabled:       cfg.DisableUpdateCheck,
 		httpClient:     &http.Client{Timeout: releaseFetchTimeout},
+		entries:        make(map[string]*releaseCacheEntry),
 	}
+}
+
+func (o *operator) cacheEntryLocked(locale string) *releaseCacheEntry {
+	if o.entries == nil {
+		o.entries = make(map[string]*releaseCacheEntry)
+	}
+	entry, ok := o.entries[locale]
+	if !ok {
+		entry = &releaseCacheEntry{}
+		o.entries[locale] = entry
+	}
+	return entry
 }
 
 func (o *operator) Get(ctx context.Context, name string, forceRefresh bool) (*corev1.Release, error) {
 	if strings.TrimSpace(name) != corev1.DefaultReleaseName {
 		return nil, fmt.Errorf("%w: release %q", db.ErrNotFound, name)
 	}
-	base := o.baseRelease()
+	locale := mail.LocaleFromContext(ctx)
+	base := o.baseRelease(locale)
 	if o.disabled || o.manifestURL == "" {
 		return base, nil
 	}
-
-	o.mu.Lock()
-	now := time.Now()
-	if !forceRefresh {
-		if o.cached != nil && now.Before(o.expiresAt) {
-			cp := cloneRelease(o.cached)
-			o.mu.Unlock()
-			return cp, nil
-		}
-		if now.Before(o.nextRetryAt) {
-			fallback := base
-			if o.cached != nil {
-				fallback = cloneRelease(o.cached)
-			}
-			o.mu.Unlock()
-			return fallback, nil
-		}
+	if cached := o.readCache(locale, forceRefresh, base); cached != nil {
+		return cached, nil
 	}
-	o.mu.Unlock()
 
-	fetched, err := o.fetch(ctx)
+	fetched, err := o.fetch(ctx, locale)
 	if err != nil {
-		o.mu.Lock()
-		o.nextRetryAt = time.Now().Add(releaseNegativeCacheTTL)
-		fallback := base
-		if !forceRefresh && o.cached != nil {
-			fallback = cloneRelease(o.cached)
-		}
-		o.mu.Unlock()
-		return fallback, nil
+		return o.recordFetchError(locale, forceRefresh, base), nil
+	}
+	return o.storeCache(locale, fetched), nil
+}
+
+func (o *operator) readCache(locale string, forceRefresh bool, base *corev1.Release) *corev1.Release {
+	if forceRefresh {
+		return nil
 	}
 	o.mu.Lock()
-	o.cached = fetched
-	o.expiresAt = time.Now().Add(releaseCacheTTL)
-	o.nextRetryAt = time.Time{}
-	cp := cloneRelease(fetched)
-	o.mu.Unlock()
-	return cp, nil
+	defer o.mu.Unlock()
+	entry := o.cacheEntryLocked(locale)
+	now := time.Now()
+	if entry.cached != nil && now.Before(entry.expiresAt) {
+		return cloneRelease(entry.cached)
+	}
+	if now.Before(entry.nextRetryAt) {
+		if entry.cached != nil {
+			return cloneRelease(entry.cached)
+		}
+		return base
+	}
+	return nil
+}
+
+func (o *operator) recordFetchError(locale string, forceRefresh bool, base *corev1.Release) *corev1.Release {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	entry := o.cacheEntryLocked(locale)
+	entry.nextRetryAt = time.Now().Add(releaseNegativeCacheTTL)
+	if !forceRefresh && entry.cached != nil {
+		return cloneRelease(entry.cached)
+	}
+	return base
+}
+
+func (o *operator) storeCache(locale string, fetched *corev1.Release) *corev1.Release {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	entry := o.cacheEntryLocked(locale)
+	entry.cached = fetched
+	entry.expiresAt = time.Now().Add(releaseCacheTTL)
+	entry.nextRetryAt = time.Time{}
+	return cloneRelease(fetched)
 }
 
 func cloneRelease(src *corev1.Release) *corev1.Release {
@@ -130,24 +163,49 @@ func cloneRelease(src *corev1.Release) *corev1.Release {
 	return &cp
 }
 
-func (o *operator) baseRelease() *corev1.Release {
+func defaultChangelogURLForLocale(locale string) string {
+	if locale == mail.LocaleEN {
+		return defaultChangelogURLEn
+	}
+	return defaultChangelogURL
+}
+
+func appendLangQuery(rawURL, locale string) string {
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := parsed.Query()
+	if q.Get("lang") == "" && q.Get("locale") == "" {
+		q.Set("lang", locale)
+		parsed.RawQuery = q.Encode()
+	}
+	return parsed.String()
+}
+
+func (o *operator) baseRelease(locale string) *corev1.Release {
 	return &corev1.Release{
 		TypeMeta:       metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: corev1.KindRelease},
 		Metadata:       metav1.ObjectMeta{Name: corev1.DefaultReleaseName},
 		CurrentVersion: o.currentVersion,
 		LatestVersion:  o.currentVersion,
-		ChangelogURL:   defaultChangelogURL,
+		ChangelogURL:   defaultChangelogURLForLocale(locale),
 	}
 }
 
-func (o *operator) fetch(ctx context.Context) (*corev1.Release, error) {
+func (o *operator) fetch(ctx context.Context, locale string) (*corev1.Release, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, releaseFetchTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, o.manifestURL, nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, appendLangQuery(o.manifestURL, locale), nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
+	if locale == mail.LocaleEN {
+		req.Header.Set("Accept-Language", "en")
+	} else {
+		req.Header.Set("Accept-Language", "zh-CN")
+	}
 	req.Header.Set("User-Agent", "GamePanel-Lite/"+o.currentVersion)
 
 	resp, err := o.httpClient.Do(req)
@@ -166,17 +224,17 @@ func (o *operator) fetch(ctx context.Context) (*corev1.Release, error) {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, err
 	}
-	return o.buildRelease(m), nil
+	return o.buildRelease(m, locale), nil
 }
 
-func (o *operator) buildRelease(m manifestPayload) *corev1.Release {
+func (o *operator) buildRelease(m manifestPayload, locale string) *corev1.Release {
 	latest := normalizeVersion(m.Version)
 	if latest == "" {
 		latest = o.currentVersion
 	}
 	changelog := strings.TrimSpace(m.ChangelogURL)
 	if changelog == "" {
-		changelog = defaultChangelogURL
+		changelog = defaultChangelogURLForLocale(locale)
 	}
 	return &corev1.Release{
 		TypeMeta:       metav1.TypeMeta{APIVersion: corev1.GroupVersion, Kind: corev1.KindRelease},

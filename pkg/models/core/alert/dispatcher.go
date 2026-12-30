@@ -68,6 +68,7 @@ func enqueueTenantEvent(ctx context.Context, reg *repo.Registry, bus mq.Interfac
 	if t == nil {
 		return
 	}
+	ev = localizeAlertEvent(ev, resolveTenantAlertLocale(ctx, t))
 	now := ev.OccurredAt
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -92,6 +93,7 @@ func enqueuePlatformEvent(ctx context.Context, reg *repo.Registry, bus mq.Interf
 	if carrier == nil {
 		return
 	}
+	ev = localizeAlertEvent(ev, resolveTenantAlertLocale(ctx, carrier))
 	enqueueAcrossChannels(ctx, reg, bus, carrier.Metadata.Name, carrier.Metadata.UID, corev1.AlertScopePlatform, ExtractPlatformChannels(carrier), ev, targetChannelID)
 }
 
@@ -201,8 +203,9 @@ func buildFreshBatchEvent(auditTenant, carrierName, carrierUID, scope string, ch
 	title, message, sev, st := summarizeBatchItems(scope, carrierName, items)
 	itemsBytes, _ := json.Marshal(items)
 	attrs := map[string]string{
-		"tenant": carrierName, "scope": scope, "deliveryID": deliveryID,
-		"channelID": ch.ID, "channelName": ch.Name, "channelType": ch.Type,
+		"tenant": carrierName, "scope": scope, "locale": driver.EffectiveLocale("", items),
+		"deliveryID": deliveryID,
+		"channelID":  ch.ID, "channelName": ch.Name, "channelType": ch.Type,
 		"url": ch.URL, "secret": ch.Secret, "severity": sev,
 		"state": st, "title": title, "message": message,
 		"itemsJSON": string(itemsBytes), "attempts": "0",
@@ -255,9 +258,10 @@ func mergeItemIntoBatchEvent(existing *corev1.Event, incoming notificationItem) 
 }
 
 func summarizeBatchItems(scope, tenant string, items []notificationItem) (title, message, severity, state string) {
+	locale := driver.EffectiveLocale("", items)
 	if len(items) == 1 {
 		it := items[0]
-		return formatSingleItemTitle(it), formatSingleItemMessage(it), it.Severity, it.State
+		return driver.FormatSingleItemTitleForLocale(locale, it), driver.FormatSingleItemMessageForLocale(locale, it), it.Severity, it.State
 	}
 	firingCount, resolvedCount := 0, 0
 	severity = corev1.AlertSeverityWarning
@@ -272,12 +276,36 @@ func summarizeBatchItems(scope, tenant string, items []notificationItem) (title,
 			}
 		}
 		if i < 5 {
-			lines = append(lines, fmt.Sprintf("• [%s] %s (%s): %s", stateShortLabel(it.State), it.TargetName, it.RuleTitle, it.MetricValue))
+			lines = append(lines, fmt.Sprintf("• [%s] %s (%s): %s", driver.StateShortLabelForLocale(locale, it.State), it.TargetName, it.RuleTitle, it.MetricValue))
 		}
 	}
 	state = corev1.AlertStateFiring
 	if firingCount == 0 {
 		state = corev1.AlertStateResolved
+	}
+	title = formatBatchSummaryTitle(locale, scope, tenant, firingCount, resolvedCount)
+	sep := "；"
+	if driver.IsEnglish(locale) {
+		sep = "; "
+	}
+	message = strings.Join(lines, sep)
+	return title, message, severity, state
+}
+
+func formatBatchSummaryTitle(locale, scope, tenant string, firingCount, resolvedCount int) string {
+	if driver.IsEnglish(locale) {
+		prefix := fmt.Sprintf("Workspace %s", tenant)
+		if scope == corev1.AlertScopePlatform || tenant == "" {
+			prefix = "Platform Cluster"
+		}
+		switch {
+		case firingCount == 0:
+			return fmt.Sprintf("%s · %d alerts resolved", prefix, resolvedCount)
+		case resolvedCount == 0:
+			return fmt.Sprintf("%s · %d alerts firing", prefix, firingCount)
+		default:
+			return fmt.Sprintf("%s · %d firing / %d resolved", prefix, firingCount, resolvedCount)
+		}
 	}
 	prefix := fmt.Sprintf("工作区 %s", tenant)
 	if scope == corev1.AlertScopePlatform || tenant == "" {
@@ -285,14 +313,12 @@ func summarizeBatchItems(scope, tenant string, items []notificationItem) (title,
 	}
 	switch {
 	case firingCount == 0:
-		title = fmt.Sprintf("%s · %d 项告警已恢复", prefix, resolvedCount)
+		return fmt.Sprintf("%s · %d 项告警已恢复", prefix, resolvedCount)
 	case resolvedCount == 0:
-		title = fmt.Sprintf("%s · %d 项告警触发", prefix, firingCount)
+		return fmt.Sprintf("%s · %d 项告警触发", prefix, firingCount)
 	default:
-		title = fmt.Sprintf("%s · %d 项触发 / %d 项恢复", prefix, firingCount, resolvedCount)
+		return fmt.Sprintf("%s · %d 项触发 / %d 项恢复", prefix, firingCount, resolvedCount)
 	}
-	message = strings.Join(lines, "；")
-	return title, message, severity, state
 }
 
 func formatSingleItemTitle(it notificationItem) string {
@@ -313,7 +339,7 @@ func toNotificationItem(ev alertEvent) notificationItem {
 		ts = time.Now().UTC()
 	}
 	return notificationItem{
-		AlertKey: ev.AlertKey, Scope: ev.Scope, Tenant: ev.Tenant,
+		AlertKey: ev.AlertKey, Scope: ev.Scope, Tenant: ev.Tenant, Locale: ev.Locale,
 		TargetKind: ev.TargetKind, TargetName: ev.TargetName,
 		RuleID: ev.RuleID, RuleTitle: ev.RuleTitle,
 		Severity: ev.Severity, State: ev.State,
@@ -322,9 +348,17 @@ func toNotificationItem(ev alertEvent) notificationItem {
 }
 
 func decodeNotificationItems(attrs map[string]string) []notificationItem {
+	loc := strings.TrimSpace(attrs["locale"])
 	if raw := strings.TrimSpace(attrs["itemsJSON"]); raw != "" {
 		var items []notificationItem
 		if json.Unmarshal([]byte(raw), &items) == nil && len(items) > 0 {
+			if loc != "" {
+				for i := range items {
+					if items[i].Locale == "" {
+						items[i].Locale = loc
+					}
+				}
+			}
 			return items
 		}
 	}
@@ -332,6 +366,7 @@ func decodeNotificationItems(attrs map[string]string) []notificationItem {
 		return []notificationItem{{
 			Scope:     attrs["scope"],
 			Tenant:    attrs["tenant"],
+			Locale:    loc,
 			RuleTitle: title,
 			Severity:  attrs["severity"],
 			State:     attrs["state"],

@@ -91,6 +91,7 @@ type Tenant struct {
 type TenantSpec struct {
 	DisplayName           string            `json:"displayName"`
 	Type                  TenantType        `json:"type"`
+	Locale                string            `json:"locale,omitempty"`
 	BillingMode           TenantBillingMode `json:"billingMode,omitempty"`
 	Owner                 string            `json:"owner"`
 	Quota                 ResourceList      `json:"quota,omitempty"`

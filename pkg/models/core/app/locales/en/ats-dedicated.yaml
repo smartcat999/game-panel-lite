@@ -1,0 +1,67 @@
+displayName: American Truck Simulator
+tagline: 8-player North American Convoy freight server for interstate trucking
+summary: Official native Linux Convoy dedicated server using the same exported package validation as ETS2, with convoy name,
+  password, collision and speed limiter rules, and A2S player queries. Before first launch, run export_server_packages in
+  the client and upload server_packages.sii and server_packages.dat to ats_data.
+fields:
+  lobbyName:
+    label: Convoy Name
+    group: General Settings
+    help: Session name shown in the multiplayer Convoy browser
+  description:
+    label: Convoy Description
+    group: General Settings
+    help: Description displayed on the Convoy session details panel
+  welcomeMessage:
+    label: Welcome Message
+    group: General Settings
+    help: System greeting shown in chat when a driver joins the convoy
+  password:
+    label: Session Password
+    group: General Settings
+    help: Leave blank to let any driver with matching mods join
+  maxPlayers:
+    label: Max Convoy Players
+    group: General Settings
+    help: Maximum number of drivers allowed in the Convoy session.
+  maxVehiclesTotal:
+    label: AI Traffic Limit
+    group: Driving Rules
+    help: Maximum number of synchronized AI traffic vehicles on the road.
+  playerCollisions:
+    label: Enable Player Vehicle Collisions
+    group: Driving Rules
+    help: When disabled, player trucks pass through each other without colliding
+  forceSpeedLimiter:
+    label: Force Speed Limiter
+    group: Driving Rules
+    help: Forces the truck speed limiter on for all players; ideal for realistic convoy runs.
+  showFriendsOnly:
+    label: Friends Only
+    group: Session Visibility
+    help: When disabled, drivers can join by session ID or searching the convoy name
+  serverLogonToken:
+    label: Persistent Server Logon Token
+    group: Session Visibility
+    help: Optional Steam logon token to keep a permanent Convoy search ID
+presets:
+  relaxed-convoy:
+    name: Casual Interstate Cruise (No Speed Limit, No Collisions)
+    description: Removes the speed limiter and disables player-to-player collisions for relaxed cruising.
+  realistic-convoy:
+    name: Realistic Convoy Escort (Collisions On, Speed Limiter On)
+    description: Enables vehicle collisions and the mandatory speed limiter for realistic road-rule convoys
+consoleActions:
+  ats-packages:
+    title: Verify Server Packages and Mod List
+    group: Status and Management
+  ats-mod-add:
+    title: Add Convoy Moderator
+    group: Player Management
+  ats-mod-del:
+    title: Remove Convoy Moderator
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

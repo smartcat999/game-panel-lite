@@ -11,7 +11,8 @@ import type { CoreTask, KubeList, RegistryTask } from "../../console/lib/types";
 import { subscribeResourceWatch } from "../../console/lib/ws";
 import { TaskLogModal, type TaskStepItem } from "./shared/TaskLogModal";
 import { Badge, IconButton, MoreMenu, Segmented, focusRing } from "./ui";
-import { useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
+import { getWebLocale, useWebI18n, trWeb, trfWeb } from "@/app/lib/i18n";
+import { localizeAsyncStatusMessage } from "@/app/lib/i18n/status_messages";
 
 type TaskSource = "core" | "registry";
 type FilterMode = "all" | "active" | "failed";
@@ -105,7 +106,7 @@ function toUnifiedCoreTask(t: CoreTask): UnifiedTaskItem {
     title: target,
     phase: normalizePhase(t.status?.phase, t.spec.state),
     progress: t.status?.progress ?? 0,
-    message: t.status?.message,
+    message: localizeAsyncStatusMessage(t.status?.message, getWebLocale(), t.status?.errorCode),
     errorDetail: t.status?.errorDetail,
     timestamp: t.status?.finishedAt || t.status?.startedAt || t.metadata.creationTimestamp,
     logPath: `${base}/log`,
@@ -129,7 +130,7 @@ function toUnifiedRegistryTask(t: RegistryTask): UnifiedTaskItem {
     title: target,
     phase: normalizePhase(t.status?.phase, t.spec.state),
     progress: t.status?.progress ?? 0,
-    message: t.status?.message,
+    message: localizeAsyncStatusMessage(t.status?.message, getWebLocale(), t.status?.errorCode),
     errorDetail: t.status?.errorDetail,
     timestamp: t.status?.finishedAt || t.status?.startedAt || t.metadata.creationTimestamp,
     logPath: `${base}/log`,

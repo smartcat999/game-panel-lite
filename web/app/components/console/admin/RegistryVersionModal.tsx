@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { formatBytes } from "../../../console/lib/format";
 import type { RegistryArtifact, RegistryRepository } from "../../../console/lib/types";
+import { getWebLocale } from "../../../lib/i18n";
+import { localizeSyncError } from "../../../lib/i18n/status_messages";
 import { trWeb, trfWeb, useWebI18n } from "../../../lib/i18n";
 import { AddonRichDescription } from "../servers/AddonMarkdown";
 import {
@@ -78,28 +80,8 @@ export function formatAddonVersion(ver?: string): string {
   return v;
 }
 
-export function humanizeSyncError(raw?: string): string {
-  const s = (raw || "").trim();
-  if (!s) return trWeb("同步上游失败，请检查代理设置后重试");
-  if (/blocked loopback resolution/i.test(s)) {
-    return trWeb("上游域名解析被拦截（DNS 污染），请在「镜像设置 → 网络代理」配置可用代理后重试");
-  }
-  if (/no space left|disk full|insufficient storage|quota/i.test(s)) {
-    return trWeb("对象存储或磁盘空间不足，请清理空间后重试");
-  }
-  if (/upload part|put s3 blob|internalerror|<\?xml|<error>/i.test(s)) {
-    return trWeb("对象存储写入异常，请检查存储服务后重试");
-  }
-  if (/status\s+404|http\s+404|not found/i.test(s)) return trWeb("上游未找到该资源版本 (HTTP 404)");
-  if (/timeout|deadline|timed out/i.test(s)) return trWeb("连接上游超时，请检查网络代理设置后重试");
-  if (/steam login|steam\s*账号|invalid password|no subscription/i.test(s)) {
-    return trWeb("需要配置拥有该游戏的 Steam 账号才能拉取");
-  }
-  if (/steamcmd|app_update|workshop/i.test(s)) return trWeb("Steam 上游拉取失败，请稍后重试");
-  if (/download|connection reset|eof|http\s+5\d\d|status\s+5\d\d/i.test(s)) {
-    return trWeb("上游文件下载失败，请检查网络代理或稍后重试");
-  }
-  return s.length > 72 ? `${s.slice(0, 72)}...` : s;
+export function humanizeSyncError(raw?: string, errorCode?: string): string {
+  return localizeSyncError(errorCode, raw, getWebLocale());
 }
 
 export function formatByteValue(bytes?: number): string {

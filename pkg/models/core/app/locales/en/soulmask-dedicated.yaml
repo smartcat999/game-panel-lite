@@ -1,0 +1,313 @@
+displayName: Soulmask
+tagline: Tribal mask survival - UE5 open-world multiplayer base-building server
+summary: Supports full visual world multiplier and tribe rules, PvE/PvP and map selection, automated Steam Workshop mod installation, player caps, server and GM admin passwords, persistent world saves, A2S player queries, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game server browser
+  mapName:
+    label: World Map
+    group: General Settings
+    help: Select the main world or expansion map loaded by the server
+    options:
+      Level01_Main: Rainforest Main Map
+      DLC_Level01_Main: Shifting Sands Expansion Map
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent tribe members online
+  gameMode:
+    label: World Game Mode
+    group: General Settings
+    help: Controls combat and raiding rules between players and tribes
+    options:
+      pve: PvE Co-op
+      pvp: PvP Tribes
+  password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow public access without a password
+  adminPassword:
+    label: In-Game GM Admin Password
+    group: General Settings
+    help: Password used in the in-game tilde (~) console to authenticate as GM admin
+  autosaveMinutes:
+    label: Autosave Interval (Minutes)
+    group: General Settings
+    help: Interval between automatic world saves for the tribe server
+  backupIntervalMinutes:
+    label: Auto Backup Interval (Minutes)
+    group: General Settings
+    help: Interval between automatic server snapshot backups
+  serverPermissionMask:
+    label: Permission Persistence
+    group: General Settings
+    help: Controls whether ban lists and whitelists persist across server restarts
+    options:
+      '2': Keep Ban List
+      '3': Enable Whitelist and Ban List
+      '0': Disable List Persistence
+  MaxLevel:
+    label: Max Awareness Strength Level
+    group: General Settings
+  ExpRatio:
+    label: Global EXP Multiplier
+    group: EXP Rates
+  ChengZhangExpRatio:
+    label: Character Growth EXP Multiplier
+    group: EXP Rates
+  MJExpRatio:
+    label: Mask Mastery EXP Multiplier
+    group: EXP Rates
+  ShuLianDuExpRatio:
+    label: Weapon Proficiency EXP Multiplier
+    group: EXP Rates
+  CaiJiExpRatio:
+    label: Gathering EXP Multiplier
+    group: EXP Rates
+  ZhiZuoExpRatio:
+    label: Crafting EXP Multiplier
+    group: EXP Rates
+  ShaGuaiExpRatio:
+    label: Kill EXP Multiplier
+    group: EXP Rates
+  ShaGuaiExpShareRatio:
+    label: Party Kill EXP Share Multiplier
+    group: EXP Rates
+  ChuZhanZuRenShaGuaiExpShareRatio:
+    label: Deployed Tribesman EXP Share Multiplier
+    group: EXP Rates
+  CaiJiDiaoLuoRatio:
+    label: Global Gathering Yield Multiplier
+    group: Gathering & Loot
+  FaMuDiaoLuoRatio:
+    label: Logging Yield Multiplier
+    group: Gathering & Loot
+  CaiKuangDiaoLuoRatio:
+    label: Mining Yield Multiplier
+    group: Gathering & Loot
+  DongWuShiTiDiaoLuoRatio:
+    label: Animal Skinning Yield Multiplier
+    group: Gathering & Loot
+  DongWuShiTiZhongYaoDiaoLuoRatio:
+    label: Rare Animal Material Drop Multiplier
+    group: Gathering & Loot
+  PuTongRenDiaoLuoRatio:
+    label: Normal Barbarian Drop Multiplier
+    group: Gathering & Loot
+  JingYingRenDiaoLuoRatio:
+    label: Elite Enemy Drop Multiplier
+    group: Gathering & Loot
+  BossRenDiaoLuoRatio:
+    label: Boss Loot Drop Multiplier
+    group: Gathering & Loot
+  BaoXiangDropRatio:
+    label: Chest Loot Yield Multiplier
+    group: Gathering & Loot
+  ZuoWuDropRatio:
+    label: Crop Harvest Yield Multiplier
+    group: Gathering & Loot
+  ZiYuanShengMingRatio:
+    label: Resource Node Health Multiplier
+    group: Gathering & Loot
+  ZhiBeiChongShengRatio:
+    label: Vegetation Respawn Speed Multiplier
+    group: Gathering & Loot
+  ZhiZuoTimeRatio:
+    label: Crafting Time Multiplier
+    group: Crafting & Taming
+    help: Lower values craft faster; 0.2 means 5x crafting speed
+  AddRenKeDuRatio:
+    label: Tribesman Recognition Gain Multiplier
+    group: Crafting & Taming
+    help: Higher values significantly speed up tribesman recruitment
+  ZuoWuShengZhangRatio:
+    label: Crop Growth Speed Multiplier
+    group: Crafting & Taming
+  ZuoWuFeiLiaoXiaoHaoRatio:
+    label: Crop Fertilizer Consumption Multiplier
+    group: Crafting & Taming
+  ZuoWuShuiXiaoHaoRatio:
+    label: Crop Water Consumption Multiplier
+    group: Crafting & Taming
+  FuHuaSpeed:
+    label: Egg Hatching Speed Multiplier
+    group: Crafting & Taming
+  DongWuShengZhangRatio:
+    label: Tamed Animal Growth Speed Multiplier
+    group: Crafting & Taming
+  DongWuChanChuRatio:
+    label: Tamed Animal Output Multiplier
+    group: Crafting & Taming
+  FanZhiJianGeRatio:
+    label: Animal Breeding Interval Multiplier
+    group: Crafting & Taming
+  ManRenPinZhiRatio:
+    label: Wild Tribesman High-Quality Chance Multiplier
+    group: Crafting & Taming
+  GongHuiMaxMember:
+    label: Max Players per Tribe
+    group: Tribe Limits
+  GeRenMaxZhaoMuCount:
+    label: Max Recruited Tribesmen per Player
+    group: Tribe Limits
+  GongHuiMaxZhaoMuCount:
+    label: Max Total Tribesmen per Tribe
+    group: Tribe Limits
+  GeRenMaxDongWuCount:
+    label: Max Tamed Animals per Player
+    group: Tribe Limits
+  GongHuiMaxDongWuCount:
+    label: Max Tamed Animals per Tribe
+    group: Tribe Limits
+  ManRenChuZhanCount:
+    label: Max Active Following Tribesmen
+    group: Tribe Limits
+  DongWuChuZhanCount:
+    label: Max Active Following Animals
+    group: Tribe Limits
+  RoleBagCapacity:
+    label: Character Inventory Slots
+    group: Tribe Limits
+  MaxFuZhongRatio:
+    label: Character Max Carry Weight Multiplier
+    group: Tribe Limits
+  ShiWuXiaoHaoRatio:
+    label: Hunger Drain Multiplier
+    group: Survival & Decay
+  ShuiXiaoHaoRatio:
+    label: Thirst Drain Multiplier
+    group: Survival & Decay
+  QiXiXiaoHaoRatio:
+    label: Stamina Consumption Multiplier
+    group: Survival & Decay
+  RanLiaoXiaoHaoRatio:
+    label: Furnace & Campfire Fuel Consumption Multiplier
+    group: Survival & Decay
+  NaiJiuXiShu:
+    label: Equipment Durability Loss Multiplier
+    group: Survival & Decay
+  WuPinFuHuaiRatio:
+    label: Food Spoilage Rate Multiplier
+    group: Survival & Decay
+  JingShenNoXiaoHao:
+    label: Zero Mask Energy Consumption
+    group: Survival & Decay
+  ShengMingHuiFuRatio:
+    label: Health Recovery Speed Multiplier
+    group: Survival & Decay
+  TiLiHuiFuRatio:
+    label: Stamina Recovery Speed Multiplier
+    group: Survival & Decay
+  XinQingJianShao:
+    label: Tribesman Mood Decay Multiplier
+    group: Survival & Decay
+  JianZhuFuLanKaiGuan:
+    label: Enable Building Decay
+    group: Building & Territory
+  JianZhuFuLanMul:
+    label: Building Decay Speed Multiplier
+    group: Building & Territory
+  YingHuoRanShaoSuDuRatio:
+    label: Bonfire Fuel Consumption Multiplier
+    group: Building & Territory
+  MaxGenRenYingHuoNumber:
+    label: Max Bonfires per Player
+    group: Building & Territory
+  MaxGongHuiYingHuoNumber:
+    label: Max Bonfires per Tribe
+    group: Building & Territory
+  JianZhuChuanSongMenPlusKaiGuan:
+    label: Allow Carrying Items Through Portals
+    group: Building & Territory
+    help: Allows teleporting with ore, gear, and inventory items
+  MaxChuanSongMenNumber:
+    label: Max Personal Portals
+    group: Building & Territory
+  MakeUseAroundRongQiKaiGuan:
+    label: Auto-Pull Materials from Nearby Chests
+    group: Building & Territory
+  PVEOnlyTongGuiShuCanOpenKaiGuan:
+    label: Restrict Chests to Same Tribe
+    group: Building & Territory
+  ProtectJianZhuInYingHuoSwitch:
+    label: Protect Structures Inside Bonfire Range
+    group: Building & Territory
+  PlayerDeathCantDropItemKaiGuan:
+    label: Keep Inventory on Death
+    group: Combat & Death
+    help: Keeps all equipped gear and backpack items when you die
+  BinSiKaiGuan:
+    label: Enable Downed Revival State
+    group: Combat & Death
+  HuXIangShangHaiKaiGuan:
+    label: Enable Friendly Fire
+    group: Combat & Death
+  DamageYeShengRatio:
+    label: Player Damage to Enemies Multiplier
+    group: Combat & Death
+  BeDamageByYeShengRatio:
+    label: Enemy Damage to Players Multiplier
+    group: Combat & Death
+  MaRenDamageRatio:
+    label: Tribesman Attack Damage Multiplier
+    group: Combat & Death
+  DongWuDamageRatio:
+    label: Tamed Animal Attack Damage Multiplier
+    group: Combat & Death
+  RollingInvincibleTimeRatio:
+    label: Dodge Roll Invincibility Multiplier
+    group: Combat & Death
+  DynamicBossStats:
+    label: Dynamic Boss Scaling by Player Count
+    group: Combat & Death
+  RuQinKaiGuan:
+    label: Enable Barbarian Tribe Invasions
+    group: Invasions & Cycle
+  RuQinGuiMoXiShu:
+    label: Invasion Wave Size Multiplier
+    group: Invasions & Cycle
+  RuQinQiangDuXiShu:
+    label: Invasion Enemy Strength Multiplier
+    group: Invasions & Cycle
+  GameWorldTimePower:
+    label: Day/Night Cycle Speed
+    group: Invasions & Cycle
+    help: 24 means 1 real-world hour equals 1 in-game day
+  GameWorldDayTimePortion:
+    label: Daytime Ratio of Full Day
+    group: Invasions & Cycle
+presets:
+  tribe-coop:
+    name: Tribe Co-op (PvE Mode, 20 Players)
+    description: Disables tribe raiding for co-op tribesman recruitment and large stronghold building
+  relaxed-boost:
+    name: Relaxed Boosted (3x Rates, Keep Inventory)
+    description: Boosts EXP, gathering, and crafting speed with keep inventory, portal items allowed, and no building decay
+  hardcore-wild:
+    name: Hardcore Wilderness (High Enemy Damage, Stronger Invasions)
+    description: Increases wild enemy damage and barbarian invasion scale with full death item drops
+  tribe-pvp:
+    name: Tribe Warfare (PvP Mode, Frequent Autosave)
+    description: Enables tribe-versus-tribe combat and raiding with shorter autosave intervals
+consoleActions:
+  sm-save:
+    title: Force Save World Now
+    group: World Management
+  sm-backup:
+    title: Create World Snapshot Backup
+    group: World Management
+  sm-invite-code:
+    title: Query Invite Code
+    group: Status and Management
+  sm-close-countdown:
+    title: Safe Shutdown (30s Countdown)
+    group: Process Management
+  sm-cancel-close:
+    title: Cancel Shutdown Countdown
+    group: Process Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

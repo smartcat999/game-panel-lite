@@ -1,0 +1,1936 @@
+displayName: Project Zomboid
+tagline: Hardcore Zombie Survival - Dual UDP Ports and Sandbox Rules
+summary: Supports Apocalypse, Survivor, and Builder sandbox presets, zombie speed and infection settings, water/power shutoff
+  timers, and Steam Workshop mods.
+fields:
+  adminPassword:
+    label: Initial Admin Password
+    group: General Settings
+    help: Password for the default admin account on first launch; leave blank to auto-generate
+  server.PublicName:
+    label: Public Server Name
+    group: General Settings
+    help: Server name shown in the in-game browser and Steam server browser (if applicable)
+  server.PublicDescription:
+    label: Server Description
+    group: General Settings
+    help: Description shown in the in-game public server browser. Insert a line break tag to start a new line.
+  server.MaxPlayers:
+    label: Max Players
+    group: General Settings
+    help: 'Maximum players allowed on the server, excluding admins. Warning: exceeding 32 players may cause map streaming
+      and sync issues. Min=1 Max=254 Default=32'
+  server.Password:
+    label: Server Password
+    group: General Settings
+    help: Password players must enter to join the server (ignored when using the in-game Host button)
+  server.Map:
+    label: Map List (; separated)
+    group: General Settings
+    help: Base map names; Workshop map mod folders are automatically prepended when installed
+  server.PVP:
+    label: Enable PvP
+    group: General Settings
+    help: Allows players to attack or kill other players
+  server.PauseEmpty:
+    label: Pause When Empty
+    group: General Settings
+    help: Automatically pauses the game clock when no players are online
+  server.Open:
+    label: Open Server (No Whitelist)
+    group: General Settings
+    help: Allows players to join without an existing whitelist account. If false, admins must manually create username/password
+      pairs.
+  server.DefaultPort:
+    group: Server Options / Server Info
+    help: Default starting UDP port for player data (one of two UDP ports used). Min=0 Max=65535 Default=16261
+  server.Public:
+    group: Server Options / Server Info
+    help: Displays the server in the in-game server browser (Steam-enabled servers always appear in the Steam server browser)
+  server.UDPPort:
+    group: Server Options / Steam
+    help: Min=0 Max=65535 Default=16262
+  server.MaxAccountsPerUser:
+    group: Server Options / Steam
+    help: Limits the number of accounts per Steam user (ignored when using the Host button). Min=0 Max=2147483647 Default=0
+  server.SteamScoreboard:
+    group: Server Options / Steam
+    help: Displays Steam usernames and avatars in the player list
+  server.BackupsCount:
+    group: Server Options / Backups
+    help: Min=1 Max=300 Default=5
+  server.BackupsOnStart:
+    group: Server Options / Backups
+  server.BackupsOnVersionChange:
+    group: Server Options / Backups
+  server.BackupsPeriod:
+    group: Server Options / Backups
+    help: Min=0 Max=1500 Default=0
+  server.SpawnPoint:
+    group: Server Options / Spawn Point
+    help: Fixed server spawn coordinates; 0,0,0 uses the default spawn behavior
+  server.DropOffWhiteListAfterDeath:
+    group: Server Options / Players
+    help: Automatically removes players from the whitelist upon death so they cannot create a new character
+  server.DisplayUserName:
+    group: Server Options / Players
+    help: Displays player usernames above their heads
+  server.ShowFirstAndLastName:
+    group: Server Options / Players
+    help: Displays character first and last names instead of usernames above heads
+  server.SpawnItems:
+    group: Server Options / Players
+    help: Starter items given to new players, separated by commas (e.g., Base.Axe, Base.Bag_BigHikingBag)
+  server.PingLimit:
+    group: Server Options / Players
+    help: Ping limit in milliseconds before a player is kicked (0 to disable). Min=0 Max=2147483647 Default=0
+  server.SleepAllowed:
+    group: Server Options / Players
+    help: Allows players to sleep, though sleep is not required
+  server.SleepNeeded:
+    group: Server Options / Players
+    help: Enables player fatigue and required sleep (disabled if SleepAllowed is false)
+  server.PlayerRespawnWithSelf:
+    group: Server Options / Players
+    help: Allows players to respawn at the location where they died
+  server.PlayerRespawnWithOther:
+    group: Server Options / Players
+    help: Allows players to respawn at the location of a split-screen or Remote Play partner
+  server.RemovePlayerCorpsesOnCorpseRemoval:
+    group: Server Options / Players
+    help: Removes player corpses alongside zombie corpses when HoursForCorpseRemoval triggers
+  server.TrashDeleteAll:
+    group: Server Options / Players
+    help: Allows players to use the "Delete All" button in trash cans
+  server.PVPMeleeWhileHitReaction:
+    group: Server Options / Players
+    help: Allows players to be hit again by other players while staggered
+  server.MouseOverToSeeDisplayName:
+    group: Server Options / Players
+    help: Requires hovering the cursor over another player to see their display name
+  server.UsernameDisguises:
+    group: Server Options / Players
+  server.HideDisguisedUserName:
+    group: Server Options / Players
+  server.HidePlayersBehindYou:
+    group: Server Options / Players
+    help: Automatically hides players outside your line of sight (same as zombies)
+  server.PlayerBumpPlayer:
+    group: Server Options / Players
+    help: Players bump and push each other when walking through one another
+  server.MapRemotePlayerVisibility:
+    group: Server Options / Players
+    help: 'Controls whether distant players appear on the map: 1=Hidden, 2=Friends only, 3=Friends and nearby players, 4=Everyone.
+      Min=1 Max=4 Default=1'
+  server.AllowCoop:
+    group: Server Options / Players
+    help: Allows co-op and split-screen players
+  server.ShowCoordinates:
+    group: Server Options / Players
+    help: Displays player coordinates in the bottom-right corner
+  server.ClientCommandFilter:
+    group: Server Options / Admin
+    help: Semicolon-separated list of commands excluded from cmd.txt logs (e.g., -vehicle excludes all vehicle commands, *
+      excludes all, +vehicle.installPart whitelists a specific command)
+  server.ClientActionLogs:
+    group: Server Options / Admin
+    help: Semicolon-separated list of player actions recorded to ClientActionLogs.txt
+  server.PerkLogs:
+    group: Server Options / Admin
+    help: Tracks player perk level changes in PerkLog.txt
+  server.DisableRadioStaff:
+    group: Server Options / Admin
+    help: Disables radio transmissions for players with any staff access level
+  server.DisableRadioAdmin:
+    group: Server Options / Admin
+    help: Disables radio transmissions for players with [admin] access level
+  server.DisableRadioGM:
+    group: Server Options / Admin
+    help: Disables radio transmissions for players with [GM] access level
+  server.DisableRadioOverseer:
+    group: Server Options / Admin
+    help: Disables radio transmissions for players with [overseer] access level
+  server.DisableRadioModerator:
+    group: Server Options / Admin
+    help: Disables radio transmissions for players with [moderator] access level
+  server.DisableRadioInvisible:
+    group: Server Options / Admin
+    help: Disables radio transmissions for invisible players
+  server.NoFire:
+    group: Server Options / Fire
+    help: Disables all forms of fire except campfires
+  server.SafetySystem:
+    group: Server Options / PvP
+    help: Allows players to toggle PvP safety to attack others. If SafetySystem is false, players can attack each other at
+      any time.
+  server.ShowSafety:
+    group: Server Options / PvP
+    help: Displays a skull icon above players who have PvP enabled
+  server.SafetyToggleTimer:
+    group: Server Options / PvP
+    help: Time required to toggle PvP safety on or off. Min=0 Max=1000 Default=2
+  server.SafetyCooldownTimer:
+    group: Server Options / PvP
+    help: Cooldown before PvP safety can be toggled again. Min=0 Max=1000 Default=3
+  server.PVPMeleeDamageModifier:
+    group: Server Options / PvP
+    help: Damage multiplier for PvP melee attacks. Min=0.00 Max=500.00 Default=30.00
+  server.PVPFirearmDamageModifier:
+    group: Server Options / PvP
+    help: Damage multiplier for PvP ranged attacks. Min=0.00 Max=500.00 Default=50.00
+  server.SafehousePreventsLootRespawn:
+    group: Server Options / Loot
+    help: Prevents loot from respawning inside buildings claimed as a safehouse
+  server.ItemNumbersLimitPerContainer:
+    group: Server Options / Loot
+    help: 'Maximum items allowed per container (0 for unlimited). Note: small individual items like nails each count as 1,
+      so a limit of 50 holds at most 50 nails. Min=0 Max=9000 Default=0'
+  server.War:
+    group: Server Options / War
+  server.WarStartDelay:
+    group: Server Options / War
+    help: Delay before a war starts (seconds). Min=60 Max=2147483647 Default=600
+  server.WarDuration:
+    group: Server Options / War
+    help: Duration of a war (seconds). Min=60 Max=2147483647 Default=3600
+  server.WarSafehouseHitPoints:
+    group: Server Options / War
+    help: Maximum safehouse health points. Min=0 Max=2147483647 Default=3
+  server.Faction:
+    group: Server Options / Factions
+    help: Allows players to create factions
+  server.FactionDaySurvivedToCreate:
+    group: Server Options / Factions
+    help: Days a player must survive before creating a faction. Min=0 Max=2147483647 Default=0
+  server.FactionPlayersRequiredForTag:
+    group: Server Options / Factions
+    help: Minimum faction members required for the leader to create a faction tag. Min=1 Max=2147483647 Default=1
+  server.AdminSafehouse:
+    group: Server Options / Safehouse
+    help: Only admins can claim safehouses
+  server.PlayerSafehouse:
+    group: Server Options / Safehouse
+    help: Both admins and regular players can claim safehouses
+  server.SafehouseAllowTrepass:
+    group: Server Options / Safehouse
+    help: Allows players to enter other players' safehouses
+  server.SafehouseAllowFire:
+    group: Server Options / Safehouse
+    help: Allows fire to damage safehouses
+  server.SafehouseAllowLoot:
+    group: Server Options / Safehouse
+    help: Allows players to take items from other players' safehouses
+  server.SafehouseAllowRespawn:
+    group: Server Options / Safehouse
+    help: Respawns players inside their claimed safehouse after death
+  server.SafehouseDaySurvivedToClaim:
+    group: Server Options / Safehouse
+    help: Days a player must survive before claiming a safehouse. Min=0 Max=2147483647 Default=0
+  server.SafeHouseRemovalTime:
+    group: Server Options / Safehouse
+    help: Automatically releases a safehouse after its owner is offline for this many real-world hours. Min=0 Max=2147483647
+      Default=144
+  server.DisableSafehouseWhenOwnerConnected:
+    group: Server Options / Safehouse
+    help: Makes a safehouse behave like a normal house whenever one of its owners is online
+  server.SafehouseAllowNonResidential:
+    group: Server Options / Safehouse
+    help: Controls whether players can claim non-residential buildings as safehouses
+  server.SafehouseDisableDisguises:
+    group: Server Options / Safehouse
+  server.GlobalChat:
+    group: Server Options / Chat
+    help: Enables or disables global chat
+  server.AnnounceDeath:
+    group: Server Options / Chat
+    help: Broadcasts a global chat message whenever a player dies
+  server.AnnounceAnimalDeath:
+    group: Server Options / Chat
+    help: Broadcasts a global chat message whenever an animal dies
+  server.ServerWelcomeMessage:
+    group: Server Options / Chat
+    help: First welcome message shown in the chat panel immediately after login. Supports RGB color codes and <LINE> for line
+      breaks.
+  server.ChatMessageCharacterLimit:
+    group: Server Options / Chat
+    help: Min=64 Max=1024 Default=200
+  server.ChatMessageSlowModeTime:
+    group: Server Options / Chat
+    help: 'Min: 1, Max: 30, Default: 3'
+  server.RCONPort:
+    group: Server Options / Remote Admin
+    help: 'Port for RCON (Remote Console). Min: 0, Max: 65535, Default: 27015'
+  server.RCONPassword:
+    group: Server Options / Remote Admin
+    help: RCON password (use a strong password).
+  server.DiscordEnable:
+    group: Server Options / Discord
+    help: Bridges global text chat with a Discord channel.
+  server.DiscordToken:
+    group: Server Options / Discord
+    help: Discord bot access token.
+  server.DiscordChatChannel:
+    group: Server Options / Discord
+    help: Discord channel name for chat.
+  server.DiscordLogChannel:
+    group: Server Options / Discord
+    help: Discord channel name for logs.
+  server.DiscordCommandChannel:
+    group: Server Options / Discord
+    help: Discord channel name for commands.
+  server.UPnP:
+    group: Server Options / UPnP Settings
+    help: Enables UPnP gateway to automatically configure port forwarding rules. Falls back to default ports if setup fails.
+  server.DoLuaChecksum:
+    group: Server Options / Other Settings
+    help: Kicks players whose game files do not match the server.
+  server.AllowDestructionBySledgehammer:
+    group: Server Options / Other Settings
+    help: Allows players to destroy world objects with a sledgehammer.
+  server.SledgehammerOnlyInSafehouse:
+    group: Server Options / Other Settings
+    help: Allows players to destroy world objects only inside their safehouse (requires sledgehammer destruction to be enabled).
+  server.SaveWorldEveryMinutes:
+    group: Server Options / Other Settings
+    help: 'Saves loaded map areas after the specified real-world minutes (maps normally save only when clients leave loaded
+      areas). Min: 0, Max: 2147483647, Default: 0'
+  server.FastForwardMultiplier:
+    group: Server Options / Other Settings
+    help: 'Controls how fast time passes while players sleep. Multiplies the rate of time progression during sleep. Min: 1.00,
+      Max: 100.00, Default: 40.00'
+  server.AllowNonAsciiUsername:
+    group: Server Options / Other Settings
+    help: Allows or disallows non-ASCII characters (such as Cyrillic) in player usernames.
+  server.SpeedLimit:
+    group: Server Options / Vehicles
+    help: 'Min: 10.00, Max: 150.00, Default: 70.00'
+  server.VoiceEnable:
+    group: Server Options / Voice
+    help: Enables in-game VOIP when checked.
+  server.VoiceMinDistance:
+    group: Server Options / Voice
+    help: 'Minimum distance at which VOIP audio can be heard. Min: 0.00, Max: 100000.00, Default: 10.00'
+  server.VoiceMaxDistance:
+    group: Server Options / Voice
+    help: 'Maximum distance at which VOIP audio can be heard. Min: 0.00, Max: 100000.00, Default: 100.00'
+  server.Voice3D:
+    group: Server Options / Voice
+    help: Toggles directional audio for VOIP.
+  sandbox.DayLength:
+    label: Day Length
+    group: Sandbox Rules / Time
+    help: 'Default: 1 Hour 30 Minutes'
+    options:
+      '1': 15 minutes
+      '2': 30 Minutes
+      '3': 1 hour
+      '4': 1 Hour 30 Minutes
+      '5': 2 Hours
+      '6': 3 Hours
+      '7': 4 hours
+      '8': 5 Hours
+      '9': 6 hours
+      '10': 7 Hours
+      '11': 8 Hours
+      '12': 9 Hours
+      '13': 10 Hours
+      '14': 11 Hours
+      '15': 12 Hours
+      '16': 13 Hours
+      '17': 14 Hours
+      '18': 15 Hours
+      '19': 16 Hours
+      '20': 17 Hours
+      '21': 18 Hours
+      '22': 19 Hours
+      '23': 20 Hours
+      '24': 21 Hours
+      '25': 22 Hours
+      '26': 23 Hours
+      '27': 24 hours
+  sandbox.TimeSinceApo:
+    label: Months Since the Apocalypse
+    group: Sandbox Rules / Time
+    help: 'Affects initial world erosion and food spoilage. Default: 0'
+  sandbox.StartMonth:
+    label: Start Month
+    group: Sandbox Rules / Time
+    help: 'Month when the game starts. Default: July'
+    options:
+      '1': January
+      '2': February
+      '3': March
+      '4': April
+      '5': May
+      '6': June
+      '7': July
+      '8': August
+      '9': September
+      '10': October
+      '11': November
+      '12': December
+  sandbox.StartDay:
+    label: Start Day
+    group: Sandbox Rules / Time
+    help: Day of the month when the game starts.
+  sandbox.StartTime:
+    label: Start Time
+    group: Sandbox Rules / Time
+    help: 'Hour of the day when the game starts. Default: 9 AM'
+    options:
+      '1': 7 AM
+      '2': 9 AM
+      '3': 12 PM
+      '4': 2 PM
+      '5': 5 PM
+      '6': 9 PM
+      '7': 12 AM
+      '8': 2 AM
+      '9': 5 AM
+  sandbox.Zombies:
+    label: Zombie Count
+    group: Sandbox Rules / Zombies
+    help: 'Changing this updates the "Population Multiplier" in advanced settings. Default: Normal'
+    options:
+      '1': Insane
+      '2': Very High
+      '3': More
+      '4': Normal
+      '5': Less
+      '6': None
+  sandbox.Distribution:
+    label: Zombie Distribution
+    group: Sandbox Rules / Zombies
+    help: 'Controls how zombies are distributed across the map. Default: Urban Focused'
+    options:
+      '1': Urban Focused
+      '2': Uniform
+  sandbox.ZombieVoronoiNoise:
+    label: Random Noise Distribution
+    group: Sandbox Rules / Zombies
+    help: Controls whether a randomization algorithm is applied to zombie distribution.
+  sandbox.ZombieRespawn:
+    label: Zombie Respawn
+    group: Sandbox Rules / Zombies
+    help: 'Controls how frequently zombies respawn in the world. Default: None'
+    options:
+      '1': High
+      '2': Normal
+      '3': Low
+      '4': None
+  sandbox.ZombieMigrate:
+    label: Zombie Migration
+    group: Sandbox Rules / Zombies
+    help: Allows zombies to migrate into empty chunks.
+  sandbox.ZombieLore.Speed:
+    label: Speed
+    group: Sandbox Rules / Zombies
+    help: 'Movement speed of zombies. Default: Random'
+    options:
+      '1': Sprinters
+      '2': Fast Shamblers
+      '3': Shamblers
+      '4': Random
+  sandbox.ZombieLore.SprinterPercentage:
+    label: Random Sprinter Percentage
+    group: Sandbox Rules / Zombies
+    help: 'Controls the percentage of sprinters when Speed is set to Random. Check "Advanced" below to set a custom percentage.
+      Min: 0, Max: 100, Default: 0'
+  sandbox.ZombieLore.Strength:
+    label: Strength
+    group: Sandbox Rules / Zombies
+    help: 'Damage zombies inflict per attack. Default: Normal'
+    options:
+      '1': Superhuman
+      '2': Normal
+      '3': Weak
+      '4': Random
+  sandbox.ZombieLore.Toughness:
+    label: Toughness
+    group: Sandbox Rules / Zombies
+    help: 'Difficulty to kill zombies. Default: Random'
+    options:
+      '1': Tough
+      '2': Normal
+      '3': Fragile
+      '4': Random
+  sandbox.ZombieLore.Transmission:
+    label: Transmission
+    group: Sandbox Rules / Zombies
+    help: 'Controls how the zombie virus spreads. Default: Blood + Saliva'
+    options:
+      '1': Blood + Saliva
+      '2': Saliva Only
+      '3': Everyone's Infected
+      '4': None
+  sandbox.ZombieLore.Mortality:
+    label: Infection Mortality
+    group: Sandbox Rules / Zombies
+    help: 'How quickly a zombie infection becomes fatal. Default: 2-3 Days'
+    options:
+      '1': Instant
+      '2': 0-30 Seconds
+      '3': 0-1 Minutes
+      '4': 0-12 Hours
+      '5': 2-3 Days
+      '6': 1-2 Weeks
+      '7': Never
+  sandbox.ZombieLore.Reanimate:
+    label: Reanimate Time
+    group: Sandbox Rules / Zombies
+    help: 'How quickly corpses rise as zombies. Default: 0-1 Minutes'
+    options:
+      '1': Instant
+      '2': 0-30 Seconds
+      '3': 0-1 Minutes
+      '4': 0-12 Hours
+      '5': 2-3 Days
+      '6': 1-2 Weeks
+  sandbox.ZombieLore.Cognition:
+    label: Cognition
+    group: Sandbox Rules / Zombies
+    help: 'Controls zombie pathfinding intelligence. Default: Basic Navigation'
+    options:
+      '1': Navigate + Use Doors
+      '2': Navigate
+      '3': Basic Navigation
+      '4': Random
+  sandbox.ZombieLore.DoorOpeningPercentage:
+    label: Random Door Opening Chance
+    group: Sandbox Rules / Zombies
+    help: 'Min: 0, Max: 100, Default: 0'
+  sandbox.ZombieLore.CrawlUnderVehicle:
+    label: Crawl Under Vehicles
+    group: Sandbox Rules / Zombies
+    help: 'Controls how often zombies can crawl under vehicles. Default: Often'
+    options:
+      '1': Never
+      '2': Very Rare
+      '3': Rare
+      '4': Sometimes
+      '5': Often
+      '6': Very High
+      '7': All
+  sandbox.ZombieLore.Memory:
+    label: Memory
+    group: Sandbox Rules / Zombies
+    help: 'How long zombies remember players after seeing or hearing them. Default: Normal'
+    options:
+      '1': Long
+      '2': Normal
+      '3': Short
+      '4': None
+      '5': Random
+      '6': Random between Normal and None
+  sandbox.ZombieLore.Sight:
+    label: Sight
+    group: Sandbox Rules / Zombies
+    help: 'Controls zombie vision radius. Default: Random between Normal and Poor'
+    options:
+      '1': Eagle
+      '2': Healthy
+      '3': Poor
+      '4': Random
+      '5': Random between Normal and Poor
+  sandbox.ZombieLore.Hearing:
+    label: Hearing
+    group: Sandbox Rules / Zombies
+    help: 'Controls zombie hearing radius. Default: Random between Normal and Poor'
+    options:
+      '1': Pinpoint
+      '2': Healthy
+      '3': Poor
+      '4': Random
+      '5': Random between Normal and Poor
+  sandbox.ZombieLore.SpottedLogic:
+    label: New Stealth System
+    group: Sandbox Rules / Zombies
+    help: Enables the advanced stealth system, allowing you to hide behind vehicles and factoring in traits, weather, and
+      other conditions.
+  sandbox.ZombieLore.ThumpNoChasing:
+    label: Environmental Attacks
+    group: Sandbox Rules / Zombies
+    help: Allows zombies to attack doors and constructions while roaming, even without seeing or hearing a player.
+  sandbox.ZombieLore.ThumpOnConstruction:
+    label: Damage Construction
+    group: Sandbox Rules / Zombies
+    help: Controls whether zombies can destroy player constructions and defenses.
+  sandbox.ZombieLore.ActiveOnly:
+    label: Day/Night Active
+    group: Sandbox Rules / Zombies
+    help: 'Controls whether zombies are more active during the day or at night. Active zombies use the Speed setting; inactive
+      zombies are slower and tend not to chase. Default: Both'
+    options:
+      '1': Both
+      '2': Night
+      '3': Day
+  sandbox.ZombieLore.TriggerHouseAlarm:
+    label: Zombies Trigger House Alarms
+    group: Sandbox Rules / Zombies
+    help: Allows zombies to trigger burglar alarms when breaking through doors and windows.
+  sandbox.ZombieLore.ZombiesDragDown:
+    label: Drag Down
+    group: Sandbox Rules / Zombies
+    help: When enabled, multiple zombies attacking at once can drag you down and kill you depending on their strength.
+  sandbox.ZombieLore.ZombiesCrawlersDragDown:
+    label: Crawler Drag Down
+    group: Sandbox Rules / Zombies
+    help: Controls whether nearby crawling zombies increase the chance of being dragged down and killed by a group of zombies.
+  sandbox.ZombieLore.ZombiesFenceLunge:
+    label: Fence Lunge
+    group: Sandbox Rules / Zombies
+    help: When enabled, zombies climbing over obstacles will lunge at you if you are too close.
+  sandbox.ZombieLore.DisableFakeDead:
+    label: Fake Dead Reanimation
+    group: Sandbox Rules / Zombies
+    help: 'Controls whether some zombies that appear dead can reanimate and attack players. Default: Some zombies in the world
+      will pretend to be dead'
+    options:
+      '1': Some zombies in the world will pretend to be dead
+      '2': Some zombies in the world, as well as some you kill, can pretend to be dead
+      '3': Zombies will never pretend to be dead
+  sandbox.ZombieLore.ZombiesArmorFactor:
+    label: Zombie Armor Factor
+    group: Sandbox Rules / Zombies
+    help: 'Multiplier determining the effectiveness of armor worn by zombies. Min: 0.00, Max: 100.00, Default: 2.00'
+  sandbox.ZombieLore.ZombiesMaxDefense:
+    label: Zombie Max Defense
+    group: Sandbox Rules / Zombies
+    help: 'Maximum defense percentage that worn protective gear can grant to a zombie. Min: 0, Max: 100, Default: 85'
+  sandbox.ZombieLore.ChanceOfAttachedWeapon:
+    label: Chance of Attached Weapon
+    group: Sandbox Rules / Zombies
+    help: 'Percentage chance for zombies to spawn with a random attached weapon. Min: 0, Max: 100, Default: 6'
+  sandbox.ZombieLore.ZombiesFallDamage:
+    label: Zombie Fall Damage Multiplier
+    group: Sandbox Rules / Zombies
+    help: 'Multiplier for damage zombies take when falling from heights. Min: 0.00, Max: 100.00, Default: 1.00'
+  sandbox.ZombieLore.PlayerSpawnZombieRemoval:
+    label: Player Spawn Area
+    group: Sandbox Rules / Zombies
+    help: 'Zombies will not spawn in the player''s starting area. Default: Inside and around the building'
+    options:
+      '1': Inside and around the building
+      '2': Inside the building
+      '3': Inside the room
+      '4': Zombies can spawn anywhere
+  sandbox.ZombieConfig.PopulationMultiplier:
+    label: Population Multiplier
+    group: Sandbox Rules / Zombies
+    help: 'Set by the "Zombie Count" population option. 4.0 = Insane, 3.0 = Very High, 2.0 = High, 1.0 = Normal, 0.35 = Low,
+      0.0 = None. Min: 0.00, Max: 4.00, Default: 0.65'
+  sandbox.ZombieConfig.PopulationStartMultiplier:
+    label: Population Start Multiplier
+    group: Sandbox Rules / Zombies
+    help: 'Adjusts the desired zombie population at the start of the game. Min: 0.00, Max: 4.00, Default: 1.00'
+  sandbox.ZombieConfig.PopulationPeakMultiplier:
+    label: Population Peak Multiplier
+    group: Sandbox Rules / Zombies
+    help: 'Adjusts the desired zombie population on the peak day. Min: 0.00, Max: 4.00, Default: 1.50'
+  sandbox.ZombieConfig.PopulationPeakDay:
+    label: Population Peak Day
+    group: Sandbox Rules / Zombies
+    help: 'Number of days until zombie population reaches its peak. Min: 1, Max: 365, Default: 28'
+  sandbox.ZombieConfig.RespawnHours:
+    label: Respawn Hours
+    group: Sandbox Rules / Zombies
+    help: 'In-game hours that must pass before zombies can respawn in a cell. Set to 0 to disable respawning. Min: 0.00, Max:
+      8760.00, Default: 0.00'
+  sandbox.ZombieConfig.RespawnUnseenHours:
+    label: Respawn Unseen Hours
+    group: Sandbox Rules / Zombies
+    help: 'In-game hours a chunk must remain unseen before zombies can respawn in it. Min: 0.00, Max: 8760.00, Default: 0.00'
+  sandbox.ZombieConfig.RespawnMultiplier:
+    label: Respawn Multiplier
+    group: Sandbox Rules / Zombies
+    help: 'Fraction of a cell''s desired population that can respawn each Respawn Hours interval. Min: 0.00, Max: 1.00, Default:
+      0.00'
+  sandbox.ZombieConfig.RedistributeHours:
+    label: Redistribute Hours
+    group: Sandbox Rules / Zombies
+    help: 'In-game hours that must pass before zombies migrate to empty areas of the same cell. Set to 0 to disable migration.
+      Min: 0.00, Max: 8760.00, Default: 12.00'
+  sandbox.ZombieConfig.FollowSoundDistance:
+    label: Follow Sound Distance
+    group: Sandbox Rules / Zombies
+    help: 'Distance a zombie will try to walk toward the last sound it heard. Min: 10, Max: 1000, Default: 100'
+  sandbox.ZombieConfig.RallyGroupSize:
+    label: Rally Group Size
+    group: Sandbox Rules / Zombies
+    help: 'Size of groups zombies form when idle. Set to 0 to disable grouping. Groups do not form inside buildings or forest
+      zones. Min: 0, Max: 1000, Default: 20'
+  sandbox.ZombieConfig.RallyGroupSizeVariance:
+    label: Rally Group Size Variance
+    group: Sandbox Rules / Zombies
+    help: 'Percentage by which zombie group sizes can vary above or below the default. For example, a default size of 20 with
+      50% variance produces groups of 10-30. Min: 0, Max: 100, Default: 50'
+  sandbox.ZombieConfig.RallyTravelDistance:
+    label: Rally Travel Distance
+    group: Sandbox Rules / Zombies
+    help: 'Distance zombies travel to form groups when idle. Min: 5, Max: 50, Default: 20'
+  sandbox.ZombieConfig.RallyGroupSeparation:
+    label: Rally Group Separation
+    group: Sandbox Rules / Zombies
+    help: 'Distance between zombie groups. Min: 5, Max: 25, Default: 15'
+  sandbox.ZombieConfig.RallyGroupRadius:
+    label: Rally Group Radius
+    group: Sandbox Rules / Zombies
+    help: 'How close members of a group stay to the group''s leader. Min: 1, Max: 10, Default: 3'
+  sandbox.ZombieConfig.ZombiesCountBeforeDelete:
+    label: Zombie Count Before Delete
+    group: Sandbox Rules / Zombies
+    help: 'Maximum number of tracked zombies before automatic cleanup. Set to 0 to disable cleanup. Default value of 300 is
+      strongly recommended; higher values or 0 may cause severe performance issues. Reproduce issues with default settings
+      before reporting bugs. Min: 0, Max: 5000, Default: 300'
+  sandbox.HoursForLootRespawn:
+    label: Hours for Loot Respawn
+    group: Sandbox Rules / Loot
+    help: 'When greater than 0, containers in towns and trailer parks respawn loot after this many hours. A container must
+      be looted at least once first. Respawning is unaffected by visibility or subsequent looting. Min: 0, Max: 2147483647,
+      Default: 0'
+  sandbox.SeenHoursPreventLootRespawn:
+    label: Loot Seen Prevent Hours
+    group: Sandbox Rules / Loot
+    help: 'When greater than 0, loot will not respawn in zones visited within this many hours. Min: 0, Max: 2147483647, Default:
+      0'
+  sandbox.MaxItemsForLootRespawn:
+    label: Max Items for Loot Respawn
+    group: Sandbox Rules / Loot
+    help: 'Containers with this many or more items will not respawn loot. Min: 0, Max: 2147483647, Default: 5'
+  sandbox.ConstructionPreventsLootRespawn:
+    label: Construction Prevents Loot Respawn
+    group: Sandbox Rules / Loot
+    help: Items will not respawn in buildings that players have barricaded or built in.
+  sandbox.MaximumLooted:
+    label: Maximum Looted Building Chance
+    group: Sandbox Rules / Loot
+    help: 'Chance that any building is already looted when discovered. Check "Advanced" below to enter a custom value. Min:
+      0, Max: 200, Default: 25'
+  sandbox.DaysUntilMaximumLooted:
+    label: Days Until Maximum Looted Building Chance
+    group: Sandbox Rules / Loot
+    help: 'Days required to reach the maximum looted building chance. Min: 0, Max: 3650, Default: 90'
+  sandbox.RuralLooted:
+    label: Rural Building Looted Chance Multiplier
+    group: Sandbox Rules / Loot
+    help: 'Multiplier for the chance that a rural building is already looted when discovered. Check "Advanced" below to enter
+      a custom value. Min: 0.00, Max: 2.00, Default: 0.50'
+  sandbox.MaximumDiminishedLoot:
+    label: Maximum Diminished Loot Percentage
+    group: Sandbox Rules / Loot
+    help: 'Maximum percentage of loot that will fail to spawn once the maximum diminished loot day is reached. Check "Advanced"
+      below to set an exact percentage. Min: 0, Max: 100, Default: 20'
+  sandbox.DaysUntilMaximumDiminishedLoot:
+    label: Days Until Maximum Diminished Loot
+    group: Sandbox Rules / Loot
+    help: 'Days required to reach maximum diminished loot. Min: 0, Max: 3650, Default: 3650'
+  sandbox.MaximumLootedBuildingRooms:
+    label: Maximum Looted Building Rooms
+    group: Sandbox Rules / Loot
+    help: 'Buildings with more rooms than this value will not spawn pre-looted. Min: 0, Max: 200, Default: 50'
+  sandbox.FoodLootNew:
+    label: Fresh Food
+    group: Sandbox Rules / Loot
+    help: 'All food items that can spoil. Min: 0.00, Max: 4.00, Default: 0.80'
+  sandbox.CannedFoodLootNew:
+    label: Canned Food
+    group: Sandbox Rules / Loot
+    help: 'Canned and dried food, and beverages. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.WeaponLootNew:
+    label: Melee Weapons
+    group: Sandbox Rules / Loot
+    help: 'Weapons that do not belong to other categories. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.RangedWeaponLootNew:
+    label: Ranged Weapons
+    group: Sandbox Rules / Loot
+    help: 'Also includes weapon attachments. Min: 0.00, Max: 4.00, Default: 1.20'
+  sandbox.AmmoLootNew:
+    label: Ammo
+    group: Sandbox Rules / Loot
+    help: 'Loose ammunition, ammo boxes, and magazines. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.MedicalLootNew:
+    label: Medical
+    group: Sandbox Rules / Loot
+    help: 'Medicine, bandages, and first-aid supplies. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.SurvivalGearsLootNew:
+    label: Survival Essentials
+    group: Sandbox Rules / Loot
+    help: 'Fishing rods, tents, camping gear, and similar items. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.MechanicsLootNew:
+    label: Mechanics
+    group: Sandbox Rules / Loot
+    help: 'Vehicle parts and tools required to install them. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.SkillBookLoot:
+    label: Skill Books
+    group: Sandbox Rules / Loot
+    help: 'Books that provide XP multipliers. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.RecipeResourceLoot:
+    label: Recipe Books
+    group: Sandbox Rules / Loot
+    help: 'Books and magazines that teach recipes. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.LiteratureLootNew:
+    label: Other Literature
+    group: Sandbox Rules / Loot
+    help: 'Other readable items, including books, flyers, and newspapers. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.ClothingLootNew:
+    label: Clothing
+    group: Sandbox Rules / Loot
+    help: 'All wearable items that are not containers. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.ContainerLootNew:
+    label: Backpacks
+    group: Sandbox Rules / Loot
+    help: 'Backpacks and other wearable or equippable containers, such as cases. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.KeyLootNew:
+    label: Keys
+    group: Sandbox Rules / Loot
+    help: 'Building and vehicle keys, key rings, and locks. Min: 0.00, Max: 4.00, Default: 0.40'
+  sandbox.MediaLootNew:
+    label: Media
+    group: Sandbox Rules / Loot
+    help: 'VHS tapes and CDs. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.MementoLootNew:
+    label: Mementos
+    group: Sandbox Rules / Loot
+    help: 'Trinkets, plushies, and other collectible mementos such as photos. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.CookwareLootNew:
+    label: Cookware
+    group: Sandbox Rules / Loot
+    help: 'Items used for cooking, including those that double as weapons (such as knives). Excludes food. Includes both functional
+      and non-functional items. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.MaterialLootNew:
+    label: Materials
+    group: Sandbox Rules / Loot
+    help: 'Items and weapons used for crafting or building. General category excluding tools and items in other categories
+      such as cookware or medical supplies. Min: 0.00, Max: 4.00, Default: 0.60'
+  sandbox.FarmingLootNew:
+    label: Farming
+    group: Sandbox Rules / Loot
+    help: 'Items and tools used for plant and animal farming, such as seeds, trowels, and shovels. Min: 0.00, Max: 4.00, Default:
+      0.60'
+  sandbox.ToolLootNew:
+    label: Tools
+    group: Sandbox Rules / Loot
+    help: 'Items and weapons classified as tools, excluding those in other categories such as mechanics or farming. Min: 0.00,
+      Max: 4.00, Default: 0.60'
+  sandbox.OtherLootNew:
+    label: Other
+    group: Sandbox Rules / Loot
+    help: 'All remaining items. Also affects foraging in town and road zones. Min: 0.00, Max: 4.00, Default: 0.80'
+  sandbox.GeneratorSpawning:
+    label: Generator Spawning
+    group: Sandbox Rules / Loot
+    help: 'Increases or decreases the chance for electrical generators to spawn on the map. Default: Often'
+    options:
+      '1': Extremely Rare
+      '2': Rare
+      '3': Occasionally
+      '4': Often
+      '5': Very Often
+      '6': Common
+      '7': Abundant
+  sandbox.LootItemRemovalList:
+    label: Loot Item Removal List
+    group: Sandbox Rules / Loot
+    help: Comma-separated list of item types that will not spawn as regular loot.
+  sandbox.RemoveStoryLoot:
+    label: Remove Story Loot
+    group: Sandbox Rules / Loot
+    help: When enabled, items on the Loot Item Removal List or with rarity set to None will not spawn in randomized world
+      stories.
+  sandbox.RemoveZombieLoot:
+    label: Remove Zombie Loot
+    group: Sandbox Rules / Loot
+    help: When enabled, items on the Loot Item Removal List or with rarity set to None will not spawn worn by or attached
+      to zombies.
+  sandbox.RollsMultiplier:
+    label: Loot Rolls Multiplier [!]
+    group: Sandbox Rules / Loot
+    help: '[!] Changing this setting is not recommended. [!] Adjusts the number of rolls made on loot tables when spawning
+      items. Will not reduce rolls below 1. High values may negatively impact performance. Strongly recommended to leave unchanged.
+      Min: 0.10, Max: 100.00...'
+  sandbox.ZombiePopLootEffect:
+    label: Zombie Pop Loot Effect
+    group: Sandbox Rules / Loot
+    help: 'When greater than 0, loot spawns scale up based on nearby zombie density, multiplied by this value. Min: 0, Max:
+      20, Default: 0'
+  sandbox.WaterShutModifier:
+    label: Water Shutoff
+    group: Sandbox Rules / World
+    help: 'Days after the default start date (July 9, 1993) until plumbed fixtures (such as sinks) stop providing infinite
+      water. Min: -1, Max: 2147483647, Default: 14'
+  sandbox.ElecShutModifier:
+    label: Electricity Shutoff
+    group: Sandbox Rules / World
+    help: 'Days after the default start date (July 9, 1993) until world electricity shuts off permanently. Min: -1, Max: 2147483647,
+      Default: 14'
+  sandbox.AlarmDecay:
+    label: House Alarm Battery Decay
+    group: Sandbox Rules / World
+    help: 'How long house alarm batteries keep alarms functioning after power shutoff. Default: 0-30 Days'
+    options:
+      '1': Instant
+      '2': 0-30 Days
+      '3': 0-2 Months
+      '4': 0-6 Months
+      '5': 0-1 Year
+      '6': 0-5 Years
+  sandbox.Alarm:
+    label: House Alarms Frequency
+    group: Sandbox Rules / World
+    help: 'Likelihood of triggering a burglar alarm when breaking into a house. Default: Occasionally'
+    options:
+      '1': None
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.LockedHouses:
+    label: Locked Houses Frequency
+    group: Sandbox Rules / World
+    help: 'Determines how frequently house doors and windows spawn locked. Default: Very Often'
+    options:
+      '1': None
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.FireSpread:
+    label: Fire Spread
+    group: Sandbox Rules / World
+    help: Controls whether fire spreads once started.
+  sandbox.AllowExteriorGenerator:
+    label: Generators Work Exterior
+    group: Sandbox Rules / World
+    help: When enabled, generators work on exterior tiles, allowing power to things like gas pumps.
+  sandbox.GeneratorTileRange:
+    label: Generator Tile Range
+    group: Sandbox Rules / World
+    help: 'Min: 1, Max: 100, Default: 20'
+  sandbox.GeneratorVerticalPowerRange:
+    label: Generator Vertical Power Range
+    group: Sandbox Rules / World
+    help: 'Number of floors above and below that a generator can power. Min: 1, Max: 15, Default: 3'
+  sandbox.FuelStationGasInfinite:
+    label: Infinite Gas Station Fuel
+    group: Sandbox Rules / World
+    help: When enabled, gas stations never run out of fuel.
+  sandbox.FuelStationGasMin:
+    label: Initial Gas Station Min Fuel
+    group: Sandbox Rules / World
+    help: 'Minimum amount of fuel gas stations can spawn with. Check "Advanced" below to enter a custom value. Min: 0.00,
+      Max: 1.00, Default: 0.00'
+  sandbox.FuelStationGasMax:
+    label: Initial Gas Station Max Fuel
+    group: Sandbox Rules / World
+    help: 'Maximum amount of fuel gas stations can spawn with. Check "Advanced" below to enter a custom value. Min: 0.00,
+      Max: 1.00, Default: 0.80'
+  sandbox.FuelStationGasEmptyChance:
+    label: Initial Gas Station Empty Chance
+    group: Sandbox Rules / World
+    help: 'Percentage chance that an individual gas station spawns with no fuel. Min: 0, Max: 100, Default: 20'
+  sandbox.LightBulbLifespan:
+    label: Light Bulb Lifespan
+    group: Sandbox Rules / World
+    help: 'Higher values make light bulbs last longer before burning out. Set to 0 for infinite lifespan. Does not affect
+      vehicle lights. Min: 0.00, Max: 1000.00, Default: 2.00'
+  sandbox.FoodRotSpeed:
+    label: Food Spoilage
+    group: Sandbox Rules / World
+    help: 'Determines how fast food spoils inside or outside a refrigerator. Default: Normal'
+    options:
+      '1': Very Fast
+      '2': Fast
+      '3': Healthy
+      '4': Slow
+      '5': Very Slow
+  sandbox.FridgeFactor:
+    label: Refrigeration Effectiveness
+    group: Sandbox Rules / World
+    help: 'Determines how effective refrigerators are at preserving food. Default: Normal'
+    options:
+      '1': Very Low
+      '2': Low
+      '3': Healthy
+      '4': High
+      '5': Very High
+      '6': No Spoilage
+  sandbox.DaysForRottenFoodRemoval:
+    label: Rotten Food Removal
+    group: Sandbox Rules / World
+    help: 'In-game days before rotten food is removed from the map. Set to -1 to never remove rotten food. Min: -1, Max: 2147483647,
+      Default: -1'
+  sandbox.WorldItemRemovalList:
+    label: World Item Removal List
+    group: Sandbox Rules / World
+    help: Comma-separated list of item types removed after the duration set in Hours for Removal List.
+  sandbox.HoursForWorldItemRemoval:
+    label: Hours for Removal List
+    group: Sandbox Rules / World
+    help: 'Hours an item can remain on the ground before removal on the next load of that map area. Set to 0 to disable item
+      removal. Min: 0.00, Max: 2147483647.00, Default: 24.00'
+  sandbox.ItemRemovalListBlacklistToggle:
+    label: Removal List as Whitelist
+    group: Sandbox Rules / World
+    help: When enabled, any item not in the World Item Removal List will be removed.
+  sandbox.Basement.SpawnFrequency:
+    label: Basement Spawn Frequency
+    group: Sandbox Rules / World
+    help: 'How frequently basements generate in randomized locations. Default: Sometimes'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Sometimes
+      '5': Often
+      '6': Very Often
+      '7': Always
+  sandbox.MaximumFireFuelHours:
+    label: Max Fire Fuel Hours
+    group: Sandbox Rules / World
+    help: 'Maximum hours of fuel that can be added to campfires, wood stoves, and similar fires. Min: 1, Max: 168, Default:
+      8'
+  sandbox.NightDarkness:
+    label: Darkness During Night
+    group: Sandbox Rules / Nature
+    help: 'Ambient light level at night. Default: Normal'
+    options:
+      '1': Pitch Black
+      '2': Dark
+      '3': Healthy
+      '4': Bright
+  sandbox.Temperature:
+    label: Temperature
+    group: Sandbox Rules / Nature
+    help: 'Overall map temperature. Default: Normal'
+    options:
+      '1': Very Cold
+      '2': Cold
+      '3': Healthy
+      '4': Hot
+      '5': Very Hot
+  sandbox.Rain:
+    label: Rain
+    group: Sandbox Rules / Nature
+    help: 'Frequency of rainfall. Default: Normal'
+    options:
+      '1': Very Dry
+      '2': Dry
+      '3': Healthy
+      '4': Rainy
+      '5': Very Rainy
+  sandbox.MaxFogIntensity:
+    label: Fog Intensity
+    group: Sandbox Rules / Nature
+    help: 'Maximum intensity of fog. Default: Normal'
+    options:
+      '1': Healthy
+      '2': Moderate
+      '3': Light
+      '4': None
+  sandbox.MaxRainFxIntensity:
+    label: Max Rain FX Intensity
+    group: Sandbox Rules / Nature
+    help: 'Maximum visual intensity of rainfall. Default: Normal'
+    options:
+      '1': Healthy
+      '2': Moderate
+      '3': Light
+  sandbox.ErosionSpeed:
+    label: Erosion Speed
+    group: Sandbox Rules / Nature
+    help: 'Days until erosion (vines, tall grass, saplings, etc.) reaches full growth. Default: Slow (200 Days)'
+    options:
+      '1': Very Fast (20 Days)
+      '2': Fast (50 Days)
+      '3': Normal (100 Days)
+      '4': Slow (200 Days)
+      '5': Very Slow (500 Days)
+  sandbox.ErosionDays:
+    label: Erosion Days
+    group: Sandbox Rules / Nature
+    help: 'Days until erosion reaches 100%. Set to -1 to disable growth, or 0 to use the Erosion Speed setting. Maximum 36,500
+      (~100 years). Min: -1, Max: 36500, Default: 0'
+  sandbox.FarmingSpeedNew:
+    label: Plant Growth Speed
+    group: Sandbox Rules / Nature
+    help: 'Speed at which crops grow. Min: 0.10, Max: 100.00, Default: 1.00'
+  sandbox.CompostTime:
+    label: Compost Time
+    group: Sandbox Rules / Nature
+    help: 'Time required for food to break down in a composter. Default: 2 Weeks'
+    options:
+      '1': 1 Week
+      '2': 2 Weeks
+      '3': 3 Weeks
+      '4': 4 Weeks
+      '5': 6 Weeks
+      '6': 8 Weeks
+      '7': 10 Weeks
+      '8': 12 Weeks
+  sandbox.FishAbundance:
+    label: Fish Abundance
+    group: Sandbox Rules / Nature
+    help: 'Abundance of fish in rivers and lakes. Default: Poor'
+    options:
+      '1': Very Poor
+      '2': Poor
+      '3': Normal
+      '4': Abundant
+      '5': Very Abundant
+  sandbox.NatureAbundance:
+    label: Nature's Abundance
+    group: Sandbox Rules / Nature
+    help: 'Affects the difficulty of fishing and foraging. Default: Normal'
+    options:
+      '1': Very Poor
+      '2': Poor
+      '3': Healthy
+      '4': Abundant
+      '5': Very Abundant
+  sandbox.PlantResilience:
+    label: Plant Resilience
+    group: Sandbox Rules / Nature
+    help: 'Affects how much water crops lose per day and their resistance to disease. Default: Normal'
+    options:
+      '1': Very High
+      '2': High
+      '3': Healthy
+      '4': Low
+      '5': Very Low
+  sandbox.FarmingAmountNew:
+    label: Plant Abundance
+    group: Sandbox Rules / Nature
+    help: 'Affects the yield when harvesting crops. Min: 0.10, Max: 10.00, Default: 1.00'
+  sandbox.KillInsideCrops:
+    label: Indoor Crops Die
+    group: Sandbox Rules / Nature
+    help: When enabled, player-planted crops and herbs inside buildings will die. Does not affect houseplants.
+  sandbox.PlantGrowingSeasons:
+    label: Plant Growing Seasons
+    group: Sandbox Rules / Nature
+    help: When enabled, crop growth is affected by the seasons.
+  sandbox.PlaceDirtAboveground:
+    label: Non-Ground Farming [!]
+    group: Sandbox Rules / Nature
+    help: '[!] Changing this setting is not recommended and may cause performance issues. [!] When enabled, dirt can be placed
+      and farmed above or below ground level.'
+  sandbox.EnableSnowOnGround:
+    label: Enable Snow on Ground
+    group: Sandbox Rules / Nature
+    help: When disabled, snow will not accumulate on the ground, though it will still appear on vegetation and roofs.
+  sandbox.EnableTaintedWaterText:
+    label: Enable Tainted Water Tooltip
+    group: Sandbox Rules / Nature
+    help: When disabled, tainted water will not display a warning indicator.
+  sandbox.MaximumRatIndex:
+    label: Maximum Pest Index
+    group: Sandbox Rules / Nature
+    help: 'Controls the frequency and intensity of pests such as rats in infested buildings. Min: 0, Max: 50, Default: 25'
+  sandbox.DaysUntilMaximumRatIndex:
+    label: Days Until Maximum Pest Index
+    group: Sandbox Rules / Nature
+    help: 'Days required to reach the maximum pest index. Min: 0, Max: 365, Default: 90'
+  sandbox.ClayLakeChance:
+    label: Clay Chance - Lakes
+    group: Sandbox Rules / Nature
+    help: 'Chance for dirt tiles to convert into clay tiles near lakes. Min: 0.00, Max: 1.00, Default: 0.05'
+  sandbox.ClayRiverChance:
+    label: Clay Chance - Rivers
+    group: Sandbox Rules / Nature
+    help: 'Chance for dirt tiles to convert into clay tiles near rivers. Min: 0.00, Max: 1.00, Default: 0.05'
+  sandbox.Helicopter:
+    label: Helicopter
+    group: Sandbox Rules / Meta Events
+    help: 'How regularly helicopters pass over the event zone. Default: Once'
+    options:
+      '1': Never
+      '2': Once
+      '3': Occasionally
+      '4': Often
+  sandbox.MetaEvent:
+    label: Meta Event
+    group: Sandbox Rules / Meta Events
+    help: 'How often zombie-attracting meta events such as distant gunshots occur. Default: Occasionally'
+    options:
+      '1': Never
+      '2': Occasionally
+      '3': Often
+  sandbox.SleepingEvent:
+    label: Sleeping Event
+    group: Sandbox Rules / Meta Events
+    help: 'Controls nighttime meta events while players sleep. Default: Never'
+    options:
+      '1': Never
+      '2': Occasionally
+      '3': Often
+  sandbox.GeneratorFuelConsumption:
+    label: Generator Fuel Consumption
+    group: Sandbox Rules / Meta Events
+    help: 'Controls how much fuel generators consume per hour. Min: 0.00, Max: 100.00, Default: 0.10'
+  sandbox.SurvivorHouseChance:
+    label: Randomized House Chance
+    group: Sandbox Rules / Meta Events
+    help: 'Increases or decreases the chance of discovering randomized safehouses on the map, such as burnt houses, loot stashes,
+      or survivor corpses. Default: Rare'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+      '7': Always
+  sandbox.VehicleStoryChance:
+    label: Randomized Vehicle Stories Chance
+    group: Sandbox Rules / Meta Events
+    help: 'Chance of spawning road events such as police barricades. Default: Rare'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+      '7': Always
+  sandbox.ZoneStoryChance:
+    label: Randomized Zone Stories Chance
+    group: Sandbox Rules / Meta Events
+    help: 'Chance of spawning zone-specific events such as forest campsites. Default: Rare'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+      '7': Always
+  sandbox.AnnotatedMapChance:
+    label: Annotated Map Chance
+    group: Sandbox Rules / Meta Events
+    help: 'Controls how often looted maps contain annotations left by deceased survivors. Default: Occasionally'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.HoursForCorpseRemoval:
+    label: Time Before Corpse Removal
+    group: Sandbox Rules / Meta Events
+    help: 'In-game hours before zombie corpses are removed. Min: -1.00, Max: 2147483647.00, Default: 216.00'
+  sandbox.DecayingCorpseHealthImpact:
+    label: Decaying Corpse Health Impact
+    group: Sandbox Rules / Meta Events
+    help: 'Controls the impact of nearby decaying corpses on player health and mood. Default: Normal'
+    options:
+      '1': None
+      '2': Low
+      '3': Normal
+      '4': High
+      '5': Insane
+  sandbox.ZombieHealthImpact:
+    label: Living Zombie Health Impact
+    group: Sandbox Rules / Meta Events
+    help: Controls whether nearby living zombies have the same health and mood impact as decaying corpses.
+  sandbox.BloodLevel:
+    label: Blood Level
+    group: Sandbox Rules / Meta Events
+    help: 'Amount of blood splattered on floors and walls. Default: Normal'
+    options:
+      '1': None
+      '2': Low
+      '3': Normal
+      '4': High
+      '5': Ultra Gore
+  sandbox.BloodSplatLifespanDays:
+    label: Days Until Blood Removal
+    group: Sandbox Rules / Meta Events
+    help: 'Days before old blood splatters are removed when chunks load. Set to 0 so blood never disappears. Min: 0, Max:
+      365, Default: 0'
+  sandbox.MaggotSpawn:
+    label: Maggot Spawn
+    group: Sandbox Rules / Meta Events
+    help: 'Controls where maggots can spawn around corpses. Default: In and Around Bodies'
+    options:
+      '1': In and Around Bodies
+      '2': In Bodies Only
+      '3': Never
+  sandbox.MetaKnowledge:
+    label: Media Display Mode
+    group: Sandbox Rules / Meta Events
+    help: 'Determines whether unwatched or unread media content is shown in full, displayed as "???", or completely hidden.
+      Default: Hidden'
+    options:
+      '1': Show All
+      '2': Show as ???
+      '3': Hidden
+  sandbox.DayNightCycle:
+    label: Day/Night Cycle
+    group: Sandbox Rules / Meta Events
+    help: 'Controls whether in-game time progresses naturally or stays in endless day or night. Default: Normal Cycle'
+    options:
+      '1': Normal Cycle
+      '2': Endless Day
+      '3': Endless Night
+  sandbox.ClimateCycle:
+    label: Climate Cycle
+    group: Sandbox Rules / Meta Events
+    help: 'Controls whether weather changes dynamically or remains fixed. Default: Normal Climate'
+    options:
+      '1': Normal Climate
+      '2': No Weather Changes
+      '3': Endless Rain
+      '4': Endless Storm
+      '5': Endless Snow
+      '6': Endless Blizzard
+  sandbox.FogCycle:
+    label: Fog Cycle
+    group: Sandbox Rules / Meta Events
+    help: 'Controls whether fog forms naturally, never appears, or persists indefinitely. Default: Normal Fog'
+    options:
+      '1': Normal Fog
+      '2': No Fog
+      '3': Endless Fog
+  sandbox.ZombieLore.FenceThumpersRequired:
+    label: Fence Thumpers Required
+    group: Sandbox Rules / Meta Events
+    help: 'Number of zombies required to break down tall fences. Min: -1, Max: 100, Default: 25'
+  sandbox.ZombieLore.FenceDamageMultiplier:
+    label: Fence Damage Multiplier
+    group: Sandbox Rules / Meta Events
+    help: 'Rate at which zombies damage tall fences. Min: 0.01, Max: 100.00, Default: 1.00'
+  sandbox.Map.AllowWorldMap:
+    label: Allow World Map
+    group: Sandbox Rules / Meta Events
+    help: Allow players to open and view the world map.
+  sandbox.Map.AllowMiniMap:
+    label: Allow Mini-Map
+    group: Sandbox Rules / Meta Events
+    help: Enable the in-game mini-map overlay.
+  sandbox.Map.MapAllKnown:
+    label: All Known On Start
+    group: Sandbox Rules / Meta Events
+    help: Reveal the entire world map when starting a new game.
+  sandbox.Map.MapNeedsLight:
+    label: Map Needs Light
+    group: Sandbox Rules / Meta Events
+    help: Require a light source to read the map.
+  sandbox.StatsDecrease:
+    label: Stats Decrease
+    group: Sandbox Rules / Character
+    help: 'How quickly hunger, thirst, and fatigue build up. Default: Normal'
+    options:
+      '1': Very Fast
+      '2': Fast
+      '3': Healthy
+      '4': Slow
+      '5': Very Slow
+  sandbox.EndRegen:
+    label: Endurance Regeneration
+    group: Sandbox Rules / Character
+    help: 'Controls how quickly endurance recovers. Default: Normal'
+    options:
+      '1': Very Fast
+      '2': Fast
+      '3': Healthy
+      '4': Slow
+      '5': Very Slow
+  sandbox.Nutrition:
+    label: Nutrition
+    group: Sandbox Rules / Character
+    help: Nutritional value of food affects the player's physical condition.
+  sandbox.StarterKit:
+    label: Starter Kit
+    group: Sandbox Rules / Character
+    help: Spawn with chips, a water bottle, school bag, baseball bat, and hammer.
+  sandbox.CharacterFreePoints:
+    label: Free Trait Points
+    group: Sandbox Rules / Character
+    help: 'Extra free trait points granted during character creation. Min: -100, Max: 100, Default: 0'
+  sandbox.ConstructionBonusPoints:
+    label: Player-Built Construction Strength
+    group: Sandbox Rules / Character
+    help: 'Gives player-built structures extra hit points so they better resist zombie damage. Default: Normal'
+    options:
+      '1': Very Low
+      '2': Low
+      '3': Healthy
+      '4': High
+      '5': Very High
+  sandbox.InjurySeverity:
+    label: Injury Severity
+    group: Sandbox Rules / Character
+    help: 'Controls the severity of injuries and how long they take to heal. Default: Normal'
+    options:
+      '1': Low
+      '2': Healthy
+      '3': High
+  sandbox.BoneFracture:
+    label: Bone Fracture
+    group: Sandbox Rules / Character
+    help: Enable or disable bone fractures from impacts, zombie attacks, and falls.
+  sandbox.MuscleStrainFactor:
+    label: Muscle Strain Factor
+    group: Sandbox Rules / Character
+    help: 'Multiplier for muscle strain from swinging weapons or carrying heavy loads. Min: 0.00, Max: 10.00, Default: 0.70'
+  sandbox.DiscomfortFactor:
+    label: Discomfort Factor
+    group: Sandbox Rules / Character
+    help: 'Multiplier applied to discomfort caused by worn items. Min: 0.00, Max: 10.00, Default: 0.80'
+  sandbox.WoundInfectionFactor:
+    label: Wound Infection Factor
+    group: Sandbox Rules / Character
+    help: 'When above zero, severe wound infections can deal damage. Min: 0.00, Max: 10.00, Default: 1.00'
+  sandbox.ClothingDegradation:
+    label: Clothing Degradation
+    group: Sandbox Rules / Character
+    help: 'Controls how quickly clothing degrades, gets dirty, and becomes bloodied. Default: Normal'
+    options:
+      '1': Disabled
+      '2': Slow
+      '3': Healthy
+      '4': Fast
+  sandbox.NoBlackClothes:
+    label: No Black Clothing
+    group: Sandbox Rules / Character
+    help: Prevents randomly tinted clothing from spawning nearly pitch-black.
+  sandbox.RearVulnerability:
+    label: Rear Vulnerability
+    group: Sandbox Rules / Character
+    help: 'Chance of being bitten when attacked from behind by a zombie. Default: High'
+    options:
+      '1': Low
+      '2': Medium
+      '3': High
+  sandbox.MultiHitZombies:
+    label: Weapon Multi Hit
+    group: Sandbox Rules / Character
+    help: Allows certain melee weapons to strike multiple zombies in a single swing.
+  sandbox.FirearmUseDamageChance:
+    label: Firearm Use Damage Chance
+    group: Sandbox Rules / Character
+    help: 'Replaces hit-chance calculations with damage-chance mechanics, prioritizing player aim. Default: Zombies Only'
+    options:
+      '1': Disabled
+      '2': Zombies Only
+      '3': All Targets
+  sandbox.FirearmNoiseMultiplier:
+    label: Firearm Noise Multiplier
+    group: Sandbox Rules / Character
+    help: 'Multiplier for the distance at which zombies hear gunshots. Min: 0.20, Max: 2.00, Default: 1.00'
+  sandbox.FirearmJamMultiplier:
+    label: Firearm Jam Multiplier
+    group: Sandbox Rules / Character
+    help: 'Multiplier for firearm jam chance. Set to 0 to disable jamming. Min: 0.00, Max: 10.00, Default: 1.00'
+  sandbox.FirearmMoodleMultiplier:
+    label: Firearm Moodle Multiplier
+    group: Sandbox Rules / Character
+    help: 'Multiplier for how moodles affect aiming accuracy. Set to 0 to disable moodle penalties. Min: 0.00, Max: 10.00,
+      Default: 1.00'
+  sandbox.FirearmWeatherMultiplier:
+    label: Firearm Weather Multiplier
+    group: Sandbox Rules / Character
+    help: 'Multiplier for how weather (wind, rain, and fog) affects aiming accuracy. Set to 0 to disable weather penalties.
+      Min: 0.00, Max: 10.00, Default: 1.00'
+  sandbox.FirearmHeadGearEffect:
+    label: Firearm Head Gear Effect
+    group: Sandbox Rules / Character
+    help: When enabled, headgear such as welding masks reduces aiming accuracy.
+  sandbox.AttackBlockMovements:
+    label: Melee Movement Disruption
+    group: Sandbox Rules / Character
+    help: Disable to walk unimpeded while performing melee attacks.
+  sandbox.AllClothesUnlocked:
+    label: All Clothing Unlocked
+    group: Sandbox Rules / Character
+    help: Unlock all clothing options during character creation.
+  sandbox.EnablePoisoning:
+    label: Enable Poisoning
+    group: Sandbox Rules / Character
+    help: 'Controls whether poisoned food is enabled. Default: Enabled'
+    options:
+      '1': Enable
+      '2': Close
+      '3': Disable Bleach Poisoning Only
+  sandbox.LiteratureCooldown:
+    label: Literature Cooldown
+    group: Sandbox Rules / Character
+    help: 'Days before a character can benefit again from previously read literature. Min: 1, Max: 365, Default: 45'
+  sandbox.NegativeTraitsPenalty:
+    label: Negative Traits Penalty
+    group: Sandbox Rules / Character
+    help: 'Reduces bonus trait points gained when selecting multiple negative traits. Default: None'
+    options:
+      '1': None
+      '2': -1 Point Every 3 Negative Traits
+      '3': -1 Point Every 2 Negative Traits
+      '4': -1 Point per Negative Trait After the First
+  sandbox.MinutesPerPage:
+    label: Minutes Per Page
+    group: Sandbox Rules / Character
+    help: 'In-game minutes required to read each page of a book. Min: 0.00, Max: 60.00, Default: 2.00'
+  sandbox.LevelForDismantleXPCutoff:
+    label: Disassembly XP Cutoff Level
+    group: Sandbox Rules / Character
+    help: 'At or above this level, disassembling furniture stops granting skill XP. Does not apply to Electrical. Min: 0,
+      Max: 10, Default: 0'
+  sandbox.LevelForMediaXPCutoff:
+    label: Media XP Cutoff Level
+    group: Sandbox Rules / Character
+    help: 'At or above this level, TV, VHS tapes, and other media stop granting skill XP. Min: 0, Max: 10, Default: 3'
+  sandbox.EasyClimbing:
+    label: Easy Climbing
+    group: Sandbox Rules / Character
+    help: Disables the chance of failing when climbing sheet ropes or vaulting walls.
+  sandbox.SeeNotLearntRecipe:
+    label: See Unlearned Recipes
+    group: Sandbox Rules / Character
+    help: View any craftable recipe even without reading its recipe magazine.
+  sandbox.MultiplierConfig.Global:
+    label: Global XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which all skills level up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.GlobalToggle:
+    label: Use Global XP Multiplier
+    group: Sandbox Rules / Character
+    help: Apply the Global XP Multiplier to all skills.
+  sandbox.MultiplierConfig.Fitness:
+    label: Fitness XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Fitness levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Strength:
+    label: Strength XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Strength levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Sprinting:
+    label: Sprinting XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Sprinting levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Lightfoot:
+    label: Lightfooted XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Lightfooted levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Nimble:
+    label: Nimble XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Nimble levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Sneak:
+    label: Sneaking XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Sneaking levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Axe:
+    label: Axe XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Axe levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Blunt:
+    label: Long Blunt XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Long Blunt levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.SmallBlunt:
+    label: Short Blunt XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Short Blunt levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.LongBlade:
+    label: Long Blade XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Long Blade levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.SmallBlade:
+    label: Short Blade XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Short Blade levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Spear:
+    label: Spear XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Spear levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Maintenance:
+    label: Maintenance XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Maintenance levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Farming:
+    label: Farming XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Farming levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Husbandry:
+    label: Animal Care XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Animal Care levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Woodwork:
+    label: Carpentry XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Carpentry levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Carving:
+    label: Carving XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Carving levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Cooking:
+    label: Cooking XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Cooking levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Electricity:
+    label: Electrical XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Electrical levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Doctor:
+    label: First Aid XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which First Aid levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.FlintKnapping:
+    label: Knapping XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Knapping levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Masonry:
+    label: Masonry XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Masonry levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Mechanics:
+    label: Mechanics XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Mechanics levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Blacksmith:
+    label: Blacksmithing XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Blacksmithing levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Pottery:
+    label: Pottery XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Pottery levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Tailoring:
+    label: Tailoring XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Tailoring levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.MetalWelding:
+    label: Welding XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Welding levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Aiming:
+    label: Aiming XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Aiming levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Reloading:
+    label: Reloading XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Reloading levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Fishing:
+    label: Fishing XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Fishing levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.PlantScavenging:
+    label: Foraging XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Foraging levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Tracking:
+    label: Tracking XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Tracking levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Trapping:
+    label: Trapping XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Trapping levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Butchering:
+    label: Butchering XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Butchering levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.MultiplierConfig.Glassmaking:
+    label: Glassmaking XP Multiplier
+    group: Sandbox Rules / Character
+    help: 'Rate at which Glassmaking levels up. Min: 0.00, Max: 1000.00, Default: 1.00'
+  sandbox.EnableVehicles:
+    label: Enable Vehicles
+    group: Sandbox Rules / Vehicles
+    help: Allow vehicles to spawn in the world.
+  sandbox.VehicleEasyUse:
+    label: Easy Mode
+    group: Sandbox Rules / Vehicles
+    help: Controls whether vehicles are unlocked, start without keys, and similar restrictions.
+  sandbox.RecentlySurvivorVehicles:
+    label: Recent Survivor Vehicles
+    group: Sandbox Rules / Vehicles
+    help: 'Controls whether players can discover vehicles maintained after the outbreak began. Default: Low'
+    options:
+      '1': None
+      '2': Low
+      '3': Normal
+      '4': High
+  sandbox.ZombieAttractionMultiplier:
+    label: Zombie Attraction Multiplier
+    group: Sandbox Rules / Vehicles
+    help: 'Multiply or reduce overall engine loudness. Min: 0.00, Max: 100.00, Default: 1.00'
+  sandbox.CarSpawnRate:
+    label: Car Spawn Rate
+    group: Sandbox Rules / Vehicles
+    help: 'How frequently vehicles spawn across the map. Default: Low'
+    options:
+      '1': None
+      '2': Very Low
+      '3': Low
+      '4': Normal
+      '5': High
+  sandbox.ChanceHasGas:
+    label: Chance Has Gas
+    group: Sandbox Rules / Vehicles
+    help: 'Chance of finding vehicles with fuel in the tank. Default: Normal'
+    options:
+      '1': Low
+      '2': Normal
+      '3': High
+  sandbox.InitialGas:
+    label: Initial Gas
+    group: Sandbox Rules / Vehicles
+    help: 'How full fuel tanks are in discovered vehicles. Default: Low'
+    options:
+      '1': Very Low
+      '2': Low
+      '3': Normal
+      '4': High
+      '5': Very High
+      '6': Full
+  sandbox.CarGasConsumption:
+    label: Car Gas Consumption
+    group: Sandbox Rules / Vehicles
+    help: 'Vehicle fuel consumption rate. Min: 0.00, Max: 100.00, Default: 1.00'
+  sandbox.LockedCar:
+    label: Locked Frequency
+    group: Sandbox Rules / Vehicles
+    help: 'Chance that discovered vehicles are locked. Default: Sometimes'
+    options:
+      '1': None
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.CarGeneralCondition:
+    label: General Condition
+    group: Sandbox Rules / Vehicles
+    help: 'Overall condition of vehicles found on the map. Default: Normal'
+    options:
+      '1': Very Poor
+      '2': Poor
+      '3': Normal
+      '4': Good
+      '5': Very Good
+  sandbox.TrafficJam:
+    label: Car Wreck Congestion
+    group: Sandbox Rules / Vehicles
+    help: Enable or disable traffic jams and wrecks spawning on main roads.
+  sandbox.CarAlarm:
+    label: Car Alarms Frequency
+    group: Sandbox Rules / Vehicles
+    help: 'Chance of finding vehicles equipped with alarms. Default: Rare'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.PlayerDamageFromCrash:
+    label: Player Damaged from Crash
+    group: Sandbox Rules / Vehicles
+    help: Enable or disable player injuries caused by vehicle crashes.
+  sandbox.CarDamageOnImpact:
+    label: Vehicle Crash Damage
+    group: Sandbox Rules / Vehicles
+    help: 'Amount of damage vehicles take from collisions. Default: Normal'
+    options:
+      '1': Very Low
+      '2': Low
+      '3': Normal
+      '4': High
+      '5': Very High
+  sandbox.SirenShutoffHours:
+    label: Siren Shutoff Hours
+    group: Sandbox Rules / Vehicles
+    help: 'Hours before a vehicle siren shuts off. Set to 0 to sound until the battery dies. Min: 0.00, Max: 168.00, Default:
+      0.00'
+  sandbox.DamageToPlayerFromHitByACar:
+    label: Vehicle Impact Damage to Player
+    group: Sandbox Rules / Vehicles
+    help: 'Damage dealt to players when hit by a vehicle. Default: None'
+    options:
+      '1': None
+      '2': Low
+      '3': Normal
+      '4': High
+      '5': Very High
+  sandbox.SirenEffectsZombies:
+    label: Vehicle Alarms Attract Zombies
+    group: Sandbox Rules / Vehicles
+    help: Controls whether zombies are drawn toward sounding vehicle alarms.
+  sandbox.AnimalStatsModifier:
+    label: Animal Stats Decrease
+    group: Sandbox Rules / Animals
+    help: 'How quickly animal needs (such as hunger and thirst) decrease. Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalPregnancyTime:
+    label: Pregnancy Time
+    group: Sandbox Rules / Animals
+    help: 'Time from fertilization to birth for animals. Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalEggHatch:
+    label: Egg Hatch Time
+    group: Sandbox Rules / Animals
+    help: 'Time required for baby animals to hatch from eggs. Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalAgeModifier:
+    label: Animal Growth Speed
+    group: Sandbox Rules / Animals
+    help: 'How quickly animals mature. Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalMilkIncModifier:
+    label: Milk Production Speed
+    group: Sandbox Rules / Animals
+    help: 'Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalWoolIncModifier:
+    label: Wool Production Speed
+    group: Sandbox Rules / Animals
+    help: 'Default: Normal'
+    options:
+      '1': Ultra Fast
+      '2': Very Fast
+      '3': Fast
+      '4': Healthy
+      '5': Slow
+      '6': Very Slow
+  sandbox.AnimalRanchChance:
+    label: Animal Spawn Chance
+    group: Sandbox Rules / Animals
+    help: 'Chance of finding animals on farms. Default: Often'
+    options:
+      '1': Never
+      '2': Extremely Rare
+      '3': Rare
+      '4': Sometimes
+      '5': Often
+      '6': Frequent
+      '7': Always
+  sandbox.AnimalGrassRegrowTime:
+    label: Grass Regrowth Hours
+    group: Sandbox Rules / Animals
+    help: 'Hours required for grass to regrow after being eaten or cut. Min: 1, Max: 9999, Default: 240'
+  sandbox.AnimalMetaPredator:
+    label: Meta Predators
+    group: Sandbox Rules / Animals
+    help: If hutch doors are left open at night, unseen meta predators may attack your chickens.
+  sandbox.AnimalMatingSeason:
+    label: Mating Season
+    group: Sandbox Rules / Animals
+    help: When enabled, animals only mate during their breeding season. Otherwise, they breed or lay eggs year-round.
+  sandbox.AnimalSoundAttractZombies:
+    label: Animal Sound Attracts Zombies
+    group: Sandbox Rules / Animals
+    help: When enabled, animal sounds attract nearby zombies.
+  sandbox.AnimalTrackChance:
+    label: Animal Track Chance
+    group: Sandbox Rules / Animals
+    help: 'Chance for animals to leave tracks. Default: Sometimes'
+    options:
+      '1': None
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+  sandbox.AnimalPathChance:
+    label: Animal Path Chance
+    group: Sandbox Rules / Animals
+    help: 'Chance for tracked animals to leave a trail. Default: Sometimes'
+    options:
+      '1': None
+      '2': Extremely Rare
+      '3': Rare
+      '4': Occasionally
+      '5': Often
+      '6': Very Often
+presets:
+  apocalypse:
+    name: Apocalypse (Official Vanilla - Stealth and Survival)
+    description: Short lifespan, massive hordes, and scratches can infect. Avoid head-on fights.
+  outbreak:
+    name: Outbreak (Official Survivor - Combat Focused)
+    description: Classic apocalypse survival with bite-only infection, suited for co-op squads.
+  extinction:
+    name: Extinction (Hardcore Challenge)
+    description: Relentless hordes and brutal survival conditions built for veterans.
+  rising:
+    name: Revival (Relaxed Builder Mode)
+    description: Abundant loot and low zombie threat, focused on scavenging, building, and exploration.
+  sixmonthslater:
+    name: Six Months Later (No Power or Water - Overgrown)
+    description: Kentucky six months after civilization fell, starting with no water or power and overgrown nature.
+consoleActions:
+  pz-save:
+    title: Save World Now
+    group: World Events
+  pz-rain:
+    title: Rain Control
+    group: World Events
+    params:
+      cmd:
+        label: Rain Action
+        options:
+          startrain: Start Rain
+          stoprain: Stop Rain
+  pz-chopper:
+    title: Trigger Helicopter Event
+    group: World Events
+  pz-servermsg:
+    title: Server-Wide Broadcast
+    group: Player Permissions
+    params:
+      msg:
+        label: Broadcast Message
+  pz-additem:
+    title: Give Item to Player
+    group: Player Permissions
+    params:
+      player:
+        label: Character Name
+      item:
+        label: Item ID
+      count:
+        label: Quantity
+  pz-kick:
+    title: Kick Survivor
+    group: Player Permissions
+    params:
+      player:
+        label: Character Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

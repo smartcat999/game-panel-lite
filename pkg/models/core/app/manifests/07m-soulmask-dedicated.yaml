@@ -7,7 +7,7 @@ metadata:
     gamepanel.io/category: survival
 displayName: 灵魂面甲 Soulmask
 tagline: 原始部落面具驯服 · UE5 多人开放世界生存建造专用服
-summary: 支持游戏模式选择、Steam 创意工坊模组一键安装、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
+summary: 支持完整世界倍率与部落规则可视化配置、游戏模式与地图切换、Steam 创意工坊模组一键安装、最大人数上限、进服密码与管理员密码配置、存档目录持久化、A2S 在线人数探测及优雅停服存盘。
 category: survival
 coverImage: /landing/games/soulmask-dedicated.jpg
 image: registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/runtime-wine:latest
@@ -54,6 +54,18 @@ configSchema:
   group: 基础设置
   help: 显示在游戏服务器列表中的名称
   fileTarget: saves/soulmask-server.conf
+- name: mapName
+  label: 世界地图
+  type: select
+  default: Level01_Main
+  group: 基础设置
+  help: 选择服务器加载的主世界或扩展地图
+  fileTarget: saves/soulmask-server.conf
+  options:
+  - value: Level01_Main
+    label: 云雾森林主地图
+  - value: DLC_Level01_Main
+    label: 流沙秘境扩展地图
 - name: maxPlayers
   label: 最大同时在线人数
   type: number
@@ -70,7 +82,7 @@ configSchema:
   type: select
   default: pve
   envKey: GAME_MODE
-  group: 世界规则
+  group: 基础设置
   help: 决定玩家与部落之间的对抗规则
   fileTarget: saves/soulmask-server.conf
   options:
@@ -103,9 +115,680 @@ configSchema:
   max: 60
   step: 1
   envKey: AUTOSAVE_MINUTES
-  group: 世界规则
+  group: 基础设置
   help: 服务端定期保存部落世界存档的时间间隔
   fileTarget: saves/soulmask-server.conf
+- name: backupIntervalMinutes
+  label: 自动快照备份间隔（分钟）
+  type: number
+  default: '15'
+  min: 5
+  max: 180
+  step: 5
+  group: 基础设置
+  help: 服务端生成自动世界快照备份的时间间隔
+  fileTarget: saves/soulmask-server.conf
+- name: serverPermissionMask
+  label: 名单持久化模式
+  type: select
+  default: '2'
+  group: 基础设置
+  help: 重启服务器后是否保留封禁与白名单记录
+  fileTarget: saves/soulmask-server.conf
+  options:
+  - value: '2'
+    label: 保留封禁名单
+  - value: '3'
+    label: 同时启用白名单与封禁名单
+  - value: '0'
+    label: 关闭名单持久化
+- name: MaxLevel
+  label: 意识等级上限
+  type: number
+  default: '60'
+  min: 1
+  max: 60
+  step: 1
+  group: 基础设置
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ExpRatio
+  label: 全局经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ChengZhangExpRatio
+  label: 角色成长经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MJExpRatio
+  label: 面甲熟练经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShuLianDuExpRatio
+  label: 武器专精经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: CaiJiExpRatio
+  label: 采集行为经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZhiZuoExpRatio
+  label: 制作合成经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShaGuaiExpRatio
+  label: 击杀怪物经验倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 10
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShaGuaiExpShareRatio
+  label: 组队杀怪共享经验倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 5
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ChuZhanZuRenShaGuaiExpShareRatio
+  label: 出战族人经验共享倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 5
+  step: 0.1
+  group: 经验倍率
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: CaiJiDiaoLuoRatio
+  label: 全局采集产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: FaMuDiaoLuoRatio
+  label: 伐木木材产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: CaiKuangDiaoLuoRatio
+  label: 采矿矿石产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuShiTiDiaoLuoRatio
+  label: 动物尸体剥皮产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuShiTiZhongYaoDiaoLuoRatio
+  label: 动物稀有材料掉落倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: PuTongRenDiaoLuoRatio
+  label: 普通蛮人掉落倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: JingYingRenDiaoLuoRatio
+  label: 精英敌人掉落倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: BossRenDiaoLuoRatio
+  label: 首领战利品掉落倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: BaoXiangDropRatio
+  label: 宝箱战利品产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZuoWuDropRatio
+  label: 农作物收获产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZiYuanShengMingRatio
+  label: 资源点血量倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZhiBeiChongShengRatio
+  label: 植被资源刷新速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 采集掉落
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZhiZuoTimeRatio
+  label: 工作台制作耗时倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 5
+  step: 0.1
+  group: 生产驯养
+  help: 数值越小制作越快，0.2 即 5 倍速制作
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: AddRenKeDuRatio
+  label: 族人认可度增长倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 生产驯养
+  help: 调大可显著加快威慑招募族人速度
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZuoWuShengZhangRatio
+  label: 农作物生长速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZuoWuFeiLiaoXiaoHaoRatio
+  label: 农作物肥料消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ZuoWuShuiXiaoHaoRatio
+  label: 农作物水分消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: FuHuaSpeed
+  label: 禽蛋孵化速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuShengZhangRatio
+  label: 驯养动物成长速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuChanChuRatio
+  label: 驯养动物产出倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 10
+  step: 0.2
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: FanZhiJianGeRatio
+  label: 动物繁殖间隔倍率
+  type: number
+  default: '1'
+  min: 0.1
+  max: 5
+  step: 0.1
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ManRenPinZhiRatio
+  label: 野生族人高品质概率倍率
+  type: number
+  default: '1'
+  min: 0.5
+  max: 5
+  step: 0.25
+  group: 生产驯养
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GongHuiMaxMember
+  label: 单部落最大玩家数
+  type: number
+  default: '20'
+  min: 1
+  max: 50
+  step: 1
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GeRenMaxZhaoMuCount
+  label: 单人最大招募族人数
+  type: number
+  default: '6'
+  min: 1
+  max: 50
+  step: 1
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GongHuiMaxZhaoMuCount
+  label: 单部落最大族人总数
+  type: number
+  default: '50'
+  min: 5
+  max: 200
+  step: 5
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GeRenMaxDongWuCount
+  label: 单人最大驯养动物数
+  type: number
+  default: '10'
+  min: 1
+  max: 50
+  step: 1
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GongHuiMaxDongWuCount
+  label: 单部落最大驯养动物数
+  type: number
+  default: '50'
+  min: 5
+  max: 200
+  step: 5
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ManRenChuZhanCount
+  label: 同时出战跟随族人数
+  type: number
+  default: '1'
+  min: 1
+  max: 10
+  step: 1
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuChuZhanCount
+  label: 同时出战跟随动物数
+  type: number
+  default: '1'
+  min: 1
+  max: 10
+  step: 1
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RoleBagCapacity
+  label: 角色背包格子数
+  type: number
+  default: '60'
+  min: 30
+  max: 120
+  step: 5
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MaxFuZhongRatio
+  label: 角色最大负重倍率
+  type: number
+  default: '1'
+  min: 0.5
+  max: 10
+  step: 0.25
+  group: 部落上限
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShiWuXiaoHaoRatio
+  label: 饱食度消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShuiXiaoHaoRatio
+  label: 水分消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: QiXiXiaoHaoRatio
+  label: 体力消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RanLiaoXiaoHaoRatio
+  label: 熔炉篝火燃料消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: NaiJiuXiShu
+  label: 装备耐久损耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: WuPinFuHuaiRatio
+  label: 食物腐败速度倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: JingShenNoXiaoHao
+  label: 面甲精神力零消耗
+  type: boolean
+  default: 'false'
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ShengMingHuiFuRatio
+  label: 角色生命恢复速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: TiLiHuiFuRatio
+  label: 角色体力恢复速度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: XinQingJianShao
+  label: 族人心情下降速度倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 生存消耗
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: JianZhuFuLanKaiGuan
+  label: 开启建筑自然腐朽
+  type: boolean
+  default: 'true'
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: JianZhuFuLanMul
+  label: 建筑腐朽速度倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 5
+  step: 0.1
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: YingHuoRanShaoSuDuRatio
+  label: 领地篝火燃料消耗倍率
+  type: number
+  default: '1'
+  min: 0
+  max: 3
+  step: 0.1
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MaxGenRenYingHuoNumber
+  label: 单人最大篝火数量
+  type: number
+  default: '2'
+  min: 1
+  max: 10
+  step: 1
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MaxGongHuiYingHuoNumber
+  label: 单部落最大篝火数量
+  type: number
+  default: '6'
+  min: 1
+  max: 20
+  step: 1
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: JianZhuChuanSongMenPlusKaiGuan
+  label: 允许携带物资使用传送门
+  type: boolean
+  default: 'false'
+  group: 建筑领地
+  help: 开启后携带矿石装备也可直接使用传送门
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MaxChuanSongMenNumber
+  label: 最大传送门建造数量
+  type: number
+  default: '4'
+  min: 1
+  max: 20
+  step: 1
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MakeUseAroundRongQiKaiGuan
+  label: 工作台自动读取周围箱子
+  type: boolean
+  default: 'true'
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: PVEOnlyTongGuiShuCanOpenKaiGuan
+  label: 仅同部落成员可打开箱子
+  type: boolean
+  default: 'true'
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: ProtectJianZhuInYingHuoSwitch
+  label: 篝火范围内建筑免疫破坏
+  type: boolean
+  default: 'true'
+  group: 建筑领地
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: PlayerDeathCantDropItemKaiGuan
+  label: 死亡不掉落背包物品
+  type: boolean
+  default: 'false'
+  group: 战斗死亡
+  help: 开启后角色死亡保留全部装备与背包物品
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: BinSiKaiGuan
+  label: 开启濒死倒地救援状态
+  type: boolean
+  default: 'true'
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: HuXIangShangHaiKaiGuan
+  label: 开启玩家间友军伤害
+  type: boolean
+  default: 'false'
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DamageYeShengRatio
+  label: 玩家对敌人伤害倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: BeDamageByYeShengRatio
+  label: 玩家受敌人伤害倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: MaRenDamageRatio
+  label: 出战族人攻击伤害倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DongWuDamageRatio
+  label: 驯养动物攻击伤害倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 5
+  step: 0.1
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RollingInvincibleTimeRatio
+  label: 翻滚无敌帧时长倍率
+  type: number
+  default: '1'
+  min: 0.5
+  max: 3
+  step: 0.1
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: DynamicBossStats
+  label: 首领属性随人数动态缩放
+  type: boolean
+  default: 'true'
+  group: 战斗死亡
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RuQinKaiGuan
+  label: 开启蛮人部落入侵袭击
+  type: boolean
+  default: 'true'
+  group: 入侵昼夜
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RuQinGuiMoXiShu
+  label: 部落入侵怪物规模倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 3
+  step: 0.1
+  group: 入侵昼夜
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: RuQinQiangDuXiShu
+  label: 部落入侵怪物强度倍率
+  type: number
+  default: '1'
+  min: 0.2
+  max: 3
+  step: 0.1
+  group: 入侵昼夜
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GameWorldTimePower
+  label: 世界昼夜流逝速度
+  type: number
+  default: '24'
+  min: 1
+  max: 72
+  step: 1
+  group: 入侵昼夜
+  help: 24 表示现实 1 小时对应游戏内 1 天
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
+- name: GameWorldDayTimePortion
+  label: 白天占全天时长比例
+  type: number
+  default: '0.7'
+  min: 0.2
+  max: 0.9
+  step: 0.05
+  group: 入侵昼夜
+  fileTarget: WS/Saved/GameplaySettings/GameXishu.json
 configPresets:
 - id: tribe-coop
   name: 部落养老合作（合作模式·二十人上限）
@@ -114,6 +797,40 @@ configPresets:
     gameMode: pve
     maxPlayers: '20'
     autosaveMinutes: '5'
+    HuXIangShangHaiKaiGuan: 'false'
+    ProtectJianZhuInYingHuoSwitch: 'true'
+    ExpRatio: '1'
+    CaiJiDiaoLuoRatio: '1'
+- id: relaxed-boost
+  name: 轻松高倍探索（三倍倍率·死亡免掉落）
+  description: 提升经验、采集与制作效率，开启死亡不掉落与带物资传送，关闭建筑腐朽
+  values:
+    gameMode: pve
+    maxPlayers: '20'
+    ExpRatio: '3'
+    MJExpRatio: '3'
+    CaiJiDiaoLuoRatio: '3'
+    FaMuDiaoLuoRatio: '3'
+    CaiKuangDiaoLuoRatio: '3'
+    ZhiZuoTimeRatio: '0.3'
+    AddRenKeDuRatio: '3'
+    MaxFuZhongRatio: '3'
+    PlayerDeathCantDropItemKaiGuan: 'true'
+    JianZhuChuanSongMenPlusKaiGuan: 'true'
+    JianZhuFuLanKaiGuan: 'false'
+    RuQinKaiGuan: 'false'
+- id: hardcore-wild
+  name: 硬核蛮荒挑战（高伤敌人·强化入侵）
+  description: 提高野生敌人伤害并强化蛮人部落入侵规模，死亡正常掉落装备
+  values:
+    gameMode: pve
+    maxPlayers: '20'
+    BeDamageByYeShengRatio: '1.5'
+    RuQinKaiGuan: 'true'
+    RuQinGuiMoXiShu: '1.5'
+    RuQinQiangDuXiShu: '1.5'
+    PlayerDeathCantDropItemKaiGuan: 'false'
+    JianZhuFuLanKaiGuan: 'true'
 - id: tribe-pvp
   name: 部落领地争夺（对抗模式·高频存盘）
   description: 开启部落间战斗与抄家机制并缩短自动存盘间隔
@@ -121,17 +838,259 @@ configPresets:
     gameMode: pvp
     maxPlayers: '40'
     autosaveMinutes: '3'
+    HuXIangShangHaiKaiGuan: 'true'
+    ProtectJianZhuInYingHuoSwitch: 'false'
+    PlayerDeathCantDropItemKaiGuan: 'false'
+    RuQinKaiGuan: 'true'
 fileTemplates:
 - path: saves/soulmask-server.conf
   content: |
     serverName={{serverName}}
+    mapName={{mapName}}
     maxPlayers={{maxPlayers}}
     gameMode={{gameMode}}
     password={{password}}
     adminPassword={{adminPassword}}
     autosaveMinutes={{autosaveMinutes}}
+    backupIntervalMinutes={{backupIntervalMinutes}}
+    serverPermissionMask={{serverPermissionMask}}
+- path: WS/Saved/GameplaySettings/GameXishu.json
+  content: |
+    {
+      "0": {
+        "MaxLevel": {{MaxLevel}},
+        "ExpRatio": {{ExpRatio}},
+        "ChengZhangExpRatio": {{ChengZhangExpRatio}},
+        "MJExpRatio": {{MJExpRatio}},
+        "ShuLianDuExpRatio": {{ShuLianDuExpRatio}},
+        "CaiJiExpRatio": {{CaiJiExpRatio}},
+        "ZhiZuoExpRatio": {{ZhiZuoExpRatio}},
+        "ShaGuaiExpRatio": {{ShaGuaiExpRatio}},
+        "ShaGuaiExpShareRatio": {{ShaGuaiExpShareRatio}},
+        "ChuZhanZuRenShaGuaiExpShareRatio": {{ChuZhanZuRenShaGuaiExpShareRatio}},
+        "CaiJiDiaoLuoRatio": {{CaiJiDiaoLuoRatio}},
+        "FaMuDiaoLuoRatio": {{FaMuDiaoLuoRatio}},
+        "CaiKuangDiaoLuoRatio": {{CaiKuangDiaoLuoRatio}},
+        "DongWuShiTiDiaoLuoRatio": {{DongWuShiTiDiaoLuoRatio}},
+        "DongWuShiTiZhongYaoDiaoLuoRatio": {{DongWuShiTiZhongYaoDiaoLuoRatio}},
+        "PuTongRenDiaoLuoRatio": {{PuTongRenDiaoLuoRatio}},
+        "JingYingRenDiaoLuoRatio": {{JingYingRenDiaoLuoRatio}},
+        "BossRenDiaoLuoRatio": {{BossRenDiaoLuoRatio}},
+        "BaoXiangDropRatio": {{BaoXiangDropRatio}},
+        "ZuoWuDropRatio": {{ZuoWuDropRatio}},
+        "ZiYuanShengMingRatio": {{ZiYuanShengMingRatio}},
+        "ZhiBeiChongShengRatio": {{ZhiBeiChongShengRatio}},
+        "ZhiZuoTimeRatio": {{ZhiZuoTimeRatio}},
+        "AddRenKeDuRatio": {{AddRenKeDuRatio}},
+        "ZuoWuShengZhangRatio": {{ZuoWuShengZhangRatio}},
+        "ZuoWuFeiLiaoXiaoHaoRatio": {{ZuoWuFeiLiaoXiaoHaoRatio}},
+        "ZuoWuShuiXiaoHaoRatio": {{ZuoWuShuiXiaoHaoRatio}},
+        "FuHuaSpeed": {{FuHuaSpeed}},
+        "DongWuShengZhangRatio": {{DongWuShengZhangRatio}},
+        "DongWuChanChuRatio": {{DongWuChanChuRatio}},
+        "FanZhiJianGeRatio": {{FanZhiJianGeRatio}},
+        "ManRenPinZhiRatio": {{ManRenPinZhiRatio}},
+        "GongHuiMaxMember": {{GongHuiMaxMember}},
+        "GeRenMaxZhaoMuCount": {{GeRenMaxZhaoMuCount}},
+        "GongHuiMaxZhaoMuCount": {{GongHuiMaxZhaoMuCount}},
+        "GeRenMaxDongWuCount": {{GeRenMaxDongWuCount}},
+        "GongHuiMaxDongWuCount": {{GongHuiMaxDongWuCount}},
+        "ManRenChuZhanCount": {{ManRenChuZhanCount}},
+        "DongWuChuZhanCount": {{DongWuChuZhanCount}},
+        "RoleBagCapacity": {{RoleBagCapacity}},
+        "MaxFuZhongRatio": {{MaxFuZhongRatio}},
+        "ShiWuXiaoHaoRatio": {{ShiWuXiaoHaoRatio}},
+        "ShuiXiaoHaoRatio": {{ShuiXiaoHaoRatio}},
+        "QiXiXiaoHaoRatio": {{QiXiXiaoHaoRatio}},
+        "RanLiaoXiaoHaoRatio": {{RanLiaoXiaoHaoRatio}},
+        "NaiJiuXiShu": {{NaiJiuXiShu}},
+        "WuPinFuHuaiRatio": {{WuPinFuHuaiRatio}},
+        "JingShenNoXiaoHao": {{ if eq .Values.JingShenNoXiaoHao "true" }}1{{ else }}0{{ end }},
+        "ShengMingHuiFuRatio": {{ShengMingHuiFuRatio}},
+        "TiLiHuiFuRatio": {{TiLiHuiFuRatio}},
+        "XinQingJianShao": {{XinQingJianShao}},
+        "JianZhuFuLanKaiGuan": {{ if eq .Values.JianZhuFuLanKaiGuan "true" }}1{{ else }}0{{ end }},
+        "JianZhuFuLanMul": {{JianZhuFuLanMul}},
+        "YingHuoRanShaoSuDuRatio": {{YingHuoRanShaoSuDuRatio}},
+        "MaxGenRenYingHuoNumber": {{MaxGenRenYingHuoNumber}},
+        "MaxGongHuiYingHuoNumber": {{MaxGongHuiYingHuoNumber}},
+        "JianZhuChuanSongMenPlusKaiGuan": {{ if eq .Values.JianZhuChuanSongMenPlusKaiGuan "true" }}1{{ else }}0{{ end }},
+        "MaxChuanSongMenNumber": {{MaxChuanSongMenNumber}},
+        "MakeUseAroundRongQiKaiGuan": {{ if eq .Values.MakeUseAroundRongQiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "PVEOnlyTongGuiShuCanOpenKaiGuan": {{ if eq .Values.PVEOnlyTongGuiShuCanOpenKaiGuan "true" }}1{{ else }}0{{ end }},
+        "ProtectJianZhuInYingHuoSwitch": {{ if eq .Values.ProtectJianZhuInYingHuoSwitch "true" }}1{{ else }}0{{ end }},
+        "PlayerDeathCantDropItemKaiGuan": {{ if eq .Values.PlayerDeathCantDropItemKaiGuan "true" }}1{{ else }}0{{ end }},
+        "BinSiKaiGuan": {{ if eq .Values.BinSiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "HuXIangShangHaiKaiGuan": {{ if eq .Values.HuXIangShangHaiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "DamageYeShengRatio": {{DamageYeShengRatio}},
+        "BeDamageByYeShengRatio": {{BeDamageByYeShengRatio}},
+        "MaRenDamageRatio": {{MaRenDamageRatio}},
+        "DongWuDamageRatio": {{DongWuDamageRatio}},
+        "RollingInvincibleTimeRatio": {{RollingInvincibleTimeRatio}},
+        "DynamicBossStats": {{ if eq .Values.DynamicBossStats "true" }}1{{ else }}0{{ end }},
+        "RuQinKaiGuan": {{ if eq .Values.RuQinKaiGuan "true" }}1{{ else }}0{{ end }},
+        "RuQinGuiMoXiShu": {{RuQinGuiMoXiShu}},
+        "RuQinQiangDuXiShu": {{RuQinQiangDuXiShu}},
+        "GameWorldTimePower": {{GameWorldTimePower}},
+        "GameWorldDayTimePortion": {{GameWorldDayTimePortion}}
+      },
+      "1": {
+        "MaxLevel": {{MaxLevel}},
+        "ExpRatio": {{ExpRatio}},
+        "ChengZhangExpRatio": {{ChengZhangExpRatio}},
+        "MJExpRatio": {{MJExpRatio}},
+        "ShuLianDuExpRatio": {{ShuLianDuExpRatio}},
+        "CaiJiExpRatio": {{CaiJiExpRatio}},
+        "ZhiZuoExpRatio": {{ZhiZuoExpRatio}},
+        "ShaGuaiExpRatio": {{ShaGuaiExpRatio}},
+        "ShaGuaiExpShareRatio": {{ShaGuaiExpShareRatio}},
+        "ChuZhanZuRenShaGuaiExpShareRatio": {{ChuZhanZuRenShaGuaiExpShareRatio}},
+        "CaiJiDiaoLuoRatio": {{CaiJiDiaoLuoRatio}},
+        "FaMuDiaoLuoRatio": {{FaMuDiaoLuoRatio}},
+        "CaiKuangDiaoLuoRatio": {{CaiKuangDiaoLuoRatio}},
+        "DongWuShiTiDiaoLuoRatio": {{DongWuShiTiDiaoLuoRatio}},
+        "DongWuShiTiZhongYaoDiaoLuoRatio": {{DongWuShiTiZhongYaoDiaoLuoRatio}},
+        "PuTongRenDiaoLuoRatio": {{PuTongRenDiaoLuoRatio}},
+        "JingYingRenDiaoLuoRatio": {{JingYingRenDiaoLuoRatio}},
+        "BossRenDiaoLuoRatio": {{BossRenDiaoLuoRatio}},
+        "BaoXiangDropRatio": {{BaoXiangDropRatio}},
+        "ZuoWuDropRatio": {{ZuoWuDropRatio}},
+        "ZiYuanShengMingRatio": {{ZiYuanShengMingRatio}},
+        "ZhiBeiChongShengRatio": {{ZhiBeiChongShengRatio}},
+        "ZhiZuoTimeRatio": {{ZhiZuoTimeRatio}},
+        "AddRenKeDuRatio": {{AddRenKeDuRatio}},
+        "ZuoWuShengZhangRatio": {{ZuoWuShengZhangRatio}},
+        "ZuoWuFeiLiaoXiaoHaoRatio": {{ZuoWuFeiLiaoXiaoHaoRatio}},
+        "ZuoWuShuiXiaoHaoRatio": {{ZuoWuShuiXiaoHaoRatio}},
+        "FuHuaSpeed": {{FuHuaSpeed}},
+        "DongWuShengZhangRatio": {{DongWuShengZhangRatio}},
+        "DongWuChanChuRatio": {{DongWuChanChuRatio}},
+        "FanZhiJianGeRatio": {{FanZhiJianGeRatio}},
+        "ManRenPinZhiRatio": {{ManRenPinZhiRatio}},
+        "GongHuiMaxMember": {{GongHuiMaxMember}},
+        "GeRenMaxZhaoMuCount": {{GeRenMaxZhaoMuCount}},
+        "GongHuiMaxZhaoMuCount": {{GongHuiMaxZhaoMuCount}},
+        "GeRenMaxDongWuCount": {{GeRenMaxDongWuCount}},
+        "GongHuiMaxDongWuCount": {{GongHuiMaxDongWuCount}},
+        "ManRenChuZhanCount": {{ManRenChuZhanCount}},
+        "DongWuChuZhanCount": {{DongWuChuZhanCount}},
+        "RoleBagCapacity": {{RoleBagCapacity}},
+        "MaxFuZhongRatio": {{MaxFuZhongRatio}},
+        "ShiWuXiaoHaoRatio": {{ShiWuXiaoHaoRatio}},
+        "ShuiXiaoHaoRatio": {{ShuiXiaoHaoRatio}},
+        "QiXiXiaoHaoRatio": {{QiXiXiaoHaoRatio}},
+        "RanLiaoXiaoHaoRatio": {{RanLiaoXiaoHaoRatio}},
+        "NaiJiuXiShu": {{NaiJiuXiShu}},
+        "WuPinFuHuaiRatio": {{WuPinFuHuaiRatio}},
+        "JingShenNoXiaoHao": {{ if eq .Values.JingShenNoXiaoHao "true" }}1{{ else }}0{{ end }},
+        "ShengMingHuiFuRatio": {{ShengMingHuiFuRatio}},
+        "TiLiHuiFuRatio": {{TiLiHuiFuRatio}},
+        "XinQingJianShao": {{XinQingJianShao}},
+        "JianZhuFuLanKaiGuan": {{ if eq .Values.JianZhuFuLanKaiGuan "true" }}1{{ else }}0{{ end }},
+        "JianZhuFuLanMul": {{JianZhuFuLanMul}},
+        "YingHuoRanShaoSuDuRatio": {{YingHuoRanShaoSuDuRatio}},
+        "MaxGenRenYingHuoNumber": {{MaxGenRenYingHuoNumber}},
+        "MaxGongHuiYingHuoNumber": {{MaxGongHuiYingHuoNumber}},
+        "JianZhuChuanSongMenPlusKaiGuan": {{ if eq .Values.JianZhuChuanSongMenPlusKaiGuan "true" }}1{{ else }}0{{ end }},
+        "MaxChuanSongMenNumber": {{MaxChuanSongMenNumber}},
+        "MakeUseAroundRongQiKaiGuan": {{ if eq .Values.MakeUseAroundRongQiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "PVEOnlyTongGuiShuCanOpenKaiGuan": {{ if eq .Values.PVEOnlyTongGuiShuCanOpenKaiGuan "true" }}1{{ else }}0{{ end }},
+        "ProtectJianZhuInYingHuoSwitch": {{ if eq .Values.ProtectJianZhuInYingHuoSwitch "true" }}1{{ else }}0{{ end }},
+        "PlayerDeathCantDropItemKaiGuan": {{ if eq .Values.PlayerDeathCantDropItemKaiGuan "true" }}1{{ else }}0{{ end }},
+        "BinSiKaiGuan": {{ if eq .Values.BinSiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "HuXIangShangHaiKaiGuan": {{ if eq .Values.HuXIangShangHaiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "DamageYeShengRatio": {{DamageYeShengRatio}},
+        "BeDamageByYeShengRatio": {{BeDamageByYeShengRatio}},
+        "MaRenDamageRatio": {{MaRenDamageRatio}},
+        "DongWuDamageRatio": {{DongWuDamageRatio}},
+        "RollingInvincibleTimeRatio": {{RollingInvincibleTimeRatio}},
+        "DynamicBossStats": {{ if eq .Values.DynamicBossStats "true" }}1{{ else }}0{{ end }},
+        "RuQinKaiGuan": {{ if eq .Values.RuQinKaiGuan "true" }}1{{ else }}0{{ end }},
+        "RuQinGuiMoXiShu": {{RuQinGuiMoXiShu}},
+        "RuQinQiangDuXiShu": {{RuQinQiangDuXiShu}},
+        "GameWorldTimePower": {{GameWorldTimePower}},
+        "GameWorldDayTimePortion": {{GameWorldDayTimePortion}}
+      },
+      "2": {
+        "MaxLevel": {{MaxLevel}},
+        "ExpRatio": {{ExpRatio}},
+        "ChengZhangExpRatio": {{ChengZhangExpRatio}},
+        "MJExpRatio": {{MJExpRatio}},
+        "ShuLianDuExpRatio": {{ShuLianDuExpRatio}},
+        "CaiJiExpRatio": {{CaiJiExpRatio}},
+        "ZhiZuoExpRatio": {{ZhiZuoExpRatio}},
+        "ShaGuaiExpRatio": {{ShaGuaiExpRatio}},
+        "ShaGuaiExpShareRatio": {{ShaGuaiExpShareRatio}},
+        "ChuZhanZuRenShaGuaiExpShareRatio": {{ChuZhanZuRenShaGuaiExpShareRatio}},
+        "CaiJiDiaoLuoRatio": {{CaiJiDiaoLuoRatio}},
+        "FaMuDiaoLuoRatio": {{FaMuDiaoLuoRatio}},
+        "CaiKuangDiaoLuoRatio": {{CaiKuangDiaoLuoRatio}},
+        "DongWuShiTiDiaoLuoRatio": {{DongWuShiTiDiaoLuoRatio}},
+        "DongWuShiTiZhongYaoDiaoLuoRatio": {{DongWuShiTiZhongYaoDiaoLuoRatio}},
+        "PuTongRenDiaoLuoRatio": {{PuTongRenDiaoLuoRatio}},
+        "JingYingRenDiaoLuoRatio": {{JingYingRenDiaoLuoRatio}},
+        "BossRenDiaoLuoRatio": {{BossRenDiaoLuoRatio}},
+        "BaoXiangDropRatio": {{BaoXiangDropRatio}},
+        "ZuoWuDropRatio": {{ZuoWuDropRatio}},
+        "ZiYuanShengMingRatio": {{ZiYuanShengMingRatio}},
+        "ZhiBeiChongShengRatio": {{ZhiBeiChongShengRatio}},
+        "ZhiZuoTimeRatio": {{ZhiZuoTimeRatio}},
+        "AddRenKeDuRatio": {{AddRenKeDuRatio}},
+        "ZuoWuShengZhangRatio": {{ZuoWuShengZhangRatio}},
+        "ZuoWuFeiLiaoXiaoHaoRatio": {{ZuoWuFeiLiaoXiaoHaoRatio}},
+        "ZuoWuShuiXiaoHaoRatio": {{ZuoWuShuiXiaoHaoRatio}},
+        "FuHuaSpeed": {{FuHuaSpeed}},
+        "DongWuShengZhangRatio": {{DongWuShengZhangRatio}},
+        "DongWuChanChuRatio": {{DongWuChanChuRatio}},
+        "FanZhiJianGeRatio": {{FanZhiJianGeRatio}},
+        "ManRenPinZhiRatio": {{ManRenPinZhiRatio}},
+        "GongHuiMaxMember": {{GongHuiMaxMember}},
+        "GeRenMaxZhaoMuCount": {{GeRenMaxZhaoMuCount}},
+        "GongHuiMaxZhaoMuCount": {{GongHuiMaxZhaoMuCount}},
+        "GeRenMaxDongWuCount": {{GeRenMaxDongWuCount}},
+        "GongHuiMaxDongWuCount": {{GongHuiMaxDongWuCount}},
+        "ManRenChuZhanCount": {{ManRenChuZhanCount}},
+        "DongWuChuZhanCount": {{DongWuChuZhanCount}},
+        "RoleBagCapacity": {{RoleBagCapacity}},
+        "MaxFuZhongRatio": {{MaxFuZhongRatio}},
+        "ShiWuXiaoHaoRatio": {{ShiWuXiaoHaoRatio}},
+        "ShuiXiaoHaoRatio": {{ShuiXiaoHaoRatio}},
+        "QiXiXiaoHaoRatio": {{QiXiXiaoHaoRatio}},
+        "RanLiaoXiaoHaoRatio": {{RanLiaoXiaoHaoRatio}},
+        "NaiJiuXiShu": {{NaiJiuXiShu}},
+        "WuPinFuHuaiRatio": {{WuPinFuHuaiRatio}},
+        "JingShenNoXiaoHao": {{ if eq .Values.JingShenNoXiaoHao "true" }}1{{ else }}0{{ end }},
+        "ShengMingHuiFuRatio": {{ShengMingHuiFuRatio}},
+        "TiLiHuiFuRatio": {{TiLiHuiFuRatio}},
+        "XinQingJianShao": {{XinQingJianShao}},
+        "JianZhuFuLanKaiGuan": {{ if eq .Values.JianZhuFuLanKaiGuan "true" }}1{{ else }}0{{ end }},
+        "JianZhuFuLanMul": {{JianZhuFuLanMul}},
+        "YingHuoRanShaoSuDuRatio": {{YingHuoRanShaoSuDuRatio}},
+        "MaxGenRenYingHuoNumber": {{MaxGenRenYingHuoNumber}},
+        "MaxGongHuiYingHuoNumber": {{MaxGongHuiYingHuoNumber}},
+        "JianZhuChuanSongMenPlusKaiGuan": {{ if eq .Values.JianZhuChuanSongMenPlusKaiGuan "true" }}1{{ else }}0{{ end }},
+        "MaxChuanSongMenNumber": {{MaxChuanSongMenNumber}},
+        "MakeUseAroundRongQiKaiGuan": {{ if eq .Values.MakeUseAroundRongQiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "PVEOnlyTongGuiShuCanOpenKaiGuan": {{ if eq .Values.PVEOnlyTongGuiShuCanOpenKaiGuan "true" }}1{{ else }}0{{ end }},
+        "ProtectJianZhuInYingHuoSwitch": {{ if eq .Values.ProtectJianZhuInYingHuoSwitch "true" }}1{{ else }}0{{ end }},
+        "PlayerDeathCantDropItemKaiGuan": {{ if eq .Values.PlayerDeathCantDropItemKaiGuan "true" }}1{{ else }}0{{ end }},
+        "BinSiKaiGuan": {{ if eq .Values.BinSiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "HuXIangShangHaiKaiGuan": {{ if eq .Values.HuXIangShangHaiKaiGuan "true" }}1{{ else }}0{{ end }},
+        "DamageYeShengRatio": {{DamageYeShengRatio}},
+        "BeDamageByYeShengRatio": {{BeDamageByYeShengRatio}},
+        "MaRenDamageRatio": {{MaRenDamageRatio}},
+        "DongWuDamageRatio": {{DongWuDamageRatio}},
+        "RollingInvincibleTimeRatio": {{RollingInvincibleTimeRatio}},
+        "DynamicBossStats": {{ if eq .Values.DynamicBossStats "true" }}1{{ else }}0{{ end }},
+        "RuQinKaiGuan": {{ if eq .Values.RuQinKaiGuan "true" }}1{{ else }}0{{ end }},
+        "RuQinGuiMoXiShu": {{RuQinGuiMoXiShu}},
+        "RuQinQiangDuXiShu": {{RuQinQiangDuXiShu}},
+        "GameWorldTimePower": {{GameWorldTimePower}},
+        "GameWorldDayTimePortion": {{GameWorldDayTimePortion}}
+      }
+    }
 preStartCommand: |
-  mkdir -p /data/saves /data/WS/Saved /data/WS/Saved/Logs /data/WS/Binaries/Win64
+  mkdir -p /data/saves /data/WS/Saved /data/WS/Saved/GameplaySettings /data/WS/Saved/Logs /data/WS/Binaries/Win64
   for f in steamclient64.dll tier0_s64.dll vstdlib_s64.dll; do
     if [ -f "/data/$f" ]; then
       cp -f "/data/$f" "/data/WS/Binaries/Win64/$f"
@@ -140,21 +1099,26 @@ preStartCommand: |
 startupCommand: |
   get_cfg() { [ -f /data/saves/soulmask-server.conf ] && sed -n "s/^$1=//p" /data/saves/soulmask-server.conf | head -n1 || true; }
   SM_NAME="$(get_cfg serverName)"; [ -n "$SM_NAME" ] || SM_NAME="${SERVER_NAME:-GamePanel 灵魂面甲服}"
+  SM_MAP="$(get_cfg mapName)"; [ -n "$SM_MAP" ] || SM_MAP="Level01_Main"
   SM_MAXP="$(get_cfg maxPlayers)"; [ -n "$SM_MAXP" ] || SM_MAXP="${MAX_PLAYERS:-20}"
   SM_MODE="$(get_cfg gameMode)"; [ -n "$SM_MODE" ] || SM_MODE="${GAME_MODE:-pve}"
   SM_PASS="$(get_cfg password)"; [ -n "$SM_PASS" ] || SM_PASS="${PASSWORD:-}"
   SM_ADMIN="$(get_cfg adminPassword)"; [ -n "$SM_ADMIN" ] || SM_ADMIN="${ADMIN_PASSWORD:-soulmadmin123}"
   SM_SAVE="$(get_cfg autosaveMinutes)"; [ -n "$SM_SAVE" ] || SM_SAVE="${AUTOSAVE_MINUTES:-5}"
+  SM_BACKUP="$(get_cfg backupIntervalMinutes)"; [ -n "$SM_BACKUP" ] || SM_BACKUP="15"
+  SM_PERM="$(get_cfg serverPermissionMask)"; [ -n "$SM_PERM" ] || SM_PERM="2"
   SAVE_SEC=$(( SM_SAVE * 60 ))
+  BACKUP_SEC=$(( SM_BACKUP * 60 ))
   BIN="/data/WS/Binaries/Win64/WSServer-Win64-Shipping.exe"
   if [ ! -f "$BIN" ]; then
     BIN="$(find /data -maxdepth 5 -type f -name 'WSServer-Win64-Shipping.exe' 2>/dev/null | head -n1 || true)"
   fi
   [ -n "$BIN" ] && [ -f "$BIN" ] || { echo "ERROR: WSServer-Win64-Shipping.exe not found under /data" >&2; exit 1; }
   export SteamAppId=2646460 SteamGameId=2646460
-  set -- "$BIN" Level01_Main -server -log -UTF8Output -MULTIHOME=0.0.0.0 -forcepassthrough -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -backupinterval="$SAVE_SEC" -adminpsw="$SM_ADMIN"
+  set -- "$BIN" "$SM_MAP" -server -log -UTF8Output -MULTIHOME=0.0.0.0 -forcepassthrough -SteamServerName="$SM_NAME" -MaxPlayers="$SM_MAXP" -Port=8777 -QueryPort=27015 -EchoPort=18888 -saving="$SAVE_SEC" -backup="$BACKUP_SEC" -backupinterval="$BACKUP_SEC" -adminpsw="$SM_ADMIN"
   [ "$SM_MODE" = "pve" ] && set -- "$@" -pve || set -- "$@" -pvp
   [ -n "$SM_PASS" ] && set -- "$@" -PSW="$SM_PASS"
+  [ -n "$SM_PERM" ] && [ "$SM_PERM" != "0" ] && set -- "$@" -serverpm="$SM_PERM"
   SM_MODS="$(tr -d '\r\n ' </data/saves/gp_workshop_mods.txt 2>/dev/null || true)"
   [ -n "$SM_MODS" ] && set -- "$@" -mod="$SM_MODS"
   exec gamepanel-wine-run "$@"

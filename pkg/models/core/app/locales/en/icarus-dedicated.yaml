@@ -1,0 +1,68 @@
+displayName: Icarus
+tagline: Hostile alien planet prospecting and base building - Windows dedicated server via Wine
+summary: Supports server name, join password, admin password, max players, resume last prospect, empty-server unload policy,
+  and A2S player queries.
+fields:
+  sessionName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the in-game server browser.
+  joinPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Password required for in-game admin commands; do not leave blank.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent prospectors online.
+  allowNonAdminsLaunch:
+    label: Allow Non-Admins to Launch Prospects
+    group: Gameplay Rules
+    help: Lets regular players select and start new prospects from the lobby without an admin online.
+    options:
+      'True': Allow All Prospectors
+      'False': Admins Only
+  allowNonAdminsDelete:
+    label: Allow Non-Admins to Delete Prospects
+    group: Access and Security
+    help: Strongly recommended to restrict prospect deletion to admins to prevent accidental save loss.
+    options:
+      'False': Admins Only
+      'True': Allow All Prospectors
+  resumeProspect:
+    label: Resume Last Prospect on Restart
+    group: Save Policy
+    help: Automatically resumes the last active Open World or prospect on server startup.
+    options:
+      'True': Auto-Resume Last Prospect
+      'False': Stay in Lobby
+  shutdownEmptyFor:
+    label: Empty Server Unload Timeout
+    group: Save Policy
+    help: Delay after all players disconnect before unloading the active prospect back to the lobby (set -1 to stay loaded).
+    options:
+      '300.000000': Return to Lobby After 5 Minutes
+      '900.000000': Return to Lobby After 15 Minutes
+      '-1.000000': Keep World Loaded Permanently
+presets:
+  open-world-coop:
+    name: Persistent Open World (Auto-Resume, Protected Saves)
+    description: Auto-resumes your outpost after restarts and restricts save deletion to admins for long-term builds.
+  squad-missions:
+    name: Squad Quick Missions (Open Launch, Short Idle)
+    description: Allows any player to launch prospects across regions for fast-paced mission runs.
+consoleActions:
+  ic-prospects:
+    title: View Prospect Saves
+    group: World Management
+  ic-status:
+    title: View Server Configuration
+    group: Status and Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

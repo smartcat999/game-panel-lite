@@ -1,0 +1,99 @@
+displayName: DayZ
+tagline: Hardcore post-apocalyptic open-world survival - official native Linux dedicated server
+summary: Supports Chernarus and Livonia map switching, automatic lowercase Steam Workshop mod and .bikey deployment, first-person
+  lock, day/night time acceleration, A2S player queries, and save backups. Initial Steam downloads require a Steam account
+  owning DayZ configured in registry-worker.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the official and community DayZ server browsers.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access.
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Enter in in-game chat
+  maxPlayers:
+    label: Max Survivors
+    group: General Settings
+    help: Maximum number of concurrent survivors online.
+  missionTemplate:
+    label: Mission Map Template
+    group: Gameplay Rules
+    help: Selects the official or DLC mission map loaded on startup.
+    options:
+      dayzOffline.chernarusplus: Chernarus - Classic Map
+      dayzOffline.enoch: Livonia - Forest DLC Map
+      dayzOffline.sakhal: Sakhal - Arctic Survival Map
+  disableThirdPerson:
+    label: Force First-Person View
+    group: Gameplay Rules
+    help: Disables third-person view for hardcore realistic survival.
+  disableCrosshair:
+    label: Disable Crosshair
+    group: Gameplay Rules
+    help: Hides the center-screen hip-fire crosshair.
+  verifySignatures:
+    label: Mod Signature Verification
+    group: Access and Security
+    help: Keep strict verification enabled; Workshop mod .bikey files are automatically synced to the keys directory.
+    options:
+      '2': Strict Signature Verification
+      '0': Disable Signature Verification
+  serverTimeAcceleration:
+    label: Day Time Acceleration
+    group: Gameplay Rules
+    help: Daytime progression speed relative to real time (default 6x).
+  serverNightTimeAcceleration:
+    label: Night Time Acceleration
+    group: Gameplay Rules
+    help: Additional speed multiplier applied at night on top of daytime acceleration.
+  enableWhitelist:
+    label: Enable Player Whitelist
+    group: Access and Security
+    help: Restricts server access to players listed in whitelist.txt.
+presets:
+  friends-pve:
+    name: Friends Survival (3PP Enabled, Fast Night)
+    description: 20-slot Chernarus server with 3PP and crosshair enabled for casual group looting and base building.
+  hardcore-1pp:
+    name: Hardcore First-Person (No Crosshair, High Realism)
+    description: Forces first-person view and disables crosshairs for intense, high-stakes survival.
+consoleActions:
+  dayz-mods:
+    title: View Installed Mods and Keys
+    group: Mod Management
+  dayz-whitelist:
+    title: View Player Whitelist
+    group: Player Management
+  dayz-whitelist-add:
+    title: Add to Whitelist
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or Bohemia UID
+  dayz-whitelist-del:
+    title: Remove from Whitelist
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or Bohemia UID
+  dayz-ban:
+    title: Ban Player
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or Bohemia UID
+  dayz-unban:
+    title: Unban Player
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or Bohemia UID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

@@ -1,0 +1,181 @@
+displayName: Counter-Strike 1.6
+tagline: Classic tactical team shooter - ultra-lightweight 5v5 scrim and pub server
+summary: Supports Metamod-R, AMX Mod X, YaPB bots, ReHLDS extensions, custom .bsp maps, classic bomb/hostage/fun map pools,
+  and GoldSrc RCON.
+fields:
+  hostname:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the server browser and scoreboard header.
+  svPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to let friends join via IP without a password.
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Used for remote RCON commands such as map changes, match restarts, and bot management.
+  startMap:
+    label: Starting Map
+    group: General Settings
+    help: Default map loaded on startup (upload custom .bsp files to cstrike/maps to switch via console).
+    options:
+      de_dust2: Dust 2
+      de_inferno: Inferno
+      de_nuke: Nuke
+      de_train: Train
+      de_aztec: Aztec
+      de_cbble: Cobblestone
+      cs_italy: Italy
+      cs_assault: Assault
+      cs_office: Office
+      cs_militia: Militia
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum total players and spectators (12 recommended for 5v5 scrims, 16-32 for pubs).
+  mpStartmoney:
+    label: Starting Money
+    group: Match Rules
+    help: Starting cash for pistol round (800 for competitive, up to 16000 for casual pubs).
+  mpRoundtime:
+    label: Round Time (Minutes)
+    group: Match Rules
+    help: Competitive standard is 1.75 minutes; casual pubs typically use 2.5 or 3 minutes.
+  mpFreezetime:
+    label: Freeze Time (Seconds)
+    group: Match Rules
+    help: Preparation time at spawn before each round starts.
+  mpBuytime:
+    label: Buy Time (Minutes)
+    group: Match Rules
+    help: 0.25 minutes equals the standard 15-second buy period.
+  mpC4timer:
+    label: C4 Timer (Seconds)
+    group: Match Rules
+    help: 35 seconds for competitive matches; 45 seconds for casual play.
+  mpTimelimit:
+    label: Map Time Limit (Minutes)
+    group: Match Rules
+    help: Set to 0 to disable time-based map rotation.
+  mpMaxrounds:
+    label: Max Rounds
+    group: Match Rules
+    help: Set to 0 for unlimited rounds.
+  mpFriendlyfire:
+    label: Friendly Fire
+    group: Match Rules
+    help: Allows bullets and grenades to damage teammates (recommended on for 5v5 scrims).
+    options:
+      '0': Close
+      '1': Enable
+  mpAutoteambalance:
+    label: Auto Team Balance
+    group: Match Rules
+    help: Automatically rebalances uneven teams at the end of a round.
+    options:
+      '1': Enable
+      '0': Close
+  mpLimitteams:
+    label: Team Limit Difference
+    group: Match Rules
+    help: Set to 0 to allow any team size imbalance (recommended for 1vN bot practice).
+  svAlltalk:
+    label: Alltalk Voice Chat
+    group: Access and Security
+    help: Allows both teams and dead players to talk to everyone over voice chat.
+    options:
+      '1': On (Alltalk)
+      '0': Off (Team Voice Only)
+  svAllowdownload:
+    label: Allow Custom Map Downloads
+    group: Access and Security
+    help: Lets joining players automatically download custom .bsp maps and assets from the server.
+    options:
+      '1': Allow
+      '0': Deny
+  svLan:
+    label: LAN Only
+    group: Access and Security
+    help: Must remain Off (0) for internet hosting; enable only for offline LAN servers without Steam auth.
+    options:
+      '0': Off (Internet Access)
+      '1': On (LAN Only)
+  svCheats:
+    label: Allow Practice Cheats
+    group: Access and Security
+    help: Enables sv_cheats commands such as noclip and impulse 101 for map and utility practice.
+    options:
+      '0': Close
+      '1': Enable
+  ybQuota:
+    label: YaPB Bot Quota
+    group: Bots
+    help: Requires Metamod-R and YaPB installed under Mods/Plugins; set to 0 to disable auto-fill bots.
+  ybDifficulty:
+    label: YaPB Bot Difficulty
+    group: Bots
+    help: Controls YaPB bot aim, reaction time, and tactical behavior.
+    options:
+      '0': Newbie
+      '1': Easy
+      '2': Normal
+      '3': Hard
+      '4': Expert
+presets:
+  match-5v5:
+    name: Classic 5v5 Scrim (800 Start Cash, Friendly Fire On)
+    description: 'Traditional CS 1.6 competitive ruleset: 1.75-minute rounds, 35-second C4, friendly fire on, and team-only
+      voice.'
+  casual-fun:
+    name: Classic Casual Pub (16000 Cash, No FF, Alltalk)
+    description: Full starting cash, friendly fire off, and alltalk enabled for laid-back matches with friends.
+  bot-practice:
+    name: Bot Aim Practice (Auto-Fill 10 Bots)
+    description: Uses YaPB to maintain a 10-player match so solo players or small groups can jump in anytime.
+consoleActions:
+  cs16-changelevel:
+    title: Change Map
+    group: Match Control
+    params:
+      map:
+        label: Target Map
+        options:
+          de_dust2: Dust 2
+          de_inferno: Inferno
+          de_nuke: Nuke
+          de_train: Train
+          de_aztec: Aztec
+          cs_italy: Italy
+          cs_assault: Assault
+  cs16-restart:
+    title: Restart Match
+    group: Match Control
+  cs16-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Announcement Text
+  cs16-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name
+  cs16-yb-add:
+    title: Add 1 YaPB Bot
+    group: Plugin Management
+  cs16-yb-kickall:
+    title: Kick All YaPB Bots
+    group: Plugin Management
+  cs16-meta-list:
+    title: List Metamod-R Plugins
+    group: Plugin Management
+  cs16-amxx-plugins:
+    title: List AMX Mod X Plugins
+    group: Plugin Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

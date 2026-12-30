@@ -38,6 +38,7 @@ import {
   Field,
   IconButton,
   Input,
+  SearchInput,
   type MenuItem,
   Modal,
   Mono,
@@ -1270,13 +1271,12 @@ export default function AdminRegistryPage() {
         </div>
         <div className="order-1 relative w-full sm:order-3 sm:w-72">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-          <Input
-            type="search"
+          <SearchInput
             name="q"
             aria-label={t("搜索缓存文件")}
             placeholder={t("搜索名称、版本号或模组编号...")}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={setQuery}
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}

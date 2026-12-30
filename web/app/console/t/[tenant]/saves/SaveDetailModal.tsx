@@ -9,6 +9,7 @@ import type { SaveArchiveItem } from "../../../lib/types";
 import { Button, Modal, Segmented } from "../../../../components/console/ui";
 import { formatSaveArchiveDisplayName } from "../../../../components/console/servers/backupUtils";
 import { useWebI18n } from "@/app/lib/i18n";
+import { localizeSaveInspectionMessage } from "@/app/lib/i18n/status_messages";
 
 type DetailTab = "config" | "addons" | "dirs";
 
@@ -29,7 +30,7 @@ export function SaveDetailModal({
   onRestore: (save: SaveArchiveItem) => void;
   onUpdated: (save: SaveArchiveItem) => void;
 }) {
-  const { t, tf } = useWebI18n();
+  const { locale, t, tf } = useWebI18n();
   const { tenant, apiFetch } = useConsole();
   const [detail, setDetail] = useState<SaveArchiveItem | null>(save);
   const [tab, setTab] = useState<DetailTab>("config");
@@ -177,7 +178,7 @@ export function SaveDetailModal({
             </div>
           ) : ins?.phase === "Skipped" || ins?.phase === "Failed" ? (
             <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[#5B6075]">
-              {ins.message || t("暂无法在线解析该存档内容")}
+              {localizeSaveInspectionMessage(ins.reason, ins.message, locale)}
             </div>
           ) : tab === "config" ? (
             configs.length === 0 ? (

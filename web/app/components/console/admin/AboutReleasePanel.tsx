@@ -50,14 +50,16 @@ function renderInlineCode(text: string) {
 }
 
 export function AboutReleasePanel({ releaseInfo, onCheckUpdate }: AboutReleasePanelProps) {
-  const { t, tf } = useWebI18n();
+  const { locale, t, tf } = useWebI18n();
   const [checking, setChecking] = useState(false);
 
   const currentVer = normalizeVersion(releaseInfo?.currentVersion) || "—";
   const latestVer = normalizeVersion(releaseInfo?.latestVersion) || currentVer;
   const hasUpdate = Boolean(releaseInfo?.hasUpdate);
   const upgradeCmd = (releaseInfo?.upgradeCommand || "").trim() || DEFAULT_UPGRADE_CMD;
-  const changelogUrl = releaseInfo?.changelogUrl || "https://gamepanel.site/changelog";
+  const changelogUrl =
+    releaseInfo?.changelogUrl ||
+    (locale === "en" ? "https://gamepanel.site/en/changelog" : "https://gamepanel.site/changelog");
   const entries = buildChangelogEntries(releaseInfo);
 
   const handleCheck = async () => {

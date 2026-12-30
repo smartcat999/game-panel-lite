@@ -203,134 +203,60 @@ export function useAppearance() {
   return useContext(AppearanceContext);
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  depth: number;
+interface WebParticleSeed {
+  id: number;
+  leftPct: number;
+  topPct: number;
   size: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  vrot: number;
-  phase: number;
-  tumble: number;
-  vtumble: number;
+  durationSec: number;
+  delaySec: number;
+  swaySec: number;
+  swayPx: number;
+  opacity: number;
   color: string;
-  alpha: number;
 }
 
-interface ConfettiPiece {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  life: number;
-  rot: number;
-  vrot: number;
-  ribbon: boolean;
-}
-
-function drawSnowflake(ctx: CanvasRenderingContext2D, p: Particle) {
-  const r = p.size;
-  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.45);
-  grad.addColorStop(0, "rgba(186,230,253,0.62)");
-  grad.addColorStop(1, "rgba(56,189,248,0)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#38BDF8";
-  ctx.lineWidth = Math.max(1, r * 0.17);
-  ctx.lineCap = "round";
-  for (let i = 0; i < 6; i++) {
-    ctx.save();
-    ctx.rotate((Math.PI / 3) * i);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -r);
-    if (r > 4.6) {
-      ctx.moveTo(0, -r * 0.58);
-      ctx.lineTo(-r * 0.28, -r * 0.8);
-      ctx.moveTo(0, -r * 0.58);
-      ctx.lineTo(r * 0.28, -r * 0.8);
-    }
-    ctx.stroke();
-    ctx.restore();
+function buildWebParticles(effect: Exclude<ResolvedEffect, "none">): WebParticleSeed[] {
+  const count = effect === "summer" ? 14 : 18;
+  const out: WebParticleSeed[] = [];
+  for (let i = 0; i < count; i++) {
+    const u = ((i * 37 + 13) % 97) / 97;
+    const v = ((i * 53 + 29) % 89) / 89;
+    const w = ((i * 19 + 7) % 43) / 43;
+    const depth = 0.55 + w * 0.65;
+    const baseSize = effect === "snow" ? 12 : effect === "summer" ? 13 : 14;
+    const durationSec =
+      effect === "summer"
+        ? 5.5 + v * 4.5
+        : Number(((14 + (1 - w) * 11) / (effect === "snow" ? 1 : 0.95)).toFixed(2));
+    out.push({
+      id: i,
+      leftPct: Number((2 + u * 96).toFixed(2)),
+      topPct: Number((8 + v * 82).toFixed(2)),
+      size: Math.round(baseSize * depth),
+      durationSec,
+      delaySec: Number((-v * durationSec).toFixed(2)),
+      swaySec: Number((3.8 + u * 3.2).toFixed(2)),
+      swayPx: Math.round((i % 2 === 0 ? 1 : -1) * (14 + w * 20)),
+      opacity: Number((0.46 + depth * 0.34).toFixed(2)),
+      color:
+        effect === "autumn"
+          ? AUTUMN_COLORS[i % AUTUMN_COLORS.length]
+          : SAKURA_COLORS[i % SAKURA_COLORS.length],
+    });
   }
-  ctx.fillStyle = "#FFFFFF";
-  ctx.beginPath();
-  ctx.arc(0, 0, Math.max(1, r * 0.22), 0, Math.PI * 2);
-  ctx.fill();
+  return out;
 }
 
-function drawSakuraPetal(ctx: CanvasRenderingContext2D, p: Particle) {
-  const s = p.size;
-  const flip = 0.35 + Math.abs(Math.cos(p.tumble)) * 0.65;
-  ctx.scale(1, flip);
-  const grad = ctx.createLinearGradient(0, -s, 0, s);
-  grad.addColorStop(0, "#FFF1F2");
-  grad.addColorStop(0.45, p.color);
-  grad.addColorStop(1, "#E11D48");
-  ctx.fillStyle = grad;
+const WEB_PARTICLE_CACHE: Record<Exclude<ResolvedEffect, "none">, WebParticleSeed[]> = {
+  snow: buildWebParticles("snow"),
+  sakura: buildWebParticles("sakura"),
+  summer: buildWebParticles("summer"),
+  autumn: buildWebParticles("autumn"),
+};
 
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.85);
-  ctx.bezierCurveTo(-s * 0.95, s * 0.35, -s * 0.85, -s * 0.75, -s * 0.22, -s * 0.9);
-  ctx.lineTo(0, -s * 0.55);
-  ctx.lineTo(s * 0.22, -s * 0.9);
-  ctx.bezierCurveTo(s * 0.85, -s * 0.75, s * 0.95, s * 0.35, 0, s * 0.85);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawMapleLeaf(ctx: CanvasRenderingContext2D, p: Particle) {
-  const s = p.size * 1.12;
-  const flip = 0.4 + Math.abs(Math.cos(p.tumble)) * 0.6;
-  ctx.scale(1, flip);
-  ctx.fillStyle = p.color;
-  ctx.beginPath();
-  ctx.moveTo(0, -s);
-  ctx.lineTo(s * 0.22, -s * 0.42);
-  ctx.lineTo(s * 0.85, -s * 0.52);
-  ctx.lineTo(s * 0.46, -s * 0.05);
-  ctx.lineTo(s * 0.78, s * 0.36);
-  ctx.lineTo(s * 0.18, s * 0.28);
-  ctx.lineTo(0, s * 0.85);
-  ctx.lineTo(-s * 0.18, s * 0.28);
-  ctx.lineTo(-s * 0.78, s * 0.36);
-  ctx.lineTo(-s * 0.46, -s * 0.05);
-  ctx.lineTo(-s * 0.85, -s * 0.52);
-  ctx.lineTo(-s * 0.22, -s * 0.42);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "rgba(255,255,255,0.45)";
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.75);
-  ctx.lineTo(0, -s * 0.72);
-  ctx.stroke();
-}
-
-function drawFirefly(ctx: CanvasRenderingContext2D, p: Particle, t: number) {
-  const pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.0034 + p.phase));
-  const r = p.size * (1.75 + pulse * 1.35);
-  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-  grad.addColorStop(0, `rgba(245, 158, 11, ${0.82 * pulse})`);
-  grad.addColorStop(0.42, `rgba(250, 204, 21, ${0.38 * pulse})`);
-  grad.addColorStop(1, "rgba(250, 204, 21, 0)");
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
+function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; count: number; onDone: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const activeEffect = resolveWebAmbientEffect(mode);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -338,150 +264,44 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const vw = Math.max(1, window.innerWidth);
+    const vh = Math.max(1, window.innerHeight);
+    canvas.width = vw;
+    canvas.height = vh;
+
+    const cx = vw * 0.5;
+    const cy = vh * 0.24;
+    const pieces = Array.from({ length: count }, (_, i) => {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+      const spd = 3.2 + Math.random() * 5.8;
+      return {
+        x: cx + (Math.random() - 0.5) * 36,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 4.2 + Math.random() * 4.5,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        life: 1,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.22,
+        ribbon: i % 3 === 0,
+      };
+    });
+
     let rafId = 0;
-    let vw = window.innerWidth;
-    let vh = window.innerHeight;
-    let particles: Particle[] = [];
-    const bursts: ConfettiPiece[] = [];
-    const mouse = { x: -9999, y: -9999, vx: 0, lastX: -9999 };
-
-    const resize = () => {
-      vw = Math.max(1, window.innerWidth);
-      vh = Math.max(1, window.innerHeight);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(vw * dpr);
-      canvas.height = Math.floor(vh * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const seed = () => {
-      particles = [];
-      if (activeEffect === "none") return;
-      const count = Math.max(16, Math.min(24, Math.round(vw / 68)));
-      for (let i = 0; i < count; i++) {
-        const depth = 0.45 + Math.random() * 0.8;
-        const baseSize = activeEffect === "snow" ? 5.2 : activeEffect === "summer" ? 4.4 : 7.0;
-        particles.push({
-          x: Math.random() * vw,
-          y: Math.random() * vh,
-          depth,
-          size: baseSize * depth,
-          vx: (Math.random() - 0.35) * 0.55 * depth,
-          vy: activeEffect === "summer" ? (Math.random() - 0.5) * 0.4 : (0.45 + Math.random() * 0.72) * depth,
-          rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.032,
-          phase: Math.random() * Math.PI * 2,
-          tumble: Math.random() * Math.PI * 2,
-          vtumble: 0.018 + Math.random() * 0.026,
-          color:
-            activeEffect === "autumn"
-              ? AUTUMN_COLORS[i % AUTUMN_COLORS.length]
-              : SAKURA_COLORS[i % SAKURA_COLORS.length],
-          alpha: (0.42 + Math.random() * 0.32) * Math.min(1, depth + 0.15),
-        });
-      }
-    };
-
-    const spawnBurst = (count: number) => {
-      const cx = vw * 0.5;
-      const cy = vh * 0.24;
-      for (let i = 0; i < count; i++) {
-        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-        const spd = 3.2 + Math.random() * 5.8;
-        bursts.push({
-          x: cx + (Math.random() - 0.5) * 36,
-          y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          size: 4.2 + Math.random() * 4.5,
-          color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-          life: 1,
-          rot: Math.random() * Math.PI,
-          vrot: (Math.random() - 0.5) * 0.22,
-          ribbon: i % 3 === 0,
-        });
-      }
-      if (!rafId) startLoop();
-    };
-
-    const onConfetti = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ count?: number }>).detail;
-      spawnBurst(detail?.count ?? 56);
-    };
-
-    const onPointerMove = (ev: PointerEvent) => {
-      mouse.vx = mouse.lastX > -999 ? (ev.clientX - mouse.lastX) * 0.4 : 0;
-      mouse.lastX = ev.clientX;
-      mouse.x = ev.clientX;
-      mouse.y = ev.clientY;
-    };
-
-    const onPointerLeave = () => {
-      mouse.x = -9999;
-      mouse.y = -9999;
-      mouse.lastX = -9999;
-    };
-
-    const tick = (t: number) => {
-      if (document.hidden || (particles.length === 0 && bursts.length === 0)) {
-        ctx.clearRect(0, 0, vw, vh);
-        rafId = 0;
-        return;
-      }
+    const tick = () => {
       ctx.clearRect(0, 0, vw, vh);
-      mouse.vx *= 0.9;
-
-      for (const p of particles) {
-        const dx = p.x - mouse.x;
-        const dy = p.y - mouse.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 105 && dist > 1) {
-          const force = (1 - dist / 105) * 0.85;
-          p.x += (dx / dist) * force + mouse.vx * 0.06;
-          p.y += (dy / dist) * force * 0.45;
-        }
-
-        if (activeEffect === "summer") {
-          p.x += Math.cos(t * 0.001 + p.phase) * 0.42 + p.vx;
-          p.y += Math.sin(t * 0.0013 + p.phase) * 0.34 + p.vy;
-          if (p.y < -12) p.y = vh + 12;
-          if (p.y > vh + 12) p.y = -12;
-        } else {
-          p.x += p.vx + Math.sin(t * 0.0013 + p.phase) * 0.48 * p.depth;
-          p.y += p.vy;
-          p.rot += p.vrot;
-          p.tumble += p.vtumble;
-          if (p.y > vh + 20) {
-            p.y = -18;
-            p.x = Math.random() * vw;
-          }
-        }
-        if (p.x > vw + 20) p.x = -16;
-        if (p.x < -20) p.x = vw + 16;
-
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.globalAlpha = p.alpha;
-        if (activeEffect === "snow") drawSnowflake(ctx, p);
-        else if (activeEffect === "sakura") drawSakuraPetal(ctx, p);
-        else if (activeEffect === "autumn") drawMapleLeaf(ctx, p);
-        else if (activeEffect === "summer") drawFirefly(ctx, p, t);
-        ctx.restore();
-      }
-
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const b = bursts[i];
+      let alive = 0;
+      for (const b of pieces) {
+        if (b.life <= 0) continue;
         b.x += b.vx;
         b.y += b.vy;
         b.vy += 0.16;
         b.vx *= 0.985;
-        b.life -= 0.015;
+        b.life -= 0.018;
         b.rot += b.vrot;
-        if (b.life <= 0) {
-          bursts.splice(i, 1);
-          continue;
-        }
+        if (b.life <= 0) continue;
+        alive++;
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.rotate(b.rot);
@@ -496,54 +316,137 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
         }
         ctx.restore();
       }
-
-      rafId = requestAnimationFrame(tick);
+      if (alive > 0) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        canvas.width = 0;
+        canvas.height = 0;
+        onDone();
+      }
     };
 
-    const startLoop = () => {
-      if (rafId || document.hidden) return;
-      if (particles.length === 0 && bursts.length === 0) return;
-      rafId = requestAnimationFrame(tick);
-    };
-
-    const onVisibility = () => {
-      if (!document.hidden) startLoop();
-    };
-
-    resize();
-    seed();
-    startLoop();
-
-    window.addEventListener("resize", resize);
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerleave", onPointerLeave);
-    window.addEventListener(CONFETTI_EVENT, onConfetti);
-    document.addEventListener("visibilitychange", onVisibility);
-
+    rafId = requestAnimationFrame(tick);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener(CONFETTI_EVENT, onConfetti);
-      document.removeEventListener("visibilitychange", onVisibility);
+      canvas.width = 0;
+      canvas.height = 0;
     };
-  }, [activeEffect]);
+  }, [burstId, count, onDone]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-[65] h-full w-full"
+    />
+  );
+}
+
+function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
+  const activeEffect = resolveWebAmbientEffect(mode);
+  const [paused, setPaused] = useState(false);
+  const [confetti, setConfetti] = useState<{ id: number; count: number } | null>(null);
+
+  useEffect(() => {
+    const syncPause = () => setPaused(document.hidden || !document.hasFocus());
+    const onConfetti = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ count?: number }>).detail;
+      setConfetti({ id: Date.now(), count: detail?.count ?? 56 });
+    };
+    syncPause();
+    document.addEventListener("visibilitychange", syncPause);
+    window.addEventListener("blur", syncPause);
+    window.addEventListener("focus", syncPause);
+    window.addEventListener(CONFETTI_EVENT, onConfetti);
+    return () => {
+      document.removeEventListener("visibilitychange", syncPause);
+      window.removeEventListener("blur", syncPause);
+      window.removeEventListener("focus", syncPause);
+      window.removeEventListener(CONFETTI_EVENT, onConfetti);
+    };
+  }, []);
+
+  const particles = activeEffect === "none" ? [] : WEB_PARTICLE_CACHE[activeEffect];
 
   return (
     <>
       {activeEffect !== "none" && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-[35] h-20 transition-opacity duration-500"
-          style={{ background: TOP_AURA_BG[activeEffect] }}
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-x-0 top-0 z-[35] h-20 transition-opacity duration-500"
+            style={{ background: TOP_AURA_BG[activeEffect] }}
+          />
+          <div
+            aria-hidden="true"
+            data-effect={activeEffect}
+            data-paused={paused ? "true" : "false"}
+            className="gp-ambient-layer"
+          >
+            {particles.map((p) => (
+              <span
+                key={p.id}
+                className={
+                  activeEffect === "summer"
+                    ? "gp-ambient-item gp-ambient-firefly"
+                    : "gp-ambient-item gp-ambient-fall"
+                }
+                style={{
+                  left: `${p.leftPct}%`,
+                  top: activeEffect === "summer" ? `${p.topPct}%` : undefined,
+                  opacity: p.opacity,
+                  animationDuration: `${p.durationSec}s`,
+                  animationDelay: `${p.delaySec}s`,
+                }}
+              >
+                <span
+                  className="gp-ambient-sway"
+                  style={{
+                    animationDuration: `${p.swaySec}s`,
+                    animationDelay: `${p.delaySec}s`,
+                    ["--gp-sway-x" as string]: `${p.swayPx}px`,
+                  }}
+                >
+                  {activeEffect === "snow" && (
+                    <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.18" />
+                      <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                        <line x1="12" y1="3" x2="12" y2="21" />
+                        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+                        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
+                      </g>
+                      <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" opacity="0.92" />
+                    </svg>
+                  )}
+                  {activeEffect === "sakura" && (
+                    <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M12 21C6.5 17 5.8 9 9.8 5.2L12 8.2L14.2 5.2C18.2 9 17.5 17 12 21Z" fill={p.color} opacity="0.9" />
+                    </svg>
+                  )}
+                  {activeEffect === "autumn" && (
+                    <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M12 2L14 7.5L19.5 6.5L16 11L19 15L13.5 14.2L12 20.5L10.5 14.2L5 15L8 11L4.5 6.5L10 7.5L12 2Z" fill={p.color} opacity="0.88" />
+                    </svg>
+                  )}
+                  {activeEffect === "summer" && (
+                    <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="10" fill="currentColor" opacity="0.24" />
+                      <circle cx="12" cy="12" r="4.5" fill="currentColor" opacity="0.85" />
+                    </svg>
+                  )}
+                </span>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+      {confetti && (
+        <WebOnDemandConfetti
+          burstId={confetti.id}
+          count={confetti.count}
+          onDone={() => setConfetti(null)}
         />
       )}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[60] h-full w-full"
-      />
     </>
   );
 }

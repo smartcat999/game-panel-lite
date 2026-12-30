@@ -1,0 +1,59 @@
+displayName: Enshrouded
+tagline: Voxel open-world action RPG and building - Wine-hosted Windows dedicated server
+summary: Supports difficulty presets, player slot limits, password and voice chat settings, persistent world saves, A2S player
+  queries, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game server browser
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Enshrouded supports up to 16 Flameborn players online simultaneously
+  password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank for open access; when set, acts as the default player group password
+  gameSettingsPreset:
+    label: World Difficulty Preset
+    group: World Rules
+    help: Controls enemy damage, stamina drain, and survival penalty intensity
+    options:
+      Default: Default
+      Relaxed: Relaxed
+      Hard: Hard
+      Survival: Survival
+  voiceChatMode:
+    label: Voice Chat Mode
+    group: Multiplayer Experience
+    help: Controls how in-game voice chat is broadcast between players
+    options:
+      Proximity: Proximity Voice
+      Global: Global Voice
+  enableVoiceChat:
+    label: Enable Voice Chat
+    group: Multiplayer Experience
+    help: Enables or disables built-in in-game voice chat
+  enableTextChat:
+    label: Enable Text Chat
+    group: Multiplayer Experience
+    help: Allows online players to communicate via in-game text chat
+presets:
+  relaxed-coop:
+    name: Co-op Building (Relaxed, Text Chat)
+    description: Ideal for relaxed voxel castle building and exploring the Shroud with friends
+  hardcore-expedition:
+    name: Shroud Survival (Survival Mode, Global Voice)
+    description: Heightened enemy threats with global voice chat enabled for team coordination
+consoleActions:
+  en-saves:
+    title: List World Saves
+    group: World Management
+  en-status:
+    title: View Recent Server Logs
+    group: Status and Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

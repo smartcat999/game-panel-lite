@@ -1,0 +1,108 @@
+displayName: OpenTTD
+tagline: Classic multiplayer rail, road, sea, and air transport tycoon - official open-source dedicated server
+summary: Bundles OpenGFX base graphics out of the box with support for max companies and players, join password, map size,
+  climate selection, instant console saves, and graceful shutdown.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the OpenTTD multiplayer server browser.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  maxClients:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent players connected to the server.
+  maxCompanies:
+    label: Max Companies
+    group: Gameplay Rules
+    help: Maximum number of transport companies allowed on the map.
+  mapSize:
+    label: Map Size
+    group: World Generation
+    help: Sets the tile dimensions (powers of 2) for newly generated maps.
+    options:
+      '8': Compact - 256x256
+      '9': Standard - 512x512
+      '10': Large - 1024x1024
+      '11': Huge - 2048x2048
+  landscape:
+    label: Climate
+    group: World Generation
+    help: Selects the climate and industry chain set for new worlds.
+    options:
+      temperate: Temperate
+      arctic: Sub-Arctic
+      tropic: Sub-Tropical
+      toyland: Toyland
+  minActiveClients:
+    label: Auto-Pause Policy
+    group: Gameplay Rules
+    help: Set to at least 1 player to automatically pause game time when the server is empty.
+    options:
+      '1': Auto-Pause When Empty
+      '0': Keep Running When Empty
+  newgrfConfig:
+    label: Active NewGRF List
+    group: Mod Management
+    help: Optional NewGRF entries uploaded to newgrf or downloaded via BaNaNaS (separated by semicolons or newlines), written
+      to [newgrf] in openttd.cfg on startup.
+presets:
+  coop-rail:
+    name: Friends Rail Co-op (Standard Map, Auto-Pause)
+    description: 512x512 Temperate map that pauses when empty; ideal for building shared rail networks with friends.
+  tycoon-league:
+    name: Grand Transport League (Large Map, Multi-Company)
+    description: 1024x1024 map supporting up to 12 competing transport companies.
+consoleActions:
+  ottd-clients:
+    title: List Online Players
+    group: Status and Management
+  ottd-companies:
+    title: View Company Overview
+    group: Status and Management
+  ottd-save:
+    title: Save World Now
+    group: World Management
+    params:
+      name:
+        label: Save Name
+  ottd-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  ottd-pause:
+    title: Pause Game
+    group: World Management
+  ottd-unpause:
+    title: Unpause Game
+    group: World Management
+  ottd-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      clientId:
+        label: Client ID
+  ottd-content-update:
+    title: Refresh BaNaNaS Content Catalog
+    group: Mod Management
+  ottd-content-select:
+    title: Select Online Content ID
+    group: Mod Management
+    params:
+      contentId:
+        label: Online Content ID
+  ottd-content-download:
+    title: Download Selected Content
+    group: Mod Management
+  ottd-content-state:
+    title: Check Selected Content Status
+    group: Mod Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

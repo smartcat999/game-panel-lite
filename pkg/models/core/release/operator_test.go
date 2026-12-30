@@ -11,6 +11,7 @@ import (
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/config"
 	"github.com/smartcat999/game-panel-cloud/pkg/infra/db"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/mail"
 )
 
 func TestOperatorUpdateDetection(t *testing.T) {
@@ -91,7 +92,7 @@ func TestOperatorStaleFallbackAndNegativeCache(t *testing.T) {
 	// Expire cache and simulate upstream outage: should fall back to stale cache and avoid hammering upstream
 	failUpstream.Store(true)
 	op.mu.Lock()
-	op.expiresAt = time.Now().Add(-time.Minute)
+	op.cacheEntryLocked(mail.LocaleZH).expiresAt = time.Now().Add(-time.Minute)
 	op.mu.Unlock()
 
 	stale, err := op.Get(t.Context(), corev1.DefaultReleaseName, false)
@@ -104,5 +105,31 @@ func TestOperatorStaleFallbackAndNegativeCache(t *testing.T) {
 	}
 	if hits.Load() != beforeSecond {
 		t.Fatalf("expected negative cache to skip upstream retry, hits=%d -> %d", beforeSecond, hits.Load())
+	}
+}
+
+func TestOperatorLocaleSeparation(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("lang") == "en" {
+			_, _ = w.Write([]byte(`{"version":"2.3.21","title":"English Release","changelogUrl":"https://gamepanel.site/en/changelog#lite-v2.3.21"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"version":"2.3.21","title":"中文发布","changelogUrl":"https://gamepanel.site/changelog#lite-v2.3.21"}`))
+	}))
+	defer srv.Close()
+
+	cfg := config.NewServerConfig()
+	cfg.AppVersion = "2.3.20"
+	cfg.UpdateManifestURL = srv.URL
+	op := NewOperator(cfg).(*operator)
+	op.httpClient = srv.Client()
+
+	zhRel, err := op.Get(mail.WithLocale(t.Context(), mail.LocaleZH), corev1.DefaultReleaseName, false)
+	if err != nil || zhRel.Title != "中文发布" {
+		t.Fatalf("expected zh release, got %+v err=%v", zhRel, err)
+	}
+	enRel, err := op.Get(mail.WithLocale(t.Context(), mail.LocaleEN), corev1.DefaultReleaseName, false)
+	if err != nil || enRel.Title != "English Release" || enRel.ChangelogURL != "https://gamepanel.site/en/changelog#lite-v2.3.21" {
+		t.Fatalf("expected en release, got %+v err=%v", enRel, err)
 	}
 }

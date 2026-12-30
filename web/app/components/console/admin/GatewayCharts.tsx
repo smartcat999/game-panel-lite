@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
+import { getWebLocale, trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
 import { formatRateBytes } from "../../../console/lib/format";
 import type {
   GatewayItem,
@@ -74,7 +74,7 @@ export function GatewayInfoList({ rows }: { rows: Array<[string, ReactNode]> }) 
 function formatSampleClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("zh-CN", {
+  return d.toLocaleTimeString(getWebLocale() === "en" ? "en-US" : "zh-CN", {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",

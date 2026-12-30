@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import LogoMark from "../landing/LogoMark";
-import { readToken, saveSession } from "../../console/lib/session";
+import { localizeApiError, readToken, saveSession } from "../../console/lib/session";
 import { formatServerError } from "../console/servers/error-copy";
 import type { PlatformCapabilities } from "../../console/lib/types";
 import { getWebLocale, useWebI18n } from "../../lib/i18n";
@@ -799,9 +799,12 @@ export default function AuthPortal() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body?.token) {
         setError(
-          typeof body?.message === "string" && body.message
-            ? body.message
-            : "演示账号登录失败，请稍后重试",
+          localizeApiError(
+            typeof body?.message === "string" ? body.message : "",
+            res.status,
+            t("演示账号登录失败，请稍后重试"),
+            typeof body?.reason === "string" ? body.reason : undefined,
+          ),
         );
         return;
       }
@@ -812,11 +815,11 @@ export default function AuthPortal() {
       });
       router.replace(safeNextTarget());
     } catch {
-      setError("网络连接失败，请检查网络后重试");
+      setError(t("网络连接失败，请检查网络后重试"));
     } finally {
       setDemoLoading(false);
     }
-  }, [router]);
+  }, [router, t]);
 
   useEffect(() => {
     if (checkingAuth) return;
@@ -1082,7 +1085,7 @@ export default function AuthPortal() {
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="切换明暗主题"
+              aria-label={t("切换明暗主题")}
               className={
                 "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border backdrop-blur-md transition " +
                 (dark
@@ -1273,8 +1276,20 @@ export default function AuthPortal() {
           >
             <button
               type="button"
+              onClick={toggleLocale}
+              aria-label={t("切换语言")}
+              title={locale === "zh" ? t("切换为 English") : t("切换为 简体中文")}
+              className={
+                "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition " +
+                (dark ? "hover:bg-white/8 hover:text-white" : "hover:bg-[#EEF1FA] hover:text-[#14161F]")
+              }
+            >
+              <Languages className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
-              aria-label="切换明暗主题"
+              aria-label={t("切换明暗主题")}
               className={
                 "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition " +
                 (dark ? "hover:bg-white/8 hover:text-white" : "hover:bg-[#EEF1FA] hover:text-[#14161F]")

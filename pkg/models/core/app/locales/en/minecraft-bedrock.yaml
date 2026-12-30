@@ -1,0 +1,94 @@
+displayName: Minecraft Bedrock Edition
+tagline: Cross-Platform Vanilla Survival - Mobile, Console, and Windows Dedicated Server
+summary: Cross-play Bedrock dedicated server for mobile, tablet, console, and Windows 10/11 with difficulty, game mode, cheats,
+  Xbox auth, allowlist, RakNet player query, and graceful save on stop.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server title shown in friends, LAN, and multiplayer server lists
+  gamemode:
+    label: Default Game Mode
+    group: Gameplay Rules
+    help: Default game mode for players joining the world for the first time
+    options:
+      survival: Survival
+      creative: Creative
+      adventure: Adventure
+  difficulty:
+    label: World Difficulty
+    group: Gameplay Rules
+    help: Controls hostile mob spawning, damage scaling, and hunger drain
+    options:
+      peaceful: Peaceful
+      easy: Easy
+      normal: Normal
+      hard: Hard
+  allowCheats:
+    label: Allow Cheats
+    group: Gameplay Rules
+    help: Allows players and operators to run debug and teleport commands in-game
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of players connected simultaneously
+  onlineMode:
+    label: Xbox Live Authentication
+    group: Access and Security
+    help: Requires all players to sign in with a Microsoft Xbox account
+  allowList:
+    label: Enable Allowlist
+    group: Access and Security
+    help: Only players listed in allowlist.json can join the server
+  levelName:
+    label: World Folder Name
+    group: Save Settings
+    help: Name of the world folder generated and loaded under the worlds directory
+  levelSeed:
+    label: World Terrain Seed
+    group: Save Settings
+    help: Used on initial world creation; leave blank for a random seed
+  viewDistance:
+    label: Max View Distance (Chunks)
+    group: Performance
+    help: Maximum visible chunk radius clients can load (4-64)
+  tickDistance:
+    label: Simulation Distance
+    group: Performance
+    help: Chunk radius where redstone and mob spawning stay active (4-12)
+presets:
+  casual-survival:
+    name: Casual Survival (Normal Difficulty, Open Join)
+    description: Low-friction setup for mobile and PC friends building and exploring together
+  xbox-whitelist:
+    name: Verified Co-op (Xbox Auth, Allowlist)
+    description: Enables Xbox account verification and allowlist protection for long-running public worlds
+  creative-build:
+    name: Creative Builder Workshop (Creative, Cheats On)
+    description: Peaceful mode with Creative building and command permissions enabled for group builds
+consoleActions:
+  bds-list:
+    title: List Online Players
+    group: World Management
+  bds-save-hold:
+    title: Hold World Save for Snapshot
+    group: World Management
+  bds-save-resume:
+    title: Resume World Saving
+    group: World Management
+  bds-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  bds-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

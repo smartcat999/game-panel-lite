@@ -21,7 +21,9 @@ const (
 // APIError captures non-2xx HTTP responses returned by GamePanel Cloud.
 type APIError struct {
 	StatusCode int
+	Reason     string
 	Message    string
+	Details    map[string]string
 }
 
 func (e *APIError) Error() string {
@@ -566,8 +568,10 @@ func (c *Client) doJSON(ctx context.Context, method, path, bearer string, reqBod
 
 func parseAPIError(status int, body []byte) error {
 	var payload struct {
-		Error   string `json:"error"`
-		Message string `json:"message"`
+		Error   string            `json:"error"`
+		Reason  string            `json:"reason"`
+		Message string            `json:"message"`
+		Details map[string]string `json:"details"`
 	}
 	_ = json.Unmarshal(body, &payload)
 	msg := strings.TrimSpace(payload.Error)
@@ -577,5 +581,10 @@ func parseAPIError(status int, body []byte) error {
 	if msg == "" {
 		msg = strings.TrimSpace(string(body))
 	}
-	return &APIError{StatusCode: status, Message: msg}
+	return &APIError{
+		StatusCode: status,
+		Reason:     strings.TrimSpace(payload.Reason),
+		Message:    msg,
+		Details:    payload.Details,
+	}
 }

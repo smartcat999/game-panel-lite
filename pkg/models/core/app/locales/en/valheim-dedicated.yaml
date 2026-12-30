@@ -1,0 +1,128 @@
+displayName: Valheim
+tagline: Norse Viking Survival - Co-op Exploration and Building
+summary: Supports World Modifier presets, resource harvest rates, portal metal rules, raid frequency tuning, Thunderstore/BepInEx
+  mods, and admin/allowlist management.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name shown in the in-game server list (at least 3 characters).
+  worldName:
+    label: World Save Name
+    group: General Settings
+    help: World save file name used to distinguish separate world saves.
+  serverPassword:
+    label: Server Password
+    group: General Settings
+    help: Must be at least 5 characters and cannot match the server name or world name.
+  preset:
+    label: World Difficulty Preset
+    group: World Multipliers
+    help: Official world modifier preset. Leave on Normal to customize individual modifiers below.
+    options:
+      normal: Normal
+      casual: Casual (Light Combat, Low Penalty)
+      easy: Easy Mode
+      hard: Hard
+      hardcore: Hardcore (High Damage, No Map, No Portals)
+      immersive: Immersive (No Map, No Portals)
+      hammer: Hammer Mode (No Build Cost, Passive Enemies)
+  resources:
+    label: Resource Harvest Multiplier
+    group: World Multipliers
+    help: Scales woodcutting, mining, and loot drop quantities.
+    options:
+      muchless: Very Low (0.5x)
+      less: Low (0.75x)
+      normal: Normal (1.0x)
+      more: Abundant (1.5x)
+      muchmore: Plentiful (2.0x)
+      most: Maximum (3.0x)
+  portals:
+    label: Portal Rules
+    group: World Multipliers
+    help: Controls whether metals and restricted items can be carried through portals.
+    options:
+      casual: Casual (Allow Metals and All Items)
+      normal: Normal (No Metals)
+      hard: No Boss Portals
+      veryhard: No Portals
+  combat:
+    label: Enemy Combat Difficulty
+    group: Survival and Combat
+    help: Adjusts enemy health, damage, and movement speed
+    options:
+      veryeasy: Very Easy
+      easy: Easy
+      normal: Standard
+      hard: Hard
+      veryhard: Very Hard
+  deathPenalty:
+    label: Death Penalty
+    group: Survival and Combat
+    help: Controls item drops and skill loss upon player death
+    options:
+      casual: Casual (Keep equipped gear, minimal skill loss)
+      veryeasy: Very Easy (Drop inventory, minor skill loss)
+      easy: Easy (Drop inventory, low skill loss)
+      normal: Normal (Drop all items, standard skill loss)
+      hard: Hard (Drop all items, heavy skill loss)
+      hardcore: Hardcore (Lose all items and skills)
+  raids:
+    label: Raid Rate
+    group: Survival and Combat
+    help: Controls how frequently base raid events occur
+    options:
+      none: None
+      muchless: Very Low
+      less: Low
+      normal: Standard
+      more: Frequent
+      muchmore: Very High
+  public:
+    label: List on Community Server Browser
+    group: Multiplayer and Saves
+    help: When disabled, players can only join via direct IP:port or friend invite
+  crossplay:
+    label: Enable Crossplay
+    group: Multiplayer and Saves
+    help: Allows console and multi-platform players to join; disable for native direct connections with lower latency and
+      live player counts
+  saveInterval:
+    label: Autosave Interval (Seconds)
+    group: Multiplayer and Saves
+    help: 'Interval between automatic world saves (default: 1800 seconds)'
+  backupCount:
+    label: Automatic Backup Count
+    group: Multiplayer and Saves
+    help: Number of rolling historical world backups retained in the save directory
+presets:
+  normal:
+    name: Official Standard (Vanilla Balance)
+    description: Official balanced difficulty preserving the authentic combat and sailing experience
+  casual:
+    name: Relaxed Building (1.5x Resources, Portal Metals, Keep Gear)
+    description: Increased resource drops, metals allowed through portals, and equipped gear kept on death
+  hardcore:
+    name: Hardcore Survival (High Damage, Frequent Raids, Harsh Death)
+    description: Tougher enemies, harsh death penalties, and frequent base raids
+consoleActions:
+  vh-admin-add:
+    title: Add Server Admin
+    group: Player Access Lists
+  vh-ban:
+    title: Ban Player
+    group: Player Access Lists
+  vh-unban:
+    title: Unban Player
+    group: Player Access Lists
+  vh-permit-add:
+    title: Add to Whitelist
+    group: Player Access Lists
+  vh-permit-del:
+    title: Remove from Whitelist
+    group: Player Access Lists
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

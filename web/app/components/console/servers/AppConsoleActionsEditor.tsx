@@ -84,20 +84,20 @@ function summarizeActionMode(action: AppConsoleAction): {
     return {
       tone: "success",
       badge: trWeb("枚举点选"),
-      detail: (params[0].options || []).map((o) => o.label).join(" / "),
+      detail: (params[0].options || []).map((o) => trWeb(o.label)).join(" / "),
     };
   }
   if (params.length === 1) {
     return {
       tone: "accent",
       badge: trWeb("单行填参"),
-      detail: params[0].label || params[0].name,
+      detail: trWeb(params[0].label || params[0].name),
     };
   }
   return {
     tone: "warning",
     badge: trfWeb("{length} 个参数", { length: params.length }),
-    detail: params.map((p) => p.label || p.name).join(" · "),
+    detail: params.map((p) => trWeb(p.label || p.name)).join(" · "),
   };
 }
 
@@ -131,7 +131,7 @@ export function AppConsoleActionsEditor({
     const counts: Record<string, number> = {};
     const order: string[] = [];
     for (const a of actions) {
-      const g = (a.group || t("常用指令")).trim();
+      const g = (a.group || "常用指令").trim();
       if (!counts[g]) {
         counts[g] = 0;
         order.push(g);
@@ -139,7 +139,7 @@ export function AppConsoleActionsEditor({
       counts[g] += 1;
     }
     return order.map((name) => ({ name, count: counts[name] }));
-  }, [actions, t]);
+  }, [actions]);
 
   useEffect(() => {
     if (catFilter !== "all" && !categories.some((c) => c.name === catFilter)) {
@@ -312,7 +312,7 @@ export function AppConsoleActionsEditor({
               onChange={setCatFilter}
               items={[
                 { value: "all", label: t("全部") },
-                ...categories.map((c) => ({ value: c.name, label: c.name })),
+                ...categories.map((c) => ({ value: c.name, label: t(c.name) })),
               ]}
             />
           ) : (
@@ -325,7 +325,7 @@ export function AppConsoleActionsEditor({
               <option value="all">{t("全部分类")}</option>
               {categories.map((c) => (
                 <option key={c.name} value={c.name}>
-                  {c.name}
+                  {t(c.name)}
                 </option>
               ))}
             </Select>
@@ -346,8 +346,8 @@ export function AppConsoleActionsEditor({
             return (
               <div key={item.id} className="space-y-2 px-4 py-3.5">
                 <div className="flex h-7 items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-sm font-semibold text-[#14161F]" title={item.title}>
-                    {item.title}
+                  <span className="min-w-0 truncate text-sm font-semibold text-[#14161F]" title={t(item.title)}>
+                    {t(item.title)}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <IconButton label={tf("编辑指令 {title}", { title: item.title })} onClick={() => startInlineEdit(item)}>
@@ -378,7 +378,7 @@ export function AppConsoleActionsEditor({
                   </div>
                 </div>
                 <div className="flex h-6 items-center justify-between gap-2 text-xs">
-                  <span className="min-w-0 truncate text-[#8A90A6]">{item.group || t("未分组")}</span>
+                  <span className="min-w-0 truncate text-[#8A90A6]">{item.group ? t(item.group) : t("未分组")}</span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Badge tone={summary.tone} className="whitespace-nowrap">{summary.badge}</Badge>
                     {summary.detail && (
@@ -419,9 +419,9 @@ export function AppConsoleActionsEditor({
                 return (
                   <tr key={item.id} className="transition-colors hover:bg-[#FAFBFD]">
                     <td className="px-6 py-4">
-                      <div className="font-medium text-[#14161F]">{item.title}</div>
+                      <div className="font-medium text-[#14161F]">{t(item.title)}</div>
                       {item.group && (
-                        <div className="mt-0.5 text-xs text-[#8A90A6]">{item.group}</div>
+                        <div className="mt-0.5 text-xs text-[#8A90A6]">{t(item.group)}</div>
                       )}
                     </td>
                     <td className="px-6 py-4 font-mono text-xs text-[#14161F]">

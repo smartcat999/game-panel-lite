@@ -1,0 +1,4 @@
+displayName: Custom Container Image
+tagline: Any Docker Hub or GHCR game server or utility image
+summary: Specify your own container image, startup command, port mappings, and environment variables to run any custom game
+  server.

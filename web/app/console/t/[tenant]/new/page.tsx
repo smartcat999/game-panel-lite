@@ -32,6 +32,7 @@ import {
   Input,
   LinkButton,
   Mono,
+  SearchInput,
   Segmented,
   Select,
   Skeleton,
@@ -678,77 +679,79 @@ function NewServerWizard() {
                   />
                   <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" aria-hidden />
-                    <Input
+                    <SearchInput
                       value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onValueChange={setSearchQuery}
                       placeholder={t("搜索游戏名称或简介...")}
                       className="pl-9"
                       aria-label={t("搜索游戏")}
                     />
                   </div>
                 </div>
-                {filteredPresets.length === 0 ? (
-                  <div className="mt-6">
-                    <EmptyState
-                      title={t("没有找到匹配的游戏")}
-                      body={t("换个关键词试试，或切回「全部游戏」查看所有模板。")}
-                      action={
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setCategoryFilter("all");
-                            setSearchQuery("");
-                          }}
-                        >
-                          {t("重置筛选")}
-                        </Button>
-                      }
-                    />
-                  </div>
-                ) : (
-                  <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                    {filteredPresets.map((p) => {
-                      const selected = p.id === presetId;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => selectPreset(p.id)}
-                          className={cx(
-                            "group relative overflow-hidden rounded-[20px] border bg-white text-left transition-[border-color,box-shadow]",
-                            selected
-                              ? "border-[#2B3AE8] ring-2 ring-[#2B3AE8] shadow-[0_16px_32px_-20px_rgba(43,58,232,0.7)]"
-                              : "border-[#E3E6F2] hover:border-[#B8C0E6]",
-                            focusRing,
-                          )}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={gameCover(p.id, p.coverImage)}
-                            onError={(e) => {
-                              if (!e.currentTarget.src.endsWith(DEFAULT_GAME_COVER)) {
-                                e.currentTarget.src = DEFAULT_GAME_COVER;
-                              }
+                <div className="mt-6 min-h-[460px]">
+                  {filteredPresets.length === 0 ? (
+                    <div className="flex min-h-[460px] items-center justify-center">
+                      <EmptyState
+                        title={t("没有找到匹配的游戏")}
+                        body={t("换个关键词试试，或切回「全部游戏」查看所有模板。")}
+                        action={
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setCategoryFilter("all");
+                              setSearchQuery("");
                             }}
-                            alt=""
-                            className="aspect-[4/5] w-full rounded-t-[19px] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                          />
-                          <div className="px-4 py-3">
-                            <div className="truncate text-[15px] font-semibold text-[#14161F]">{t(p.name)}</div>
-                            <div className="mt-0.5 truncate text-[13px] text-[#5B6075]">{t(p.tagline || p.summary)}</div>
-                          </div>
-                          {selected && (
-                            <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#2B3AE8] text-white shadow">
-                              <Check className="h-4 w-4" strokeWidth={2.5} />
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                          >
+                            {t("重置筛选")}
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                      {filteredPresets.map((p) => {
+                        const selected = p.id === presetId;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => selectPreset(p.id)}
+                            className={cx(
+                              "group relative overflow-hidden rounded-[20px] border bg-white text-left transition-[border-color,box-shadow]",
+                              selected
+                                ? "border-[#2B3AE8] ring-2 ring-[#2B3AE8] shadow-[0_16px_32px_-20px_rgba(43,58,232,0.7)]"
+                                : "border-[#E3E6F2] hover:border-[#B8C0E6]",
+                              focusRing,
+                            )}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={gameCover(p.id, p.coverImage)}
+                              onError={(e) => {
+                                if (!e.currentTarget.src.endsWith(DEFAULT_GAME_COVER)) {
+                                  e.currentTarget.src = DEFAULT_GAME_COVER;
+                                }
+                              }}
+                              alt=""
+                              className="aspect-[4/5] w-full rounded-t-[19px] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                            />
+                            <div className="px-4 py-3">
+                              <div className="truncate text-[15px] font-semibold text-[#14161F]">{t(p.name)}</div>
+                              <div className="mt-0.5 truncate text-[13px] text-[#5B6075]">{t(p.tagline || p.summary)}</div>
+                            </div>
+                            {selected && (
+                              <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-[#2B3AE8] text-white shadow">
+                                <Check className="h-4 w-4" strokeWidth={2.5} />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </section>

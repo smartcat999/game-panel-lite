@@ -1,0 +1,67 @@
+displayName: Euro Truck Simulator 2
+tagline: 8-player freight convoys - European long-haul trucking dedicated server
+summary: Official native Linux Convoy server with minimal overhead, supporting convoy names, welcome messages, passwords,
+  collisions, speed limiters, and AI traffic sync. For first-time setup, run export_server_packages in the game console and
+  upload server_packages.sii and server_packages.dat to ets2_data.
+fields:
+  lobbyName:
+    label: Convoy Name
+    group: General Settings
+    help: Session name shown in the multiplayer Convoy browser
+  description:
+    label: Convoy Description
+    group: General Settings
+    help: Description displayed on the Convoy session details panel
+  welcomeMessage:
+    label: Welcome Message
+    group: General Settings
+    help: System greeting shown in chat when a driver joins the convoy
+  password:
+    label: Session Password
+    group: General Settings
+    help: Leave blank to let any driver with matching mods join
+  maxPlayers:
+    label: Max Convoy Players
+    group: General Settings
+    help: Maximum drivers allowed in an official Convoy session (up to 8)
+  maxVehiclesTotal:
+    label: AI Traffic Limit
+    group: Driving Rules
+    help: Maximum synchronized AI vehicles on the road; lower values save bandwidth
+  playerCollisions:
+    label: Enable Player Vehicle Collisions
+    group: Driving Rules
+    help: When disabled, player trucks pass through each other without colliding
+  forceSpeedLimiter:
+    label: Force 90 km/h Speed Limiter
+    group: Driving Rules
+    help: Enforces the 90 km/h truck speed limiter for all drivers, ideal for realistic convoys
+  showFriendsOnly:
+    label: Steam Friends Only
+    group: Session Visibility
+    help: When disabled, drivers can join by session ID or searching the convoy name
+  serverLogonToken:
+    label: Persistent Server Logon Token
+    group: Session Visibility
+    help: Optional Steam logon token to keep a permanent Convoy search ID
+presets:
+  relaxed-convoy:
+    name: Casual Cruise Convoy (No Speed Limit, No Collisions)
+    description: Removes the speed limiter and disables player collisions for fast deliveries and relaxed cruising
+  realistic-convoy:
+    name: Realistic Long-Haul (Collisions On, Speed Limiter)
+    description: Enables vehicle collisions and the mandatory speed limiter for realistic road-rule convoys
+consoleActions:
+  ets2-packages:
+    title: Verify Server Packages and Mod List
+    group: Status and Management
+  ets2-mod-add:
+    title: Add Convoy Moderator
+    group: Player Management
+  ets2-mod-del:
+    title: Remove Convoy Moderator
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

@@ -9,7 +9,6 @@ import (
 
 	corev1 "github.com/smartcat999/game-panel-cloud/pkg/apis/core/v1"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
-	"github.com/smartcat999/game-panel-cloud/pkg/infra/mail"
 	settingmodel "github.com/smartcat999/game-panel-cloud/pkg/models/core/setting"
 )
 
@@ -102,8 +101,7 @@ func (h *handler) TestSetting(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ctx := mail.WithLocale(r.Context(), mail.LocaleFromHeader(r.Header.Get("Accept-Language")))
-	result, err := h.op.Test(ctx, r.PathValue("name"), &in)
+	result, err := h.op.Test(r.Context(), r.PathValue("name"), &in)
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return

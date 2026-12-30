@@ -1,0 +1,138 @@
+displayName: Terraria tModLoader
+tagline: Modded Pixel Sandbox - Calamity / Fargo's / Steam Workshop
+summary: Official .NET 8 modded server supporting automatic Steam Workshop downloads by Mod ID (Calamity, Fargo's Souls, and
+  more) or direct .tmod file uploads.
+fields:
+  worldName:
+    label: World Save Name
+    group: General Settings
+    help: World name and save file name
+  serverName:
+    label: Server List Name
+    group: General Settings
+    help: Server identifier shown in the panel and config comments
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent players (1-64)
+  password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow joining without a password
+  motd:
+    label: Message of the Day (MOTD)
+    group: General Settings
+    help: Welcome message shown in chat when a player joins
+  port:
+    label: Game Port
+    group: General Settings
+    help: 'In-container tModLoader listen port (default: 7777)'
+  autoEnableMods:
+    label: Auto-Enable All Installed Mods
+    group: Mods and Workshop
+    help: Scans /data/Mods for all downloaded or uploaded .tmod files on startup and writes enabled.json
+  enabledMods:
+    label: Explicit Mod Internal Names (Optional)
+    group: Mods and Workshop
+    help: Optional comma-separated internal mod names to enforce load order or a specific subset (e.g., CalamityMod,CalamityModMusic)
+  modPack:
+    label: Modpack Name
+    group: Mods and Workshop
+    help: Optional name of a saved tModLoader modpack to load; leave blank to use Mods/enabled.json
+  worldSize:
+    label: World Size
+    group: World Generation
+    help: Map dimensions used when creating a new world
+    options:
+      '1': Small (4200x1200)
+      '2': Medium (6400x1800)
+      '3': Large (8400x2400)
+  difficulty:
+    label: World Difficulty
+    group: World Generation
+    help: Determines world mechanics and boss loot (Expert or Master recommended for large mods like Calamity)
+    options:
+      '0': Classic
+      '1': Expert
+      '2': Master
+      '3': Journey
+  worldEvil:
+    label: World Evil Biome
+    group: World Generation
+    help: Only applies when creating a new world; sets Corruption or Crimson
+    options:
+      random: Random
+      corruption: Corruption
+      crimson: Crimson
+  seed:
+    label: World Seed
+    group: World Generation
+    help: Supports secret world seeds; leave blank for a random seed
+  autoCreateWorld:
+    label: Auto-Create World if Missing
+    group: World Generation
+    help: Automatically creates a new world with the selected size if the save file is missing
+  secure:
+    label: Enable Anti-Cheat
+    group: Access and Security
+    help: Enables official server-side cheat protection
+  language:
+    label: Server Console Language
+    group: Access and Security
+    help: Controls server console log language only (does not affect client UI); English is recommended for standard console
+      commands
+    options:
+      en-US: English (Recommended)
+      zh-Hans: Simplified Chinese
+      de-DE: German
+      fr-FR: French
+      es-ES: Spanish
+      ru-RU: Russian
+  npcStream:
+    label: NPC Stream Throttling
+    group: Access and Security
+    help: Lower values reduce enemy rubber-banding for high-ping players; set to 0 to disable
+presets:
+  calamity-expert:
+    name: Calamity Progression (Large Expert World)
+    description: Large Expert world for 2-8 players; install Calamity Mod and Calamity Mod Music on the Mods page
+  fargo-master:
+    name: Fargo's Souls Challenge (Large Master World)
+    description: Large Master world; install Fargo's Mutant Mod and Fargo's Souls DLC on the Mods page
+  clean-modded:
+    name: Clean Mod Framework (Custom Mix and Manual Upload)
+    description: Clean official tModLoader setup ready for Steam Workshop mods or manual .tmod uploads in File Manager
+consoleActions:
+  tml-save:
+    title: Save World Now
+    group: Modded World
+  tml-time:
+    title: Set World Time
+    group: Modded World
+    params:
+      time:
+        label: Time of Day
+        options:
+          dawn: Dawn
+          noon: Noon
+          dusk: Dusk
+          midnight: Midnight
+  tml-settle:
+    title: Settle Liquids Now
+    group: Modded World
+  tml-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Broadcast Message
+  tml-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

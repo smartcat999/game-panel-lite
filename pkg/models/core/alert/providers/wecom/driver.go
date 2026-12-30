@@ -29,14 +29,20 @@ func (*Driver) MatchURL(rawURL string) bool {
 
 // Send formats and posts a Markdown alert payload to a WeCom webhook URL.
 func (*Driver) Send(ctx context.Context, req driver.DeliveryRequest) error {
-	payload := BuildMarkdownPayload(req.Channel.Name, req.Channel.ConsoleURL, req.Items, req.Now)
+	payload := BuildMarkdownPayloadForLocale(req.Locale, req.Channel.Name, req.Channel.ConsoleURL, req.Items, req.Now)
 	return driver.PostJSONWebhook(ctx, req.RawURL, strings.TrimSpace(req.Channel.Secret), req.DeliveryID, req.TimestampSec, payload)
 }
 
 // BuildMarkdownPayload constructs a WeCom Markdown robot message payload.
 func BuildMarkdownPayload(channelName, consoleURL string, items []driver.NotificationItem, now time.Time) map[string]any {
-	_, headerTitle := driver.CardHeaderStyleAndTitle(channelName, items)
-	md := driver.BuildStandardMarkdown(channelName, driver.SanitizeConsoleURL(consoleURL), headerTitle, items, now)
+	return BuildMarkdownPayloadForLocale("", channelName, consoleURL, items, now)
+}
+
+// BuildMarkdownPayloadForLocale constructs a localized WeCom Markdown robot message payload.
+func BuildMarkdownPayloadForLocale(locale, channelName, consoleURL string, items []driver.NotificationItem, now time.Time) map[string]any {
+	loc := driver.EffectiveLocale(locale, items)
+	_, headerTitle := driver.CardHeaderStyleAndTitleForLocale(loc, channelName, items)
+	md := driver.BuildStandardMarkdownForLocale(loc, channelName, driver.SanitizeConsoleURL(consoleURL), headerTitle, items, now)
 	return map[string]any{
 		"msgtype":  "markdown",
 		"markdown": map[string]string{"content": md},

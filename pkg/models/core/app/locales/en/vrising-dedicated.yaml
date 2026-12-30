@@ -1,0 +1,335 @@
+displayName: V Rising
+tagline: Gothic vampire castle building and boss hunting - Wine-hosted Windows server
+summary: Full visual configuration for world rules, multipliers, waygate travel, castle siege, vampire stats, and day/night cycles, plus Thunderstore/BepInEx mods, persistent saves, A2S player queries, and graceful shutdown.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: World name displayed in the in-game server list
+  serverDescription:
+    label: Server Description
+    group: General Settings
+    help: Description shown on the server details card
+  saveName:
+    label: World Save Folder Name
+    group: General Settings
+    help: Subdirectory name used for world saves under save-data/Saves
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent Vampire Lords online
+  maxAdmins:
+    label: Reserved Admin Slots
+    group: General Settings
+    help: Extra slots reserved for admins even when the server is full
+  password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow public access without a password
+  listOnSteam:
+    label: List on Steam Server Browser
+    group: General Settings
+    help: Makes the server searchable in the in-game lobby (direct connection via IP and port is always available).
+  listOnEOS:
+    label: List on EOS Server Browser
+    group: General Settings
+    help: Register the server in the Epic Online Services browser
+  lanMode:
+    label: LAN-Only Mode
+    group: General Settings
+    help: Restrict connections to devices on the local network
+  autosaveInterval:
+    label: Autosave Interval (Seconds)
+    group: Saves and Performance
+    help: Interval between automatic saves of the Vardoran world.
+  autosaveCount:
+    label: Autosave Backup Count
+    group: Saves and Performance
+    help: Number of recent autosave snapshots to retain in rotation.
+  compressSaveFiles:
+    label: Compress Save Files
+    group: Saves and Performance
+    help: Enable gzip compression to reduce world save disk usage
+  serverFps:
+    label: Target Server FPS
+    group: Saves and Performance
+  lowerFpsWhenEmpty:
+    label: Lower FPS When Empty
+    group: Saves and Performance
+    help: Reduce server tick rate while no players are online to save CPU
+  lowerFpsWhenEmptyValue:
+    label: Idle Target FPS
+    group: Saves and Performance
+  safeReconnectTime:
+    label: Reconnect Slot Hold Time
+    group: Saves and Performance
+    help: Seconds to reserve a slot for a recently disconnected player
+  gameSettingsPreset:
+    label: Official Preset Override
+    group: World Mode and PvP
+    help: Keep Custom to apply all gameplay settings below; choosing an official preset overrides custom values.
+    options:
+      "": Custom Rules (Use Settings Below)
+      StandardPvE: Official Standard PvE
+      StandardPvP: Official Standard PvP
+      HardPvE: Official Brutal PvE
+      HardPvP: Official Brutal PvP
+      DuoPvP: Official Duo PvP
+  gameModeType:
+    label: Game Mode
+    group: World Mode and PvP
+    options:
+      PvE: PvE Co-op
+      PvP: PvP Combat
+  gameDifficulty:
+    label: World Difficulty
+    group: World Mode and PvP
+    options:
+      Easy: Relaxed
+      Normal: Normal
+      Hard: Brutal
+  clanSize:
+    label: Max Clan Size
+    group: World Mode and PvP
+  allowGlobalChat:
+    label: Global World Chat
+    group: World Mode and PvP
+  allWaypointsUnlocked:
+    label: Unlock All Waygates
+    group: World Mode and PvP
+  deathContainerPermission:
+    label: Death Bag Loot Permission
+    group: World Mode and PvP
+    options:
+      Anyone: Anyone
+      ClanMembers: Clan Members Only
+      OnlySelf: Self Only
+  bloodBoundEquipment:
+    label: Blood-Bound Equipment
+    group: World Mode and PvP
+    help: Keeps equipped weapons and armor on death instead of dropping them
+  canLootEnemyContainers:
+    label: Allow Looting Enemy Chests
+    group: World Mode and PvP
+  relicSpawnType:
+    label: Soul Shard Spawn Rule
+    group: World Mode and PvP
+    options:
+      Plentiful: Plentiful (Multiple Copies)
+      Unique: Unique (One Per Server)
+  pvpProtectionMode:
+    label: New Player PvP Protection
+    group: World Mode and PvP
+    options:
+      Disabled: Disabled
+      VeryShort: Very Short (15 min)
+      Short: Short (30 min)
+      Medium: Standard (1 hour)
+      Long: Long (2 hours)
+  teleportBoundItems:
+    label: Block Teleporting Bound Items
+    group: Travel and Convenience
+    help: Turn off to use Waygates freely while carrying ores, ingots, and other bound resources
+  batBoundItems:
+    label: Block Bat Form With Bound Items
+    group: Travel and Convenience
+    help: Turn off to fly in Bat Form while carrying bound resources
+  batBoundShards:
+    label: Block Bat Form With Soul Shards
+    group: Travel and Convenience
+  castleRelocationEnabled:
+    label: Allow Castle Relocation
+    group: Travel and Convenience
+  castleRelocationCooldown:
+    label: Castle Relocation Cooldown
+    group: Travel and Convenience
+  soulShardDurabilityLossRate:
+    label: Soul Shard Durability Loss Rate
+    group: Travel and Convenience
+    help: Set to 0 to stop Soul Shards from losing durability
+  inventoryStacksModifier:
+    label: Inventory Stack Size Multiplier
+    group: Resources and Crafting Rates
+  materialYieldModifier:
+    label: Global Resource Yield Multiplier
+    group: Resources and Crafting Rates
+  bloodEssenceYieldModifier:
+    label: Blood Essence Yield Multiplier
+    group: Resources and Crafting Rates
+  dropTableGeneral:
+    label: General Loot Drop Multiplier
+    group: Resources and Crafting Rates
+  dropTableMissions:
+    label: Servant Mission Loot Multiplier
+    group: Resources and Crafting Rates
+  dropTableStygianShards:
+    label: Stygian Shard Drop Multiplier
+    group: Resources and Crafting Rates
+  craftRateModifier:
+    label: Crafting Speed Multiplier
+    group: Resources and Crafting Rates
+  refinementRateModifier:
+    label: Refinement Speed Multiplier
+    group: Resources and Crafting Rates
+  servantConvertRateModifier:
+    label: Servant Conversion Speed Multiplier
+    group: Resources and Crafting Rates
+  buildCostModifier:
+    label: Castle Build Cost Multiplier
+    group: Resources and Crafting Rates
+  recipeCostModifier:
+    label: Recipe Cost Multiplier
+    group: Resources and Crafting Rates
+  refinementCostModifier:
+    label: Refinement Cost Multiplier
+    group: Resources and Crafting Rates
+  dismantleResourceModifier:
+    label: Dismantle Resource Refund Ratio
+    group: Resources and Crafting Rates
+  castleDamageMode:
+    label: Castle Damage Window
+    group: Castle and Siege Rules
+    options:
+      Never: Never
+      TimeRestricted: Raid Hours Only
+      Always: Always
+  castleHeartDamageMode:
+    label: Castle Heart Destruction Rule
+    group: Castle and Siege Rules
+    options:
+      CanBeDestroyedOnlyWhenDecaying: Only When Decaying
+      CanBeDestroyedByPlayers: Destroyable by Players
+      CanBeSeizedOrDestroyedByPlayers: Seizable or Destroyable
+  siegeWeaponHealth:
+    label: Siege Golem Health
+    group: Castle and Siege Rules
+    options:
+      VeryLow: Very Low
+      Low: Low
+      Normal: Normal
+      High: High
+      VeryHigh: Very High
+  castleDecayRateModifier:
+    label: Castle Decay Rate Multiplier
+    group: Castle and Siege Rules
+  castleBloodEssenceDrainModifier:
+    label: Castle Heart Blood Drain Multiplier
+    group: Castle and Siege Rules
+    help: Lower this value to keep Castle Hearts fueled longer
+  castleMinimumDistanceInFloors:
+    label: Minimum Distance Between Castles
+    group: Castle and Siege Rules
+  castleHeartLimitType:
+    label: Castle Limit Scope
+    group: Castle and Siege Rules
+    options:
+      User: Per Player
+      Clan: Shared Per Clan
+  castleLimit:
+    label: Max Castles
+    group: Castle and Siege Rules
+  castleHeightLimit:
+    label: Max Castle Floors (Height)
+    group: Castle and Siege Rules
+  level5FloorLimit:
+    label: Level 5 Castle Tile Limit
+    group: Castle and Siege Rules
+  level5ServantLimit:
+    label: Level 5 Castle Servant Limit
+    group: Castle and Siege Rules
+  tombLimit:
+    label: Max Tombs Per Castle
+    group: Castle and Siege Rules
+  prisonCellLimit:
+    label: Max Prison Cells Per Castle
+    group: Castle and Siege Rules
+  bloodDrainModifier:
+    label: Blood Drain Rate Multiplier
+    group: Vampire and Environment
+  durabilityDrainModifier:
+    label: Gear Durability Drain Multiplier
+    group: Vampire and Environment
+  deathDurabilityFactorLoss:
+    label: Death Durability Loss Ratio
+    group: Vampire and Environment
+  sunDamageModifier:
+    label: Sun Damage Multiplier
+    group: Vampire and Environment
+  garlicAreaStrengthModifier:
+    label: Garlic Exposure Multiplier
+    group: Vampire and Environment
+  holyAreaStrengthModifier:
+    label: Holy Radiation Multiplier
+    group: Vampire and Environment
+  silverStrengthModifier:
+    label: Silver Carry Damage Multiplier
+    group: Vampire and Environment
+  vampireMaxHealthModifier:
+    label: Player Max Health Multiplier
+    group: Vampire and Environment
+  vampirePhysicalPowerModifier:
+    label: Player Physical Power Multiplier
+    group: Vampire and Environment
+  vampireSpellPowerModifier:
+    label: Player Spell Power Multiplier
+    group: Vampire and Environment
+  unitMaxHealthModifier:
+    label: Standard Enemy Health Multiplier
+    group: Enemies, Bosses, and Time
+  unitPowerModifier:
+    label: Standard Enemy Power Multiplier
+    group: Enemies, Bosses, and Time
+  vbloodMaxHealthModifier:
+    label: V Blood Boss Health Multiplier
+    group: Enemies, Bosses, and Time
+  vbloodPowerModifier:
+    label: V Blood Boss Power Multiplier
+    group: Enemies, Bosses, and Time
+  dayDurationInSeconds:
+    label: Full Day/Night Cycle Length
+    group: Enemies, Bosses, and Time
+  dayStartHour:
+    label: Sunrise Hour
+    group: Enemies, Bosses, and Time
+  dayEndHour:
+    label: Sunset Hour
+    group: Enemies, Bosses, and Time
+  bloodMoonFrequencyMin:
+    label: Min Days Between Blood Moons
+    group: Enemies, Bosses, and Time
+  bloodMoonFrequencyMax:
+    label: Max Days Between Blood Moons
+    group: Enemies, Bosses, and Time
+presets:
+  castle-pve:
+    name: Clan Co-op Build (Standard PvE, 5-Min Autosave)
+    description: Disables castle raiding and PvP damage; ideal for building castles and hunting V Blood bosses with friends.
+  relaxed-boost:
+    name: Relaxed Boost & Free Travel (2.5x Yield, 3x Stacks)
+    description: Allows Waygate and Bat travel with resources, 2.5x gather/refine speed, 3x stacks, and half castle blood drain.
+  brutal-pve:
+    name: Brutal Co-op Challenge (Hard Bosses, PvE)
+    description: Brutal V Blood bosses and stronger enemies with PvP disabled for hardcore co-op runs.
+  bloodmoon-pvp:
+    name: Blood Moon Siege (Duo PvP, Frequent Autosave)
+    description: Enables duo squad PvP with timed castle raids and a shorter autosave interval.
+consoleActions:
+  vr-saves:
+    title: View World Save Directory
+    group: World Management
+  vr-admin-add:
+    title: Add Admin
+    group: Player Management
+  vr-admin-del:
+    title: Remove Admin
+    group: Player Management
+  vr-ban:
+    title: Ban Player
+    group: Player Management
+  vr-unban:
+    title: Unban Player
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

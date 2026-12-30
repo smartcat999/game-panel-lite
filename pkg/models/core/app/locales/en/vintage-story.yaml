@@ -1,0 +1,72 @@
+displayName: Vintage Story
+tagline: Hardcore voxel smithing and eldritch wilderness survival - official native Linux dedicated server
+summary: Supports automatic official stable builds, world name, welcome message, join password, max players, whitelist and
+  PvP rules, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the server browser and client header.
+  welcomeMessage:
+    label: Welcome Message
+    group: General Settings
+    help: Welcome message shown in chat when a player joins the world.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  maxClients:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent players allowed online.
+  advertiseServer:
+    label: Advertise on Official Server List
+    group: Access and Security
+    help: Registers the server on the official public Vintage Story server list.
+  verifyPlayerAuth:
+    label: Verify Player Authentication
+    group: Access and Security
+    help: Verifies official Vintage Story account credentials; disable for offline LAN play.
+  allowPvP:
+    label: Enable PvP
+    group: Gameplay Rules
+    help: Controls whether players can damage each other with weapons and tools.
+  allowFireSpread:
+    label: Allow Fire Spread
+    group: Gameplay Rules
+    help: Controls whether firepits, kilns, and wildfires can spread to nearby flammable blocks.
+  whitelistMode:
+    label: Whitelist Mode
+    group: Access and Security
+    help: Controls whether only whitelisted players can join the server.
+    options:
+      '0': Default (Follow Whitelist Setting)
+      '1': Whitelist Only
+      '2': Off (Open Access)
+presets:
+  homestead-coop:
+    name: Friends Co-op Survival (No PvP, No Fire Spread)
+    description: Disables PvP damage and fire spread for stress-free smithing and farming with friends.
+  wilderness-survival:
+    name: Wilderness Hardcore (PvP On, Fire Spread On)
+    description: Keeps full PvP and fire spread active for the authentic hardcore experience.
+consoleActions:
+  vs-list-clients:
+    title: List Online Players
+    group: Status and Management
+  vs-announce:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  vs-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

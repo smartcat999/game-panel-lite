@@ -51,6 +51,7 @@ import {
   Field,
   IconButton,
   Input,
+  SearchInput,
   Mono,
   PageHeader,
   Segmented,
@@ -91,7 +92,7 @@ function isValidAppTab(v: string | null): v is AppModalTab {
 }
 
 function AdminRuntimesInner() {
-  const { t, tf } = useWebI18n();
+  const { locale, t, tf } = useWebI18n();
   const { apps, loading, apiFetch, toast, reload } = useConsole();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -344,6 +345,17 @@ function AdminRuntimesInner() {
   }
 
   function openEditApp(app: AppItem, initialTab: AppModalTab = "config") {
+    if (locale === "en" && app?.metadata?.name) {
+      void apiFetch(`/apis/core.gamepanel.io/v1/apps/${encodeURIComponent(app.metadata.name)}?raw=true`)
+        .then(async (res) => (res.ok ? ((await res.json()) as AppItem) : app))
+        .catch(() => app)
+        .then((canonical) => hydrateEditAppModal(canonical, initialTab));
+      return;
+    }
+    hydrateEditAppModal(app, initialTab);
+  }
+
+  function hydrateEditAppModal(app: AppItem, initialTab: AppModalTab = "config") {
     const initName = app.metadata.name;
     const initDisplayName = app.displayName || app.metadata.name;
     const initTagline = app.tagline || "";
@@ -1047,10 +1059,10 @@ function AdminRuntimesInner() {
             />
             <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-              <Input
+              <SearchInput
                 placeholder={t("搜索游戏名称或标识...")}
                 value={appQuery}
-                onChange={(e) => setAppQuery(e.target.value)}
+                onValueChange={setAppQuery}
                 className="pl-9"
               />
             </div>

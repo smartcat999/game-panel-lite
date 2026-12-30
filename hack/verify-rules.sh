@@ -13,8 +13,8 @@ cd "${ROOT_DIR}"
 
 failed=0
 
-# 1. Strict Function Length Limit (<= 60 lines across cmd/ and pkg/)
-long_funcs=$(git ls-files -- 'cmd/*.go' 'cmd/**/*.go' 'pkg/*.go' 'pkg/**/*.go' | xargs awk '
+# 1. Strict Function Length Limit (<= 60 lines across cmd/, pkg/, and non-test desktop/{cmd,pkg}/)
+long_funcs=$(git ls-files -- 'cmd/*.go' 'cmd/**/*.go' 'pkg/*.go' 'pkg/**/*.go' 'desktop/cmd/*.go' 'desktop/cmd/**/*.go' 'desktop/pkg/*.go' 'desktop/pkg/**/*.go' | grep -v '^desktop/.*_test\.go$' | while IFS= read -r f; do [[ -f "$f" ]] && printf '%s\n' "$f"; done | xargs awk '
   FNR == 1 { start = 0 }
   /^(func |var [A-Za-z0-9_]+ = func\()/ {
     if ($0 ~ /\{.*\}[[:space:]]*$/) { start = 0; next }
@@ -62,7 +62,7 @@ fi
 
 # 4. Modular Extension-Point Layout (AGENTS.md Section 2 Rule 10)
 MODULE="github.com/smartcat999/game-panel-cloud"
-modular_dirs=$(find pkg -type d \( -name "driver" -o -name "providers" \) | sed -E 's#/(driver|providers)$##' | sort -u)
+modular_dirs=$(find pkg desktop/pkg -type d \( -name "driver" -o -name "providers" \) 2>/dev/null | sed -E 's#/(driver|providers)$##' | sort -u)
 for mod_dir in ${modular_dirs}; do
   if [[ ! -d "${mod_dir}/driver" ]]; then
     echo "[verify-rules] Modular package ${mod_dir} is missing required driver/ subpackage" >&2

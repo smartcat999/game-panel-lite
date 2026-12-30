@@ -49,6 +49,7 @@ func (o *operator) markInspectSkipped(ctx context.Context, existing *corev1.Save
 	now := o.now()
 	ins := &corev1.SaveArchiveInspection{
 		Phase:       corev1.SaveInspectPhaseSkipped,
+		Reason:      corev1.SaveInspectReasonTooLarge,
 		Message:     "归档体积超过 512 MB，已跳过在线解析以节省带宽，下载或拉取后可在本地查看",
 		InspectedAt: &now,
 	}
@@ -97,14 +98,14 @@ func (o *operator) streamInspectSave(ctx context.Context, save *corev1.SaveArchi
 	now := o.now()
 	cli := o.s3Client()
 	if cli == nil || !cli.IsConfigured() {
-		return failedInspection(now, "对象存储未配置，无法在线解析归档")
+		return failedInspection(now, corev1.SaveInspectReasonS3Unconfigured, "对象存储未配置，无法在线解析归档")
 	}
 	body, _, err := cli.Get(ctx, save.ObjectKey)
 	if err != nil {
 		if errors.Is(err, s3.ErrNotFound) {
-			return failedInspection(now, "对象存储中未找到该存档文件")
+			return failedInspection(now, corev1.SaveInspectReasonNotFound, "对象存储中未找到该存档文件")
 		}
-		return failedInspection(now, "读取对象存储归档失败，请稍后重试")
+		return failedInspection(now, corev1.SaveInspectReasonReadFailed, "读取对象存储归档失败，请稍后重试")
 	}
 	defer func() { _ = body.Close() }()
 
@@ -115,7 +116,8 @@ func (o *operator) streamInspectSave(ctx context.Context, save *corev1.SaveArchi
 		AnchorFiles:   anchors,
 	})
 	if err != nil {
-		return failedInspection(now, formatSaveInspectError(err))
+		reason, msg := formatSaveInspectError(err)
+		return failedInspection(now, reason, msg)
 	}
 	return buildInspectionFromArchive(now, appObj, save.Metadata.UID, res, defaultTarget)
 }
@@ -291,23 +293,24 @@ func mapExtractedAddons(addons []corev1.InstanceBackupAddon) []corev1.SaveArchiv
 	return out
 }
 
-func failedInspection(now time.Time, msg string) *corev1.SaveArchiveInspection {
+func failedInspection(now time.Time, reason, msg string) *corev1.SaveArchiveInspection {
 	return &corev1.SaveArchiveInspection{
 		Phase:       corev1.SaveInspectPhaseFailed,
+		Reason:      strings.TrimSpace(reason),
 		Message:     strings.TrimSpace(msg),
 		InspectedAt: &now,
 	}
 }
 
-func formatSaveInspectError(err error) string {
+func formatSaveInspectError(err error) (string, string) {
 	if errors.Is(err, volume.ErrFileQuotaExceeded) {
-		return "归档解压体积超出安全上限，已跳过在线解析"
+		return corev1.SaveInspectReasonQuotaExceeded, "归档解压体积超出安全上限，已跳过在线解析"
 	}
 	raw := strings.ToLower(strings.TrimSpace(err.Error()))
 	if strings.Contains(raw, "unsupported backup archive format") {
-		return "不支持的压缩格式（仅支持 .tar.gz / .zip）"
+		return corev1.SaveInspectReasonUnsupportedFormat, "不支持的压缩格式（仅支持 .tar.gz / .zip）"
 	}
-	return "在线解析存档失败，请下载后本地查看"
+	return corev1.SaveInspectReasonParseFailed, "在线解析存档失败，请下载后本地查看"
 }
 
 func capStrings(in []string, limit int) []string {

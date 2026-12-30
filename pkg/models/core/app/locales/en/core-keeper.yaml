@@ -1,0 +1,80 @@
+displayName: Core Keeper
+tagline: Underground pixel sandbox adventure - co-op mining and base building
+summary: Supports world difficulty modes, custom seeds, save slots, seasonal events, and dual Thunderstore/mod.io mod management
+  with built-in headless Xvfb and graceful shutdown saves.
+addonLabel: Thunderstore Mods
+additionalAddonLabels:
+  core-keeper-modio: Official mod.io Mods
+fields:
+  worldName:
+    label: World Save Name
+    group: General Settings
+    help: Display name and save identifier for the underground world
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent explorers online (up to 8 players)
+  worldMode:
+    label: World Difficulty
+    group: General Settings
+    help: Controls combat intensity, death penalties, and building costs
+    options:
+      '0': Normal
+      '1': Hard Mode
+      '2': Creative
+      '3': Casual Mode
+  worldSeed:
+    label: World Seed
+    group: World Generation
+    help: Set to 0 to generate a random world seed
+  worldIndex:
+    label: Save Slot Index
+    group: World Generation
+    help: Selects an independent world slot within the save directory (0-29)
+  seasonOverride:
+    label: Seasonal Event Mode
+    group: Seasonal Events
+    help: Controls limited-time seasonal themes and special drop events
+    options:
+      '-1': Follow Real-World Season
+      '0': Disable Seasonal Events
+      '1': Easter
+      '2': Halloween
+      '3': Christmas
+      '4': Valentine's Day
+      '5': Anniversary
+      '6': Cherry Blossom
+      '7': Lunar New Year
+presets:
+  standard-coop:
+    name: Standard Expedition (8 Players, Normal Difficulty)
+    description: Official balanced difficulty for up to 8 players, ideal for co-op mining and boss fights
+  casual-mining:
+    name: Relaxed Mining (Casual Difficulty, Cherry Blossom)
+    description: Casual difficulty with lighter enemy pressure and Cherry Blossom season enabled for relaxed farming and building
+  hardcore-boss:
+    name: Hardcore Boss Rush (Hard Mode, High-Stakes Survival)
+    description: Significantly higher enemy damage and stricter death penalties to test squad coordination
+consoleActions:
+  ck-gameinfo:
+    title: View Game ID
+    group: Multiplayer and Saves
+  ck-saves:
+    title: Check World Save Status
+    group: Multiplayer and Saves
+  ck-admin-add:
+    title: Add Admin
+    group: Player Permissions
+    params:
+      id:
+        label: Player SteamID
+  ck-admin-del:
+    title: Remove Admin
+    group: Player Permissions
+    params:
+      id:
+        label: Player SteamID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

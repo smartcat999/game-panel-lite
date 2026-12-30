@@ -18,6 +18,7 @@ type alertEvent struct {
 	AlertKey    string
 	Scope       string
 	Tenant      string
+	Locale      string
 	TargetKind  string
 	TargetName  string
 	RuleID      string

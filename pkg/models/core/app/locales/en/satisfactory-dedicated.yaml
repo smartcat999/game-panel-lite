@@ -1,0 +1,71 @@
+displayName: Satisfactory
+tagline: First-person factory automation - co-op production line dedicated server
+summary: Supports ficsit.app/SML mods, server name and session setup, auto-pause when empty, autosave intervals and rotation,
+  network quality, and server tick-rate tuning.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game Server Manager
+  sessionName:
+    label: World Session Name
+    group: General Settings
+    help: Session identifier used to distinguish separate factory saves
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent pioneers online (1-16)
+  autoPause:
+    label: Auto-Pause When Empty
+    group: General Settings
+    help: Automatically pauses simulation when all players disconnect to reduce idle CPU usage
+  autosaveInterval:
+    label: Autosave Interval (Seconds)
+    group: Saves and Network
+    help: 'Interval between automatic factory saves while running (default: 300 seconds)'
+  autosaveNum:
+    label: Autosave Backup Count
+    group: Saves and Network
+    help: Maximum number of rolling autosave files retained
+  saveOnDisconnect:
+    label: Autosave on Last Player Disconnect
+    group: Saves and Network
+    help: Triggers a full world save immediately after the last player leaves
+  seasonalEvents:
+    label: Enable Seasonal Events
+    group: Saves and Network
+    help: Enables FICSIT seasonal events such as FICSMAS during real-world holidays
+  networkQuality:
+    label: Network Quality
+    group: Performance Tuning
+    help: Ultra is recommended for large megafactories to minimize conveyor sync stutter
+    options:
+      '0': Low
+      '1': Medium
+      '2': High
+      '3': Ultra (Recommended)
+  tickRate:
+    label: Server Max Tick Rate
+    group: Performance Tuning
+    help: 'Maximum server simulation tick rate (default: 30; raise to 60 for late-game megafactories)'
+presets:
+  standard-factory:
+    name: Standard 4-Player Co-op (Auto-Pause, 5-Min Autosave)
+    description: Built for 2-4 player co-op progression with auto-pause when empty to save resources
+  mega-factory:
+    name: Megafactory Co-op (8 Players, High Tick Rate and Network)
+    description: Supports up to 8 builders with raised server tick rate and network bandwidth for large-scale factories
+  always-on:
+    name: 24/7 Idle Production (Continuous Simulation)
+    description: Disables auto-pause so miners and production lines keep running and stockpiling while players are offline
+consoleActions:
+  sf-health:
+    title: Check Server Health
+    group: Status and Saves
+  sf-saves:
+    title: List Factory Saves
+    group: Status and Saves
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

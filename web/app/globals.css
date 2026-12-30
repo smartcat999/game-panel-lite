@@ -193,6 +193,84 @@
     animation: none;
     background: #ebeff8;
   }
+  .gp-ambient-layer {
+    display: none;
+  }
+}
+
+/* Compositor-only seasonal ambient particles (zero continuous rAF / zero WebKit tile artifacts) */
+.gp-ambient-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style size;
+}
+
+.gp-ambient-layer[data-effect="snow"] {
+  color: #38bdf8;
+}
+
+.gp-ambient-layer[data-effect="summer"] {
+  color: #f59e0b;
+}
+
+.gp-ambient-item {
+  position: absolute;
+  top: -24px;
+  display: block;
+  will-change: transform;
+}
+
+.gp-ambient-fall {
+  animation: gp-ambient-fall linear infinite;
+}
+
+.gp-ambient-firefly {
+  animation: gp-ambient-float ease-in-out infinite;
+}
+
+.gp-ambient-sway {
+  display: block;
+  animation: gp-ambient-sway ease-in-out infinite;
+  will-change: transform;
+}
+
+.gp-ambient-layer[data-paused="true"] .gp-ambient-item,
+.gp-ambient-layer[data-paused="true"] .gp-ambient-sway {
+  animation-play-state: paused;
+}
+
+@keyframes gp-ambient-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, calc(100vh + 48px), 0);
+  }
+}
+
+@keyframes gp-ambient-sway {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--gp-sway-x, 18px), 0, 0) rotate(140deg);
+  }
+}
+
+@keyframes gp-ambient-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) scale(1.15);
+    opacity: 0.92;
+  }
 }
 
 @keyframes gpContentIn {

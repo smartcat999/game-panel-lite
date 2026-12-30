@@ -1,0 +1,232 @@
+displayName: Palworld
+tagline: Open-World Survival Crafting - 32-Player Dedicated Server
+summary: Visual PalWorldSettings.ini configuration for EXP rate, capture rate, Huge Egg incubation time, base limits, death
+  penalty, and Thunderstore mod support.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the community server list
+  serverDescription:
+    label: Server Description
+    group: General Settings
+    help: Server announcement and description text
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent online players (1-32)
+  serverPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow anyone to join without a password
+  adminPassword:
+    label: Admin Password
+    group: General Settings
+    help: Used with /AdminPassword in-game for admin privileges and for RCON authentication
+  difficulty:
+    label: Difficulty Preset
+    group: General Settings
+    help: Base difficulty template
+    options:
+      None: Custom / Normal
+      Casual: Casual
+      Hard: Hard
+  expRate:
+    label: Player and Pal EXP Rate
+    group: World Multipliers
+    help: Multiplier for EXP gained from combat, captures, and crafting (0.1-20)
+  palCaptureRate:
+    label: Pal Capture Rate
+    group: World Multipliers
+    help: Higher values make late-game legendary Pals much easier to catch (0.5-5)
+  eggHatchingTime:
+    label: Huge Egg Incubation Time (Hours)
+    group: World Multipliers
+    help: Set to 0 for instant hatching in incubators (0-240)
+  workSpeedRate:
+    label: Base Pal Work Speed Rate
+    group: World Multipliers
+    help: Multiplier for building, mining, logging, and crafting speed (0.1-10)
+  palSpawnNumRate:
+    label: Wild Pal Appearance Rate
+    group: World Multipliers
+    help: Setting above 2.0 multiplies wild Alpha and boss spawns (0.5-3)
+  collectionDropRate:
+    label: Gatherable Items Multiplier
+    group: World Multipliers
+    help: Yield multiplier for ore, trees, and stone nodes (0.5-10)
+  enemyDropItemRate:
+    label: Pal Item Drop Rate
+    group: World Multipliers
+    help: Loot multiplier for High Quality Pal Oil, Pal Fluids, and other Pal drops
+  dayTimeSpeedRate:
+    label: Daytime Speed Rate
+    group: World Multipliers
+    help: Lower values make daytime last longer (0.1-5)
+  nightTimeSpeedRate:
+    label: Nighttime Speed Rate
+    group: World Multipliers
+    help: Higher values pass nighttime faster (0.1-5)
+  baseCampWorkerMaxNum:
+    label: Max Working Pals per Base
+    group: Bases and Guilds
+    help: Maximum Pals assigned to work at each Palbox base (1-50)
+  baseCampMaxNumInGuild:
+    label: Max Bases per Guild
+    group: Bases and Guilds
+    help: Maximum Palbox bases a single guild can build (1-10)
+  guildPlayerMaxNum:
+    label: Max Guild Members
+    group: Bases and Guilds
+    help: Maximum number of players allowed in each guild
+  buildObjectDeteriorationDamageRate:
+    label: Structure Deterioration Rate
+    group: Bases and Guilds
+    help: Set to 0 to prevent structures outside base boundaries from decaying
+  deathPenalty:
+    label: Death Penalty
+    group: Survival and Combat
+    help: Controls which items drop on death and must be recovered
+    options:
+      None: Drop nothing
+      Item: Drop inventory items only
+      ItemAndEquipment: Drop items and equipped gear
+      All: Drop all items and party Pals
+  playerDamageRateAttack:
+    label: Player Damage Dealt Multiplier
+    group: Survival and Combat
+    help: Multiplier for player weapon attack damage (0.1-5)
+  playerDamageRateDefense:
+    label: Player Damage Taken Multiplier
+    group: Survival and Combat
+    help: Lower values increase player survivability (0.1-5)
+  playerStomachDecreaceRate:
+    label: Player Hunger Depletion Rate
+    group: Survival and Combat
+    help: Lower values reduce how often players need to eat (0.1-5)
+  playerStaminaDecreaceRate:
+    label: Player Stamina Depletion Rate
+    group: Survival and Combat
+    help: Controls stamina drain while climbing, gliding, and sprinting (0.1-5)
+  bEnableInvaderEnemy:
+    label: Enable Base Raids
+    group: Feature Toggles
+    help: Disable to prevent wild Pals and syndicate raiders from attacking bases
+  bIsPvP:
+    label: Enable Player PvP
+    group: Feature Toggles
+    help: Allows players from different guilds to damage each other
+  bActiveUNKO:
+    label: Enable Pal Item Drop Events
+    group: Feature Toggles
+    help: Allows Ranch and partner Pals to periodically produce items
+  bEnableFastTravel:
+    label: Enable Fast Travel
+    group: Feature Toggles
+    help: Disable to restrict travel to walking and mounts only
+  saveName:
+    label: Save Directory Name
+    group: General Settings
+    help: Unique identifier name for the world save folder
+  collectionRespawnRate:
+    label: Gatherable Respawn Interval Rate
+    group: World Multipliers
+    help: Lower values make trees and ore nodes respawn faster (0.1-5)
+  supplyDropSpan:
+    label: Supply Drop and Meteorite Interval (Minutes)
+    group: World Multipliers
+    help: Time between meteorite and supply drop events (1-1440 minutes)
+  baseCampMaxNum:
+    label: Max Server Bases
+    group: Bases and Guilds
+    help: Maximum total bases allowed across the entire world (1-256)
+  palDamageRateAttack:
+    label: Pal Damage Dealt Multiplier
+    group: Survival and Combat
+    help: Attack damage multiplier for all Pals (0.1-5)
+  palDamageRateDefense:
+    label: Pal Damage Taken Multiplier
+    group: Survival and Combat
+    help: Incoming damage multiplier for all Pals (0.1-5)
+  palStaminaDecreaceRate:
+    label: Pal Stamina Depletion Rate
+    group: Survival and Combat
+    help: Stamina drain speed for mounts and combat Pals (0.1-5)
+  palStomachDecreaceRate:
+    label: Pal Hunger Depletion Rate
+    group: Survival and Combat
+    help: Hunger drain speed for base and party Pals (0.1-5)
+  itemCorruptionRate:
+    label: Food Decay Rate
+    group: Survival and Combat
+    help: Set to 0 so food never spoils (0-10)
+  equipmentDurabilityDamageRate:
+    label: Equipment Durability Loss Rate
+    group: Survival and Combat
+    help: Set to 0 so weapons and armor never lose durability (0-10)
+  playerAutoHPRegeneRate:
+    label: Player Auto Health Regen Rate
+    group: Survival and Combat
+    help: Natural player health regeneration multiplier out of combat (0.1-5)
+  palAutoHPRegeneRate:
+    label: Pal Auto Health Regen Rate
+    group: Survival and Combat
+    help: Health recovery rate for Pals in the Palbox or party (0.1-5)
+  bCanPickupOtherGuildDeathPenaltyDrop:
+    label: Allow Looting Other Guilds' Death Drops
+    group: Feature Toggles
+    help: Allows players outside the guild to pick up dropped death bags
+  bEnableNonLoginPenalty:
+    label: Enable Inactivity Timeout Penalty
+    group: Feature Toggles
+    help: Disable to stop guild bases from being auto-dismantled after long inactivity
+presets:
+  official-standard:
+    name: Official Standard (Vanilla Balance)
+    description: Keeps official 1.0x multipliers and default egg incubation times
+  casual-boost:
+    name: Relaxed Casual (3x EXP, Instant Hatch, No Drops)
+    description: 3x EXP, 2x capture and gathering rates, 0-hour instant Huge Egg hatching, and no death drops
+  hardcore-survival:
+    name: Hardcore Progression (High Damage, Full Drops)
+    description: 0.8x EXP, increased enemy damage, and full item and Pal drops on death
+consoleActions:
+  pal-save:
+    title: Save World Now
+    group: Save and Broadcast
+  pal-broadcast:
+    title: Broadcast Announcement
+    group: Save and Broadcast
+    params:
+      msg:
+        label: Broadcast Message
+  pal-kick:
+    title: Kick Player
+    group: Player Management
+    params:
+      steamid:
+        label: Player UID / SteamID
+  pal-ban:
+    title: Ban Player
+    group: Player Management
+    params:
+      steamid:
+        label: Player UID / SteamID
+  pal-unban:
+    title: Unban Player
+    group: Player Management
+    params:
+      steamid:
+        label: Player UID / SteamID
+  pal-shutdown:
+    title: Graceful Countdown Shutdown
+    group: Save and Broadcast
+    params:
+      seconds:
+        label: Countdown (Seconds)
+      msg:
+        label: Shutdown Notice
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

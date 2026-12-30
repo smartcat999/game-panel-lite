@@ -1,0 +1,134 @@
+displayName: Left 4 Dead 2
+tagline: Classic 4-player co-op zombie survival - Campaign and 8-player Versus server
+summary: Supports Campaign, Realism, Versus, and Scavenge modes, starting map and difficulty selection, RCON console commands,
+  and graceful shutdown.
+fields:
+  hostname:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the community server browser
+  svPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow public access without a password
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Authenticates RCON console commands and in-game admin access
+  gamemode:
+    label: Default Game Mode
+    group: General Settings
+    help: Selects the game mode loaded on server startup
+    options:
+      coop: Campaign
+      realism: Realism
+      versus: Versus
+      survival: Survival
+      scavenge: Scavenge
+  difficulty:
+    label: Campaign Difficulty
+    group: General Settings
+    help: Controls infected damage, friendly fire multiplier, and supply spawns
+    options:
+      Easy: Easy
+      Normal: Normal
+      Hard: Advanced
+      Impossible: Expert
+  startMap:
+    label: Starting Campaign Map
+    group: Mode and Map
+    help: Default official or Workshop campaign opening map loaded at startup
+    options:
+      c1m1_hotel: Dead Center
+      c2m1_highway: Dark Carnival
+      c3m1_plankcountry: Swamp Fever
+      c4m1_milltown_a: Hard Rain
+      c5m1_waterfront: The Parish
+      c6m1_riverbank: The Passing
+      c7m1_docks: The Sacrifice
+      c8m1_apartment: No Mercy
+      c10m1_caves: Death Toll
+      c11m1_greenhouse: Dead Air
+      c12m1_hilltop: Blood Harvest
+  allBotGame:
+    label: Allow Solo Start with Bots
+    group: Mode and Map
+    help: Allows Campaign and Versus matches to start with fewer than four human players
+    options:
+      '1': Enable
+      '0': Close
+  svRegion:
+    label: Server Browser Region
+    group: Access and Security
+    help: Geographic region reported to the community server browser
+    options:
+      '4': Asia
+      '0': North America East
+      '1': North America West
+      '3': Europe
+      '5': Oceania
+      '255': Worldwide
+  svConsistency:
+    label: Client Model Consistency Check
+    group: Access and Security
+    help: Recommended off so players can freely use Steam Workshop character and weapon skin mods
+    options:
+      '0': Off (Allow Cosmetic Mods)
+      '1': On (Strict Consistency)
+  svAllowWaitCommand:
+    label: Allow Client Wait Command
+    group: Access and Security
+    help: Controls whether client scripts may use the wait command
+    options:
+      '1': Allow
+      '0': Deny
+presets:
+  coop-campaign:
+    name: Classic 4-Player Campaign (Normal, Cosmetic Mods Allowed)
+    description: Starts on Dead Center at Normal difficulty with consistency checks off for Workshop skins
+  expert-realism:
+    name: Expert Realism Challenge (Expert Difficulty, Realism Mode)
+    description: Disables survivor glows and ramps up Special Infected damage for veteran squads chasing achievements
+  versus-pvp:
+    name: 8-Player Versus (Versus Mode, Dead Center)
+    description: Survivors and Special Infected alternate rounds for points, starting on Dead Center
+consoleActions:
+  l4d2-changelevel:
+    title: Change Campaign Map
+    group: Map and Difficulty
+    params:
+      map:
+        label: Starting Map
+        options:
+          c1m1_hotel: Dead Center
+          c2m1_highway: Dark Carnival
+          c3m1_plankcountry: Swamp Fever
+          c5m1_waterfront: The Parish
+          c8m1_apartment: No Mercy
+  l4d2-difficulty:
+    title: Change Campaign Difficulty
+    group: Map and Difficulty
+    params:
+      difficulty:
+        label: Difficulty Level
+        options:
+          Easy: Easy
+          Normal: Normal
+          Hard: Advanced
+          Impossible: Expert
+  l4d2-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Announcement Text
+  l4d2-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

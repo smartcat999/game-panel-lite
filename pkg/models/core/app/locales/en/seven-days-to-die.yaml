@@ -1,0 +1,309 @@
+displayName: 7 Days to Die
+tagline: Zombie Survival and Base Defense - Blood Moon Hordes and RWG Maps
+summary: Supports Navezgane, Pregen, and RWG maps, official V 3.4 sandbox presets and custom SandboxCode, Land Claim protection,
+  server mods, and local console management.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the server browser.
+  serverDescription:
+    label: Server Description
+    group: General Settings
+    help: Description shown in the in-game server browser details panel.
+  worldName:
+    label: Save Name
+    group: General Settings
+    help: World save folder name (letters, numbers, underscores, or hyphens only).
+  serverPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow joining without a password.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent players (1-64).
+  gameWorld:
+    label: Map Mode
+    group: General Settings
+    help: Use Navezgane or a Pregen map for instant startup; RWG takes several minutes to generate terrain on first boot.
+    options:
+      Navezgane: Navezgane
+      Pregen06k01: Pregen 6K - 01
+      Pregen06k02: Pregen 6K - 02
+      Pregen08k01: Pregen 8K - 01
+      Pregen08k02: Pregen 8K - 02
+      RWG: Random Gen World (RWG)
+  worldGenSeed:
+    label: RWG World Seed
+    group: General Settings
+    help: Determines procedural terrain layout (applies in RWG mode).
+  worldGenSize:
+    label: RWG World Size
+    group: General Settings
+    help: 8 GB+ RAM recommended for 8K maps and larger.
+    options:
+      '6144': Medium (6144)
+      '8192': Large (8192)
+      '10240': Huge (10240)
+  sandboxPreset:
+    label: Difficulty and Sandbox Preset
+    group: General Settings
+    help: Built-in official 7 Days to Die V 3.4 sandbox presets. For fine-grained Blood Moon or multiplier tuning, select
+      Custom Sandbox Code and paste the code copied from the game client below.
+    options:
+      AAAKABKARDBNB: Scavenger (Casual)
+      AAAJABJARFBNC: Adventurer (Default)
+      NOMAD: Nomad (Standard)
+      AAAGABGARJ: Warrior (Challenging)
+      AAAEABEARKBNE: Survivalist (Hard)
+      AAADABDARLBNF: Insane (Extreme Horde)
+      ABEABTBGBBBWADFN: Almost Creative (Free Build)
+      AAHIAJDBACAPAAUAAMLBREBUEBSCGCEGACBNCBPABOABVACDACVGCGACBACXBDDGDJIDNJDOJDSAELAEABEBGCNDFEDFIDFAFEOAFKAEPAEQA: Legacy
+        Survival (Classic Rules)
+      CUSTOM: Custom Sandbox Code (Use code below)
+  sandboxCode:
+    label: Custom Sandbox Code
+    group: General Settings
+    help: Active when Custom Sandbox Code is selected above. Generate in the V 3.4 client under New Game -> Sandbox Options
+      -> Copy Code and paste here.
+  serverVisibility:
+    label: Visibility
+    group: General Settings
+    help: Friends Only requires one player to join by IP first; Not Listed servers remain directly joinable by address.
+    options:
+      '0': Not Listed
+      '1': Friends Only
+      '2': Public
+  playerKillingMode:
+    label: Player Killing Mode
+    group: General Settings
+    help: Controls friendly fire and PvP damage between players.
+    options:
+      '0': No Killing
+      '1': Kill Allies Only
+      '2': Kill Strangers Only
+      '3': Kill Everyone
+  region:
+    label: Server Region
+    group: General Settings
+    help: Region shown in the community server browser.
+    options:
+      Asia: Asia
+      NorthAmericaEast: North America East
+      NorthAmericaWest: North America West
+      Europe: Europe
+      Oceania: Oceania
+  language:
+    label: Server Language
+    group: General Settings
+    help: English language name for server browser filtering, such as Chinese or English.
+  eacEnabled:
+    label: Enable EAC Anti-Cheat
+    group: General Settings
+    help: Enable Easy Anti-Cheat protection (disable when running unsigned server-side mods).
+  serverAllowCrossplay:
+    label: Allow Crossplay
+    group: General Settings
+    help: Allow console and PC players to find and join together (requires Max Players <= 8 and EAC enabled).
+  maxSpawnedZombies:
+    label: Max Spawned Zombies
+    group: Performance and Mesh
+    help: Additional multipliers apply during Blood Moon hordes and sleeper spawns.
+  maxSpawnedAnimals:
+    label: Max Spawned Animals
+    group: Performance and Mesh
+    help: Maximum number of wild animals spawned concurrently across the map.
+  serverMaxAllowedViewDistance:
+    label: Max Allowed View Distance
+    group: Performance and Mesh
+    help: Maximum chunk view distance clients are allowed to set (6-12).
+  serverMaxWorldTransferSpeedKiBs:
+    label: Max World Transfer Speed
+    group: Performance and Mesh
+    help: Applies only to initial world download on first join; effective cap is around 1300 KiB/s.
+  maxQueuedMeshLayers:
+    label: Max Queued Mesh Layers
+    group: Performance and Mesh
+    help: Lower values reduce memory usage but may slow down chunk generation.
+  dynamicMeshEnabled:
+    label: Enable Dynamic Mesh
+    group: Performance and Mesh
+    help: Enable distant building rendering via the Dynamic Mesh system.
+  dynamicMeshLandClaimOnly:
+    label: Dynamic Mesh Land Claim Only
+    group: Performance and Mesh
+    help: Generate dynamic meshes only inside player Land Claim zones to save memory.
+  dynamicMeshLandClaimBuffer:
+    label: Dynamic Mesh Land Claim Buffer (Chunks)
+    group: Performance and Mesh
+  dynamicMeshMaxItemCache:
+    label: Max Concurrent Dynamic Meshes
+    group: Performance and Mesh
+    help: Higher values increase memory usage.
+  landClaimCount:
+    label: Land Claim Count
+    group: Land Claims and Co-op
+  landClaimSize:
+    label: Land Claim Size (Blocks)
+    group: Land Claims and Co-op
+  landClaimDeadZone:
+    label: Land Claim Dead Zone (Blocks)
+    group: Land Claims and Co-op
+    help: Friends are exempt from this minimum spacing restriction.
+  landClaimExpiryTime:
+    label: Land Claim Expiry Time (Days)
+    group: Land Claims and Co-op
+  landClaimDecayMode:
+    label: Land Claim Decay Mode
+    group: Land Claims and Co-op
+    options:
+      '0': Slow Decay (Linear)
+      '1': Fast Decay (Exponential)
+      '2': Full Protection Until Expiry (No Decay)
+  landClaimOnlineDurabilityModifier:
+    label: Land Claim Online Durability Modifier
+    group: Land Claims and Co-op
+    options:
+      '0': Infinite (Indestructible)
+      '1': 1x
+      '2': 2x
+      '4': 4x
+      '8': 8x
+      '16': 16x
+      '32': 32x
+      '64': 64x
+      '128': 128x
+      '256': 256x
+  landClaimOfflineDurabilityModifier:
+    label: Land Claim Offline Durability Modifier
+    group: Land Claims and Co-op
+    options:
+      '0': Infinite (Indestructible)
+      '1': 1x
+      '2': 2x
+      '4': 4x
+      '8': 8x
+      '16': 16x
+      '32': 32x
+      '64': 64x
+      '128': 128x
+      '256': 256x
+  landClaimOfflineDelay:
+    label: Land Claim Offline Delay (Minutes)
+    group: Land Claims and Co-op
+  bedrollDeadZoneSize:
+    label: Bedroll Dead Zone Size
+    group: Land Claims and Co-op
+    options:
+      '0': Close
+      '5': 5 Blocks
+      '15': 15 Blocks
+      '30': 30 Blocks
+  bedrollExpiryTime:
+    label: Bedroll Expiry Time
+    group: Land Claims and Co-op
+    options:
+      '3': 3 Days
+      '7': 7 Days
+      '15': 15 Days
+      '30': 30 days
+      '45': 45 Days
+      '60': 60 Days
+  allowSpawnNearFriend:
+    label: Allow Spawn Near Friend
+    group: Land Claims and Co-op
+    options:
+      '0': Disabled
+      '1': Always
+      '2': Forest Biome Only
+  partySharedKillRange:
+    label: Party Shared Kill Range
+    group: Land Claims and Co-op
+    options:
+      '0': Close
+      '100': 100 m
+      '500': 500 m
+      '1000': 1000 m
+      '5000': 5000 m
+      '10000': 10000 m
+  playerSafeZoneLevel:
+    label: Safe Zone Max Level
+    group: World Rules
+    help: Prevents zombie spawns around new players at or below this level.
+  playerSafeZoneHours:
+    label: Safe Zone Duration (In-Game Hours)
+    group: World Rules
+  maxChunkAge:
+    label: Max Chunk Age
+    group: World Rules
+    help: Resets unvisited, unprotected chunks after the specified number of in-game days.
+    options:
+      '-1': Disabled
+      '10': 10 Days
+      '20': 20 Days
+      '30': 30 days
+      '50': 50 Days
+      '75': 75 Days
+      '100': 100 Days
+  saveDataLimit:
+    label: Save Data Limit
+    group: World Rules
+    help: Set to -1 for unlimited. When reached, the oldest unvisited chunks reset automatically to free space.
+  cameraRestrictionMode:
+    label: Camera Restriction Mode
+    group: World Rules
+    options:
+      '0': Free
+      '1': First-Person Only
+      '2': Third-Person Only
+  buildCreate:
+    label: Enable Creative Mode
+    group: World Rules
+  persistentPlayerProfiles:
+    label: Persistent Player Profiles
+    group: World Rules
+presets:
+  rwg-standard:
+    name: RWG Adventurer Blood Moon (Large Map, Standard)
+    description: 8K RWG world with the recommended Adventurer sandbox preset, ideal for 4-8 player co-op.
+  navezgane-coop:
+    name: Navezgane Relaxed Start (Scavenger, Boosted Claims)
+    description: Classic handcrafted map with Scavenger difficulty and high Land Claim durability for small co-op squads.
+  hardcore-horde:
+    name: Insane Horde Challenge (Insane, 96 Max Zombies)
+    description: V 3.4 Insane sandbox preset with 96 max spawned zombies to test fortified bases and trap defenses.
+  legacy-survival:
+    name: Legacy Survival (Classic Preset, Medium Pregen)
+    description: Uses the official Legacy Survival sandbox code on a Pregen 6K map for instant startup with no terrain wait.
+consoleActions:
+  7d-save:
+    title: Save World Now
+    group: World Time
+  7d-settime:
+    title: Set World Day and Time
+    group: World Time
+    params:
+      day:
+        label: Day
+      hour:
+        label: Hour (0-23)
+  7d-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Broadcast Message
+  7d-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name or Entity ID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players
+  world_day:
+    label: Days Survived
+    unit: days

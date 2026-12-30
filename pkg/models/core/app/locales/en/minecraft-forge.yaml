@@ -1,0 +1,142 @@
+tagline: Java Edition - Classic Forge Mod Loader Server
+summary: Standalone Minecraft Forge server supporting classic 1.20.1 modpacks and the latest Forge builds, with Modrinth Forge
+  mods, offline startup, and full console management.
+fields:
+  motd:
+    label: Server MOTD
+    group: General Settings
+    help: Description shown in the multiplayer server list
+  serverName:
+    label: Server Identifier
+    group: General Settings
+    help: Server name displayed in the panel and monitoring views
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent online players
+  difficulty:
+    label: Difficulty
+    group: General Settings
+    help: Controls mob spawning and hunger mechanics
+    options:
+      peaceful: Peaceful
+      easy: Easy
+      normal: Normal
+      hard: Hard
+  gamemode:
+    label: Default Game Mode
+    group: General Settings
+    help: Default mode assigned to players joining for the first time
+    options:
+      survival: Survival
+      creative: Creative
+      adventure: Adventure
+      spectator: Spectator
+  onlineMode:
+    label: Online Mode Authentication
+    group: General Settings
+    help: Disable to allow offline accounts and third-party launchers to join
+  whiteList:
+    label: Enable Whitelist
+    group: General Settings
+    help: Only whitelisted players can join when enabled
+  levelName:
+    label: World Save Name
+    group: World Generation
+    help: World folder name; changing this generates a new world
+  levelSeed:
+    label: World Seed
+    group: World Generation
+    help: Leave blank to generate a random world seed
+  pvp:
+    label: Enable PvP
+    group: Survival and Combat
+    help: Disable to prevent players from damaging each other
+  allowFlight:
+    label: Allow Flight Mods
+    group: Survival and Combat
+    help: Recommended to prevent false kicks from flight mods, mounts, or lag
+  enableCommandBlock:
+    label: Enable Command Blocks
+    group: Survival and Combat
+    help: Allows command blocks to execute commands in-game
+  viewDistance:
+    label: View Distance
+    group: Performance and View Distance
+    help: Chunk radius sent by the server to clients
+  simulationDistance:
+    label: Simulation Distance
+    group: Performance and View Distance
+    help: Active chunk radius for redstone and mob ticking
+  spawnProtection:
+    label: Spawn Protection Radius
+    group: Performance and View Distance
+    help: Set to 0 to let all players build at world spawn
+presets:
+  casual-forge:
+    name: Casual Modded Server (Offline Mode, Free Build)
+    description: Disables online mode and spawn protection for playing classic Forge modpacks with friends
+  whitelist-modpack:
+    name: Long-Term Modpack Whitelist (Online Mode, High View)
+    description: Enables online mode and whitelist access for long-term tech and magic Forge modpacks
+consoleActions:
+  mc-time-set:
+    title: Set Time of Day
+    group: Time and Weather
+    params:
+      time:
+        label: Time of Day
+        options:
+          day: Day
+          noon: Noon
+          night: Night
+  mc-weather:
+    title: Set Weather
+    group: Time and Weather
+    params:
+      weather:
+        label: Weather
+        options:
+          clear: Clear
+          rain: Rain
+          thunder: Thunder
+  mc-save-all:
+    title: Save World Now
+    group: World and Rules
+  mc-keep-inventory:
+    title: Keep Inventory on Death
+    group: World and Rules
+    params:
+      enabled:
+        label: Status
+        options:
+          'true': Enable
+          'false': Close
+  mc-say:
+    title: Server Broadcast
+    group: World and Rules
+    params:
+      msg:
+        label: Announcement Text
+  mc-op:
+    title: Grant Operator (OP)
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  mc-kick:
+    title: Kick Player
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  mc-whitelist-add:
+    title: Add to Whitelist
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

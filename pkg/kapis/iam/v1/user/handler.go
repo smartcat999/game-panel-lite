@@ -93,7 +93,8 @@ func (h *handler) prepareAnonymousSelfRegister(ctx context.Context, user *iamv1.
 		return err
 	}
 	if existing, err := h.op.Get(ctx, user.Metadata.Name); err == nil && existing != nil {
-		return fmt.Errorf("%w: username %q is already taken", models.ErrConflict, user.Metadata.Name)
+		return models.NewCodedError(models.ErrConflict, models.ReasonUsernameTaken, fmt.Sprintf("username %q is already taken", user.Metadata.Name)).
+			WithDetails(map[string]string{"username": user.Metadata.Name})
 	}
 	if cfg.Mail.IsConfigured() {
 		if h.authCode == nil {
@@ -207,10 +208,10 @@ func (h *handler) verifySelfEmailChange(ctx context.Context, targetName string, 
 		return "", nil
 	}
 	if newEmail == "" || !strings.Contains(newEmail, "@") {
-		return "", fmt.Errorf("%w: email must be a valid email address", models.ErrBadRequest)
+		return "", models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidEmail, "email must be a valid email address")
 	}
 	if h.authCode == nil {
-		return "", fmt.Errorf("%w: verification service is unavailable", models.ErrBadGateway)
+		return "", models.NewCodedError(models.ErrBadGateway, models.ReasonVerificationUnavailable, "verification service is unavailable")
 	}
 	token := strings.TrimSpace(incoming.Spec.ReauthToken)
 	if err := h.authCode.VerifyReauth(ctx, targetName, token); err != nil {

@@ -1,0 +1,83 @@
+displayName: Conan Exiles
+tagline: Savage desert fortress building and thrall conquest - Windows dedicated server via Wine
+summary: Supports server name, join password, admin password, PvP toggle, XP and harvest multipliers, max players, nudity
+  settings, A2S player queries, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Exiled Lands server name shown in the server browser.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Used in the in-game Settings menu to elevate to admin privileges.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent exiles online.
+  pvpEnabled:
+    label: Enable PvP
+    group: World Rules
+    help: Controls whether players can fight each other and raid structures.
+    options:
+      'False': PvE Co-op (Player Damage Off)
+      'True': PvP Combat (Raiding Enabled)
+  xpMultiplier:
+    label: XP Multiplier
+    group: Rates and Rules
+    help: Scales XP earned from combat, crafting, and exploration.
+  harvestMultiplier:
+    label: Resource Harvest Multiplier
+    group: Rates and Rules
+    help: Increases resource yield when harvesting ore, wood, and hide.
+  maxNudity:
+    label: Maximum Nudity Level
+    group: World Rules
+    help: Highest nudity level permitted on this server.
+    options:
+      '0': None
+      '1': Partial
+      '2': Full
+presets:
+  clan-pve:
+    name: Clan PvE Builder (PvE, 2x Rates)
+    description: Disables player raiding and boosts XP and harvest rates for collaborative fortress building.
+  brutal-pvp:
+    name: Savage Conquest PvP (Raiding, 5x Rates)
+    description: Enables clan PvP sieges with accelerated 5x progression.
+consoleActions:
+  ce-saves:
+    title: View World Database Saves
+    group: World Management
+  ce-whitelist-add:
+    title: Add to Whitelist
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  ce-whitelist-del:
+    title: Remove from Whitelist
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  ce-ban:
+    title: Ban Player
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  ce-unban:
+    title: Unban Player
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

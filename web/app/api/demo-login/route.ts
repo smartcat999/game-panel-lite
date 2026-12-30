@@ -35,7 +35,10 @@ export async function POST() {
   const creds = getDemoCredentials();
   if (!creds) {
     return NextResponse.json(
-      { message: "当前环境未开启只读演示登录" },
+      {
+        reason: "DemoLoginDisabled",
+        message: "read-only demo login is disabled on this server",
+      },
       { status: 404, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -62,10 +65,11 @@ export async function POST() {
     if (!res.ok || !body?.token) {
       return NextResponse.json(
         {
+          reason: typeof body?.reason === "string" ? body.reason : "DemoLoginUnavailable",
           message:
             typeof body?.message === "string" && body.message
               ? body.message
-              : `演示账号登录失败 (${res.status})`,
+              : `demo login failed (${res.status})`,
         },
         { status: res.ok ? 502 : res.status, headers: { "Cache-Control": "no-store" } },
       );
@@ -85,7 +89,10 @@ export async function POST() {
     );
   } catch {
     return NextResponse.json(
-      { message: "演示登录服务暂时不可用，请稍后重试" },
+      {
+        reason: "DemoLoginUnavailable",
+        message: "demo login service is temporarily unavailable",
+      },
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }

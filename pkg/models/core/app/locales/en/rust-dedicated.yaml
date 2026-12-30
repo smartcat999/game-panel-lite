@@ -1,0 +1,133 @@
+displayName: Rust
+tagline: Hardcore multiplayer survival PvP - procedural maps and base raiding server
+summary: Supports procedural map size and seed generation, PvP/PvE toggles, building decay and Tool Cupboard upkeep tuning,
+  uMod/Oxide plugins, autosave, and graceful shutdown.
+fields:
+  hostname:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the in-game server browser
+  description:
+    label: Server Description
+    group: General Settings
+    help: Announcement and description shown on the server details screen
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent survivors online (size appropriately for available RAM)
+  fpsLimit:
+    label: Server FPS Limit
+    group: General Settings
+    help: Caps the server main loop framerate (30-60 recommended to lower idle CPU; engine default is 256)
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Authenticates WebRCON and remote admin tools connecting to the Rust server
+  level:
+    label: Map Type
+    group: World Generation
+    help: Select a procedurally generated island or an official preset map
+    options:
+      Procedural Map: Procedural Map
+      Barren: Barren
+      CraggyIsland: Craggy Island
+      HapisIsland: Hapis Island
+  worldSize:
+    label: World Size
+    group: World Generation
+    help: Map width in meters; larger worlds significantly increase RAM usage (12 GB RAM recommended for 3500)
+  worldSeed:
+    label: World Seed
+    group: World Generation
+    help: Produces an identical island terrain and road layout for a given world size
+  saveInterval:
+    label: Autosave Interval (Seconds)
+    group: World Generation
+    help: 'Interval between saving world structures and player inventories (default: 600 seconds)'
+  pve:
+    label: Combat Mode
+    group: Survival Rules
+    help: In PvE mode, players cannot harm each other or raid other players' bases
+    options:
+      'false': PvP Survival
+      'true': PvE Co-op (No Player Damage)
+  decayScale:
+    label: Building Decay Scale
+    group: Survival Rules
+    help: Set to 0 to disable structure decay when a Tool Cupboard runs out of upkeep
+  decayUpkeep:
+    label: Tool Cupboard Upkeep
+    group: Survival Rules
+    help: When disabled, bases no longer require wood, stone, or metal upkeep in Tool Cupboards
+    options:
+      'true': Standard Upkeep
+      'false': No Upkeep (No Decay)
+  stability:
+    label: Building Stability
+    group: Survival Rules
+    help: When disabled, removes structural stability limits for unlimited tall or wide builds
+    options:
+      'true': Realistic Stability
+      'false': Disable Stability Limits
+  radiation:
+    label: Monument Radiation
+    group: Survival Rules
+    help: Controls whether monuments emit radiation requiring protective gear
+    options:
+      'true': Radiation On
+      'false': Radiation Off
+  eacSecure:
+    label: Enable Easy Anti-Cheat (EAC)
+    group: Survival Rules
+    help: Enables official EAC protection; can be disabled for private testing
+    options:
+      'true': Enable
+      'false': Close
+presets:
+  vanilla-pvp:
+    name: Vanilla PvP (Medium Procedural Map, Standard Decay)
+    description: 3500m procedural island with realistic stability and standard upkeep for authentic PvP
+  casual-pve:
+    name: PvE Co-op Building (No PvP, No Upkeep or Decay)
+    description: Ideal for co-op monument runs and mega-base building without offline raids or upkeep grind
+  small-island:
+    name: Small Island Skirmish (Compact Map, Fast-Paced PvP)
+    description: Compact 2000m island for tighter player encounters, faster PvP pacing, and lower RAM footprint
+consoleActions:
+  rust-save:
+    title: Save World Now
+    group: Server Maintenance
+  rust-status:
+    title: View Online Players
+    group: Server Maintenance
+  rust-fps:
+    title: Set Server FPS Limit
+    group: Server Maintenance
+    params:
+      fps:
+        label: FPS Limit
+  rust-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Announcement Text
+  rust-kick:
+    title: Kick Player
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name
+  rust-ban:
+    title: Ban Player
+    group: Player Permissions
+    params:
+      player:
+        label: Player Name or SteamID
+  rust-unban:
+    title: Unban Player
+    group: Player Permissions
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

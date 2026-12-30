@@ -1,4 +1,5 @@
 import { getWebLocale, trWeb, trfWeb } from "@/app/lib/i18n";
+import { formatErrorReason } from "@/app/lib/i18n/error_reasons";
 
 export const TOKEN_STORAGE_KEY = "gp_session_token";
 export const USER_STORAGE_KEY = "gp_session_user";
@@ -7,9 +8,13 @@ export const TENANT_STORAGE_KEY = "gp_selected_tenant";
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  reason?: string;
+  details?: Record<string, string>;
+  constructor(message: string, status: number, reason?: string, details?: Record<string, string>) {
     super(message);
     this.status = status;
+    this.reason = reason;
+    this.details = details;
   }
 }
 
@@ -243,7 +248,15 @@ const ERROR_PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/bad gateway:.*(?:upstream .* request failed|upstream status \d+|EOF|timeout|deadline exceeded|connection refused|tls)/i, () => trWeb("上游软件源连接中断或响应超时，请稍后重试")],
 ];
 
-export function localizeApiError(raw: string, status?: number, fallback?: string): string {
+export function localizeApiError(
+  raw: string,
+  status?: number,
+  fallback?: string,
+  reason?: string,
+  details?: Record<string, string>,
+): string {
+  const byReason = formatErrorReason(reason, getWebLocale(), details);
+  if (byReason) return byReason;
   const trimmed = (raw || "").trim();
   const bilingual = matchBilingualBackendMessage(trimmed);
   if (bilingual) return bilingual;
@@ -264,5 +277,7 @@ export function localizeApiError(raw: string, status?: number, fallback?: string
 export async function errorMessage(res: Response, fallback: string): Promise<string> {
   const body = await res.json().catch(() => null);
   const raw = (body && (body.message || body.error)) || "";
-  return localizeApiError(raw, res.status, fallback);
+  const reason = body && typeof body.reason === "string" ? body.reason : undefined;
+  const details = body && typeof body.details === "object" && body.details ? (body.details as Record<string, string>) : undefined;
+  return localizeApiError(raw, res.status, fallback, reason, details);
 }

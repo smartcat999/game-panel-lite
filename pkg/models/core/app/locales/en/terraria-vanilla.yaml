@@ -1,0 +1,144 @@
+displayName: Terraria
+tagline: Pixel Sandbox Adventure - Official Re-Logic Vanilla Server
+summary: Official Re-Logic dedicated server supporting Classic, Expert, Master, and Journey difficulties, Small/Medium/Large
+  worlds, Corruption or Crimson evils, and secret world seeds.
+fields:
+  worldName:
+    label: World Save Name
+    group: General Settings
+    help: World name and save file name
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent players (1-64)
+  password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow joining without a password
+  motd:
+    label: Message of the Day (MOTD)
+    group: General Settings
+    help: Welcome message shown in chat when a player joins
+  worldSize:
+    label: World Size
+    group: World Generation
+    help: Map dimensions used when creating a new world
+    options:
+      '1': Small (4200x1200)
+      '2': Medium (6400x1800)
+      '3': Large (8400x2400)
+  difficulty:
+    label: World Difficulty
+    group: World Generation
+    help: Determines world mechanics and boss loot
+    options:
+      '0': Classic
+      '1': Expert
+      '2': Master
+      '3': Journey
+  seed:
+    label: World Seed
+    group: World Generation
+    help: Supports secret world seeds; leave blank for a random seed
+  secure:
+    label: Enable Anti-Cheat
+    group: Access and Security
+    help: Enables official server-side cheat protection
+  serverName:
+    label: Server List Name
+    group: General Settings
+    help: Server name shown in the multiplayer server list
+  port:
+    label: Game Port
+    group: General Settings
+    help: 'In-container Terraria listen port (default: 7777)'
+  worldEvil:
+    label: World Evil Biome
+    group: World Generation
+    help: Only applies when creating a new world; sets Corruption or Crimson
+    options:
+      random: Random
+      corruption: Corruption
+      crimson: Crimson
+  specialSeeds:
+    label: Secret World Seed Preset
+    group: World Generation
+    help: Select an official Terraria secret world seed (new worlds only)
+    options:
+      ? ''
+      : Standard World (No Secret Seed)
+      '05162020': Drunk World (Both World Evils)
+      not the bees: Not the Bees (Jungle and Hive World)
+      for the worthy: For the Worthy (Legendary Challenge)
+      celebrationmk10: Celebrationmk10 (10th Anniversary World)
+      the constant: The Constant (Don't Starve Crossover)
+      dont dig up: Don't Dig Up (Inverted Underworld Start)
+      no traps: No Traps (Traps Everywhere)
+      get fixed boi: Zenith World (All Secret Seeds Combined)
+  autoCreateWorld:
+    label: Auto-Create World if Missing
+    group: World Generation
+    help: Automatically creates a new world with the selected size if the save file is missing
+  language:
+    label: Server Console Language
+    group: Access and Security
+    help: Language used for server console logs and system broadcasts
+    options:
+      zh-Hans: Simplified Chinese
+      en-US: English
+      de-DE: German
+      fr-FR: French
+      es-ES: Spanish
+      ru-RU: Russian
+  npcStream:
+    label: NPC Stream Throttling
+    group: Access and Security
+    help: Lower values reduce enemy rubber-banding for high-ping players; set to 0 to disable
+  slowLiquids:
+    label: Slow Liquid Updates
+    group: Access and Security
+    help: Prevents server lag spikes when draining oceans or moving large lava pools
+presets:
+  friends-casual:
+    name: Casual Co-op (Medium World, Classic)
+    description: Great for 2-8 friends enjoying a relaxed weekend playthrough
+  expert-adventure:
+    name: Expert Progression (Large World, Expert)
+    description: Unlocks Expert Treasure Bags and enhanced boss AI mechanics
+  master-challenge:
+    name: Master Challenge (Large World, Master)
+    description: Highest difficulty tier with Master Relics and exclusive boss pets
+consoleActions:
+  tr-time:
+    title: Set World Time
+    group: Time and World
+    params:
+      time:
+        label: Time of Day
+        options:
+          dawn: Dawn
+          noon: Noon
+          dusk: Dusk
+          midnight: Midnight
+  tr-save:
+    title: Save World Now
+    group: Time and World
+  tr-settle:
+    title: Settle Liquids Now
+    group: Time and World
+  tr-say:
+    title: Server Broadcast
+    group: Players and Broadcast
+    params:
+      msg:
+        label: Broadcast Message
+  tr-kick:
+    title: Kick Player
+    group: Players and Broadcast
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

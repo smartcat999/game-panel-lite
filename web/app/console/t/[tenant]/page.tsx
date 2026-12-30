@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid, List, Plus, Search } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
-import { EmptyState, Input, LinkButton, PageHeader, Segmented, Card } from "../../../components/console/ui";
+import { EmptyState, LinkButton, PageHeader, SearchInput, Segmented, Card } from "../../../components/console/ui";
 import { phaseOf } from "../../lib/format";
 import { tenantRoute } from "../../lib/routes";
 import type { InstanceItem } from "../../lib/types";
@@ -177,10 +177,9 @@ export default function ServersPage() {
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]"
                   aria-hidden
                 />
-                <Input
-                  type="search"
+                <SearchInput
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onValueChange={setQuery}
                   placeholder={t("搜索服务器名称或游戏")}
                   aria-label={t("搜索服务器")}
                   className="pl-9"

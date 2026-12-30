@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
+import { getWebLocale, trfWeb, trWeb, useWebI18n } from "../../../lib/i18n";
 import {
   Activity,
   CheckCircle2,
@@ -39,7 +39,7 @@ function formatHeartbeatClock(iso?: string): string | undefined {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return undefined;
   return trfWeb("最近心跳：{time}", {
-    time: d.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+    time: d.toLocaleTimeString(getWebLocale() === "en" ? "en-US" : "zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" }),
   });
 }
 

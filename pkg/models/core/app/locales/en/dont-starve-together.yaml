@@ -1,0 +1,2884 @@
+displayName: Don't Starve Together
+tagline: Gothic Wilderness Survival - Forest and Caves Dual Shards
+summary: Supports Klei server token configuration (auto-fallback to LAN offline mode when blank), Endless/Survival/Wilderness
+  game modes, linked Forest and Caves shards, Steam Workshop mods, and full seasonal world generation rules.
+fields:
+  identity.serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the Don't Starve Together server browser.
+  identity.clusterName:
+    label: Cluster Save Name
+    group: General Settings
+    help: Directory identifier for the cluster save.
+  identity.description:
+    label: Server Description
+    group: General Settings
+    help: Welcome description shown on the server browser details page.
+  identity.password:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow anyone to join without a password
+  identity.clusterToken:
+    label: Klei Server Token
+    group: General Settings
+    help: Create a dedicated server token (pds-g^...) on your Klei Account page and enter it here. Leave blank to start in
+      LAN offline mode.
+  identity.visibility:
+    label: Visibility
+    group: General Settings
+    help: Controls how the server appears in the public server browser.
+    options:
+      public: Public
+      lan: LAN
+      offline: Offline
+  gameplay.gameMode:
+    label: Game Mode
+    group: General Settings
+    help: Survival / Endless (Florid Postern revival) / Wilderness (random spawn)
+    options:
+      survival: Survival
+      endless: Endless
+      wilderness: Wilderness
+  gameplay.maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent survivors allowed online (1-64).
+  world.preset:
+    label: World Preset
+    group: General Settings
+    help: Base world generation preset for the Forest shard.
+    options:
+      forest_default: Default Forest
+      forest_classic: Classic Forest
+      forest_survival: Survival Forest
+  gameplay.pvp:
+    label: Enable PvP
+    group: General Settings
+    help: Allow players to damage each other.
+  gameplay.pauseWhenEmpty:
+    label: Pause When Empty
+    group: General Settings
+    help: Automatically pause world time when no players are connected.
+  gameplay.consoleEnabled:
+    label: Enable Console
+    group: General Settings
+    help: Allow admins to execute remote Lua console commands.
+  caves.enabled:
+    label: Enable Caves
+    group: General Settings
+    help: Run the underground Caves shard alongside dedicated cave world settings.
+  world.overrides.spiders:
+    label: Spider Dens
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.houndmound:
+    label: Hound Mounds
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.merm:
+    label: Leaky Shack
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.tentacles:
+    label: Tentacles
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.chess:
+    label: Clockworks
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.walrus:
+    label: MacTusk Camps
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_spiders:
+    label: Shattered Spider Holes
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_waterplant:
+    label: Sea Weeds
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      ocean_never: Never
+      ocean_rare: Rare
+      ocean_uncommon: Less
+      ocean_default: Default
+      ocean_often: More
+      ocean_mostly: Lots
+      ocean_always: Always
+      ocean_insane: Insane
+  world.overrides.angrybees:
+    label: Killer Bee Hives
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.tallbirds:
+    label: Tallbirds
+    group: Forest / World Generation - Monsters
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.rabbits:
+    label: Rabbit Holes
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moles:
+    label: Mole Burrows
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.buzzard:
+    label: Buzzards
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.catcoon:
+    label: Hollow Stump
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.pigs:
+    label: Pig Houses
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.lightninggoat:
+    label: Volt Goats
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.beefalo:
+    label: Beefalo
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.bees:
+    label: Bee Hives
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_carrot:
+    label: Carrats
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_fruitdragon:
+    label: Saladmanders
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_shoal:
+    label: Shoals
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_wobsterden:
+    label: Wobster Mounds
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_otterdens:
+    label: Marotter Dens
+    group: Forest / World Generation - Creatures
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.flowers:
+    label: Flowers, Evil Flowers
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.grass:
+    label: Grass
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.sapling:
+    label: Saplings
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.marshbush:
+    label: Spiky Bushes
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.tumbleweed:
+    label: Tumbleweeds
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.reeds:
+    label: Reeds
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.trees:
+    label: Trees (All)
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.flint:
+    label: Flint
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.rock:
+    label: Boulders
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.rock_ice:
+    label: Mini Glaciers
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.meteorspawner:
+    label: Meteor Fields
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.berrybush:
+    label: Berry Bushes
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.carrot:
+    label: Carrots
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.mushroom:
+    label: Mushrooms
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.cactus:
+    label: Cacti
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_tree:
+    label: Lune Trees
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_sapling:
+    label: Lunar Saplings
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_berrybush:
+    label: Stone Fruit Bushes
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_rock:
+    label: Lunar Rocks
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_hotspring:
+    label: Hot Springs
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_starfish:
+    label: Anenemies
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.moon_bullkelp:
+    label: Beached Bull Kelp
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ponds:
+    label: Ponds
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_bullkelp:
+    label: Bull Kelp
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.ocean_seastack:
+    label: Sea Stacks
+    group: Forest / World Generation - Resources
+    help: Applies only when creating or regenerating the world.
+    options:
+      ocean_never: Never
+      ocean_rare: Rare
+      ocean_uncommon: Less
+      ocean_default: Default
+      ocean_often: More
+      ocean_mostly: Lots
+      ocean_always: Always
+      ocean_insane: Insane
+  world.overrides.task_set:
+    label: Biomes
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      default: Default
+      classic: Classic
+  world.overrides.start_location:
+    label: Spawn Area
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      default: Default
+      plus: Extra Resources
+      darkness: Dark
+  world.overrides.world_size:
+    label: World Size
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      small: Small
+      medium: Moderate
+      default: Default
+      huge: Huge
+  world.overrides.branching:
+    label: Branches
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      least: Least
+      default: Default
+      most: Most
+      random: Random
+  world.overrides.loop:
+    label: Loops
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+      always: Always
+  world.overrides.roads:
+    label: Roads
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+  world.overrides.touchstone:
+    label: Touch Stones
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.boons:
+    label: Failed Survivors
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.prefabswaps_start:
+    label: Starting Resource Variety
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      classic: Classic
+      default: Default
+      highly random: Highly Random
+  world.overrides.moon_fissure:
+    label: Celestial Fissures
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  world.overrides.terrariumchest:
+    label: Terrarium
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+  world.overrides.stageplays:
+    label: Stage Plays
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+  world.overrides.junkyard:
+    label: Junk Yard
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+  world.overrides.balatro:
+    label: Jimbo
+    group: Forest / World Generation - Terrain
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+  world.overrides.season_start:
+    label: Starting Season
+    group: Forest / World Generation - Starting Rules
+    help: Applies only when creating or regenerating the world.
+    options:
+      default: Default
+      winter: Winter
+      spring: Spring
+      summer: Summer
+      autumn|spring: Autumn or Spring
+      winter|summer: Winter or Summer
+      autumn|winter|spring|summer: Random
+  world.overrides.mutated_hounds:
+    label: Horror Hounds
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.penguins_moon:
+    label: Permafrost Pengulls
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.moon_spider:
+    label: Shattered Spiders
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.mutated_birds:
+    label: Mutated Birds
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_merm:
+    label: Mutated Merms
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_spiderqueen:
+    label: Shattered Spider Holes
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_bird_gestalt:
+    label: Bright-Beaked Birds
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_buzzard_gestalt:
+    label: Crystal-Crested Buzzards
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_deerclops:
+    label: Crystal Deerclops
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_bearger:
+    label: Armored Bearger
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.mutated_warg:
+    label: Possessed Vargs
+    group: Forest / World Settings - Lunar Mutations
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.liefs:
+    label: Treeguards
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.deciduousmonster:
+    label: Poison Birchnut Trees
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.bearger:
+    label: Bearger
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.deerclops:
+    label: Deerclops
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.goosemoose:
+    label: Meese/Geese
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.dragonfly:
+    label: Dragonfly
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.antliontribute:
+    label: Antlion Tribute
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.crabking:
+    label: Crab King
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.beequeen:
+    label: Bee Queen
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.malbatross:
+    label: Malbatross
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.fruitfly:
+    label: Lord of the Fruit Flies
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.klaus:
+    label: Klaus
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.spiderqueen:
+    label: Spider Queen
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.eyeofterror:
+    label: Eye of Terror
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.daywalker2:
+    label: Scrappy Werepig
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.sharkboi:
+    label: Frostjaw
+    group: Forest / World Settings - Giants
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.lureplants:
+    label: Lureplants
+    group: Forest / World Settings - Monsters
+    help: Lureplants. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.hound_mounds:
+    label: Hounds
+    group: Forest / World Settings - Monsters
+    help: Hounds. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.mosquitos:
+    label: Mosquitos
+    group: Forest / World Settings - Monsters
+    help: Mosquitos. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.sharks:
+    label: Sharks
+    group: Forest / World Settings - Monsters
+    help: Sharks. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.squid:
+    label: Skittersquids
+    group: Forest / World Settings - Monsters
+    help: Skittersquids. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.wasps:
+    label: Killer Bees
+    group: Forest / World Settings - Monsters
+    help: Killer Bees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.frogs:
+    label: Frogs
+    group: Forest / World Settings - Monsters
+    help: Frogs. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.walrus_setting:
+    label: MacTusk
+    group: Forest / World Settings - Monsters
+    help: MacTusk. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.cookiecutters:
+    label: Cookie Cutters
+    group: Forest / World Settings - Monsters
+    help: Cookie Cutters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.merms:
+    label: Merms
+    group: Forest / World Settings - Monsters
+    help: Merms. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.spiders_setting:
+    label: Spiders
+    group: Forest / World Settings - Monsters
+    help: Spiders. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.spider_warriors:
+    label: Spider Warriors
+    group: Forest / World Settings - Monsters
+    help: Spider Warriors. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.bats_setting:
+    label: Bats
+    group: Forest / World Settings - Monsters
+    help: Bats. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.butterfly:
+    label: Butterflies
+    group: 'Surface / Settings: Creatures'
+    help: Butterflies. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.birds:
+    label: Birds
+    group: 'Surface / Settings: Creatures'
+    help: Birds. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.perd:
+    label: Gobblers
+    group: 'Surface / Settings: Creatures'
+    help: Gobblers. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.penguins:
+    label: Pengulls
+    group: 'Surface / Settings: Creatures'
+    help: Pengulls. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.bees_setting:
+    label: Bees
+    group: 'Surface / Settings: Creatures'
+    help: Bees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.catcoons:
+    label: Catcoons
+    group: 'Surface / Settings: Creatures'
+    help: Catcoons. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.rabbits_setting:
+    label: Rabbits
+    group: 'Surface / Settings: Creatures'
+    help: Rabbits. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.wobsters:
+    label: Wobsters
+    group: 'Surface / Settings: Creatures'
+    help: Wobsters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.gnarwail:
+    label: Gnarwails
+    group: 'Surface / Settings: Creatures'
+    help: Gnarwails. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.fishschools:
+    label: Shoals
+    group: 'Surface / Settings: Creatures'
+    help: Schools of Fish. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.otters_setting:
+    label: Marotters
+    group: 'Surface / Settings: Creatures'
+    help: Marotters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.pigs_setting:
+    label: Pigs
+    group: 'Surface / Settings: Creatures'
+    help: Pigs. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.bunnymen_setting:
+    label: Bunnymen
+    group: 'Surface / Settings: Creatures'
+    help: Bunnymen. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.moles_setting:
+    label: Moles
+    group: 'Surface / Settings: Creatures'
+    help: Moles. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.grassgekkos:
+    label: Grass Gekko Morphing
+    group: 'Surface / Settings: Creatures'
+    help: Grass Gekko Morphing. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.regrowth:
+    label: Regrowth Multiplier
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Regrowth Multiplier. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.evergreen_regrowth:
+    label: Evergreens
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Evergreens. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.deciduoustree_regrowth:
+    label: Birchnut Trees
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Birchnut Trees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.twiggytrees_regrowth:
+    label: Twiggy Trees
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Twiggy Trees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.moon_tree_regrowth:
+    label: Lune Trees
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Lune Trees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.flowers_regrowth:
+    label: Flowers
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Flowers. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.carrots_regrowth:
+    label: Carrots
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Carrots. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.reeds_regrowth:
+    label: Reeds
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Reeds. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.cactus_regrowth:
+    label: Cacti
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Cacti. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.saltstack_regrowth:
+    label: Salt Formations
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Salt Formations. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  world.overrides.basicresource_regrowth:
+    label: Basic Resources
+    group: 'Surface / Settings: Resource Regrowth'
+    help: Basic Resources. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.lightning:
+    label: Lightning
+    group: 'Surface / Settings: Events and Hazards'
+    help: Lightning. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.frograin:
+    label: Frog Rain
+    group: 'Surface / Settings: Events and Hazards'
+    help: Frog Rain. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.wildfires:
+    label: Wildfires
+    group: 'Surface / Settings: Events and Hazards'
+    help: Wildfires. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.petrification:
+    label: Forest Petrification
+    group: 'Surface / Settings: Events and Hazards'
+    help: Forest Petrification. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      few: Less
+      default: Default
+      many: More
+      max: Max
+  world.overrides.meteorshowers:
+    label: Meteor Frequency
+    group: 'Surface / Settings: Events and Hazards'
+    help: Meteor Frequency. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.hunt:
+    label: Hunts
+    group: 'Surface / Settings: Events and Hazards'
+    help: Hunts. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.alternatehunt:
+    label: Hunt Surprises
+    group: 'Surface / Settings: Events and Hazards'
+    help: Hunt Surprises. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.hounds:
+    label: Hound Attacks
+    group: 'Surface / Settings: Events and Hazards'
+    help: Hound Attacks. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.winterhounds:
+    label: Ice Hound Waves
+    group: 'Surface / Settings: Events and Hazards'
+    help: Ice Hound Waves. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.summerhounds:
+    label: Fire Hound Waves
+    group: 'Surface / Settings: Events and Hazards'
+    help: Fire Hound Waves. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.wanderingtrader_enabled:
+    label: Wandering Trader
+    group: 'Surface / Settings: Events and Hazards'
+    help: Wandering Trader. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.weather:
+    label: Rain
+    group: 'Surface / Settings: Events and Hazards'
+    help: Rain. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.extrastartingitems:
+    label: Extra Starting Resources
+    group: 'Surface / Settings: Survivors'
+    help: Extra Starting Resources. Takes effect after saving and restarting the server.
+    options:
+      '0': Instant
+      '5': 5 Days
+      default: Default
+      '15': 15 Days
+      '20': 20 Days
+      none: None
+  world.overrides.seasonalstartingitems:
+    label: Seasonal Starting Items
+    group: 'Surface / Settings: Survivors'
+    help: Seasonal Starting Items. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+  world.overrides.spawnprotection:
+    label: Griefer Spawn Protection
+    group: 'Surface / Settings: Survivors'
+    help: Griefer Spawn Protection. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+      always: Always
+  world.overrides.dropeverythingondespawn:
+    label: Drop Items on Disconnect
+    group: 'Surface / Settings: Survivors'
+    help: Drop Items on Disconnect. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      always: Always
+  world.overrides.healthpenalty:
+    label: Max Health Penalty
+    group: 'Surface / Settings: Survivors'
+    help: Max Health Penalty. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.lessdamagetaken:
+    label: Damage Taken
+    group: 'Surface / Settings: Survivors'
+    help: Damage Taken. Takes effect after saving and restarting the server.
+    options:
+      always: Always
+      none: None
+      more: More Damage
+  world.overrides.temperaturedamage:
+    label: Temperature Damage
+    group: 'Surface / Settings: Survivors'
+    help: Temperature Damage. Takes effect after saving and restarting the server.
+    options:
+      nonlethal: Non-Lethal
+      default: Default
+  world.overrides.hunger:
+    label: Hunger Damage
+    group: 'Surface / Settings: Survivors'
+    help: Hunger Damage. Takes effect after saving and restarting the server.
+    options:
+      nonlethal: Non-Lethal
+      default: Default
+  world.overrides.darkness:
+    label: Darkness Damage
+    group: 'Surface / Settings: Survivors'
+    help: Darkness Damage. Takes effect after saving and restarting the server.
+    options:
+      nonlethal: Non-Lethal
+      default: Default
+  world.overrides.shadowcreatures:
+    label: Sanity Monsters
+    group: 'Surface / Settings: Survivors'
+    help: Sanity Monsters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.brightmarecreatures:
+    label: Enlightenment Monsters
+    group: 'Surface / Settings: Survivors'
+    help: Enlightenment Monsters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.crow_carnival:
+    label: Midsummer Cawnival
+    group: 'Surface / Settings: Seasonal Events'
+    help: Midsummer Cawnival. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.hallowed_nights:
+    label: Hallowed Nights
+    group: 'Surface / Settings: Seasonal Events'
+    help: Hallowed Nights. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.winters_feast:
+    label: Winter's Feast
+    group: 'Surface / Settings: Seasonal Events'
+    help: Winter's Feast. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_gobbler:
+    label: Year of the Gobbler
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Gobbler. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_varg:
+    label: Year of the Varg
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Varg. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_pig:
+    label: Year of the Pig King
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Pig King. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_carrat:
+    label: Year of the Carrat
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Carrat. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_beefalo:
+    label: Year of the Beefalo
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Beefalo. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_catcoon:
+    label: Year of the Catcoon
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Catcoon. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_bunnyman:
+    label: Year of the Bunnyman
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Bunnyman. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_dragonfly:
+    label: Year of the Dragonfly
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Dragonfly. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_snake:
+    label: Year of the Depths Worm
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Depths Worm. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.year_of_the_knight:
+    label: Year of the Clockwork Knight
+    group: 'Surface / Settings: Seasonal Events'
+    help: Year of the Clockwork Knight. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      enabled: Enable
+  world.overrides.specialevent:
+    label: Events
+    group: 'Surface / Settings: Global'
+    help: Events. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      default: Default
+  world.overrides.autumn:
+    label: Autumn
+    group: 'Surface / Settings: Global'
+    help: Autumn. Takes effect after saving and restarting the server.
+    options:
+      noseason: None
+      veryshortseason: Very Short
+      shortseason: Short
+      default: Default
+      longseason: Long
+      verylongseason: Very Long
+      random: Random
+  world.overrides.winter:
+    label: Winter
+    group: 'Surface / Settings: Global'
+    help: Winter. Takes effect after saving and restarting the server.
+    options:
+      noseason: None
+      veryshortseason: Very Short
+      shortseason: Short
+      default: Default
+      longseason: Long
+      verylongseason: Very Long
+      random: Random
+  world.overrides.spring:
+    label: Spring
+    group: 'Surface / Settings: Global'
+    help: Spring. Takes effect after saving and restarting the server.
+    options:
+      noseason: None
+      veryshortseason: Very Short
+      shortseason: Short
+      default: Default
+      longseason: Long
+      verylongseason: Very Long
+      random: Random
+  world.overrides.summer:
+    label: Summer
+    group: 'Surface / Settings: Global'
+    help: Summer. Takes effect after saving and restarting the server.
+    options:
+      noseason: None
+      veryshortseason: Very Short
+      shortseason: Short
+      default: Default
+      longseason: Long
+      verylongseason: Very Long
+      random: Random
+  world.overrides.day:
+    label: Day Type
+    group: 'Surface / Settings: Global'
+    help: Day Type. Takes effect after saving and restarting the server.
+    options:
+      default: Default
+      longday: Long Day
+      longdusk: Long Dusk
+      longnight: Long Night
+      noday: No Day
+      nodusk: No Dusk
+      nonight: No Night
+      onlyday: Only Day
+      onlydusk: Only Dusk
+      onlynight: Only Night
+  world.overrides.spawnmode:
+    label: Spawn Mode
+    group: 'Surface / Settings: Global'
+    help: Spawn Mode. Takes effect after saving and restarting the server.
+    options:
+      fixed: Fixed Portal
+      scatter: Scattered
+  world.overrides.ghostenabled:
+    label: Survivor Death
+    group: 'Surface / Settings: Global'
+    help: Survivor Death. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.portalresurection:
+    label: Revive at Florid Postern
+    group: 'Surface / Settings: Global'
+    help: Revive At Florid Postern. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.ghostsanitydrain:
+    label: Ghost Sanity Drain
+    group: 'Surface / Settings: Global'
+    help: Ghost Sanity Drain. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+  world.overrides.resettime:
+    label: Death Reset Timer
+    group: 'Surface / Settings: Global'
+    help: Death Reset Timer. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      slow: Slow
+      default: Default
+      fast: Fast
+      always: Always
+  world.overrides.beefaloheat:
+    label: Beefalo Mating Frequency
+    group: 'Surface / Settings: Global'
+    help: Beefalo Mating Frequency. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  world.overrides.krampus:
+    label: Krampii
+    group: 'Surface / Settings: Global'
+    help: Krampii. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spiders:
+    label: Spider Dens
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.cave_spiders:
+    label: Spilagmites
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Spilagmites. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.tentacles:
+    label: Tentacles
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.chess:
+    label: Clockworks
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.bats:
+    label: Bats
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Bats. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.fissure:
+    label: Nightmare Fissures
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Nightmare Fissures. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.worms:
+    label: Cave Worms
+    group: 'Caves / Worldgen: Hostile Creatures'
+    help: Cave Worms. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.slurper:
+    label: Slurpers
+    group: 'Caves / Worldgen: Creatures'
+    help: Slurpers. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.bunnymen:
+    label: Rabbit Hutches
+    group: 'Caves / Worldgen: Creatures'
+    help: Rabbit Hutches. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.slurtles:
+    label: Slurtle Mounds
+    group: 'Caves / Worldgen: Creatures'
+    help: Slurtle Mounds. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.rocky:
+    label: Rock Lobsters
+    group: 'Caves / Worldgen: Creatures'
+    help: Rock Lobsters. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.monkey:
+    label: Splumonkey Pods
+    group: 'Caves / Worldgen: Creatures'
+    help: Splumonkey Pods. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.grass:
+    label: Grass
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.sapling:
+    label: Saplings
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.marshbush:
+    label: Spiky Bushes
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.reeds:
+    label: Reeds
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.trees:
+    label: Trees (All)
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.flint:
+    label: Flint
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.rock:
+    label: Boulders
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.mushtree:
+    label: Mushroom Trees
+    group: 'Caves / Worldgen: Resources'
+    help: Mushroom Trees. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.fern:
+    label: Cave Ferns
+    group: 'Caves / Worldgen: Resources'
+    help: Cave Ferns. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.flower_cave:
+    label: Light Flowers
+    group: 'Caves / Worldgen: Resources'
+    help: Light Flowers. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.wormlights:
+    label: Glow Berries
+    group: 'Caves / Worldgen: Resources'
+    help: Glow Berries. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.tree_rock:
+    label: Boulderboughs
+    group: 'Caves / Worldgen: Resources'
+    help: Boulderboughs. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.berrybush:
+    label: Berry Bushes
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.mushroom:
+    label: Mushrooms
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.banana:
+    label: Bananas
+    group: 'Caves / Worldgen: Resources'
+    help: Bananas. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.lichen:
+    label: Lichen
+    group: 'Caves / Worldgen: Resources'
+    help: Lichen. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.cave_ponds:
+    label: Ponds
+    group: 'Caves / Worldgen: Resources'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.task_set:
+    label: Biomes
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      cave_default: Default Caves
+  caves.overrides.start_location:
+    label: Spawn Area
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      caves: Cave Entrance
+  caves.overrides.world_size:
+    label: World Size
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      small: Small
+      medium: Moderate
+      default: Default
+      huge: Huge
+  caves.overrides.branching:
+    label: Branches
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      least: Least
+      default: Default
+      most: Most
+      random: Random
+  caves.overrides.loop:
+    label: Loops
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      default: Default
+      always: Always
+  caves.overrides.touchstone:
+    label: Touch Stones
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.boons:
+    label: Failed Survivors
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      never: Never
+      rare: Rare
+      uncommon: Less
+      default: Default
+      often: More
+      mostly: Lots
+      always: Always
+      insane: Insane
+  caves.overrides.cavelight:
+    label: Sinkhole Lights
+    group: 'Caves / Worldgen: Terrain'
+    help: Sinkhole Lights. Only takes effect when creating or regenerating the world.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.prefabswaps_start:
+    label: Starting Resource Variety
+    group: 'Caves / Worldgen: Terrain'
+    help: Applies only when creating or regenerating the world.
+    options:
+      classic: Classic
+      default: Default
+      highly random: Highly Random
+  caves.overrides.moon_spider:
+    label: Shattered Spiders
+    group: 'Caves / Settings: Lunar Mutations'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.mutated_birds:
+    label: Mutated Birds
+    group: 'Caves / Settings: Lunar Mutations'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  caves.overrides.mutated_merm:
+    label: Mutated Merms
+    group: 'Caves / Settings: Lunar Mutations'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  caves.overrides.mutated_spiderqueen:
+    label: Shattered Spider Holes
+    group: 'Caves / Settings: Lunar Mutations'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      default: Default
+  caves.overrides.liefs:
+    label: Treeguards
+    group: 'Caves / Settings: Giants'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.toadstool:
+    label: Toadstool
+    group: 'Caves / Settings: Giants'
+    help: Toadstool. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.fruitfly:
+    label: Lord of the Fruit Flies
+    group: 'Caves / Settings: Giants'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spiderqueen:
+    label: Spider Queen
+    group: 'Caves / Settings: Giants'
+    help: Applies after saving changes and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.daywalker:
+    label: Nightmare Werepig
+    group: 'Caves / Settings: Giants'
+    help: Nightmare Werepig. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.merms:
+    label: Merms
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Merms. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spiders_setting:
+    label: Spiders
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Spiders. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spider_warriors:
+    label: Spider Warriors
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Spider Warriors. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      default: Default
+  caves.overrides.bats_setting:
+    label: Bats
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Bats. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.nightmarecreatures:
+    label: Ruins Nightmares
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Ruins Nightmares. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spider_hider:
+    label: Cave Spiders
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Cave Spiders. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spider_spitter:
+    label: Spitter Spiders
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Spitter Spiders. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.spider_dropper:
+    label: Dangling Depth Dwellers
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Dangling Depth Dwellers. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.molebats:
+    label: Naked Mole Bats
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Naked Mole Bats. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.itemmimics:
+    label: Mimicreeps
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Mimicreeps. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.chest_mimics:
+    label: Ornery Chests
+    group: 'Caves / Settings: Hostile Creatures'
+    help: Ornery Chests. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.pigs_setting:
+    label: Pigs
+    group: 'Caves / Settings: Creatures'
+    help: Pigs. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.bunnymen_setting:
+    label: Bunnymen
+    group: 'Caves / Settings: Creatures'
+    help: Bunnymen. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.moles_setting:
+    label: Moles
+    group: 'Caves / Settings: Creatures'
+    help: Moles. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.grassgekkos:
+    label: Grass Gekko Morphing
+    group: 'Caves / Settings: Creatures'
+    help: Grass Gekko Morphing. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.slurtles_setting:
+    label: Slurtles
+    group: 'Caves / Settings: Creatures'
+    help: Slurtles. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.snurtles:
+    label: Snurtles
+    group: 'Caves / Settings: Creatures'
+    help: Snurtles. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.rocky_setting:
+    label: Rock Lobsters
+    group: 'Caves / Settings: Creatures'
+    help: Rock Lobsters. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.monkey_setting:
+    label: Splumonkeys
+    group: 'Caves / Settings: Creatures'
+    help: Splumonkeys. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.dustmoths:
+    label: Dust Moths
+    group: 'Caves / Settings: Creatures'
+    help: Dust Moths. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.lightfliers:
+    label: Bulbous Lightbugs
+    group: 'Caves / Settings: Creatures'
+    help: Bulbous Lightbugs. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.mushgnome:
+    label: Mush Gnomes
+    group: 'Caves / Settings: Creatures'
+    help: Mush Gnomes. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.regrowth:
+    label: Regrowth Multiplier
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Regrowth Multiplier. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.evergreen_regrowth:
+    label: Evergreens
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Evergreens. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.twiggytrees_regrowth:
+    label: Twiggy Trees
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Twiggy Trees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.reeds_regrowth:
+    label: Reeds
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Reeds. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.flower_cave_regrowth:
+    label: Light Flowers
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Light Flower. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.lightflier_flower_regrowth:
+    label: Lightbug Flower
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Lightbug Flower. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.mushtree_regrowth:
+    label: Mushroom Trees
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Mushroom Trees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.mushtree_moon_regrowth:
+    label: Lunar Mushtrees
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Lunar Mushtrees. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.tree_rock_regrowth:
+    label: Boulderboughs
+    group: 'Caves / Settings: Resource Regrowth'
+    help: Boulderboughs. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.weather:
+    label: Rain
+    group: 'Caves / Settings: Events and Hazards'
+    help: Rain. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.earthquakes:
+    label: Earthquakes
+    group: 'Caves / Settings: Events and Hazards'
+    help: Earthquakes. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.wormattacks:
+    label: Cave Worm Attacks
+    group: 'Caves / Settings: Events and Hazards'
+    help: Cave Worm Attacks. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.wormattacks_boss:
+    label: Great Worm
+    group: 'Caves / Settings: Events and Hazards'
+    help: Great Worm. Takes effect after saving and restarting the server.
+    options:
+      never: Never
+      rare: Rare
+      default: Default
+      often: More
+      always: Always
+  caves.overrides.atriumgate:
+    label: Ancient Gateway
+    group: 'Caves / Settings: Events and Hazards'
+    help: Ancient Gateway. Takes effect after saving and restarting the server.
+    options:
+      veryslow: Very Slow
+      slow: Slow
+      default: Default
+      fast: Fast
+      veryfast: Very Fast
+  caves.overrides.acidrain_enabled:
+    label: Acid Rain
+    group: 'Caves / Settings: Events and Hazards'
+    help: Acid Rain. Takes effect after saving and restarting the server.
+    options:
+      none: None
+      always: Always
+presets:
+  endless-coop:
+    name: Endless Co-op (Florid Postern Revive)
+    description: Revive directly at the Florid Postern upon death, never reset on team wipe, and enable Caves.
+  survival-classic:
+    name: Classic Survival (Reset on Wipe)
+    description: Vanilla co-op survival with a fixed spawn portal and world reset countdown when all survivors become ghosts.
+  rich-resources:
+    name: Relaxed Start (Rich Resources, Long Autumn, Fewer Raids)
+    description: Higher sapling, grass, berry, and ore density, longer starting autumn, and reduced hound attacks.
+consoleActions:
+  dst-skip-day:
+    title: Skip 1 Day
+    group: Time and Seasons
+  dst-season:
+    title: Change Season
+    group: Time and Seasons
+    params:
+      season:
+        label: Season
+        options:
+          spring: Spring
+          summer: Summer
+          autumn: Autumn
+          winter: Winter
+  dst-rain:
+    title: Precipitation Control
+    group: Time and Seasons
+    params:
+      rain:
+        label: Status
+        options:
+          'true': Start Rain
+          'false': Stop Rain
+  dst-save:
+    title: Save Now
+    group: Save and Rollback
+  dst-rollback:
+    title: Rollback World
+    group: Save and Rollback
+    params:
+      days:
+        label: Rollback Days
+        options:
+          '1': 1 Day
+          '2': 2 Days
+          '3': 3 Days
+          '5': 5 Days
+  dst-regenerate:
+    title: Regenerate World
+    group: Save and Rollback
+  dst-announce:
+    title: Server Broadcast
+    group: Player Management
+    params:
+      msg:
+        label: Announcement Text
+  dst-give:
+    title: Give Item to Player
+    group: Player Management
+    params:
+      item:
+        label: Item ID
+      count:
+        label: Quantity
+  dst-kick:
+    title: Kick Player
+    group: Player Management
+    params:
+      player:
+        label: Player Name or KU_ID
+  dst-spawn:
+    title: Spawn Creature or Boss
+    group: World Events
+    params:
+      prefab:
+        label: Creature Prefab
+      count:
+        label: Quantity
+metrics:
+  online_players:
+    label: Online Players
+    unit: players
+  world_cycles:
+    label: World Day
+    unit: days

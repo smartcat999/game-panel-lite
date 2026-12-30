@@ -1,12 +1,4 @@
-import { WEB_EN_ADMIN } from "./en_admin";
-import { WEB_EN_CONSOLE } from "./en_console";
-import { WEB_EN_GAMES } from "./en_games";
-
-export const WEB_EN: Record<string, string> = {
-  ...WEB_EN_GAMES,
-  ...WEB_EN_CONSOLE,
-  ...WEB_EN_ADMIN,
-
+export const WEB_EN_CORE: Record<string, string> = {
   // TopBar & Navigation
   "平台管理": "Admin",
   "平台管理（全局）": "Platform Admin",
@@ -48,6 +40,7 @@ export const WEB_EN: Record<string, string> = {
   "更多页面": "More pages",
   "关闭": "Close",
   "切换语言": "Switch language",
+  "切换明暗主题": "Toggle theme",
   "切换为 English": "Switch to English",
   "切换为 简体中文": "Switch to 简体中文",
 
@@ -160,6 +153,7 @@ export const WEB_EN: Record<string, string> = {
   "验证码已发送，请查收邮箱": "Verification code sent to your email",
   "网络连接失败，请稍后重试": "Network connection failed. Try again later.",
   "网络连接失败，请检查网络后重试": "Network connection failed. Check your connection and try again.",
+  "演示账号登录失败，请稍后重试": "Demo sign-in failed. Try again later.",
   "注册失败": "Registration failed",
   "重置密码失败": "Password reset failed",
   "密码已重置，请使用新密码登录": "Password reset. Sign in with your new password.",

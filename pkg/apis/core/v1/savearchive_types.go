@@ -31,6 +31,14 @@ const (
 	SaveInspectPhaseFailed    = "Failed"
 	SaveInspectPhaseSkipped   = "Skipped"
 
+	SaveInspectReasonTooLarge          = "ArchiveTooLarge"
+	SaveInspectReasonS3Unconfigured    = "ObjectStorageUnconfigured"
+	SaveInspectReasonNotFound          = "ArchiveNotFound"
+	SaveInspectReasonReadFailed        = "ArchiveReadFailed"
+	SaveInspectReasonQuotaExceeded     = "UncompressedQuotaExceeded"
+	SaveInspectReasonUnsupportedFormat = "UnsupportedArchiveFormat"
+	SaveInspectReasonParseFailed       = "ArchiveInspectFailed"
+
 	DefaultSaveArchiveMaxBytes int64 = 2 << 30   // 2 GiB
 	MaxOnlineSaveInspectBytes  int64 = 512 << 20 // 512 MiB cap for on-demand server-side streaming inspection
 	MaxSaveInspectConfigItems        = 120
@@ -82,6 +90,7 @@ type SaveArchiveAddonItem struct {
 // SaveArchiveInspection holds detailed save metadata persisted once and returned on Get/Inspect only.
 type SaveArchiveInspection struct {
 	Phase              string                  `json:"phase,omitempty"` // Pending | Completed | Failed | Skipped
+	Reason             string                  `json:"reason,omitempty"`
 	Message            string                  `json:"message,omitempty"`
 	InspectedAt        *time.Time              `json:"inspectedAt,omitempty"`
 	ArchiveFormat      string                  `json:"archiveFormat,omitempty"`

@@ -1,0 +1,75 @@
+displayName: Starbound
+tagline: 2D interstellar sandbox adventure - official native Linux dedicated server
+summary: Supports automatic Steam Workshop .pak mod deployment, max players, asset mismatch checks, anonymous login and account
+  whitelist management, log-based player detection, and full universe backups. Initial Steam downloads require a Steam account
+  owning Starbound configured in registry-worker.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Name identifying this Starbound universe server.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent players connected to the universe.
+  maxTeamSize:
+    label: Max Team Size
+    group: Gameplay Rules
+    help: Maximum number of players allowed in a single party.
+  allowAnonymousConnections:
+    label: Allow Anonymous Connections
+    group: Access and Security
+    help: When disabled, only accounts registered in serverUsers can log in.
+  allowAssetsMismatch:
+    label: Allow Assets Mismatch
+    group: Mod Compatibility
+    help: Allows clients with extra client-side cosmetic mods to join without mismatch errors.
+  allowAdminCommandsFromAnyone:
+    label: Allow Admin Commands for All
+    group: Access and Security
+    help: Keep disabled and grant admin rights only to trusted accounts via console actions.
+  runRconServer:
+    label: Enable Internal RCON
+    group: Advanced Operations
+    help: Listens on the local loopback address for external admin tools.
+  rconServerPassword:
+    label: RCON Password
+    group: Advanced Operations
+    help: Authentication password used when internal RCON is enabled.
+presets:
+  friends-coop:
+    name: Friends Universe Co-op (8 Players, Anonymous Join)
+    description: Allows direct joins without accounts and tolerates client-side cosmetic mods out of the box.
+  strict-whitelist:
+    name: Strict Account Whitelist (Asset Check On)
+    description: Disables anonymous login and enforces exact client/server mod parity for persistent modded servers.
+consoleActions:
+  sb-mods:
+    title: View Installed Mods
+    group: Mod Management
+  sb-users:
+    title: View Account Whitelist
+    group: Player Management
+  sb-user-add:
+    title: Add Server Account
+    group: Player Management
+    params:
+      username:
+        label: Username
+      password:
+        label: Password
+      isAdmin:
+        label: Grant Admin Privileges
+        options:
+          'false': Regular Player
+          'true': Admin
+  sb-user-del:
+    title: Remove Server Account
+    group: Player Management
+    params:
+      username:
+        label: Username
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

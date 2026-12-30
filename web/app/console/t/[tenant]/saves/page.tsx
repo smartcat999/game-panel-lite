@@ -28,6 +28,7 @@ import {
   EmptyState,
   Field,
   Input,
+  SearchInput,
   Modal,
   MoreMenu,
   PageHeader,
@@ -497,10 +498,9 @@ export default function SavesPage() {
           )}
           <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A90A6]" />
-            <Input
-              type="search"
+            <SearchInput
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onValueChange={setSearchQuery}
               placeholder={t("搜索存档名称或来源...")}
               aria-label={t("搜索云存档")}
               className="pl-10"

@@ -1,0 +1,82 @@
+displayName: Arma 3
+tagline: Classic combined-arms military sandbox - official native Linux dedicated server
+summary: Supports automatic lowercase Steam Workshop mod and .bikey deployment, signature verification, BattlEye toggle, VON
+  voice quality, persistent missions, and A2S player queries. Initial Steam downloads require a Steam account owning Arma
+  3 configured in registry-worker.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the in-game server browser
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access.
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Enter in in-game chat
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent combatants online.
+  motd:
+    label: Welcome Message
+    group: General Settings
+    help: Message of the day (MOTD) rotated in chat after players join the lobby.
+  verifySignatures:
+    label: Mod Signature Verification
+    group: Access and Security
+    help: Keep strict verification enabled; Workshop mod .bikey files are automatically synced to the keys directory.
+    options:
+      '2': Strict Signature Verification
+      '0': Disable Signature Verification
+  battlEye:
+    label: Enable BattlEye Anti-Cheat
+    group: Access and Security
+    help: Enables official server-side BattlEye anti-cheat protection.
+  disableVoN:
+    label: Disable In-Game Voice (VON)
+    group: Gameplay Rules
+    help: Disable built-in VON to save bandwidth when using external radio mods like TFAR or ACRE.
+  vonCodecQuality:
+    label: VON Codec Quality
+    group: Gameplay Rules
+    help: Values 11-20 use wideband audio; higher values improve clarity at increased bandwidth cost.
+  persistent:
+    label: Persistent Battlefield
+    group: Gameplay Rules
+    help: Keeps mission progress running even when all players disconnect.
+presets:
+  squad-coop:
+    name: Unit Co-op Ops (24 Players, HD Voice)
+    description: Tailored for squads running Liberation or Antistasi co-op campaigns with persistent battlefield state.
+  mod-sandbox:
+    name: Modded Sandbox Test (Signatures Off)
+    description: Disables signature verification for quick testing of custom missions and unsigned modpacks.
+consoleActions:
+  arma3-mods:
+    title: View Installed Mods and Keys
+    group: Mod Management
+  arma3-missions:
+    title: View Uploaded Missions
+    group: Mission Management
+  arma3-bans:
+    title: View Ban List
+    group: Player Management
+  arma3-ban:
+    title: Ban Player
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or BattlEye GUID
+  arma3-unban:
+    title: Unban Player
+    group: Player Management
+    params:
+      playerId:
+        label: Player SteamID64 or BattlEye GUID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

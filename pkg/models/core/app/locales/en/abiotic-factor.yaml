@@ -1,0 +1,86 @@
+displayName: Abiotic Factor
+tagline: Underground research facility co-op survival - Windows dedicated server via Wine
+summary: Supports world name, max players, SandboxSettings difficulty, hunger/thirst and enemy spawn multipliers, A2S player
+  count queries, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Facility server name shown in the community lobby and server browser.
+  worldSaveName:
+    label: World Folder Name
+    group: General Settings
+    help: Save folder name under Worlds to separate different facility worlds.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Official recommended squad size is 6 players for facility co-op.
+  password:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Administrative password for server management (usable alongside Admin.ini).
+  gameDifficulty:
+    label: Overall Combat Difficulty
+    group: Sandbox Rules
+    help: Adjusts hostile anomaly damage and combat intensity.
+    options:
+      '0': Easy
+      '1': Normal
+      '2': Apocalyptic
+  hardcoreMode:
+    label: Hardcore Mode
+    group: Sandbox Rules
+    help: Enables severe death penalties for veteran hardcore squads.
+    options:
+      'False': Close
+      'True': Enable
+  lootRespawnEnabled:
+    label: Simple Loot Respawn
+    group: Sandbox Rules
+    help: Periodically respawns basic supplies across office and lab sectors.
+    options:
+      'False': Off (Vanilla One-Time Loot)
+      'True': On (Periodic Loot Respawn)
+  enemySpawnRate:
+    label: Enemy Spawn Multiplier
+    group: Rates and Rules
+    help: Controls how frequently hostile entities spawn inside the facility (default 1.0).
+  hungerSpeedMultiplier:
+    label: Hunger Depletion Multiplier
+    group: Rates and Rules
+    help: Lower values reduce how often players need to eat, keeping focus on exploration.
+  thirstSpeedMultiplier:
+    label: Thirst Depletion Multiplier
+    group: Rates and Rules
+    help: Lower values reduce thirst drain and water scavenging pressure (default 1.0).
+presets:
+  standard-science:
+    name: Standard Facility Co-op (6 Players, Vanilla Balance)
+    description: Matches the official 6-player experience with no loot respawn, emphasizing exploration and base power layouts.
+  chill-lab:
+    name: Relaxed Lab Builder (Loot Respawn, Slower Hunger and Thirst)
+    description: Enables periodic loot respawn and halves hunger/thirst drain for relaxed multiplayer base building.
+consoleActions:
+  af-saves:
+    title: View Facility World Saves
+    group: World Management
+  af-admin-add:
+    title: Add Admin
+    group: Player Management
+  af-admin-del:
+    title: Remove Admin
+    group: Player Management
+  af-ban:
+    title: Ban Player
+    group: Player Management
+  af-unban:
+    title: Unban Player
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

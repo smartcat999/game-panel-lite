@@ -8,12 +8,16 @@ import (
 
 	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
+	"github.com/smartcat999/game-panel-cloud/pkg/infra/mail"
 )
 
-const HeaderRequestID = "X-Request-ID"
+const (
+	HeaderRequestID      = "X-Request-ID"
+	HeaderAcceptLanguage = "Accept-Language"
+)
 
-// WithRequestInfo attaches a parsed RequestInfo and X-Request-ID to the request context and response headers
-// (modeled after k8s.io/apiserver/pkg/endpoints/filters.WithRequestInfo & KubeSphere pkg/apiserver/filters/requestinfo.go).
+// WithRequestInfo attaches a parsed RequestInfo, X-Request-ID, and outbound mail locale (from Accept-Language)
+// to the request context and response headers.
 func WithRequestInfo(handler http.Handler, resolver request.RequestInfoResolver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		reqID := strings.TrimSpace(req.Header.Get(HeaderRequestID))
@@ -31,6 +35,7 @@ func WithRequestInfo(handler http.Handler, resolver request.RequestInfoResolver)
 
 		ctx := request.WithRequestID(req.Context(), reqID)
 		ctx = request.WithRequestInfo(ctx, info)
+		ctx = mail.WithLocale(ctx, mail.LocaleFromHeader(req.Header.Get(HeaderAcceptLanguage)))
 		handler.ServeHTTP(w, req.WithContext(ctx))
 	})
 }

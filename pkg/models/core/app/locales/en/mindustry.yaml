@@ -1,0 +1,79 @@
+displayName: Mindustry
+tagline: Factory automation and tower defense multiplayer - official lightweight Java dedicated server
+summary: Supports automatic official releases, direct installation from the official mod index, starting map and game mode
+  settings, server name and description, live UDP player count queries, full console commands, and clean shutdown.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the in-game server list.
+  serverDesc:
+    label: Server Description
+    group: General Settings
+    help: Short description shown when players inspect server details.
+  gameMode:
+    label: Default Game Mode
+    group: Gameplay Rules
+    help: Default ruleset used when automatically hosting a match on startup.
+    options:
+      survival: Survival
+      attack: Attack
+      pvp: PvP
+      sandbox: Sandbox
+  autoHostMap:
+    label: Default Starting Map
+    group: Gameplay Rules
+    help: Leave blank to pick a built-in map at random, or enter a specific map name to load it first.
+  strictMode:
+    label: Enable Strict Anti-Cheat
+    group: Access and Security
+    help: Enforces strict server-side validation on client building and unit actions.
+  pauseEmpty:
+    label: Auto-Pause When Empty
+    group: Gameplay Rules
+    help: Pauses wave countdowns and enemy spawns when no players are connected.
+presets:
+  coop-survival:
+    name: Friends Co-op Defense (Survival, Pause When Empty)
+    description: Ideal for co-op factory logistics and defense lines with waves paused while empty.
+  creative-sandbox:
+    name: Blueprint Test Sandbox (Infinite Resources)
+    description: Switches to Sandbox mode for collaborative schematic design and turret testing.
+consoleActions:
+  md-status:
+    title: View Server Status
+    group: Status and Management
+  md-players:
+    title: List Online Players
+    group: Status and Management
+  md-save:
+    title: Save Progress Now
+    group: World Management
+    params:
+      slot:
+        label: Save Name
+  md-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  md-skipwave:
+    title: Skip to Next Wave
+    group: World Management
+  md-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+  md-ban:
+    title: Ban Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

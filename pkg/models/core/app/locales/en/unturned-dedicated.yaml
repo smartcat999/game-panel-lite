@@ -1,0 +1,71 @@
+displayName: Unturned
+tagline: Voxel multiplayer zombie survival - lightweight base-building server
+summary: Supports classic maps (PEI, Washington, Russia, and more), automated Steam Workshop mod installation, Easy/Normal/Hard
+  difficulties, camera perspectives, welcome messages, and live console commands.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the in-game server browser
+  serverPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow anyone to join without a password
+  mapName:
+    label: Map
+    group: World and Mode
+    help: Select the default survival map loaded at startup
+    options:
+      PEI: PEI
+      Washington: Washington
+      Russia: Russia
+      Yukon: Yukon
+      Germany: Germany
+  gameMode:
+    label: Difficulty
+    group: World and Mode
+    help: Controls item durability wear, zombie strength, and loot scarcity
+    options:
+      Easy: Easy Mode
+      Normal: Normal
+      Hard: Hard
+  perspective:
+    label: Camera Perspective
+    group: World and Mode
+    help: Controls whether players can switch between first-person and third-person cameras
+    options:
+      Both: Both (First and Third Person)
+      First: First Person Only
+      Third: Third Person Only
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent survivors online
+  welcomeMsg:
+    label: Welcome Message
+    group: General Settings
+    help: Greeting displayed in chat when a player joins the server
+presets:
+  pei-coop:
+    name: Classic PEI Survival (PEI, Both Perspectives)
+    description: Loads the classic PEI map with both camera perspectives enabled for casual co-op survival
+  russia-hard:
+    name: Russia Hardcore (Large Map, First Person Only)
+    description: Loads the large Russia map locked to first-person Hard mode for tactical stealth survival
+consoleActions:
+  ut-save:
+    title: Save World Now
+    group: World Management
+  ut-players:
+    title: List Online Players
+    group: World Management
+  ut-say:
+    title: Broadcast Message
+    group: Player Actions
+    params:
+      msg:
+        label: Broadcast Message
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

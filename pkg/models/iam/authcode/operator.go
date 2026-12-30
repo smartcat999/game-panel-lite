@@ -94,10 +94,10 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 		return nil, fmt.Errorf("%w: request payload is required", models.ErrBadRequest)
 	}
 	if err := in.Validate(); err != nil {
-		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
+		return nil, classifyValidationError(err)
 	}
 	if o.cache == nil {
-		return nil, fmt.Errorf("%w: verification cache is unavailable", models.ErrBadGateway)
+		return nil, models.NewCodedError(models.ErrBadGateway, models.ReasonVerificationUnavailable, "verification cache is unavailable")
 	}
 	purpose := strings.ToLower(strings.TrimSpace(in.Purpose))
 	if purpose == iamv1.VerificationPurposeReauth {
@@ -105,7 +105,7 @@ func (o *operator) SendCode(ctx context.Context, in *iamv1.VerificationCode, cli
 	}
 	cfg := config.Get()
 	if !cfg.Mail.IsConfigured() {
-		return nil, fmt.Errorf("%w: mail service is not configured", models.ErrBadRequest)
+		return nil, models.NewCodedError(models.ErrBadRequest, models.ReasonMailNotConfigured, "mail service is not configured")
 	}
 	email := normalizeEmail(in.Email)
 	if purpose == iamv1.VerificationPurposeChangeEmail {
@@ -140,10 +140,10 @@ func (o *operator) issueReauthToken(ctx context.Context, currentPassword, client
 	}
 	user, err := o.userDB.Get(ctx, userName)
 	if err != nil || user == nil {
-		return nil, fmt.Errorf("%w: account not found", models.ErrNotFound)
+		return nil, models.NewCodedError(models.ErrNotFound, models.ReasonAccountNotFound, "account not found")
 	}
 	if !usermodel.VerifyPassword(user.Spec.PasswordHash, currentPassword) {
-		return nil, fmt.Errorf("%w: current password is incorrect", models.ErrBadRequest)
+		return nil, models.NewCodedError(models.ErrBadRequest, models.ReasonCurrentPasswordIncorrect, "current password is incorrect")
 	}
 	token, err := generateRandomToken()
 	if err != nil {
@@ -173,14 +173,14 @@ func (o *operator) sendChangeEmailCode(ctx context.Context, mailCfg *config.Mail
 	if o.userDB != nil {
 		if current, err := o.userDB.Get(ctx, userName); err == nil && current != nil {
 			if strings.EqualFold(strings.TrimSpace(current.Spec.Email), email) {
-				return nil, fmt.Errorf("%w: new email must differ from current email", models.ErrBadRequest)
+				return nil, models.NewCodedError(models.ErrBadRequest, models.ReasonEmailUnchanged, "new email must differ from current email")
 			}
 		}
 	}
 	if existing, err := o.findUserByEmail(ctx, email); err != nil {
 		return nil, err
 	} else if existing != nil && existing.Metadata.Name != userName {
-		return nil, fmt.Errorf("%w: email is already used by another account", models.ErrConflict)
+		return nil, models.NewCodedError(models.ErrConflict, models.ReasonEmailAlreadyUsed, "email is already used by another account")
 	}
 	if err := o.enforceSendRateLimits(ctx, iamv1.VerificationPurposeChangeEmail, email, clientIP); err != nil {
 		return nil, err
@@ -190,16 +190,16 @@ func (o *operator) sendChangeEmailCode(ctx context.Context, mailCfg *config.Mail
 
 func (o *operator) VerifyReauth(ctx context.Context, userName, token string) error {
 	if o.cache == nil {
-		return fmt.Errorf("%w: verification cache is unavailable", models.ErrBadGateway)
+		return models.NewCodedError(models.ErrBadGateway, models.ReasonVerificationUnavailable, "verification cache is unavailable")
 	}
 	userName = strings.TrimSpace(userName)
 	token = strings.TrimSpace(token)
 	if userName == "" || token == "" {
-		return fmt.Errorf("%w: current password verification required", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonReauthRequired, "current password verification required")
 	}
 	exists, err := o.cache.Exists(ctx, reauthCacheKey(userName, token))
 	if err != nil || !exists {
-		return fmt.Errorf("%w: password verification expired, verify again", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonReauthExpired, "password verification expired, verify again")
 	}
 	return nil
 }
@@ -218,7 +218,7 @@ func (o *operator) checkAccountExists(ctx context.Context, purpose, email string
 	}
 	if purpose == iamv1.VerificationPurposeRegister {
 		if existing != nil {
-			return false, fmt.Errorf("%w: email is already registered", models.ErrConflict)
+			return false, models.NewCodedError(models.ErrConflict, models.ReasonEmailAlreadyRegistered, "email is already registered")
 		}
 		return false, nil
 	}
@@ -263,34 +263,34 @@ func (o *operator) issueAndSendCode(ctx context.Context, mailCfg *config.MailCon
 
 func (o *operator) VerifyAndConsume(ctx context.Context, purpose, email, code string) error {
 	if o.cache == nil {
-		return fmt.Errorf("%w: verification cache is unavailable", models.ErrBadGateway)
+		return models.NewCodedError(models.ErrBadGateway, models.ReasonVerificationUnavailable, "verification cache is unavailable")
 	}
 	purpose = strings.ToLower(strings.TrimSpace(purpose))
 	email = normalizeEmail(email)
 	code = strings.TrimSpace(code)
 	if email == "" || code == "" {
-		return fmt.Errorf("%w: verification code must be 6 digits", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonVerificationCodeFormat, "verification code must be 6 digits")
 	}
 	key := codeCacheKey(purpose, email)
 	unlock, ok := cache.LockOn(ctx, o.cache, key+":lock", lockTTL, lockWait)
 	if !ok {
-		return fmt.Errorf("%w: too many verification attempts, try again later", models.ErrTooManyRequests)
+		return models.NewCodedError(models.ErrTooManyRequests, models.ReasonVerificationAttemptLimit, "too many verification attempts, try again later")
 	}
 	defer unlock()
 
 	raw, err := o.cache.Get(ctx, key)
 	if err != nil {
-		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidVerificationCode, "invalid or expired verification code")
 	}
 	var rec storedCode
 	if json.Unmarshal([]byte(raw), &rec) != nil || time.Now().After(rec.ExpiresAt) {
 		_ = o.cache.Delete(ctx, key)
-		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidVerificationCode, "invalid or expired verification code")
 	}
 	gotHash := hashString(code)
 	if subtle.ConstantTimeCompare([]byte(rec.Hash), []byte(gotHash)) != 1 {
 		o.recordFailedAttempt(ctx, key, rec)
-		return fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidVerificationCode, "invalid or expired verification code")
 	}
 	_ = o.cache.Delete(ctx, key)
 	return nil
@@ -317,7 +317,7 @@ func (o *operator) ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (
 		return nil, fmt.Errorf("%w: request payload is required", models.ErrBadRequest)
 	}
 	if err := in.Validate(); err != nil {
-		return nil, fmt.Errorf("%w: %v", models.ErrBadRequest, err)
+		return nil, classifyValidationError(err)
 	}
 	if o.userOp == nil {
 		return nil, fmt.Errorf("%w: user store is unavailable", models.ErrBadGateway)
@@ -331,7 +331,7 @@ func (o *operator) ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (
 		return nil, err
 	}
 	if u == nil {
-		return nil, fmt.Errorf("%w: invalid or expired verification code", models.ErrBadRequest)
+		return nil, models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidVerificationCode, "invalid or expired verification code")
 	}
 	if err := o.userOp.ResetPassword(ctx, u.Metadata.Name, in.NewPassword); err != nil {
 		return nil, err
@@ -346,7 +346,7 @@ func (o *operator) ResetPassword(ctx context.Context, in *iamv1.PasswordReset) (
 
 func (o *operator) enforceSendRateLimits(ctx context.Context, purpose, email, clientIP string) error {
 	if exists, err := o.cache.Exists(ctx, cooldownCacheKey(purpose, email)); err == nil && exists {
-		return fmt.Errorf("%w: verification code requested too frequently, wait 60 seconds", models.ErrTooManyRequests)
+		return models.NewCodedError(models.ErrTooManyRequests, models.ReasonCooldownActive, "verification code requested too frequently, wait 60 seconds")
 	}
 	if err := o.incrementWindow(ctx, hourlyEmailKey(purpose, email), maxHourlyPerEmail); err != nil {
 		return err
@@ -362,7 +362,7 @@ func (o *operator) enforceSendRateLimits(ctx context.Context, purpose, email, cl
 func (o *operator) incrementWindow(ctx context.Context, key string, limit int) error {
 	unlock, ok := cache.LockOn(ctx, o.cache, key+":lock", lockTTL, lockWait)
 	if !ok {
-		return fmt.Errorf("%w: too many requests, try again later", models.ErrTooManyRequests)
+		return models.NewCodedError(models.ErrTooManyRequests, models.ReasonRateLimited, "too many requests, try again later")
 	}
 	defer unlock()
 
@@ -375,7 +375,7 @@ func (o *operator) incrementWindow(ctx context.Context, key string, limit int) e
 		}
 	}
 	if rc.Count >= limit {
-		return fmt.Errorf("%w: too many verification code requests, try again later", models.ErrTooManyRequests)
+		return models.NewCodedError(models.ErrTooManyRequests, models.ReasonVerificationSendLimit, "too many verification code requests, try again later")
 	}
 	rc.Count++
 	ttl := time.Until(rc.ResetAt)
@@ -451,7 +451,7 @@ func hourlyEmailKey(purpose, email string) string {
 func resolveAuthenticatedUser(ctx context.Context) (string, error) {
 	u, ok := iamv1.UserFrom(ctx)
 	if !ok || u.IsAnonymous() {
-		return "", fmt.Errorf("%w: authentication required", models.ErrUnauthorized)
+		return "", models.NewCodedError(models.ErrUnauthorized, models.ReasonAuthRequired, "authentication required")
 	}
 	switch u.Kind {
 	case iamv1.SubjectKindUser:
@@ -463,19 +463,37 @@ func resolveAuthenticatedUser(ctx context.Context) (string, error) {
 			return owner, nil
 		}
 	}
-	return "", fmt.Errorf("%w: current identity does not support this operation", models.ErrForbidden)
+	return "", models.NewCodedError(models.ErrForbidden, models.ReasonUnsupportedIdentity, "current identity does not support this operation")
 }
 
 func (o *operator) enforceReauthRateLimits(ctx context.Context, userName, clientIP string) error {
 	if err := o.incrementWindow(ctx, reauthUserHourlyKey(userName), maxHourlyPerIP); err != nil {
-		return fmt.Errorf("%w: too many password verification attempts, try again later", models.ErrTooManyRequests)
+		return models.NewCodedError(models.ErrTooManyRequests, models.ReasonReauthRateLimited, "too many password verification attempts, try again later")
 	}
 	if ip := strings.TrimSpace(clientIP); ip != "" {
 		if err := o.incrementWindow(ctx, reauthIPHourlyKey(ip), maxHourlyPerIP); err != nil {
-			return fmt.Errorf("%w: too many password verification attempts, try again later", models.ErrTooManyRequests)
+			return models.NewCodedError(models.ErrTooManyRequests, models.ReasonReauthRateLimited, "too many password verification attempts, try again later")
 		}
 	}
 	return nil
+}
+
+func classifyValidationError(err error) error {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "valid email address"):
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonInvalidEmail, msg)
+	case strings.Contains(msg, "currentPassword is required"):
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonCurrentPasswordRequired, msg)
+	case strings.Contains(msg, "reauthToken is required"):
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonReauthRequired, msg)
+	case strings.Contains(msg, "verificationCode is required"):
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonVerificationCodeFormat, msg)
+	case strings.Contains(msg, "newPassword must be at least"):
+		return models.NewCodedError(models.ErrBadRequest, models.ReasonPasswordTooShort, msg)
+	default:
+		return fmt.Errorf("%w: %v", models.ErrBadRequest, err)
+	}
 }
 
 func generateRandomToken() (string, error) {

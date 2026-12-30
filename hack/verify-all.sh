@@ -14,6 +14,7 @@ CHECKS=(
   "hack/verify-govet.sh"
   "hack/verify-imports.sh"
   "hack/verify-rules.sh"
+  "hack/verify-i18n.sh"
   "hack/verify-lite.sh"
 )
 

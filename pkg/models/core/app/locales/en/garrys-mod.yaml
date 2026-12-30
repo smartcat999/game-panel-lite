@@ -1,0 +1,82 @@
+displayName: Garry's Mod
+tagline: Physics sandbox, Prop Hunt, and TTT - Source Engine Workshop server
+summary: Supports Sandbox, TTT, Prop Hunt, and DarkRP gamemodes, automated Steam Workshop addon installation and client sync,
+  map switching, RCON commands, and graceful shutdown.
+fields:
+  hostname:
+    label: Server Name
+    group: General Settings
+    help: Name displayed in the community server browser
+  svPassword:
+    label: Server Password
+    group: General Settings
+    help: Leave blank to allow public access without a password
+  rconPassword:
+    label: RCON Password
+    group: General Settings
+    help: Authenticates RCON console commands and admin tools
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent online players
+  gamemode:
+    label: Gamemode
+    group: Gamemode and Map
+    help: Selects the core gamemode loaded on server startup
+    options:
+      sandbox: Sandbox
+      terrortown: Trouble in Terrorist Town (TTT)
+      prop_hunt: Prop Hunt
+      darkrp: DarkRP
+  startMap:
+    label: Starting Map
+    group: Gamemode and Map
+    help: 'Common default maps: gm_flatgrass, gm_construct'
+  workshopCollectionID:
+    label: Workshop Collection ID
+    group: Gamemode and Map
+    help: Enter a numeric Steam Workshop Collection ID to download on startup and sync to joining clients
+  sboxGodmode:
+    label: Sandbox God Mode
+    group: Sandbox Rules
+    help: Grants all players immunity to fall and physics damage
+    options:
+      '0': Close
+      '1': Enable
+  sboxPvp:
+    label: Player vs Player Damage
+    group: Sandbox Rules
+    help: Controls whether players can damage each other in Sandbox mode
+    options:
+      '1': PvP Enabled
+      '0': PvP Disabled
+presets:
+  creative-sandbox:
+    name: Peaceful Creative Sandbox (Free Build, God Mode, No PvP)
+    description: Loads gm_flatgrass or gm_construct with God Mode on and PvP off for building contraptions
+  ttt-party:
+    name: Trouble in Terrorist Town (TTT Deduction)
+    description: Runs Trouble in Terrorist Town for social deduction and voice-chat deception with friends
+consoleActions:
+  gm-map:
+    title: Change Server Map
+    group: Map Mode
+    params:
+      map:
+        label: Map Name
+  gm-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  gm-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

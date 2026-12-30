@@ -135,7 +135,7 @@ function resolvePreferredTenant(items: Tenant[], currentName: string): string {
 }
 
 export function ConsoleProvider({ children }: { children: ReactNode }) {
-  const { t: tr } = useWebI18n();
+  const { locale, t: tr } = useWebI18n();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -741,7 +741,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token || !isAdmin || !capabilities.features.releaseCheck) return;
     void refreshReleaseInfo(false);
-  }, [token, isAdmin, capabilities.features.releaseCheck, refreshReleaseInfo]);
+  }, [token, isAdmin, locale, capabilities.features.releaseCheck, refreshReleaseInfo]);
 
   const logout = useCallback(async () => {
     try {

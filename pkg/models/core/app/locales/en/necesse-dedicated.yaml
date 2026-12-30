@@ -1,0 +1,55 @@
+displayName: Necesse
+tagline: Top-down infinite island settlement builder and lightweight co-op dungeon crawler server
+summary: Supports world name, max players, join password, owner admin assignment, pause when empty, instant console saves,
+  and graceful shutdown.
+fields:
+  worldName:
+    label: World Save Name
+    group: General Settings
+    help: World name automatically created or loaded on server startup.
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent players allowed online.
+  password:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  owner:
+    label: Owner Character Name
+    group: Access and Security
+    help: Enter your in-game character name to automatically receive full admin permissions upon joining.
+  pauseWhenEmpty:
+    label: Pause World When Empty
+    group: Gameplay Rules
+    help: Freezes time progression, mob spawns, and settlement consumption when no players are online.
+presets:
+  coop-settlement:
+    name: Friends Settlement Co-op (10 Players, Pause When Empty)
+    description: Ideal for casual co-op dungeon runs and settlement management with zero offline resource drain.
+  community-open:
+    name: Persistent Community Server (30 Players, Always Active)
+    description: Raises the player cap and keeps settlers and farms running continuously.
+consoleActions:
+  nc-save:
+    title: Save World Now
+    group: World Management
+  nc-players:
+    title: List Online Players
+    group: World Management
+  nc-say:
+    title: Server Broadcast
+    group: Player Actions
+    params:
+      msg:
+        label: Announcement Text
+  nc-kick:
+    title: Kick Player
+    group: Player Actions
+    params:
+      player:
+        label: Player Name
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

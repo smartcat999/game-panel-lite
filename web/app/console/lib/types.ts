@@ -107,6 +107,7 @@ export interface Tenant {
   spec: {
     displayName?: string;
     type?: "Personal" | "Organization";
+    locale?: "zh" | "en";
     billingMode?: TenantBillingMode;
     owner?: string;
     quota?: TenantQuota;
@@ -1555,6 +1556,7 @@ export interface SaveArchiveAddonItem {
 
 export interface SaveArchiveInspection {
   phase?: "Pending" | "Completed" | "Failed" | "Skipped" | string;
+  reason?: string;
   message?: string;
   inspectedAt?: string;
   archiveFormat?: string;

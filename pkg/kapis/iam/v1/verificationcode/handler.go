@@ -7,7 +7,6 @@ import (
 	iamv1 "github.com/smartcat999/game-panel-cloud/pkg/apis/iam/v1"
 	"github.com/smartcat999/game-panel-cloud/pkg/apiserver/request"
 	apiruntime "github.com/smartcat999/game-panel-cloud/pkg/apiserver/runtime"
-	"github.com/smartcat999/game-panel-cloud/pkg/infra/mail"
 	"github.com/smartcat999/game-panel-cloud/pkg/models/iam/authcode"
 )
 
@@ -25,8 +24,7 @@ func (h *handler) CreateVerificationCode(w http.ResponseWriter, r *http.Request)
 		apiruntime.WriteError(w, http.StatusBadRequest, "invalid JSON payload")
 		return
 	}
-	ctx := mail.WithLocale(r.Context(), mail.LocaleFromHeader(r.Header.Get("Accept-Language")))
-	resp, err := h.op.SendCode(ctx, &req, request.ClientIP(r))
+	resp, err := h.op.SendCode(r.Context(), &req, request.ClientIP(r))
 	if err != nil {
 		apiruntime.WriteModelError(w, err)
 		return

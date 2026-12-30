@@ -1,0 +1,67 @@
+displayName: Eco
+tagline: Global civilization building and ecosystem governance sim - official native Linux dedicated server
+summary: Supports public listing, server description and password, max concurrent connections, web dashboard port for ecology
+  and laws, and graceful shutdown saves.
+fields:
+  serverDescription:
+    label: Server Name
+    group: General Settings
+    help: Server title shown in the in-game server browser.
+  detailedDescription:
+    label: Server Description
+    group: General Settings
+    help: Detailed description shown in the server info popup and web dashboard.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  maxConnections:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent citizens online.
+  publicServer:
+    label: List on Public Server Browser
+    group: Access and Security
+    help: Reports this server to the official Eco server browser.
+presets:
+  small-coop:
+    name: Small Group Civilization (10 Players, Private)
+    description: Designed for a small group of friends advancing tech together to stop the meteor.
+  town-hall:
+    name: Community Township (40 Players, Open Economy)
+    description: Expands the player cap for larger communities building specialized supply chains and legislation.
+consoleActions:
+  eco-info:
+    title: Query World Status and Online Players
+    group: Status and Management
+  eco-saves:
+    title: View World Storage Files
+    group: World Management
+  eco-admin-add:
+    title: Add Admin
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  eco-admin-del:
+    title: Remove Admin
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  eco-ban:
+    title: Ban Citizen
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+  eco-unban:
+    title: Unban Citizen
+    group: Player Management
+    params:
+      id:
+        label: Player ID
+metrics:
+  online_players:
+    label: Online Citizens
+    unit: players

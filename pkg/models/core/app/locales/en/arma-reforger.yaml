@@ -1,0 +1,88 @@
+displayName: Arma Reforger
+tagline: Cold War large-scale tactical military simulation - official native Linux dedicated server
+summary: Supports Everon and Arland Conflict, Combat Ops, and Game Master scenarios, Bohemia Workshop mod GUID lists, first-person
+  lock, BattlEye, crossplay toggles, and A2S player queries.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name displayed in the in-game server browser
+  scenarioId:
+    label: Scenario
+    group: Gameplay Rules
+    help: Selects the official Conflict, Combat Ops, or Game Master scenario to load on startup.
+    options:
+      '{ECC61978EDCC2B5A}Missions/23_Campaign.conf': Conflict - Everon
+      '{C41618FD18E9D714}Missions/23_Campaign_Arland.conf': Conflict - Arland
+      '{DAA03C6E6099D50F}Missions/24_CombatOps.conf': Combat Ops - Arland
+      '{59AD59368755F41A}Missions/21_GM_Eden.conf': Game Master - Everon
+      '{2BBBE828037C6F4B}Missions/22_GM_Arland.conf': Game Master - Arland
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent combatants online.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access.
+  adminPassword:
+    label: Admin Password
+    group: Access and Security
+    help: Enter in in-game chat
+  visible:
+    label: Advertise on Official Server List
+    group: Access and Security
+    help: Publishes this server to the official Bohemia server list.
+  disableThirdPerson:
+    label: Force First-Person View
+    group: Gameplay Rules
+    help: Disables third-person view for hardcore realistic combat.
+  battlEye:
+    label: Enable BattlEye Anti-Cheat
+    group: Access and Security
+    help: Enables official server-side BattlEye anti-cheat protection.
+  maxViewDistance:
+    label: Max View Distance
+    group: Performance Tuning
+    help: Maximum render distance allowed for clients (in meters).
+  workshopMods:
+    label: Workshop Mod List
+    group: Mod Management
+    help: Comma- or semicolon-separated Bohemia Workshop mods in GUID, GUID:Name, or GUID:Name:Version format (or paste a
+      raw JSON array); written to config.json on startup.
+presets:
+  arland-coop:
+    name: Friends Combat Ops (Arland Squad Co-op)
+    description: 16-player Combat Ops mission tailored for coordinated tactical squad play.
+  everon-hardcore:
+    name: Everon Hardcore Conflict (1PP Only, 64 Players)
+    description: Classic large-scale Cold War island warfare locked to first-person view.
+consoleActions:
+  ar-mods:
+    title: View Configured Mod List
+    group: Mod Management
+  ar-mod-add:
+    title: Add Workshop Mod
+    group: Mod Management
+    params:
+      version:
+        label: Version (Leave Blank for Latest)
+  ar-mod-del:
+    title: Remove Workshop Mod
+    group: Mod Management
+  ar-admin-add:
+    title: Add Admin Account
+    group: Player Management
+    params:
+      identity:
+        label: Bohemia Identity ID
+  ar-admin-del:
+    title: Remove Admin Account
+    group: Player Management
+    params:
+      identity:
+        label: Bohemia Identity ID
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

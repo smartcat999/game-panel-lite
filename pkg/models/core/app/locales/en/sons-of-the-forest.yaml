@@ -1,0 +1,55 @@
+displayName: Sons of the Forest
+tagline: Wilderness cabin building and cannibal island survival - Windows dedicated server via Wine
+summary: Supports game difficulty modes, max players, save slots, autosave intervals, join password protection, A2S player
+  count queries, and graceful shutdown saves.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the multiplayer server list
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum concurrent survivors online (2-8 recommended).
+  password:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  gameMode:
+    label: World Difficulty
+    group: Gameplay Rules
+    help: Controls cannibal and mutant aggression, damage, and overall survival pressure.
+    options:
+      Normal: Normal
+      Hard: Hard
+      HardSurvival: Hard Survival
+      Peaceful: Peaceful (No Hostile Raids)
+  saveSlot:
+    label: Save Slot Index
+    group: Save Settings
+    help: Selects which world save slot (1-5) to load within this instance.
+  saveInterval:
+    label: Autosave Interval (Seconds)
+    group: Save Settings
+    help: Interval between automatic saves of island world progress.
+presets:
+  standard-coop:
+    name: Friends Standard Survival (8 Players, Normal)
+    description: Default wildlife and pacing; ideal for squads building shelters and exploring caves.
+  peaceful-build:
+    name: Peaceful Cabin Builder (No Raids, Frequent Saves)
+    description: Disables hostile threats and raids to focus on cabin building and zipline networks.
+consoleActions:
+  sotf-saves:
+    title: View Multiplayer Save Slots
+    group: World Management
+  sotf-owner-add:
+    title: Add to Owners Whitelist
+    group: Player Management
+  sotf-owner-del:
+    title: Remove from Owners Whitelist
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

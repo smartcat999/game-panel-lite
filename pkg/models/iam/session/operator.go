@@ -134,7 +134,7 @@ func (o *operator) Create(ctx context.Context, req *iamv1.Session) (*iamv1.Sessi
 		}
 	}
 	if matched == nil || matched.Spec.State == iamv1.UserStateDisabled || !usermodel.VerifyPassword(matched.Spec.PasswordHash, req.Password) {
-		return nil, models.ErrUnauthorized
+		return nil, models.NewCodedError(models.ErrUnauthorized, models.ReasonInvalidCredentials, "")
 	}
 
 	now := time.Now().UTC()

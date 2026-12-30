@@ -26,7 +26,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useConsole } from "../../ConsoleProvider";
-import { trWeb, trfWeb, useWebI18n } from "../../../lib/i18n";
+import { getWebLocale, trWeb, trfWeb, useWebI18n } from "../../../lib/i18n";
 import { ResourceAlertBellButton } from "../../../components/console/AlertSnoozePopover";
 import { ArtifactLogModal } from "../../../components/console/admin/ArtifactLogModal";
 import { NodePrewarmSection, type NodePrewarmRow } from "../../../components/console/admin/NodePrewarmSection";
@@ -600,7 +600,7 @@ const NODE_METRIC_WINDOWS: Array<{ value: "15m" | "1h" | "6h"; label: string }> 
 function formatSampleClock(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("zh-CN", {
+  return d.toLocaleTimeString(getWebLocale() === "en" ? "en-US" : "zh-CN", {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",

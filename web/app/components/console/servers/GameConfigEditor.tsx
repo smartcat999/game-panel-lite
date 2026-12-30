@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, ExternalLink, Search, Sparkles, Undo2, X } from "lucide-react";
-import { Badge, Button, Input, Mono, Segmented, Select, Switch, focusRing } from "../ui";
+import { Badge, Button, Input, Mono, SearchInput, Segmented, Select, Switch, focusRing } from "../ui";
 import { useConsole } from "../../../console/ConsoleProvider";
 import { subscribeResourceWatch } from "../../../console/lib/ws";
 import type { AppConfigField, AppConfigOption, AppItem, InstanceAddon, RegistryArtifact } from "../../../console/lib/types";
@@ -694,10 +694,10 @@ export function GameConfigEditor({
           <div className="space-y-2.5 sm:hidden">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
-              <Input
+              <SearchInput
                 placeholder={t("搜索参数名称或说明...")}
                 value={query}
-                onChange={(e) => handleQueryChange(e.target.value)}
+                onValueChange={handleQueryChange}
                 className="h-9 bg-[#F7F8FC] pl-8.5 pr-8 text-xs focus:bg-white"
               />
               {query && (
@@ -825,10 +825,10 @@ export function GameConfigEditor({
             <div className="ml-auto flex w-auto items-center gap-2">
               <div className="relative w-44 flex-none">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A90A6]" />
-                <Input
+                <SearchInput
                   placeholder={t("搜索参数...")}
                   value={query}
-                  onChange={(e) => handleQueryChange(e.target.value)}
+                  onValueChange={handleQueryChange}
                   className="h-8 bg-white pl-8 text-xs"
                 />
               </div>

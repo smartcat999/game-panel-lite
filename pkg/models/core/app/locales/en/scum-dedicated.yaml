@@ -1,0 +1,83 @@
+displayName: SCUM
+tagline: Hardcore realistic prison island tactical survival - Windows dedicated server via Wine
+summary: Supports server name, join password, welcome message, max players, camera and global chat rules, puppet spawn limits,
+  and graceful database shutdown.
+fields:
+  serverName:
+    label: Server Name
+    group: General Settings
+    help: Server name shown in the in-game server browser.
+  serverDescription:
+    label: Server Description
+    group: General Settings
+    help: Rule summary shown when players select the server.
+  serverPassword:
+    label: Server Password
+    group: Access and Security
+    help: Leave blank to allow public access without a password
+  maxPlayers:
+    label: Max Players
+    group: General Settings
+    help: Maximum number of concurrent players on the island.
+  welcomeMessage:
+    label: Welcome Message
+    group: General Settings
+    help: Welcome message shown in chat when players spawn on the island.
+  allowFirstPerson:
+    label: Allow First-Person View
+    group: Gameplay Rules
+    help: Allows players to use first-person perspective.
+    options:
+      '1': Allow
+      '0': Disabled
+  allowThirdPerson:
+    label: Allow Third-Person View
+    group: Gameplay Rules
+    help: Allows players to use third-person perspective.
+    options:
+      '1': Allow
+      '0': First Person Only
+  allowGlobalChat:
+    label: Allow Global Chat
+    group: Gameplay Rules
+    help: When disabled, players can only communicate via proximity voice or local chat.
+    options:
+      '1': Global Chat Enabled
+      '0': Global Chat Disabled
+  maxAllowedPuppets:
+    label: Max Island Puppets
+    group: Gameplay Rules
+    help: Higher values increase danger in towns as well as server CPU and RAM usage.
+presets:
+  tactical-coop:
+    name: Friends Island Co-op (1PP/3PP, Balanced Puppets)
+    description: Allows 1PP/3PP switching and global chat with a balanced cap of 64 puppets.
+  hardcore-fpp:
+    name: Hardcore First-Person (1PP Only, Puppet Horde)
+    description: Locks perspective to first-person only and significantly raises puppet counts.
+consoleActions:
+  scum-saves:
+    title: View Island Database Saves
+    group: World Management
+  scum-admin-add:
+    title: Add Admin
+    group: Player Management
+  scum-admin-del:
+    title: Remove Admin
+    group: Player Management
+  scum-ban:
+    title: Ban Player
+    group: Player Management
+  scum-unban:
+    title: Unban Player
+    group: Player Management
+  scum-whitelist-add:
+    title: Add to Whitelist
+    group: Player Management
+  scum-whitelist-del:
+    title: Remove from Whitelist
+    group: Player Management
+metrics:
+  online_players:
+    label: Online Players
+    unit: players

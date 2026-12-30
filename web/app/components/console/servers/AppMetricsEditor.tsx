@@ -291,10 +291,10 @@ export function AppMetricsEditor({
               <div key={item.id} className="space-y-2 px-4 py-3.5">
                 <div className="flex h-7 items-center justify-between gap-2">
                   <div className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="truncate text-sm font-semibold text-[#14161F]" title={item.label}>
-                      {item.label}
+                    <span className="truncate text-sm font-semibold text-[#14161F]" title={t(item.label)}>
+                      {t(item.label)}
                     </span>
-                    {item.unit && <span className="shrink-0 text-xs text-[#8A90A6]">/ {item.unit}</span>}
+                    {item.unit && <span className="shrink-0 text-xs text-[#8A90A6]">/ {t(item.unit)}</span>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <IconButton label={tf("编辑指标 {label}", { label: item.label })} onClick={() => startInlineEdit(item)}>
@@ -403,9 +403,9 @@ export function AppMetricsEditor({
                   <tr key={item.id} className="transition-colors hover:bg-[#FAFBFD]">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-[#14161F]">{item.label}</span>
+                        <span className="font-medium text-[#14161F]">{t(item.label)}</span>
                         {item.unit && (
-                          <span className="text-xs text-[#8A90A6]">/ {item.unit}</span>
+                          <span className="text-xs text-[#8A90A6]">/ {t(item.unit)}</span>
                         )}
                       </div>
                       <Mono className="mt-0.5 block text-xs text-[#8A90A6]">{item.id}</Mono>

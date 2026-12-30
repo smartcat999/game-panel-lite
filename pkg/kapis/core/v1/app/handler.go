@@ -43,15 +43,24 @@ func (h *handler) ListApps(w http.ResponseWriter, r *http.Request) {
 		apiruntime.WriteModelError(w, err)
 		return
 	}
+	rawMode := r.URL.Query().Get("raw") == "true"
 	if u, ok := request.UserFrom(r.Context()); !ok || u.IsAnonymous() {
 		filtered := make([]*corev1.App, 0, len(list.Items))
 		for _, item := range list.Items {
 			if item != nil && item.Published {
-				filtered = append(filtered, sanitizePublicApp(item))
+				pub := sanitizePublicApp(item)
+				if !rawMode {
+					pub = appmodel.LocalizeApp(r.Context(), pub)
+				}
+				filtered = append(filtered, pub)
 			}
 		}
 		list.Items = filtered
 		list.Metadata.TotalCount = len(filtered)
+	} else if !rawMode {
+		for i, item := range list.Items {
+			list.Items[i] = appmodel.LocalizeApp(r.Context(), item)
+		}
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, list)
 }
@@ -113,6 +122,9 @@ func (h *handler) GetApp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		obj = sanitizePublicApp(obj)
+	}
+	if r.URL.Query().Get("raw") != "true" {
+		obj = appmodel.LocalizeApp(r.Context(), obj)
 	}
 	apiruntime.WriteJSON(w, http.StatusOK, obj)
 }

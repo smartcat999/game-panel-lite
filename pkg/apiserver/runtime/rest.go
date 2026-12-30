@@ -8,23 +8,33 @@ import (
 	"github.com/smartcat999/game-panel-cloud/pkg/models"
 )
 
-func WriteModelError(w http.ResponseWriter, err error) {
+func httpStatusForModelError(err error) int {
 	switch {
 	case errors.Is(err, models.ErrUnauthorized):
-		WriteError(w, http.StatusUnauthorized, err.Error())
+		return http.StatusUnauthorized
 	case errors.Is(err, models.ErrForbidden):
-		WriteError(w, http.StatusForbidden, err.Error())
+		return http.StatusForbidden
 	case errors.Is(err, models.ErrNotFound):
-		WriteError(w, http.StatusNotFound, err.Error())
+		return http.StatusNotFound
 	case errors.Is(err, models.ErrAlreadyExists), errors.Is(err, models.ErrConflict):
-		WriteError(w, http.StatusConflict, err.Error())
+		return http.StatusConflict
 	case errors.Is(err, models.ErrBadGateway):
-		WriteError(w, http.StatusBadGateway, err.Error())
+		return http.StatusBadGateway
 	case errors.Is(err, models.ErrTooManyRequests):
-		WriteError(w, http.StatusTooManyRequests, err.Error())
+		return http.StatusTooManyRequests
 	default:
-		WriteError(w, http.StatusBadRequest, err.Error())
+		return http.StatusBadRequest
 	}
+}
+
+func WriteModelError(w http.ResponseWriter, err error) {
+	status := httpStatusForModelError(err)
+	var coded *models.CodedError
+	if errors.As(err, &coded) && coded.Reason != "" {
+		WriteCodedError(w, status, coded.Reason, err.Error(), coded.Details)
+		return
+	}
+	WriteError(w, status, err.Error())
 }
 
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
@@ -34,11 +44,22 @@ func WriteJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func WriteError(w http.ResponseWriter, status int, message string) {
-	WriteJSON(w, status, map[string]any{
+	WriteCodedError(w, status, "", message, nil)
+}
+
+func WriteCodedError(w http.ResponseWriter, status int, reason, message string, details map[string]string) {
+	payload := map[string]any{
 		"apiVersion": "v1",
 		"kind":       "Status",
 		"status":     "Failure",
 		"code":       status,
 		"message":    message,
-	})
+	}
+	if reason != "" {
+		payload["reason"] = reason
+	}
+	if len(details) > 0 {
+		payload["details"] = details
+	}
+	WriteJSON(w, status, payload)
 }
