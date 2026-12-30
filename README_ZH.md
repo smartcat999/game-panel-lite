@@ -72,9 +72,11 @@ docker exec gamepanel-lite gamepanel-lite reset-password --user admin
 <table>
   <tr>
     <td align="center" width="220">
-      <img src="assets/qr-qq.png" width="148" height="148" alt="GamePanel QQ 交流群二维码" />
+      <a href="https://qm.qq.com/q/ASqCbfQyUU">
+        <img src="assets/qr-qq.png" width="148" height="148" alt="GamePanel QQ 交流群二维码" />
+      </a>
       <br />
-      <strong>QQ 交流群</strong><br />
+      <strong><a href="https://qm.qq.com/q/ASqCbfQyUU">QQ 交流群（点击加群）</a></strong><br />
       <sub>群号：<code>1139230527</code></sub>
     </td>
     <td align="center" width="220">

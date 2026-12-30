@@ -79,6 +79,26 @@ fields:
       normal: Standard
       more: Frequent
       muchmore: Very High
+  noBuildCost:
+    label: No Build Cost
+    group: Special Rules
+    help: Removes resource costs for building structures and pieces
+  playerEvents:
+    label: Player-Based Raids
+    group: Special Rules
+    help: Scales raid events to each individual player's progression rather than the whole server
+  passiveMobs:
+    label: Passive Enemies
+    group: Special Rules
+    help: Creatures will not attack players unless provoked first
+  noMap:
+    label: Disable Minimap and World Map
+    group: Special Rules
+    help: Hardcore immersive mode that completely hides the minimap and world map
+  fire:
+    label: Enable Worldwide Fire Spread
+    group: Special Rules
+    help: Allows fire hazards to spread and burn wooden structures across all biomes
   public:
     label: List on Community Server Browser
     group: Multiplayer and Saves
@@ -96,6 +116,14 @@ fields:
     label: Automatic Backup Count
     group: Multiplayer and Saves
     help: Number of rolling historical world backups retained in the save directory
+  backupShort:
+    label: Short Backup Interval (Seconds)
+    group: Multiplayer and Saves
+    help: 'Interval for initial short-term automatic backups (default: 7200 seconds)'
+  backupLong:
+    label: Long Backup Interval (Seconds)
+    group: Multiplayer and Saves
+    help: 'Interval for long-term rolling archive backups (default: 43200 seconds)'
 presets:
   normal:
     name: Official Standard (Vanilla Balance)
@@ -103,6 +131,9 @@ presets:
   casual:
     name: Relaxed Building (1.5x Resources, Portal Metals, Keep Gear)
     description: Increased resource drops, metals allowed through portals, and equipped gear kept on death
+  hammer:
+    name: Creative Hammer Mode (No Build Cost, Passive Mobs)
+    description: Removes build costs and disables hostile enemy aggro and raids for pure Viking castle building
   hardcore:
     name: Hardcore Survival (High Damage, Frequent Raids, Harsh Death)
     description: Tougher enemies, harsh death penalties, and frequent base raids

@@ -11,7 +11,7 @@
     <a href="https://dev.gamepanel.site/login?demo=1">Live Demo</a> ·
     <a href="https://gamepanel.site/en/docs">Documentation</a> ·
     <a href="https://gamepanel.site/en/changelog">Changelog</a> ·
-    <a href="https://github.com/smartcat999/game-panel-lite/discussions">Discussions</a>
+    <a href="#community--license">Community</a>
   </p>
   <p>
     <a href="https://github.com/smartcat999/game-panel-lite/releases"><img alt="Release" src="https://img.shields.io/github/v/tag/smartcat999/game-panel-lite?sort=semver&label=Release&color=2B3AE8"></a>
@@ -70,7 +70,25 @@ docker exec gamepanel-lite gamepanel-lite reset-password --user admin
 
 ## Community & License
 
+<table>
+  <tr>
+    <td align="center" width="220">
+      <a href="https://qm.qq.com/q/ASqCbfQyUU">
+        <img src="assets/qr-qq.png" width="148" height="148" alt="GamePanel QQ Group QR Code" />
+      </a>
+      <br />
+      <strong><a href="https://qm.qq.com/q/ASqCbfQyUU">QQ Group (Chinese)</a></strong><br />
+      <sub>Group ID: <code>1139230527</code></sub>
+    </td>
+    <td align="center" width="220">
+      <img src="assets/qr-feishu.png" width="148" height="148" alt="GamePanel Feishu / Lark Group QR Code" />
+      <br />
+      <strong>Feishu / Lark Group</strong><br />
+      <sub>Open-source &amp; self-hosting chat</sub>
+    </td>
+  </tr>
+</table>
+
 - **Discussions & Q&A**: [GitHub Discussions](https://github.com/smartcat999/game-panel-lite/discussions)
 - **Bug Reports & Feature Requests**: [GitHub Issues](https://github.com/smartcat999/game-panel-lite/issues)
-- **Chinese Community (QQ / Feishu)**: See [README_ZH.md](README_ZH.md#社区与协议)
 - **License**: [Apache-2.0](LICENSE)

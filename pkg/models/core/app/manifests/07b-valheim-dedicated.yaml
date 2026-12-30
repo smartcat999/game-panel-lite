@@ -48,6 +48,8 @@ env:
   MOD_PORTALS: normal
   SAVE_INTERVAL: '1800'
   BACKUP_COUNT: '4'
+  BACKUP_SHORT: '7200'
+  BACKUP_LONG: '43200'
 configSchema:
 - name: serverName
   label: 房间显示名称
@@ -198,6 +200,41 @@ configSchema:
     label: 频繁
   - value: muchmore
     label: 极高
+- name: noBuildCost
+  label: 免建造材料消耗
+  type: boolean
+  default: 'false'
+  group: 特殊规则
+  help: 开启后建造房屋与建筑部件无需消耗资源
+  fileTarget: saves/valheim-server.conf
+- name: playerEvents
+  label: 按个人进度触发袭击
+  type: boolean
+  default: 'false'
+  group: 特殊规则
+  help: 怪物袭击按每位玩家个人击杀进度单独计算，避免萌新被后期事件波及
+  fileTarget: saves/valheim-server.conf
+- name: passiveMobs
+  label: 怪物被动不主动攻击
+  type: boolean
+  default: 'false'
+  group: 特殊规则
+  help: 开启后敌人不会主动攻击玩家，除非被率先攻击
+  fileTarget: saves/valheim-server.conf
+- name: noMap
+  label: 禁用小地图与世界地图
+  type: boolean
+  default: 'false'
+  group: 特殊规则
+  help: 硬核沉浸探索模式，完全关闭小地图与大地图
+  fileTarget: saves/valheim-server.conf
+- name: fire
+  label: 开启全群系火焰蔓延
+  type: boolean
+  default: 'false'
+  group: 特殊规则
+  help: 允许火焰在灰烬之地以外的所有生物群系中蔓延燃烧木建筑
+  fileTarget: saves/valheim-server.conf
 - name: public
   label: 在社区服务器列表公开显示
   type: boolean
@@ -236,6 +273,28 @@ configSchema:
   group: 联机存档
   help: 服务端在存档目录内自动滚动保留的历史世界备份份数
   fileTarget: saves/valheim-server.conf
+- name: backupShort
+  label: 短期自动备份间隔（秒）
+  type: number
+  default: '7200'
+  min: 600
+  max: 21600
+  step: 600
+  envKey: BACKUP_SHORT
+  group: 联机存档
+  help: 首次及近期高频自动备份的时间间隔（默认 7200 秒）
+  fileTarget: saves/valheim-server.conf
+- name: backupLong
+  label: 长期自动备份间隔（秒）
+  type: number
+  default: '43200'
+  min: 3600
+  max: 172800
+  step: 3600
+  envKey: BACKUP_LONG
+  group: 联机存档
+  help: 后续长期滚动归档备份的时间间隔（默认 43200 秒）
+  fileTarget: saves/valheim-server.conf
 configPresets:
 - id: normal
   name: 官方标准难度（原汁原味）
@@ -257,6 +316,19 @@ configPresets:
     resources: more
     raids: less
     portals: casual
+    playerEvents: 'true'
+- id: hammer
+  name: 自由建筑创造（免建造消耗·被动怪物）
+  description: 免除建筑材料消耗并关闭怪物主动攻击与袭击，专注维京城堡建筑设计
+  values:
+    preset: normal
+    combat: easy
+    deathPenalty: casual
+    resources: muchmore
+    raids: none
+    portals: casual
+    noBuildCost: 'true'
+    passiveMobs: 'true'
 - id: hardcore
   name: 硬核开荒挑战（高伤强袭·严苛死亡惩罚）
   description: 强敌突袭、严苛死亡惩罚与高频率怪物袭击
@@ -283,6 +355,13 @@ fileTemplates:
     portals={{portals}}
     saveInterval={{saveInterval}}
     backupCount={{backupCount}}
+    backupShort={{backupShort}}
+    backupLong={{backupLong}}
+    noBuildCost={{noBuildCost}}
+    playerEvents={{playerEvents}}
+    passiveMobs={{passiveMobs}}
+    noMap={{noMap}}
+    fire={{fire}}
 preStartCommand: |
   chmod +x /data/valheim_server.x86_64 2>/dev/null || true
   mkdir -p /data/saves /data/saves/worlds_local /data/BepInEx/plugins /data/BepInEx/config
@@ -307,7 +386,9 @@ startupCommand: |
   VALHEIM_PORTALS="$(get_cfg portals)"; [ -n "$VALHEIM_PORTALS" ] || VALHEIM_PORTALS="${MOD_PORTALS:-normal}"
   VALHEIM_SAVEINT="$(get_cfg saveInterval)"; [ -n "$VALHEIM_SAVEINT" ] || VALHEIM_SAVEINT="${SAVE_INTERVAL:-1800}"
   VALHEIM_BACKUPS="$(get_cfg backupCount)"; [ -n "$VALHEIM_BACKUPS" ] || VALHEIM_BACKUPS="${BACKUP_COUNT:-4}"
-  set -- /data/valheim_server.x86_64 -nographics -batchmode -name "$VALHEIM_NAME" -port 2456 -world "$VALHEIM_WORLD" -password "$VALHEIM_PW" -savedir /data/saves -public "$PUB_FLAG" -saveinterval "$VALHEIM_SAVEINT" -backups "$VALHEIM_BACKUPS"
+  VALHEIM_BSHORT="$(get_cfg backupShort)"; [ -n "$VALHEIM_BSHORT" ] || VALHEIM_BSHORT="${BACKUP_SHORT:-7200}"
+  VALHEIM_BLONG="$(get_cfg backupLong)"; [ -n "$VALHEIM_BLONG" ] || VALHEIM_BLONG="${BACKUP_LONG:-43200}"
+  set -- /data/valheim_server.x86_64 -nographics -batchmode -name "$VALHEIM_NAME" -port 2456 -world "$VALHEIM_WORLD" -password "$VALHEIM_PW" -savedir /data/saves -public "$PUB_FLAG" -saveinterval "$VALHEIM_SAVEINT" -backups "$VALHEIM_BACKUPS" -backupshort "$VALHEIM_BSHORT" -backuplong "$VALHEIM_BLONG"
   [ "$VALHEIM_CROSS" = "true" ] && set -- "$@" -crossplay
   [ -n "$VALHEIM_PRESET" ] && [ "$VALHEIM_PRESET" != "normal" ] && set -- "$@" -preset "$VALHEIM_PRESET"
   [ -n "$VALHEIM_COMBAT" ] && [ "$VALHEIM_COMBAT" != "normal" ] && set -- "$@" -modifier combat "$VALHEIM_COMBAT"
@@ -315,6 +396,11 @@ startupCommand: |
   [ -n "$VALHEIM_RES" ] && [ "$VALHEIM_RES" != "normal" ] && set -- "$@" -modifier resources "$VALHEIM_RES"
   [ -n "$VALHEIM_RAIDS" ] && [ "$VALHEIM_RAIDS" != "normal" ] && set -- "$@" -modifier raids "$VALHEIM_RAIDS"
   [ -n "$VALHEIM_PORTALS" ] && [ "$VALHEIM_PORTALS" != "normal" ] && set -- "$@" -modifier portals "$VALHEIM_PORTALS"
+  [ "$(get_cfg noBuildCost)" = "true" ] && set -- "$@" -setkey nobuildcost
+  [ "$(get_cfg playerEvents)" = "true" ] && set -- "$@" -setkey playerevents
+  [ "$(get_cfg passiveMobs)" = "true" ] && set -- "$@" -setkey passivemobs
+  [ "$(get_cfg noMap)" = "true" ] && set -- "$@" -setkey nomap
+  [ "$(get_cfg fire)" = "true" ] && set -- "$@" -setkey fire
   export LD_LIBRARY_PATH="/data/linux64:${LD_LIBRARY_PATH:-}"
   export SteamAppId=892970
   if [ -f /data/BepInEx/core/BepInEx.Preloader.dll ]; then
