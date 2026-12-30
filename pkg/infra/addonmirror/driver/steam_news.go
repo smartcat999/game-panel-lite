@@ -32,7 +32,8 @@ var dedicatedServerBaseAppIDs = map[int]int{
 	4020:                             SteamAppGMod,          // Garry's Mod Dedicated Server -> Garry's Mod
 	1110390:                          SteamAppUnturned,      // Unturned Dedicated Server -> Unturned
 	1948160:                          227300,                // Euro Truck Simulator 2 Dedicated Server -> Euro Truck Simulator 2
-	3017310:                          SteamAppSoulmask,      // Soulmask Dedicated Server -> Soulmask
+	3017300:                          SteamAppSoulmask,      // Soulmask Dedicated Server (Linux) -> Soulmask
+	3017310:                          SteamAppSoulmask,      // Soulmask Dedicated Server (Windows) -> Soulmask
 	1169370:                          SteamAppNecesse,       // Necesse Dedicated Server -> Necesse
 	2857200:                          SteamAppAbioticFactor, // Abiotic Factor Dedicated Server -> Abiotic Factor
 	443030:                           SteamAppConanExiles,   // Conan Exiles Dedicated Server -> Conan Exiles
