@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { trWeb } from "@/app/lib/i18n";
 
 export type WebSkin = "indigo" | "emerald" | "amber" | "rose" | "slate";
@@ -257,6 +257,8 @@ const WEB_PARTICLE_CACHE: Record<Exclude<ResolvedEffect, "none">, WebParticleSee
 
 function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; count: number; onDone: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -289,7 +291,18 @@ function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; coun
     });
 
     let rafId = 0;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      canvas.width = 0;
+      canvas.height = 0;
+      onDoneRef.current();
+    };
+    const safetyTimer = window.setTimeout(finish, 3500);
     const tick = () => {
+      if (finished) return;
       ctx.clearRect(0, 0, vw, vh);
       let alive = 0;
       for (const b of pieces) {
@@ -319,19 +332,20 @@ function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; coun
       if (alive > 0) {
         rafId = requestAnimationFrame(tick);
       } else {
-        canvas.width = 0;
-        canvas.height = 0;
-        onDone();
+        window.clearTimeout(safetyTimer);
+        finish();
       }
     };
 
     rafId = requestAnimationFrame(tick);
     return () => {
+      finished = true;
+      window.clearTimeout(safetyTimer);
       if (rafId) cancelAnimationFrame(rafId);
       canvas.width = 0;
       canvas.height = 0;
     };
-  }, [burstId, count, onDone]);
+  }, [burstId, count]);
 
   return (
     <canvas
@@ -342,10 +356,11 @@ function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; coun
   );
 }
 
-function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
+const WebAmbientCanvas = memo(function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
   const activeEffect = resolveWebAmbientEffect(mode);
   const [paused, setPaused] = useState(false);
   const [confetti, setConfetti] = useState<{ id: number; count: number } | null>(null);
+  const clearConfetti = useCallback(() => setConfetti(null), []);
 
   useEffect(() => {
     const syncPause = () => setPaused(document.hidden || !document.hasFocus());
@@ -444,12 +459,12 @@ function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
         <WebOnDemandConfetti
           burstId={confetti.id}
           count={confetti.count}
-          onDone={() => setConfetti(null)}
+          onDone={clearConfetti}
         />
       )}
     </>
   );
-}
+});
 
 function WebWallpaperLayer({
   wallpaper,
