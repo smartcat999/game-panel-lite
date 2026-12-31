@@ -103,6 +103,7 @@ type GatewayPortRange struct {
 // hosted alongside this Gateway so one regional edge node serves both Cloud nodes and Desktop rooms.
 type GatewayRelayConfig struct {
 	Enabled   bool              `json:"enabled"`
+	Draining  bool              `json:"draining,omitempty"`  // when true, new leases and failovers skip this gateway while existing leases keep renewing
 	Endpoint  string            `json:"endpoint,omitempty"`  // ws:// or wss:// relay-server tunnel URL
 	PortRange *GatewayPortRange `json:"portRange,omitempty"` // non-overlapping public port pool
 }

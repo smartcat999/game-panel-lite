@@ -212,6 +212,7 @@ type RelayLease struct {
 	MaxConnections  int       `json:"maxConnections,omitempty"`
 	Renew           bool      `json:"renew,omitempty"`
 	RotatePort      bool      `json:"rotatePort,omitempty"`
+	Failover        bool      `json:"failover,omitempty"`
 	ExpiresAt       time.Time `json:"expiresAt,omitempty"`
 	TunnelToken     string    `json:"tunnelToken,omitempty"`
 }
