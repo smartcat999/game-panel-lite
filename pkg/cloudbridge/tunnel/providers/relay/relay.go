@@ -28,7 +28,11 @@ type relayDriver struct{}
 
 func (d *relayDriver) Name() string { return DriverName }
 
-const defaultDialTimeout = 8 * time.Second
+const (
+	defaultDialTimeout   = 8 * time.Second
+	wsClientReadTimeout  = 65 * time.Second
+	wsClientWriteTimeout = 10 * time.Second
+)
 
 func (d *relayDriver) Open(ctx context.Context, spec driver.Spec) (driver.Session, error) {
 	if strings.TrimSpace(spec.Endpoint) == "" || strings.TrimSpace(spec.TunnelToken) == "" || strings.TrimSpace(spec.LocalAddress) == "" {
@@ -78,17 +82,36 @@ func enrichDialError(err error, resp *http.Response) error {
 }
 
 type session struct {
-	spec    driver.Spec
-	ws      *websocket.Conn
-	writeMu sync.Mutex
-	mu      sync.Mutex
-	streams map[uint32]net.Conn
-	done    chan struct{}
-	once    sync.Once
+	spec      driver.Spec
+	ws        *websocket.Conn
+	writeMu   sync.Mutex
+	mu        sync.Mutex
+	streams   map[uint32]net.Conn
+	done      chan struct{}
+	once      sync.Once
+	closeCode int
+	closeText string
 }
 
 func (s *session) PublicAddress() string { return s.spec.PublicAddress }
 func (s *session) Done() <-chan struct{} { return s.done }
+
+func (s *session) CloseReason() (int, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closeCode, s.closeText
+}
+
+func (s *session) recordCloseError(err error) {
+	var ce *websocket.CloseError
+	if !errors.As(err, &ce) {
+		return
+	}
+	s.mu.Lock()
+	s.closeCode = ce.Code
+	s.closeText = ce.Text
+	s.mu.Unlock()
+}
 
 func (s *session) Close() error {
 	s.once.Do(func() {
@@ -107,6 +130,7 @@ func (s *session) Close() error {
 func (s *session) writeFrame(frameType byte, streamID uint32, payload []byte) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	_ = s.ws.SetWriteDeadline(time.Now().Add(wsClientWriteTimeout))
 	return s.ws.WriteMessage(websocket.BinaryMessage, driver.EncodeFrame(frameType, streamID, payload))
 }
 
@@ -129,8 +153,10 @@ func (s *session) pingLoop() {
 func (s *session) readLoop() {
 	defer func() { _ = s.Close() }()
 	for {
+		_ = s.ws.SetReadDeadline(time.Now().Add(wsClientReadTimeout))
 		mt, raw, err := s.ws.ReadMessage()
 		if err != nil {
+			s.recordCloseError(err)
 			return
 		}
 		if mt != websocket.BinaryMessage {

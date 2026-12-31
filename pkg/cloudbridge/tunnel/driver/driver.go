@@ -20,7 +20,25 @@ const (
 	FramePong  byte = 5
 
 	frameHeaderSize = 5
+
+	// Canonical WebSocket close codes exchanged between relay-server and tunnel clients.
+	CloseGoingAway      = 1001
+	CloseSuperseded     = 4001
+	CloseQuotaExhausted = 4002
+	CloseRevoked        = 4003
 )
+
+// IsPermanentCloseCode reports whether a relay close code indicates a terminal
+// condition where automatic reconnection should stop immediately.
+func IsPermanentCloseCode(code int) bool {
+	return code == CloseSuperseded || code == CloseQuotaExhausted || code == CloseRevoked
+}
+
+// CloseReasoner is optionally implemented by Session drivers that capture
+// server-sent WebSocket close codes and reason text.
+type CloseReasoner interface {
+	CloseReason() (code int, text string)
+}
 
 var errInvalidFrame = errors.New("malformed relay binary frame")
 

@@ -210,6 +210,7 @@ type RelayLease struct {
 	PublicAddress   string    `json:"publicAddress,omitempty"`
 	MaxBandwidthBps int64     `json:"maxBandwidthBps,omitempty"`
 	MaxConnections  int       `json:"maxConnections,omitempty"`
+	Renew           bool      `json:"renew,omitempty"`
 	RotatePort      bool      `json:"rotatePort,omitempty"`
 	ExpiresAt       time.Time `json:"expiresAt,omitempty"`
 	TunnelToken     string    `json:"tunnelToken,omitempty"`

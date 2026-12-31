@@ -144,6 +144,7 @@ type GatewayRelayMetricsReport struct {
 	ActiveUDPSessions    int64            `json:"activeUdpSessions"`
 	NetworkRxBytesPerSec int64            `json:"networkRxBytesPerSec"`
 	NetworkTxBytesPerSec int64            `json:"networkTxBytesPerSec"`
+	ActivePorts          []int            `json:"activePorts,omitempty"`
 	TenantBytes          map[string]int64 `json:"tenantBytes,omitempty"`
 	RecentLogs           []LogEntry       `json:"recentLogs,omitempty"`
 }

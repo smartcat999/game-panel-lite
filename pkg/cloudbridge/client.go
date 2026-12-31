@@ -183,6 +183,20 @@ func (c *Client) CreateRelayLease(ctx context.Context, tenant, bearer string, re
 	return &out, nil
 }
 
+// RenewRelayLease extends an existing relay lease and returns a fresh tunnel token while preserving its public port.
+func (c *Client) RenewRelayLease(ctx context.Context, tenant, name, bearer string) (*RelayLease, error) {
+	if strings.TrimSpace(tenant) == "" || strings.TrimSpace(name) == "" {
+		return nil, errors.New("tenant and lease name are required")
+	}
+	path := fmt.Sprintf("/apis/core.gamepanel.io/v1/tenants/%s/relayleases/%s",
+		url.PathEscape(tenant), url.PathEscape(name))
+	var out RelayLease
+	if err := c.doJSON(ctx, http.MethodPatch, path, bearer, map[string]bool{"renew": true}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RotateRelayLease allocates a fresh public port for an existing relay lease and returns a new tunnel token.
 func (c *Client) RotateRelayLease(ctx context.Context, tenant, name, bearer string) (*RelayLease, error) {
 	if strings.TrimSpace(tenant) == "" || strings.TrimSpace(name) == "" {
