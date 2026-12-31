@@ -451,6 +451,7 @@ export default function AdminGatewaysPage() {
   const [formLoadBalancerId, setFormLoadBalancerId] = useState("");
   const [formVpcId, setFormVpcId] = useState("");
   const [formRelayEnabled, setFormRelayEnabled] = useState(false);
+  const [formRelayDraining, setFormRelayDraining] = useState(false);
   const [formRelayEndpoint, setFormRelayEndpoint] = useState("");
   const [formRelayPortMin, setFormRelayPortMin] = useState("30001");
   const [formRelayPortMax, setFormRelayPortMax] = useState("39999");
@@ -690,6 +691,36 @@ export default function AdminGatewaysPage() {
     [apiFetch, t, toast],
   );
 
+  const toggleGatewayRelayDrain = useCallback(
+    async (gw: GatewayItem) => {
+      setDrainingBusy(true);
+      try {
+        const nextDraining = !Boolean(gw.relay?.draining);
+        const res = await apiFetch(
+          `/apis/core.gamepanel.io/v1/gateways/${encodeURIComponent(gw.metadata.name)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              relay: {
+                ...gw.relay,
+                enabled: true,
+                draining: nextDraining,
+              },
+            }),
+          },
+        );
+        if (!res.ok) throw new Error(await errorMessage(res, t("更新中继调度状态失败")));
+        toast("success", nextDraining ? t("已设为维护摘除") : t("已恢复中继调度"));
+        await Promise.all([reload(), loadGatewaySnapshots()]);
+      } catch (err) {
+        toast("error", err instanceof Error ? err.message : t("更新中继调度状态失败"));
+      } finally {
+        setDrainingBusy(false);
+      }
+    },
+    [apiFetch, loadGatewaySnapshots, reload, t, toast],
+  );
+
   const toggleGatewayP2PDrain = useCallback(
     async (gw: GatewayItem) => {
       setDrainingBusy(true);
@@ -701,6 +732,7 @@ export default function AdminGatewaysPage() {
             method: "PATCH",
             body: JSON.stringify({
               p2p: {
+                ...gw.p2p,
                 enabled: true,
                 port: gw.p2p?.port || 11010,
                 relayMode: gw.p2p?.relayMode || "auto",
@@ -749,6 +781,7 @@ export default function AdminGatewaysPage() {
     setFormLoadBalancerId(gw.parameters?.loadBalancerId || "");
     setFormVpcId(gw.parameters?.vpcId || "");
     setFormRelayEnabled(Boolean(gw.relay?.enabled));
+    setFormRelayDraining(Boolean(gw.relay?.draining));
     setFormRelayEndpoint(customRelayEndpointOf(gw));
     const fallbackRelayMin = gw.portRange?.max && gw.portRange.max >= 30000 && gw.portRange.max < 39999
       ? gw.portRange.max + 1
@@ -842,6 +875,7 @@ export default function AdminGatewaysPage() {
     setFormLoadBalancerId("");
     setFormVpcId("");
     setFormRelayEnabled(false);
+    setFormRelayDraining(false);
     setFormRelayEndpoint("");
     setFormRelayPortMin("30001");
     setFormRelayPortMax("39999");
@@ -934,6 +968,7 @@ export default function AdminGatewaysPage() {
     const origRelayEnabled = Boolean(target.relay?.enabled);
     if (formRelayEnabled !== origRelayEnabled) return true;
     if (formRelayEnabled) {
+      if (formRelayDraining !== Boolean(target.relay?.draining)) return true;
       if (formRelayEndpoint.trim() !== customRelayEndpointOf(target)) return true;
       const origRelayMin = target.relay?.portRange?.min ? String(target.relay.portRange.min) : "30001";
       const origRelayMax = target.relay?.portRange?.max ? String(target.relay.portRange.max) : "39999";
@@ -1016,6 +1051,7 @@ export default function AdminGatewaysPage() {
     payload.relay = formRelayEnabled
       ? {
           enabled: true,
+          draining: formRelayDraining,
           endpoint: formRelayEndpoint.trim() || (formAddress.trim() ? `ws://${formAddress.trim()}:18443/relay/v1/connect` : ""),
           portRange: { min: parseInt(formRelayPortMin.trim(), 10), max: parseInt(formRelayPortMax.trim(), 10) },
         }
@@ -1372,12 +1408,14 @@ export default function AdminGatewaysPage() {
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#8A90A6]">
                             <GatewayStatusBadge gw={gw} />
                             {gw.relay?.enabled && (
-                              <Badge tone={rt?.relay?.state === "Connected" ? "success" : "warning"}>
-                                {rt?.relay?.state === "Connected"
-                                  ? rt.relay.activeLeases
-                                    ? tf("中继已连接 · {count} 隧道", { count: rt.relay.activeLeases })
-                                    : t("中继已连接")
-                                  : t("中继待连接")}
+                              <Badge tone={gw.relay.draining ? "warning" : rt?.relay?.state === "Connected" ? "success" : "warning"}>
+                                {gw.relay.draining
+                                  ? t("中继已摘除")
+                                  : rt?.relay?.state === "Connected"
+                                    ? rt.relay.activeLeases
+                                      ? tf("中继已连接 · {count} 隧道", { count: rt.relay.activeLeases })
+                                      : t("中继已连接")
+                                    : t("中继待连接")}
                               </Badge>
                             )}
                             <span>
@@ -2053,16 +2091,16 @@ export default function AdminGatewaysPage() {
                                 <span
                                   title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}
                                   className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${
-                                    relayConnected ? "text-[#067647]" : "text-[#B54708]"
+                                    gw.relay?.draining || !relayConnected ? "text-[#B54708]" : "text-[#067647]"
                                   }`}
                                 >
                                   <span
                                     className={`h-1.5 w-1.5 rounded-full ${
-                                      relayConnected ? "bg-[#1F9D55]" : "bg-[#F59E0B]"
+                                      gw.relay?.draining || !relayConnected ? "bg-[#F59E0B]" : "bg-[#1F9D55]"
                                     }`}
                                     aria-hidden
                                   />
-                                  {relayConnected ? t("正常") : t("待连接")}
+                                  {gw.relay?.draining ? t("已摘除") : relayConnected ? t("正常") : t("待连接")}
                                 </span>
                               </div>
                               <MoreMenu
@@ -2087,6 +2125,16 @@ export default function AdminGatewaysPage() {
                                         gateway: gw.metadata.name,
                                         service: "gateway-relay",
                                       }),
+                                  },
+                                  {
+                                    label: gw.relay?.draining ? t("恢复调度") : t("维护摘除"),
+                                    icon: gw.relay?.draining ? (
+                                      <PlayCircle className="h-4 w-4" aria-hidden />
+                                    ) : (
+                                      <PauseCircle className="h-4 w-4" aria-hidden />
+                                    ),
+                                    disabled: drainingBusy,
+                                    onSelect: () => void toggleGatewayRelayDrain(gw),
                                   },
                                 ]}
                               />
@@ -2400,8 +2448,8 @@ export default function AdminGatewaysPage() {
                                 </td>
                                 <td className="px-4 py-4 whitespace-nowrap">
                                   <span title={formatHeartbeatTooltip(rt?.relay?.lastSeenTime)}>
-                                    <Badge tone={relayConnected ? "success" : "warning"}>
-                                      {relayConnected ? t("正常") : t("待连接")}
+                                    <Badge tone={gw.relay?.draining ? "warning" : relayConnected ? "success" : "warning"}>
+                                      {gw.relay?.draining ? t("已摘除") : relayConnected ? t("正常") : t("待连接")}
                                     </Badge>
                                   </span>
                                   {!relayConnected && rt?.relay?.lastSeenTime && (
@@ -2485,6 +2533,16 @@ export default function AdminGatewaysPage() {
                                             gateway: gw.metadata.name,
                                             service: "gateway-relay",
                                           }),
+                                      },
+                                      {
+                                        label: gw.relay?.draining ? t("恢复调度") : t("维护摘除"),
+                                        icon: gw.relay?.draining ? (
+                                          <PlayCircle className="h-4 w-4" aria-hidden />
+                                        ) : (
+                                          <PauseCircle className="h-4 w-4" aria-hidden />
+                                        ),
+                                        disabled: drainingBusy,
+                                        onSelect: () => void toggleGatewayRelayDrain(gw),
                                       },
                                     ]}
                                   />
@@ -3276,6 +3334,19 @@ export default function AdminGatewaysPage() {
                                     )}
                                   </div>
                                 </Field>
+
+                                <div className="space-y-1.5">
+                                  <div className="text-[13px] font-medium text-[#3D4258]">{t("调度状态")}</div>
+                                  <Segmented<"active" | "drain">
+                                    label={t("中继调度状态")}
+                                    value={formRelayDraining ? "drain" : "active"}
+                                    onChange={(v) => setFormRelayDraining(v === "drain")}
+                                    items={[
+                                      { value: "active", label: t("正常调度") },
+                                      { value: "drain", label: t("维护摘除") },
+                                    ]}
+                                  />
+                                </div>
                               </div>
                             )}
                           </div>

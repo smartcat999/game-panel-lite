@@ -212,14 +212,19 @@ func (c *Client) RotateRelayLease(ctx context.Context, tenant, name, bearer stri
 }
 
 // FailoverRelayLease migrates an existing relay lease to an alternative healthy non-draining gateway.
-func (c *Client) FailoverRelayLease(ctx context.Context, tenant, name, bearer string) (*RelayLease, error) {
+// An optional preferredGateway keeps multi-port rooms pinned to the same backup gateway.
+func (c *Client) FailoverRelayLease(ctx context.Context, tenant, name, bearer string, preferredGateway ...string) (*RelayLease, error) {
 	if strings.TrimSpace(tenant) == "" || strings.TrimSpace(name) == "" {
 		return nil, errors.New("tenant and lease name are required")
 	}
 	path := fmt.Sprintf("/apis/core.gamepanel.io/v1/tenants/%s/relayleases/%s",
 		url.PathEscape(tenant), url.PathEscape(name))
+	payload := map[string]any{"failover": true}
+	if len(preferredGateway) > 0 && strings.TrimSpace(preferredGateway[0]) != "" {
+		payload["gatewayName"] = strings.TrimSpace(preferredGateway[0])
+	}
 	var out RelayLease
-	if err := c.doJSON(ctx, http.MethodPatch, path, bearer, map[string]bool{"failover": true}, &out); err != nil {
+	if err := c.doJSON(ctx, http.MethodPatch, path, bearer, payload, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

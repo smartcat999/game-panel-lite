@@ -1329,6 +1329,7 @@ export interface GatewayP2PMetricsResponse {
 
 export interface GatewayRelayConfig {
   enabled: boolean;
+  draining?: boolean;
   endpoint?: string;
   portRange?: GatewayPortRange;
 }
