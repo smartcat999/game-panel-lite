@@ -1166,7 +1166,7 @@ consoleActions:
 - id: sm-save
   title: 立即强制存盘
   group: 世界管理
-  command: save 1
+  command: saveworld 1
   starred: true
 - id: sm-backup
   title: 触发世界快照备份
