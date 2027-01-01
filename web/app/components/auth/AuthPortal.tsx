@@ -747,7 +747,7 @@ export default function AuthPortal() {
 
     let cancelled = false;
     const savedWp = readSavedWallpaperMode();
-    if (savedWp === "sky" || savedWp === "forest") {
+    if (savedWp === "sky" || savedWp === "forest" || savedWp === "newyear") {
       setWallpaperUrl(PRESET_WALLPAPER_URLS[savedWp]);
     } else if (savedWp === "custom") {
       void readCustomWallpaperFromIDB().then((url) => {
@@ -1007,7 +1007,7 @@ export default function AuthPortal() {
     return <div className="min-h-[100dvh] bg-[#0B0F1E]" />;
   }
 
-  const dark = theme === "dark";
+  const dark = edition === "cloud" && theme === "dark";
 
   if (edition === "lite") {
     const hasWallpaper = Boolean(wallpaperUrl);
@@ -1049,86 +1049,49 @@ export default function AuthPortal() {
           </>
         )}
 
-        {/* Borderless top bar (no anonymous wallpaper switcher) */}
-        <header className="relative z-10 flex items-center justify-between gap-2 px-4 py-4 sm:px-9 sm:py-5">
-          <div className="flex items-center gap-2.5">
+        {/* Borderless top bar: public brand & links only (personal appearance/language live in account settings) */}
+        <header className="relative z-10 flex items-center justify-between gap-3 px-4 py-4 sm:px-9 sm:py-5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <LogoMark />
             <span
               className={
-                "text-[15px] font-semibold tracking-tight " +
-                (dark
-                  ? "text-white"
-                  : hasWallpaper
-                    ? "text-[#14161F] drop-shadow-[0_1px_10px_rgba(255,255,255,0.85)]"
-                    : "text-[#14161F]")
+                "whitespace-nowrap text-[15px] font-semibold tracking-tight " +
+                (hasWallpaper
+                  ? "text-[#14161F] drop-shadow-[0_1px_10px_rgba(255,255,255,0.85)]"
+                  : "text-[#14161F]")
               }
             >
               GamePanel Lite
             </span>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={toggleLocale}
-              aria-label={t("切换语言")}
-              title={locale === "zh" ? t("切换为 English") : t("切换为 简体中文")}
-              className={
-                "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border backdrop-blur-md transition " +
-                (dark
-                  ? "border-white/14 bg-white/[0.06] text-white/85 hover:bg-white/[0.12]"
-                  : hasWallpaper
-                    ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                    : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
-              }
-            >
-              <Languages className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={t("切换明暗主题")}
-              className={
-                "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border backdrop-blur-md transition " +
-                (dark
-                  ? "border-white/14 bg-white/[0.06] text-white/85 hover:bg-white/[0.12]"
-                  : hasWallpaper
-                    ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                    : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
-              }
-            >
-              {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
+          <div className="flex shrink-0 items-center gap-2 text-xs">
             <a
               href={localizedSiteUrl}
               target="_blank"
               rel="noreferrer"
               className={
-                "inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
-                (dark
-                  ? "border-white/14 bg-white/[0.06] text-white/85 hover:bg-white/[0.12]"
-                  : hasWallpaper
-                    ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                    : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
+                "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
+                (hasWallpaper
+                  ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
+                  : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
               }
             >
               <span>{t("官网")}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             </a>
             <a
               href={localizedDocsUrl}
               target="_blank"
               rel="noreferrer"
               className={
-                "inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
-                (dark
-                  ? "border-white/14 bg-white/[0.06] text-white/85 hover:bg-white/[0.12]"
-                  : hasWallpaper
-                    ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                    : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
+                "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
+                (hasWallpaper
+                  ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
+                  : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
               }
             >
               <span>{t("文档")}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
             </a>
           </div>
         </header>
