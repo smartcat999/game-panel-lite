@@ -3,7 +3,6 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight,
   Check,
   Copy,
   Eye,
@@ -1064,36 +1063,34 @@ export default function AuthPortal() {
               GamePanel Lite
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2 text-xs">
+          <nav className="flex shrink-0 items-center gap-1 text-[13px] font-medium">
             <a
               href={localizedSiteUrl}
               target="_blank"
               rel="noreferrer"
               className={
-                "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
+                "rounded-lg px-2.5 py-1.5 whitespace-nowrap transition " +
                 (hasWallpaper
-                  ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                  : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
+                  ? "text-[#1E2438]/90 drop-shadow-[0_1px_10px_rgba(255,255,255,0.88)] hover:bg-white/50 hover:text-[#14161F]"
+                  : "text-[#5B6075] hover:bg-[#EEF1FA] hover:text-[#14161F]")
               }
             >
-              <span>{t("官网")}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              {t("官网")}
             </a>
             <a
               href={localizedDocsUrl}
               target="_blank"
               rel="noreferrer"
               className={
-                "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 font-medium backdrop-blur-md transition " +
+                "rounded-lg px-2.5 py-1.5 whitespace-nowrap transition " +
                 (hasWallpaper
-                  ? "border-white/75 bg-white/60 text-[#2C334A] hover:bg-white/85"
-                  : "border-[#DCE1F2] bg-white/80 text-[#3D4258] hover:bg-white")
+                  ? "text-[#1E2438]/90 drop-shadow-[0_1px_10px_rgba(255,255,255,0.88)] hover:bg-white/50 hover:text-[#14161F]"
+                  : "text-[#5B6075] hover:bg-[#EEF1FA] hover:text-[#14161F]")
               }
             >
-              <span>{t("文档")}</span>
-              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+              {t("文档")}
             </a>
-          </div>
+          </nav>
         </header>
 
         {/* Adaptive layout: golden-left asymmetric when wallpaper is active; centered when no wallpaper */}
