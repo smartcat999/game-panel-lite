@@ -5,7 +5,7 @@ import { trWeb } from "@/app/lib/i18n";
 
 export type WebSkin = "indigo" | "emerald" | "amber" | "rose" | "slate";
 export type WebAmbientEffect = "auto" | "snow" | "sakura" | "summer" | "autumn" | "off";
-export type WebWallpaper = "none" | "sky" | "forest" | "custom";
+export type WebWallpaper = "none" | "sky" | "forest" | "newyear" | "custom";
 export type WebWallpaperIntensity = "vivid" | "balanced" | "subtle";
 type ResolvedEffect = "none" | "snow" | "sakura" | "summer" | "autumn";
 
@@ -45,6 +45,12 @@ export const WEB_WALLPAPER_PRESETS: ReadonlyArray<{
     url: "/wallpapers/forest-explorer.jpg",
     veilBase: "252, 249, 243",
   },
+  {
+    key: "newyear",
+    label: "新年暖灯",
+    url: "/wallpapers/newyear-lantern.jpg",
+    veilBase: "252, 249, 242",
+  },
 ];
 
 export const WEB_WALLPAPER_INTENSITY_OPTIONS: ReadonlyArray<{
@@ -78,6 +84,12 @@ const TOP_AURA_BG: Record<Exclude<ResolvedEffect, "none">, string> = {
 export function triggerWebConfetti(count = 56) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(CONFETTI_EVENT, { detail: { count } }));
+}
+
+function isWebNewYearWindow(now = new Date()): boolean {
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  return (month === 12 && day === 31) || (month === 1 && day <= 5);
 }
 
 export function resolveWebAmbientEffect(mode: WebAmbientEffect): ResolvedEffect {
@@ -359,10 +371,12 @@ function WebOnDemandConfetti({ burstId, count, onDone }: { burstId: number; coun
 const WebAmbientCanvas = memo(function WebAmbientCanvas({ mode }: { mode: WebAmbientEffect }) {
   const activeEffect = resolveWebAmbientEffect(mode);
   const [paused, setPaused] = useState(false);
+  const [newYearActive, setNewYearActive] = useState(false);
   const [confetti, setConfetti] = useState<{ id: number; count: number } | null>(null);
   const clearConfetti = useCallback(() => setConfetti(null), []);
 
   useEffect(() => {
+    setNewYearActive(isWebNewYearWindow());
     const syncPause = () => setPaused(document.hidden || !document.hasFocus());
     const onConfetti = (ev: Event) => {
       const detail = (ev as CustomEvent<{ count?: number }>).detail;
@@ -382,6 +396,7 @@ const WebAmbientCanvas = memo(function WebAmbientCanvas({ mode }: { mode: WebAmb
   }, []);
 
   const particles = activeEffect === "none" ? [] : WEB_PARTICLE_CACHE[activeEffect];
+  const showNewYearSparkle = activeEffect === "snow" && newYearActive;
 
   return (
     <>
@@ -422,17 +437,27 @@ const WebAmbientCanvas = memo(function WebAmbientCanvas({ mode }: { mode: WebAmb
                     ["--gp-sway-x" as string]: `${p.swayPx}px`,
                   }}
                 >
-                  {activeEffect === "snow" && (
-                    <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.18" />
-                      <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-                        <line x1="12" y1="3" x2="12" y2="21" />
-                        <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
-                        <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
-                      </g>
-                      <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" opacity="0.92" />
-                    </svg>
-                  )}
+                  {activeEffect === "snow" &&
+                    (showNewYearSparkle && p.id % 5 === 0 ? (
+                      <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path
+                          d="M12 2L14.3 9.7L22 12L14.3 14.3L12 22L9.7 14.3L2 12L9.7 9.7L12 2Z"
+                          fill="#F59E0B"
+                          opacity="0.82"
+                        />
+                        <circle cx="12" cy="12" r="2.1" fill="#FEF3C7" opacity="0.95" />
+                      </svg>
+                    ) : (
+                      <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.18" />
+                        <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                          <line x1="12" y1="3" x2="12" y2="21" />
+                          <line x1="4.2" y1="7.5" x2="19.8" y2="16.5" />
+                          <line x1="19.8" y1="7.5" x2="4.2" y2="16.5" />
+                        </g>
+                        <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" opacity="0.92" />
+                      </svg>
+                    ))}
                   {activeEffect === "sakura" && (
                     <svg width={p.size} height={p.size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
                       <path d="M12 21C6.5 17 5.8 9 9.8 5.2L12 8.2L14.2 5.2C18.2 9 17.5 17 12 21Z" fill={p.color} opacity="0.9" />
@@ -519,7 +544,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         setAmbientEffectState(savedEff);
       }
       const savedWp = window.localStorage.getItem(WALLPAPER_STORAGE_KEY) as WebWallpaper | null;
-      if (savedWp === "none" || savedWp === "sky" || savedWp === "forest" || savedWp === "custom") {
+      if (
+        savedWp === "none" ||
+        savedWp === "sky" ||
+        savedWp === "forest" ||
+        savedWp === "newyear" ||
+        savedWp === "custom"
+      ) {
         setWallpaperState(savedWp);
       }
       const savedInt = window.localStorage.getItem(WALLPAPER_INTENSITY_KEY) as WebWallpaperIntensity | null;
@@ -558,6 +589,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const hasActiveWallpaper =
     wallpaper === "sky" ||
     wallpaper === "forest" ||
+    wallpaper === "newyear" ||
     (wallpaper === "custom" && Boolean(customWallpaperUrl));
 
   useEffect(() => {

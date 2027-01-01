@@ -371,7 +371,7 @@ export default function SettingsPage() {
                 }}
               />
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {WEB_WALLPAPER_PRESETS.map((item) => {
                   const active = wallpaper === item.key;
                   return (

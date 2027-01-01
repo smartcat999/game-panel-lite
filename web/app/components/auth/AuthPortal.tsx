@@ -30,7 +30,7 @@ import { getWebLocale, useWebI18n } from "../../lib/i18n";
 type PortalEdition = "cloud" | "lite";
 type PortalTheme = "light" | "dark";
 type PortalMode = "login" | "register" | "reset";
-type SavedWallpaperMode = "none" | "sky" | "forest" | "custom";
+type SavedWallpaperMode = "none" | "sky" | "forest" | "newyear" | "custom";
 
 const EDITION_CACHE_KEY = "gp.portal.edition";
 const PORTAL_THEME_KEY = "gp.portal.theme";
@@ -46,9 +46,10 @@ const CHANGELOG_URL = "https://gamepanel.site/changelog";
 const LITE_GITHUB_URL = "https://github.com/smartcat999/game-panel-lite";
 const LITE_RESET_CMD = "docker exec gamepanel-lite gamepanel-lite reset-password --user admin";
 
-const PRESET_WALLPAPER_URLS: Record<"sky" | "forest", string> = {
+const PRESET_WALLPAPER_URLS: Record<"sky" | "forest" | "newyear", string> = {
   sky: "/wallpapers/sky-adventurer.jpg",
   forest: "/wallpapers/forest-explorer.jpg",
+  newyear: "/wallpapers/newyear-lantern.jpg",
 };
 
 const COVER_COLUMNS: ReadonlyArray<ReadonlyArray<{ src: string; alt: string }>> = [
@@ -112,7 +113,7 @@ function readCachedEdition(): PortalEdition | null {
 function readSavedWallpaperMode(): SavedWallpaperMode {
   if (typeof window === "undefined") return "none";
   const raw = window.localStorage.getItem(WALLPAPER_STORAGE_KEY);
-  if (raw === "sky" || raw === "forest" || raw === "custom" || raw === "none") return raw;
+  if (raw === "sky" || raw === "forest" || raw === "newyear" || raw === "custom" || raw === "none") return raw;
   return "none";
 }
 

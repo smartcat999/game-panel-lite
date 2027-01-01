@@ -3,7 +3,7 @@ ARG RUNTIME_BASE=registry.cn-hangzhou.aliyuncs.com/gamepanel-lite/palworld-serve
 FROM golang:1.26-alpine AS build
 
 ARG GOPROXY=https://goproxy.cn,direct
-ARG APP_VERSION=2.3.30
+ARG APP_VERSION=2.3.46
 ENV GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.mod go.sum ./

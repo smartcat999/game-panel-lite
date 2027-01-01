@@ -86,6 +86,7 @@ export const WEB_EN_CORE: Record<string, string> = {
   "纯色画布": "Solid Canvas",
   "晴空魔导士": "Sky Adventurer",
   "暖林旅人": "Forest Explorer",
+  "新年暖灯": "New Year Lantern",
   "自定义壁纸": "Custom Wallpaper",
   "本地上传": "Upload",
   "上传人物图": "Upload Image",
